@@ -114,12 +114,15 @@ export default function Settings() {
           description: "School profile has been updated successfully.",
         });
       } else {
-        throw new Error('Failed to save');
+        const errorData = await response.text();
+        console.error('Save failed:', response.status, errorData);
+        throw new Error(`Server returned ${response.status}`);
       }
-    } catch (error) {
+    } catch (error: any) {
+      console.error('Save error:', error);
       toast({
         title: "Error",
-        description: "Failed to save school profile. Please try again.",
+        description: error?.message || "Failed to save school profile. Please try again.",
         variant: "destructive",
       });
     } finally {
