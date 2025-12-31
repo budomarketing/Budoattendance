@@ -488,7 +488,13 @@ export async function registerRoutes(
 
   app.put("/api/school-profile", async (req, res) => {
     try {
-      const validatedData = insertSchoolProfileSchema.parse(req.body);
+      // Apply defaults for empty values
+      const data = {
+        schoolName: req.body.schoolName || "Budo Attendance Academy",
+        contactEmail: req.body.contactEmail || "contact@budoattendance.com",
+        currency: req.body.currency || "USD",
+      };
+      const validatedData = insertSchoolProfileSchema.parse(data);
       const profile = await storage.upsertSchoolProfile(validatedData);
       res.json(profile);
     } catch (error) {
