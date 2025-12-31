@@ -45,6 +45,7 @@ import { useStore } from "@/lib/store";
 const studentSchema = z.object({
   firstName: z.string().min(2, "First name is required"),
   lastName: z.string().min(2, "Last name is required"),
+  enrollmentNumber: z.string().min(2, "Enrollment Number is required"),
   email: z.string().email("Invalid email address"),
   rank: z.string().min(1, "Rank is required"),
   country: z.string().min(1, "Country is required"),
@@ -66,6 +67,7 @@ export default function Students() {
     defaultValues: {
       firstName: "",
       lastName: "",
+      enrollmentNumber: "",
       email: "",
       rank: "",
       country: "",
@@ -77,7 +79,8 @@ export default function Students() {
   const filteredStudents = students.filter(student => 
     student.firstName.toLowerCase().includes(searchTerm.toLowerCase()) || 
     student.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    student.email.toLowerCase().includes(searchTerm.toLowerCase())
+    student.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (student.enrollmentNumber && student.enrollmentNumber.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   const onSubmit = (data: StudentFormValues) => {
@@ -157,19 +160,34 @@ export default function Students() {
                   />
                 </div>
                 
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl>
-                        <Input placeholder="john@example.com" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="enrollmentNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Enrollment No.</FormLabel>
+                        <FormControl>
+                          <Input placeholder="ST-2025-001" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email</FormLabel>
+                        <FormControl>
+                          <Input placeholder="john@example.com" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
@@ -282,7 +300,8 @@ export default function Students() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
+                <TableHead>Student</TableHead>
+                <TableHead>Enrollment No.</TableHead>
                 <TableHead>Rank</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Location</TableHead>
@@ -302,6 +321,9 @@ export default function Students() {
                       <span className="text-base">{student.firstName} {student.lastName}</span>
                       <span className="text-xs text-muted-foreground">{student.email}</span>
                     </div>
+                  </TableCell>
+                  <TableCell>
+                    <span className="font-mono text-sm text-muted-foreground">{student.enrollmentNumber || "N/A"}</span>
                   </TableCell>
                   <TableCell>
                     <BeltBadge color={student.beltColor} stripe={student.beltStripe} className="capitalize">

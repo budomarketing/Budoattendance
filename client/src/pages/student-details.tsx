@@ -37,6 +37,7 @@ import { BeltBadge } from "@/components/belt-badge";
 const studentSchema = z.object({
   firstName: z.string().min(2, "First name is required"),
   lastName: z.string().min(2, "Last name is required"),
+  enrollmentNumber: z.string().min(2, "Enrollment Number is required"),
   email: z.string().email("Invalid email address"),
   rank: z.string().min(1, "Rank is required"),
   country: z.string().min(1, "Country is required"),
@@ -62,6 +63,7 @@ export default function StudentDetails() {
     defaultValues: {
       firstName: student?.firstName || "",
       lastName: student?.lastName || "",
+      enrollmentNumber: student?.enrollmentNumber || "",
       email: student?.email || "",
       rank: student?.rank || "",
       country: student?.country || "",
@@ -150,7 +152,10 @@ export default function StudentDetails() {
                 {student.rank}
               </BeltBadge>
               <CardTitle className="text-lg">{student.firstName} {student.lastName}</CardTitle>
-              <CardDescription>{student.email}</CardDescription>
+              <CardDescription className="flex flex-col gap-1">
+                <span>{student.email}</span>
+                <span className="text-xs font-mono bg-muted px-2 py-0.5 rounded-md mx-auto">{student.enrollmentNumber || "N/A"}</span>
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-2 text-sm py-4 border-t border-b">
@@ -253,19 +258,34 @@ export default function StudentDetails() {
                           />
                         </div>
                         
-                        <FormField
-                          control={form.control}
-                          name="email"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Email</FormLabel>
-                              <FormControl>
-                                <Input {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="enrollmentNumber"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Enrollment No.</FormLabel>
+                                <FormControl>
+                                  <Input {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="email"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Email</FormLabel>
+                                <FormControl>
+                                  <Input {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
 
                         <div className="grid grid-cols-2 gap-4">
                           <FormField
