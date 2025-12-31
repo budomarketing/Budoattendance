@@ -230,11 +230,17 @@ export default function Schools() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => handleOpenDialog(school)}>
+                  <DropdownMenuItem onSelect={() => handleOpenDialog(school)}>
                     <Pencil className="mr-2 h-4 w-4" /> Edit Details
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDeleteClick(school.id, school.name)}>
+                  <DropdownMenuItem 
+                    className="text-destructive focus:text-destructive" 
+                    onSelect={(e) => {
+                      e.preventDefault();
+                      handleDeleteClick(school.id, school.name);
+                    }}
+                  >
                     <Trash className="mr-2 h-4 w-4" /> Delete Location
                   </DropdownMenuItem>
                 </DropdownMenuContent>
