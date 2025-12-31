@@ -551,7 +551,7 @@ export default function Settings() {
               <div className="flex items-center justify-between space-x-2">
                 <Label htmlFor="attendance" className="flex flex-col space-y-1">
                   <span>Attendance Alerts</span>
-                  <span className="font-normal text-xs text-muted-foreground">Notify when a class has low attendance.</span>
+                  <span className="font-normal text-xs text-muted-foreground">Notify when student has low attendance after missing 2 classes</span>
                 </Label>
                 <Switch id="attendance" />
               </div>
