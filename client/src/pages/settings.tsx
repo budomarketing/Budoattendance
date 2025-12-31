@@ -533,6 +533,117 @@ export default function Settings() {
           </Card>
         </TabsContent>
 
+        <TabsContent value="belts">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>Belt Ranking System</CardTitle>
+                <CardDescription>Manage available belt ranks and colors.</CardDescription>
+              </div>
+              <Dialog open={isAddBeltOpen} onOpenChange={setIsAddBeltOpen}>
+                <DialogTrigger asChild>
+                  <Button size="sm">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Belt
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add New Belt Rank</DialogTitle>
+                    <DialogDescription>Define a new belt rank and its associated color.</DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="belt-name">Rank Name</Label>
+                      <Input 
+                        id="belt-name" 
+                        placeholder="e.g. Purple Belt" 
+                        value={newBeltName}
+                        onChange={(e) => setNewBeltName(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="belt-color">Main Color</Label>
+                        <Select value={newBeltColor} onValueChange={setNewBeltColor}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select color" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="white">White</SelectItem>
+                            <SelectItem value="yellow">Yellow</SelectItem>
+                            <SelectItem value="orange">Orange</SelectItem>
+                            <SelectItem value="green">Green</SelectItem>
+                            <SelectItem value="blue">Blue</SelectItem>
+                            <SelectItem value="purple">Purple</SelectItem>
+                            <SelectItem value="brown">Brown</SelectItem>
+                            <SelectItem value="red">Red</SelectItem>
+                            <SelectItem value="black">Black</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="belt-stripe">Stripe (Optional)</Label>
+                        <Select value={newBeltStripe} onValueChange={setNewBeltStripe}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select stripe" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">None</SelectItem>
+                            <SelectItem value="white">White</SelectItem>
+                            <SelectItem value="yellow">Yellow</SelectItem>
+                            <SelectItem value="black">Black</SelectItem>
+                            <SelectItem value="red">Red</SelectItem>
+                            <SelectItem value="blue">Blue</SelectItem>
+                            <SelectItem value="green">Green</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsAddBeltOpen(false)}>Cancel</Button>
+                    <Button onClick={addBelt}>Add Rank</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Rank Name</TableHead>
+                    <TableHead>Color Preview</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {belts.map((belt) => (
+                    <TableRow key={belt.id}>
+                      <TableCell className="font-medium">{belt.name}</TableCell>
+                      <TableCell>
+                        <BeltBadge color={belt.color} stripe={belt.stripe} className="capitalize">
+                          {belt.color} {belt.stripe ? `+ ${belt.stripe} stripe` : ''}
+                        </BeltBadge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={() => deleteBelt(belt.id)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="notifications">
           <Card>
             <CardHeader>
