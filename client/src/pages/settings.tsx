@@ -12,10 +12,11 @@ import { useState } from "react";
 import { MOCK_BELTS, Belt, MOCK_LOCATIONS, Location, LocationSchedule } from "@/lib/mock-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BeltBadge } from "@/components/belt-badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export default function Settings() {
   const { toast } = useToast();
@@ -36,6 +37,7 @@ export default function Settings() {
   const [locationFormName, setLocationFormName] = useState("");
   const [locationFormAddress, setLocationFormAddress] = useState("");
   const [locationFormCountry, setLocationFormCountry] = useState("");
+  const [locationFormLogo, setLocationFormLogo] = useState("");
   const [locationFormSchedule, setLocationFormSchedule] = useState<LocationSchedule[]>([]);
 
   // Schedule Entry State
@@ -84,6 +86,7 @@ export default function Settings() {
       name: locationFormName,
       address: locationFormAddress,
       country: locationFormCountry,
+      logo: locationFormLogo,
       schedule: locationFormSchedule
     };
     setLocations([...locations, newLocation]);
@@ -100,6 +103,7 @@ export default function Settings() {
     setLocationFormName(location.name);
     setLocationFormAddress(location.address || "");
     setLocationFormCountry(location.country || "");
+    setLocationFormLogo(location.logo || "");
     setLocationFormSchedule(location.schedule || []);
     setIsEditLocationOpen(true);
   };
@@ -109,7 +113,7 @@ export default function Settings() {
     
     const updatedLocations = locations.map(loc => 
       loc.id === editingLocation.id 
-        ? { ...loc, name: locationFormName, address: locationFormAddress, country: locationFormCountry, schedule: locationFormSchedule }
+        ? { ...loc, name: locationFormName, address: locationFormAddress, country: locationFormCountry, logo: locationFormLogo, schedule: locationFormSchedule }
         : loc
     );
     
@@ -134,6 +138,7 @@ export default function Settings() {
     setLocationFormName("");
     setLocationFormAddress("");
     setLocationFormCountry("");
+    setLocationFormLogo("");
     setLocationFormSchedule([]);
     setEditingLocation(null);
     setScheduleDay("Monday");
@@ -266,6 +271,22 @@ export default function Settings() {
                           onChange={(e) => setLocationFormCountry(e.target.value)}
                         />
                       </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="loc-logo">Logo URL</Label>
+                        <div className="flex gap-2">
+                          <Input 
+                            id="loc-logo" 
+                            placeholder="https://..." 
+                            value={locationFormLogo}
+                            onChange={(e) => setLocationFormLogo(e.target.value)}
+                          />
+                          {locationFormLogo && (
+                            <div className="h-10 w-10 rounded border overflow-hidden flex-shrink-0">
+                              <img src={locationFormLogo} alt="Preview" className="h-full w-full object-cover" />
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
                     
                     <div className="space-y-4 border-l pl-6">
@@ -363,6 +384,22 @@ export default function Settings() {
                           onChange={(e) => setLocationFormCountry(e.target.value)}
                         />
                       </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="edit-loc-logo">Logo URL</Label>
+                        <div className="flex gap-2">
+                          <Input 
+                            id="edit-loc-logo" 
+                            placeholder="https://..." 
+                            value={locationFormLogo}
+                            onChange={(e) => setLocationFormLogo(e.target.value)}
+                          />
+                          {locationFormLogo && (
+                            <div className="h-10 w-10 rounded border overflow-hidden flex-shrink-0">
+                              <img src={locationFormLogo} alt="Preview" className="h-full w-full object-cover" />
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
                     <div className="space-y-4 border-l pl-6">
@@ -436,8 +473,13 @@ export default function Settings() {
                   {locations.map((loc) => (
                     <TableRow key={loc.id}>
                       <TableCell className="font-medium">
-                        <div className="flex items-center gap-2">
-                          <MapPin className="w-4 h-4 text-muted-foreground" />
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-9 w-9 border">
+                            <AvatarImage src={loc.logo} alt={loc.name} className="object-cover" />
+                            <AvatarFallback>
+                              <MapPin className="w-4 h-4 text-muted-foreground" />
+                            </AvatarFallback>
+                          </Avatar>
                           {loc.name}
                         </div>
                       </TableCell>

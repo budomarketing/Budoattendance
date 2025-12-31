@@ -59,6 +59,7 @@ export interface Location {
   address?: string;
   country?: string;
   schedule?: LocationSchedule[];
+  logo?: string;
 }
 
 export const MOCK_LOCATIONS: Location[] = [
@@ -67,6 +68,7 @@ export const MOCK_LOCATIONS: Location[] = [
     name: "Main Dojo", 
     address: "123 Martial Arts Way", 
     country: "USA",
+    logo: "https://images.unsplash.com/photo-1544367563-12123d8965cd?w=150&h=150&fit=crop",
     schedule: [
       { day: "Monday", time: "18:00", activity: "Advanced Kata" },
       { day: "Wednesday", time: "19:00", activity: "Sparring Session" }
@@ -77,6 +79,7 @@ export const MOCK_LOCATIONS: Location[] = [
     name: "Tokyo Central Dojo", 
     address: "4-5-6 Shibuya", 
     country: "Japan",
+    logo: "https://images.unsplash.com/photo-1599058945522-28d584b6f0ff?w=150&h=150&fit=crop",
     schedule: []
   },
   { id: "3", name: "London Fight Club", address: "78 Baker St", country: "UK" },
