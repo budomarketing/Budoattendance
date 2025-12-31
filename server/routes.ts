@@ -488,18 +488,17 @@ export async function registerRoutes(
 
   app.put("/api/school-profile", async (req, res) => {
     try {
-      // Apply defaults for empty values
+      // Apply defaults for empty values - skip Zod validation
       const data = {
         schoolName: req.body.schoolName || "Budo Attendance Academy",
         contactEmail: req.body.contactEmail || "contact@budoattendance.com",
         currency: req.body.currency || "USD",
       };
-      const validatedData = insertSchoolProfileSchema.parse(data);
-      const profile = await storage.upsertSchoolProfile(validatedData);
+      const profile = await storage.upsertSchoolProfile(data);
       res.json(profile);
     } catch (error) {
       console.error("Error updating school profile:", error);
-      res.status(400).json({ error: "Failed to update school profile", details: error });
+      res.status(500).json({ error: "Failed to update school profile", details: String(error) });
     }
   });
 
