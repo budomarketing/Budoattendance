@@ -78,6 +78,9 @@ export default function Classes() {
       title: "Class Created",
       description: `${data.name} has been added to the schedule.`,
     });
+    
+    // Force a re-render by updating state properly
+    setClasses(prev => [...prev, newClass]);
   };
 
   const handleAttendanceSubmit = () => {
