@@ -9,10 +9,10 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import { MOCK_BELTS, Belt } from "@/lib/mock-data";
+import { MOCK_BELTS, Belt, MOCK_LOCATIONS, Location } from "@/lib/mock-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, MapPin } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BeltBadge } from "@/components/belt-badge";
@@ -20,10 +20,19 @@ import { BeltBadge } from "@/components/belt-badge";
 export default function Settings() {
   const { toast } = useToast();
   const [belts, setBelts] = useState<Belt[]>(MOCK_BELTS);
+  const [locations, setLocations] = useState<Location[]>(MOCK_LOCATIONS);
+  
+  // Belt State
   const [isAddBeltOpen, setIsAddBeltOpen] = useState(false);
   const [newBeltName, setNewBeltName] = useState("");
   const [newBeltColor, setNewBeltColor] = useState("white");
   const [newBeltStripe, setNewBeltStripe] = useState("none");
+
+  // Location State
+  const [isAddLocationOpen, setIsAddLocationOpen] = useState(false);
+  const [newLocationName, setNewLocationName] = useState("");
+  const [newLocationAddress, setNewLocationAddress] = useState("");
+  const [newLocationCountry, setNewLocationCountry] = useState("");
 
   const handleSave = (section: string) => {
     toast({
@@ -59,6 +68,33 @@ export default function Settings() {
     });
   };
 
+  const addLocation = () => {
+    if (!newLocationName) return;
+    const newLocation: Location = {
+      id: Math.random().toString(36).substr(2, 9),
+      name: newLocationName,
+      address: newLocationAddress,
+      country: newLocationCountry
+    };
+    setLocations([...locations, newLocation]);
+    setNewLocationName("");
+    setNewLocationAddress("");
+    setNewLocationCountry("");
+    setIsAddLocationOpen(false);
+    toast({
+      title: "Location Added",
+      description: `${newLocation.name} has been added to your locations.`,
+    });
+  };
+
+  const deleteLocation = (id: string) => {
+    setLocations(locations.filter(l => l.id !== id));
+    toast({
+      title: "Location Removed",
+      description: "The location has been removed from the system.",
+    });
+  };
+
   return (
     <Layout>
       <div className="mb-6">
@@ -69,6 +105,7 @@ export default function Settings() {
       <Tabs defaultValue="general" className="w-full max-w-4xl">
         <TabsList className="mb-6">
           <TabsTrigger value="general">General</TabsTrigger>
+          <TabsTrigger value="locations">Locations</TabsTrigger>
           <TabsTrigger value="belts">Belt System</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
@@ -109,6 +146,100 @@ export default function Settings() {
             <CardFooter className="border-t bg-muted/50 px-6 py-4">
               <Button onClick={() => handleSave("General")}>Save Changes</Button>
             </CardFooter>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="locations">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>School Locations</CardTitle>
+                <CardDescription>Manage your dojo branches and training locations.</CardDescription>
+              </div>
+              <Dialog open={isAddLocationOpen} onOpenChange={setIsAddLocationOpen}>
+                <DialogTrigger asChild>
+                  <Button size="sm">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Location
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add New Location</DialogTitle>
+                    <DialogDescription>Enter the details for the new school branch.</DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="loc-name">Location Name</Label>
+                      <Input 
+                        id="loc-name" 
+                        placeholder="e.g. Downtown Dojo" 
+                        value={newLocationName}
+                        onChange={(e) => setNewLocationName(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="loc-address">Address</Label>
+                      <Input 
+                        id="loc-address" 
+                        placeholder="e.g. 123 Main St" 
+                        value={newLocationAddress}
+                        onChange={(e) => setNewLocationAddress(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="loc-country">Country</Label>
+                      <Input 
+                        id="loc-country" 
+                        placeholder="e.g. USA" 
+                        value={newLocationCountry}
+                        onChange={(e) => setNewLocationCountry(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsAddLocationOpen(false)}>Cancel</Button>
+                    <Button onClick={addLocation}>Add Location</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Address</TableHead>
+                    <TableHead>Country</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {locations.map((loc) => (
+                    <TableRow key={loc.id}>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-2">
+                          <MapPin className="w-4 h-4 text-muted-foreground" />
+                          {loc.name}
+                        </div>
+                      </TableCell>
+                      <TableCell>{loc.address || "-"}</TableCell>
+                      <TableCell>{loc.country || "-"}</TableCell>
+                      <TableCell className="text-right">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={() => deleteLocation(loc.id)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
           </Card>
         </TabsContent>
 

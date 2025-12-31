@@ -47,6 +47,22 @@ export interface Belt {
   stripe?: string; // Optional stripe color
 }
 
+export interface Location {
+  id: string;
+  name: string;
+  address?: string;
+  country?: string;
+}
+
+export const MOCK_LOCATIONS: Location[] = [
+  { id: "1", name: "Main Dojo", address: "123 Martial Arts Way", country: "USA" },
+  { id: "2", name: "Tokyo Central Dojo", address: "4-5-6 Shibuya", country: "Japan" },
+  { id: "3", name: "London Fight Club", address: "78 Baker St", country: "UK" },
+  { id: "4", name: "Madrid Martial Arts", address: "Gran Via 21", country: "Spain" },
+  { id: "5", name: "Studio A", address: "Annex Building", country: "USA" },
+  { id: "6", name: "Studio B", address: "Annex Building", country: "USA" },
+];
+
 export const MOCK_BELTS: Belt[] = [
   { id: "1", name: "White Belt", color: "white" },
   { id: "2", name: "White Belt - Yellow Stripe", color: "white", stripe: "yellow" },
