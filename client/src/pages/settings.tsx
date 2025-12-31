@@ -65,6 +65,12 @@ export default function Settings() {
   const [savingProvider, setSavingProvider] = useState<string | null>(null);
   const [testingProvider, setTestingProvider] = useState<string | null>(null);
   const [showSecrets, setShowSecrets] = useState<Record<string, boolean>>({});
+
+  // School Profile State
+  const [schoolName, setSchoolName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [currency, setCurrency] = useState("USD");
+  const [savingProfile, setSavingProfile] = useState(false);
   
   // Integration form state
   const [stripeApiKey, setStripeApiKey] = useState("");
@@ -76,7 +82,50 @@ export default function Settings() {
 
   useEffect(() => {
     fetchIntegrations();
+    fetchSchoolProfile();
   }, []);
+
+  const fetchSchoolProfile = async () => {
+    try {
+      const response = await fetch('/api/school-profile');
+      if (response.ok) {
+        const data = await response.json();
+        setSchoolName(data.schoolName || "");
+        setContactEmail(data.contactEmail || "");
+        setCurrency(data.currency || "USD");
+      }
+    } catch (error) {
+      console.error('Failed to fetch school profile:', error);
+    }
+  };
+
+  const saveSchoolProfile = async () => {
+    setSavingProfile(true);
+    try {
+      const response = await fetch('/api/school-profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ schoolName, contactEmail, currency }),
+      });
+      
+      if (response.ok) {
+        toast({
+          title: "Settings Saved",
+          description: "School profile has been updated successfully.",
+        });
+      } else {
+        throw new Error('Failed to save');
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save school profile. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const fetchIntegrations = async () => {
     try {
@@ -246,7 +295,7 @@ export default function Settings() {
         name: locationFormName,
         address: locationFormAddress,
         country: locationFormCountry,
-        logo: locationFormLogo || null,
+        logo: locationFormLogo || undefined,
       });
       resetLocationForm();
       setIsAddLocationOpen(false);
@@ -282,7 +331,7 @@ export default function Settings() {
         name: locationFormName,
         address: locationFormAddress,
         country: locationFormCountry,
-        logo: locationFormLogo || null,
+        logo: locationFormLogo || undefined,
         schedule: locationFormSchedule,
       });
       setIsEditLocationOpen(false);
@@ -381,16 +430,29 @@ export default function Settings() {
             <CardContent className="space-y-4">
               <div className="grid gap-2">
                 <Label htmlFor="school-name">School Name</Label>
-                <Input id="school-name" defaultValue="Budo Attendance Academy" />
+                <Input 
+                  id="school-name" 
+                  data-testid="input-school-name"
+                  value={schoolName}
+                  onChange={(e) => setSchoolName(e.target.value)}
+                  placeholder="Enter your school name"
+                />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="email">Contact Email</Label>
-                <Input id="email" defaultValue="contact@budoattendance.com" />
+                <Input 
+                  id="email" 
+                  data-testid="input-contact-email"
+                  type="email"
+                  value={contactEmail}
+                  onChange={(e) => setContactEmail(e.target.value)}
+                  placeholder="contact@example.com"
+                />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="currency">Default Currency</Label>
-                <Select defaultValue="USD">
-                  <SelectTrigger id="currency">
+                <Select value={currency} onValueChange={setCurrency}>
+                  <SelectTrigger id="currency" data-testid="select-currency">
                     <SelectValue placeholder="Select currency" />
                   </SelectTrigger>
                   <SelectContent>
@@ -405,7 +467,20 @@ export default function Settings() {
               </div>
             </CardContent>
             <CardFooter className="border-t bg-muted/50 px-6 py-4">
-              <Button onClick={() => handleSave("General")}>Save Changes</Button>
+              <Button 
+                onClick={saveSchoolProfile} 
+                disabled={savingProfile}
+                data-testid="button-save-profile"
+              >
+                {savingProfile ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
+              </Button>
             </CardFooter>
           </Card>
         </TabsContent>

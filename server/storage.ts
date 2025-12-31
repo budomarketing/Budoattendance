@@ -8,6 +8,7 @@ import {
   integrationSettings,
   users,
   userLocations,
+  schoolProfile,
   type Student, 
   type InsertStudent,
   type Class,
@@ -26,6 +27,8 @@ import {
   type InsertUser,
   type UserLocation,
   type InsertUserLocation,
+  type SchoolProfile,
+  type InsertSchoolProfile,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, inArray } from "drizzle-orm";
@@ -79,6 +82,10 @@ export interface IStorage {
   createUser(user: InsertUser, locationIds: string[]): Promise<User & { locations: string[] }>;
   updateUser(id: string, user: Partial<InsertUser>, locationIds?: string[]): Promise<(User & { locations: string[] }) | undefined>;
   deleteUser(id: string): Promise<boolean>;
+
+  // School Profile
+  getSchoolProfile(): Promise<SchoolProfile | undefined>;
+  upsertSchoolProfile(profile: InsertSchoolProfile): Promise<SchoolProfile>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -443,6 +450,27 @@ export class DatabaseStorage implements IStorage {
   async deleteUser(id: string): Promise<boolean> {
     const result = await db.delete(users).where(eq(users.id, id));
     return result.rowCount ? result.rowCount > 0 : false;
+  }
+
+  // School Profile
+  async getSchoolProfile(): Promise<SchoolProfile | undefined> {
+    const [profile] = await db.select().from(schoolProfile).limit(1);
+    return profile || undefined;
+  }
+
+  async upsertSchoolProfile(profile: InsertSchoolProfile): Promise<SchoolProfile> {
+    const existing = await this.getSchoolProfile();
+    if (existing) {
+      const [updated] = await db
+        .update(schoolProfile)
+        .set(profile)
+        .where(eq(schoolProfile.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(schoolProfile).values(profile).returning();
+      return created;
+    }
   }
 }
 

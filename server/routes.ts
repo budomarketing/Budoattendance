@@ -8,6 +8,7 @@ import {
   insertLocationSchema,
   insertIntegrationSettingSchema,
   insertUserSchema,
+  insertSchoolProfileSchema,
 } from "@shared/schema";
 
 export async function registerRoutes(
@@ -471,6 +472,28 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting user:", error);
       res.status(500).json({ error: "Failed to delete user" });
+    }
+  });
+
+  // ========== SCHOOL PROFILE ==========
+  app.get("/api/school-profile", async (req, res) => {
+    try {
+      const profile = await storage.getSchoolProfile();
+      res.json(profile || { schoolName: "", contactEmail: "", currency: "USD" });
+    } catch (error) {
+      console.error("Error fetching school profile:", error);
+      res.status(500).json({ error: "Failed to fetch school profile" });
+    }
+  });
+
+  app.put("/api/school-profile", async (req, res) => {
+    try {
+      const validatedData = insertSchoolProfileSchema.parse(req.body);
+      const profile = await storage.upsertSchoolProfile(validatedData);
+      res.json(profile);
+    } catch (error) {
+      console.error("Error updating school profile:", error);
+      res.status(400).json({ error: "Failed to update school profile", details: error });
     }
   });
 

@@ -117,6 +117,14 @@ export const attendanceRecordsRelations = relations(attendanceRecords, ({ one })
   }),
 }));
 
+// School Profile Settings Table
+export const schoolProfile = pgTable("school_profile", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolName: text("school_name").notNull().default("Budo Attendance Academy"),
+  contactEmail: text("contact_email").notNull().default("contact@budoattendance.com"),
+  currency: text("currency").notNull().default("USD"),
+});
+
 // Integration Settings Table (for payment/CRM connections)
 export const integrationSettings = pgTable("integration_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -176,6 +184,7 @@ export const insertLocationScheduleSchema = createInsertSchema(locationSchedules
 export const insertIntegrationSettingSchema = createInsertSchema(integrationSettings).omit({ id: true });
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertUserLocationSchema = createInsertSchema(userLocations).omit({ id: true });
+export const insertSchoolProfileSchema = createInsertSchema(schoolProfile).omit({ id: true });
 
 // Types
 export type Location = typeof locations.$inferSelect;
@@ -204,3 +213,6 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 
 export type UserLocation = typeof userLocations.$inferSelect;
 export type InsertUserLocation = z.infer<typeof insertUserLocationSchema>;
+
+export type SchoolProfile = typeof schoolProfile.$inferSelect;
+export type InsertSchoolProfile = z.infer<typeof insertSchoolProfileSchema>;
