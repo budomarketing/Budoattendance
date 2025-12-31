@@ -90,7 +90,7 @@ export default function Classes() {
     },
   });
 
-  const onCreateClass = (data: ClassFormValues) => {
+  const onCreateClass = async (data: ClassFormValues) => {
     const newClass: ClassSession = {
       id: Math.random().toString(36).substr(2, 9),
       ...data,
@@ -98,32 +98,56 @@ export default function Classes() {
       studentIds: [],
     };
     
-    addClass(newClass);
-    setIsCreateClassOpen(false);
-    form.reset();
-    toast({
-      title: "Class Created",
-      description: `${data.name} has been added to the schedule.`,
-    });
+    try {
+      await addClass(newClass);
+      setIsCreateClassOpen(false);
+      form.reset();
+      toast({
+        title: "Class Created",
+        description: `${data.name} has been added to the schedule.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Failed to Create Class",
+        description: "Could not create the class. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
-  const onUpdateClass = (data: ClassFormValues) => {
+  const onUpdateClass = async (data: ClassFormValues) => {
     if (!selectedClass) return;
 
-    updateClass({ ...selectedClass, ...data });
-    setIsEditClassOpen(false);
-    toast({
-      title: "Class Updated",
-      description: `${data.name} details have been updated.`,
-    });
+    try {
+      await updateClass({ ...selectedClass, ...data });
+      setIsEditClassOpen(false);
+      toast({
+        title: "Class Updated",
+        description: `${data.name} details have been updated.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Failed to Update Class",
+        description: "Could not update class details. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
-  const onDeleteClass = (id: string) => {
-    deleteClass(id);
-    toast({
-      title: "Class Deleted",
-      description: "The class session has been removed from the schedule.",
-    });
+  const onDeleteClass = async (id: string) => {
+    try {
+      await deleteClass(id);
+      toast({
+        title: "Class Deleted",
+        description: "The class session has been removed from the schedule.",
+      });
+    } catch (error) {
+      toast({
+        title: "Failed to Delete Class",
+        description: "Could not delete the class. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const openEditDialog = (session: ClassSession) => {
@@ -141,7 +165,7 @@ export default function Classes() {
     setIsEditClassOpen(true);
   };
 
-  const handleAttendanceSubmit = () => {
+  const handleAttendanceSubmit = async () => {
     if (!selectedClass) return;
     
     const records: AttendanceRecord[] = Object.entries(attendanceState)
@@ -156,12 +180,20 @@ export default function Classes() {
         instructor: selectedClass.instructor
       }));
 
-    markAttendance(records);
-    setIsAttendanceOpen(false);
-    toast({
-      title: "Attendance Saved",
-      description: `Attendance record for ${selectedClass?.name} has been updated.`,
-    });
+    try {
+      await markAttendance(records);
+      setIsAttendanceOpen(false);
+      toast({
+        title: "Attendance Saved",
+        description: `Attendance record for ${selectedClass?.name} has been updated.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Failed to Save Attendance",
+        description: "Could not save attendance records. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const initAttendance = (session: ClassSession) => {
@@ -206,7 +238,7 @@ export default function Classes() {
     toast({ title: "Student Added", description: "Added to attendance list for this session." });
   };
 
-  const handleWalkinSubmit = () => {
+  const handleWalkinSubmit = async () => {
     if (!walkinForm.firstName || !walkinForm.lastName) {
         toast({ title: "Missing Info", description: "Name is required", variant: "destructive" });
         return;
@@ -229,18 +261,26 @@ export default function Classes() {
         lastAttendance: "Never"
     };
     
-    addStudent(newStudent);
-    
-    // Add to adhoc list immediately
-    setAdhocStudentIds(prev => [...prev, newStudent.id]);
-    setAttendanceState(prev => ({ ...prev, [newStudent.id]: 'present' }));
-    
-    setWalkinDialogOpen(false);
-    setWalkinForm({ firstName: "", lastName: "", email: "" });
-    toast({ title: "Walk-in Registered", description: `${newStudent.firstName} added to attendance.` });
+    try {
+      await addStudent(newStudent);
+      
+      // Add to adhoc list immediately
+      setAdhocStudentIds(prev => [...prev, newStudent.id]);
+      setAttendanceState(prev => ({ ...prev, [newStudent.id]: 'present' }));
+      
+      setWalkinDialogOpen(false);
+      setWalkinForm({ firstName: "", lastName: "", email: "" });
+      toast({ title: "Walk-in Registered", description: `${newStudent.firstName} added to attendance.` });
+    } catch (error) {
+      toast({
+        title: "Registration Failed",
+        description: "Failed to register walk-in student. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleAddStudent = () => {
+  const handleAddStudent = async () => {
     if (!selectedClass || !studentToAdd) return;
     
     // Check if student is already in class
@@ -253,50 +293,66 @@ export default function Classes() {
       return;
     }
 
-    enrollStudent(selectedClass.id, studentToAdd);
-    
-    // Update selected class locally just for the dialog until closed? 
-    // Actually, useStore hook updates 'classes', so 'selectedClass' (which is state) might become stale if we don't update it.
-    // However, since we're using 'selectedClass' mainly for ID, we should re-find the class from the store or just rely on the store's data in the render.
-    // A better pattern:
-    // Don't rely on 'selectedClass' for data, only for ID.
-    // But for now, let's update selectedClass manually or re-fetch.
-    
-    // Quick fix: Update selectedClass to match the store update logic
-    setSelectedClass(prev => {
-      if (!prev) return null;
-      return {
-        ...prev,
-        studentIds: [...prev.studentIds, studentToAdd],
-        enrolled: prev.enrolled + 1
-      };
-    });
-    
-    setStudentToAdd("");
-    toast({
-      title: "Student Added",
-      description: "Student successfully added to class roster."
-    });
+    try {
+      await enrollStudent(selectedClass.id, studentToAdd);
+      
+      // Update selected class locally just for the dialog until closed? 
+      // Actually, useStore hook updates 'classes', so 'selectedClass' (which is state) might become stale if we don't update it.
+      // However, since we're using 'selectedClass' mainly for ID, we should re-find the class from the store or just rely on the store's data in the render.
+      // A better pattern:
+      // Don't rely on 'selectedClass' for data, only for ID.
+      // But for now, let's update selectedClass manually or re-fetch.
+      
+      // Quick fix: Update selectedClass to match the store update logic
+      setSelectedClass(prev => {
+        if (!prev) return null;
+        return {
+          ...prev,
+          studentIds: [...prev.studentIds, studentToAdd],
+          enrolled: prev.enrolled + 1
+        };
+      });
+      
+      setStudentToAdd("");
+      toast({
+        title: "Student Added",
+        description: "Student successfully added to class roster."
+      });
+    } catch (error) {
+      toast({
+        title: "Failed to Add Student",
+        description: "Could not add student to class. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleRemoveStudent = (studentId: string) => {
+  const handleRemoveStudent = async (studentId: string) => {
     if (!selectedClass) return;
 
-    unenrollStudent(selectedClass.id, studentId);
-    
-    setSelectedClass(prev => {
-      if (!prev) return null;
-      return {
-        ...prev,
-        studentIds: prev.studentIds.filter(id => id !== studentId),
-        enrolled: prev.enrolled - 1
-      };
-    });
+    try {
+      await unenrollStudent(selectedClass.id, studentId);
+      
+      setSelectedClass(prev => {
+        if (!prev) return null;
+        return {
+          ...prev,
+          studentIds: prev.studentIds.filter(id => id !== studentId),
+          enrolled: prev.enrolled - 1
+        };
+      });
 
-    toast({
-      title: "Student Removed",
-      description: "Student removed from class roster."
-    });
+      toast({
+        title: "Student Removed",
+        description: "Student removed from class roster."
+      });
+    } catch (error) {
+      toast({
+        title: "Failed to Remove Student",
+        description: "Could not remove student from class. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

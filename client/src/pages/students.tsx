@@ -112,27 +112,34 @@ export default function Students() {
     });
   };
 
-  const onSubmit = (data: StudentFormValues) => {
-    // Find belt color based on rank name
-    const selectedBelt = MOCK_BELTS.find(b => b.name === data.rank);
-    
-    const newStudent: Student = {
-      id: Math.random().toString(36).substr(2, 9),
-      ...data,
-      joinDate: new Date().toISOString().split('T')[0],
-      beltColor: selectedBelt ? selectedBelt.color : "white",
-      beltStripe: selectedBelt?.stripe,
-      attendanceRate: 0,
-      lastAttendance: "Never",
-    };
+  const onSubmit = async (data: StudentFormValues) => {
+    try {
+      // Find belt color based on rank name
+      const selectedBelt = MOCK_BELTS.find(b => b.name === data.rank);
+      
+      const newStudent = {
+        ...data,
+        joinDate: new Date().toISOString().split('T')[0],
+        beltColor: selectedBelt ? selectedBelt.color : "white",
+        beltStripe: selectedBelt?.stripe,
+        attendanceRate: 0,
+        lastAttendance: "Never",
+      };
 
-    addStudent(newStudent);
-    setIsAddDialogOpen(false);
-    form.reset();
-    toast({
-      title: "Student Added",
-      description: `${data.firstName} ${data.lastName} has been successfully registered.`,
-    });
+      await addStudent(newStudent);
+      setIsAddDialogOpen(false);
+      form.reset();
+      toast({
+        title: "Student Added",
+        description: `${data.firstName} ${data.lastName} has been successfully registered.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to add student. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   return (

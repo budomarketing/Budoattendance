@@ -105,34 +105,50 @@ export default function StudentDetails() {
     );
   }
 
-  const handleEnroll = () => {
+  const handleEnroll = async () => {
     const classToEnroll = classes.find(c => c.id === selectedClassId);
     if (classToEnroll && studentId) {
-      enrollStudent(classToEnroll.id, studentId);
-      toast({
-        title: "Enrollment Successful",
-        description: `${student.firstName} has been enrolled in ${classToEnroll.name}.`,
-      });
-      setIsEnrollOpen(false);
+      try {
+        await enrollStudent(classToEnroll.id, studentId);
+        toast({
+          title: "Enrollment Successful",
+          description: `${student.firstName} has been enrolled in ${classToEnroll.name}.`,
+        });
+        setIsEnrollOpen(false);
+      } catch (error) {
+        toast({
+          title: "Enrollment Failed",
+          description: "Failed to enroll student in class. Please try again.",
+          variant: "destructive",
+        });
+      }
     }
   };
 
-  const onUpdateProfile = (data: StudentFormValues) => {
+  const onUpdateProfile = async (data: StudentFormValues) => {
     // Find belt color based on rank name
     const selectedBelt = MOCK_BELTS.find(b => b.name === data.rank);
     
-    updateStudent({
-      ...student,
-      ...data,
-      beltColor: selectedBelt ? selectedBelt.color : student.beltColor,
-      beltStripe: selectedBelt?.stripe
-    });
+    try {
+      await updateStudent({
+        ...student,
+        ...data,
+        beltColor: selectedBelt ? selectedBelt.color : student.beltColor,
+        beltStripe: selectedBelt?.stripe
+      });
 
-    toast({
-      title: "Profile Updated",
-      description: `${data.firstName}'s profile has been successfully updated.`,
-    });
-    setIsEditProfileOpen(false);
+      toast({
+        title: "Profile Updated",
+        description: `${data.firstName}'s profile has been successfully updated.`,
+      });
+      setIsEditProfileOpen(false);
+    } catch (error) {
+      toast({
+        title: "Update Failed",
+        description: "Failed to update student profile. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const getStatusIcon = (status: string) => {

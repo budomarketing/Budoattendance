@@ -1,193 +1,271 @@
-
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { 
-  MOCK_STUDENTS, 
-  MOCK_CLASSES, 
-  MOCK_LOCATIONS, 
-  MOCK_ATTENDANCE,
   Student,
   ClassSession,
   Location,
-  AttendanceRecord
-} from "@/lib/mock-data";
+  AttendanceRecord,
+  studentsApi,
+  classesApi,
+  locationsApi,
+  attendanceApi
+} from "@/lib/api";
 
 interface StoreContextType {
   students: Student[];
   classes: ClassSession[];
   locations: Location[];
   attendance: AttendanceRecord[];
+  loading: boolean;
   
-  addStudent: (student: Student) => void;
-  updateStudent: (student: Student) => void;
-  deleteStudent: (id: string) => void;
+  refreshStudents: () => Promise<void>;
+  refreshClasses: () => Promise<void>;
+  refreshLocations: () => Promise<void>;
+  refreshAttendance: () => Promise<void>;
   
-  addClass: (classSession: ClassSession) => void;
-  updateClass: (classSession: ClassSession) => void;
-  deleteClass: (id: string) => void;
-  enrollStudent: (classId: string, studentId: string) => void;
-  unenrollStudent: (classId: string, studentId: string) => void;
+  addStudent: (student: Omit<Student, "id">) => Promise<void>;
+  updateStudent: (student: Student) => Promise<void>;
+  deleteStudent: (id: string) => Promise<void>;
   
-  addLocation: (location: Location) => void;
-  updateLocation: (location: Location) => void;
-  deleteLocation: (id: string) => void;
+  addClass: (classSession: Omit<ClassSession, "id" | "studentIds" | "enrolled">) => Promise<void>;
+  updateClass: (classSession: ClassSession) => Promise<void>;
+  deleteClass: (id: string) => Promise<void>;
+  enrollStudent: (classId: string, studentId: string) => Promise<void>;
+  unenrollStudent: (classId: string, studentId: string) => Promise<void>;
   
-  markAttendance: (records: AttendanceRecord[]) => void;
+  addLocation: (location: Omit<Location, "id" | "schedule">) => Promise<void>;
+  updateLocation: (location: Location) => Promise<void>;
+  deleteLocation: (id: string) => Promise<void>;
+  
+  markAttendance: (records: Omit<AttendanceRecord, "id">[]) => Promise<void>;
 }
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  // Initialize state from local storage or mock data
-  const [students, setStudents] = useState<Student[]>(() => {
-    const saved = localStorage.getItem("budo_students");
-    return saved ? JSON.parse(saved) : MOCK_STUDENTS;
-  });
+  const [students, setStudents] = useState<Student[]>([]);
+  const [classes, setClasses] = useState<ClassSession[]>([]);
+  const [locations, setLocations] = useState<Location[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const [classes, setClasses] = useState<ClassSession[]>(() => {
-    const saved = localStorage.getItem("budo_classes");
-    return saved ? JSON.parse(saved) : MOCK_CLASSES;
-  });
-
-  const [locations, setLocations] = useState<Location[]>(() => {
-    const saved = localStorage.getItem("budo_locations");
-    return saved ? JSON.parse(saved) : MOCK_LOCATIONS;
-  });
-
-  const [attendance, setAttendance] = useState<AttendanceRecord[]>(() => {
-    const saved = localStorage.getItem("budo_attendance");
-    return saved ? JSON.parse(saved) : MOCK_ATTENDANCE;
-  });
-
-  // Persist to local storage whenever state changes
+  // Load all data on mount
   useEffect(() => {
-    localStorage.setItem("budo_students", JSON.stringify(students));
-  }, [students]);
-
-  useEffect(() => {
-    localStorage.setItem("budo_classes", JSON.stringify(classes));
-  }, [classes]);
-
-  useEffect(() => {
-    localStorage.setItem("budo_locations", JSON.stringify(locations));
-  }, [locations]);
-
-  useEffect(() => {
-    localStorage.setItem("budo_attendance", JSON.stringify(attendance));
-  }, [attendance]);
-
-  // Actions
-  const addStudent = (student: Student) => {
-    setStudents(prev => [...prev, student]);
-  };
-
-  const updateStudent = (updatedStudent: Student) => {
-    setStudents(prev => prev.map(s => s.id === updatedStudent.id ? updatedStudent : s));
-  };
-
-  const deleteStudent = (id: string) => {
-    setStudents(prev => prev.filter(s => s.id !== id));
-  };
-
-  const addClass = (classSession: ClassSession) => {
-    setClasses(prev => [...prev, classSession]);
-  };
-
-  const updateClass = (updatedClass: ClassSession) => {
-    setClasses(prev => prev.map(c => c.id === updatedClass.id ? updatedClass : c));
-  };
-
-  const deleteClass = (id: string) => {
-    setClasses(prev => prev.filter(c => c.id !== id));
-  };
-
-  const enrollStudent = (classId: string, studentId: string) => {
-    setClasses(prev => prev.map(c => {
-      if (c.id === classId) {
-        if (c.studentIds.includes(studentId)) return c;
-        return {
-          ...c,
-          studentIds: [...c.studentIds, studentId],
-          enrolled: c.enrolled + 1
-        };
+    const loadData = async () => {
+      try {
+        setLoading(true);
+        const [studentsData, classesData, locationsData, attendanceData] = await Promise.all([
+          studentsApi.getAll(),
+          classesApi.getAll(),
+          locationsApi.getAll(),
+          attendanceApi.getAll(),
+        ]);
+        
+        setStudents(studentsData);
+        setClasses(classesData);
+        setLocations(locationsData);
+        setAttendance(attendanceData);
+      } catch (error) {
+        console.error("Error loading data:", error);
+      } finally {
+        setLoading(false);
       }
-      return c;
-    }));
+    };
+
+    loadData();
+  }, []);
+
+  // Refresh functions
+  const refreshStudents = async () => {
+    try {
+      const data = await studentsApi.getAll();
+      setStudents(data);
+    } catch (error) {
+      console.error("Error refreshing students:", error);
+    }
   };
 
-  const unenrollStudent = (classId: string, studentId: string) => {
-    setClasses(prev => prev.map(c => {
-      if (c.id === classId) {
-        return {
-          ...c,
-          studentIds: c.studentIds.filter(id => id !== studentId),
-          enrolled: Math.max(0, c.enrolled - 1)
-        };
-      }
-      return c;
-    }));
+  const refreshClasses = async () => {
+    try {
+      const data = await classesApi.getAll();
+      setClasses(data);
+    } catch (error) {
+      console.error("Error refreshing classes:", error);
+    }
   };
 
-  const addLocation = (location: Location) => {
-    setLocations(prev => [...prev, location]);
+  const refreshLocations = async () => {
+    try {
+      const data = await locationsApi.getAll();
+      setLocations(data);
+    } catch (error) {
+      console.error("Error refreshing locations:", error);
+    }
   };
 
-  const updateLocation = (updatedLocation: Location) => {
-    setLocations(prev => prev.map(l => l.id === updatedLocation.id ? updatedLocation : l));
+  const refreshAttendance = async () => {
+    try {
+      const data = await attendanceApi.getAll();
+      setAttendance(data);
+    } catch (error) {
+      console.error("Error refreshing attendance:", error);
+    }
   };
 
-  const deleteLocation = (id: string) => {
-    setLocations(prev => prev.filter(l => l.id !== id));
+  // Student actions
+  const addStudent = async (student: Omit<Student, "id">) => {
+    try {
+      await studentsApi.create(student);
+      await refreshStudents();
+    } catch (error) {
+      console.error("Error adding student:", error);
+      throw error;
+    }
   };
 
-  const markAttendance = (newRecords: AttendanceRecord[]) => {
-    setAttendance(prev => {
-      // Remove existing records for the same class/date/student if replacing
-      // But usually we just append or update. For simplicity, let's append and filter duplicates later if needed,
-      // or check if record exists for this day/class/student.
-      
-      // Better approach: merge based on studentId + classId + date
-      const combined = [...prev];
-      newRecords.forEach(record => {
-        const index = combined.findIndex(
-          r => r.studentId === record.studentId && r.classId === record.classId && r.date === record.date
-        );
-        if (index >= 0) {
-          combined[index] = record;
-        } else {
-          combined.push(record);
-        }
-      });
-      return combined;
-    });
+  const updateStudent = async (updatedStudent: Student) => {
+    try {
+      await studentsApi.update(updatedStudent.id, updatedStudent);
+      await refreshStudents();
+    } catch (error) {
+      console.error("Error updating student:", error);
+      throw error;
+    }
   };
 
-  return (
-    <StoreContext.Provider value={{
-      students,
-      classes,
-      locations,
-      attendance,
-      addStudent,
-      updateStudent,
-      deleteStudent,
-      addClass,
-      updateClass,
-      deleteClass,
-      enrollStudent,
-      unenrollStudent,
-      addLocation,
-      updateLocation,
-      deleteLocation,
-      markAttendance
-    }}>
-      {children}
-    </StoreContext.Provider>
-  );
+  const deleteStudent = async (id: string) => {
+    try {
+      await studentsApi.delete(id);
+      await refreshStudents();
+    } catch (error) {
+      console.error("Error deleting student:", error);
+      throw error;
+    }
+  };
+
+  // Class actions
+  const addClass = async (classSession: Omit<ClassSession, "id" | "studentIds" | "enrolled">) => {
+    try {
+      await classesApi.create(classSession);
+      await refreshClasses();
+    } catch (error) {
+      console.error("Error adding class:", error);
+      throw error;
+    }
+  };
+
+  const updateClass = async (updatedClass: ClassSession) => {
+    try {
+      await classesApi.update(updatedClass.id, updatedClass);
+      await refreshClasses();
+    } catch (error) {
+      console.error("Error updating class:", error);
+      throw error;
+    }
+  };
+
+  const deleteClass = async (id: string) => {
+    try {
+      await classesApi.delete(id);
+      await refreshClasses();
+    } catch (error) {
+      console.error("Error deleting class:", error);
+      throw error;
+    }
+  };
+
+  const enrollStudent = async (classId: string, studentId: string) => {
+    try {
+      await classesApi.enroll(classId, studentId);
+      await refreshClasses();
+    } catch (error) {
+      console.error("Error enrolling student:", error);
+      throw error;
+    }
+  };
+
+  const unenrollStudent = async (classId: string, studentId: string) => {
+    try {
+      await classesApi.unenroll(classId, studentId);
+      await refreshClasses();
+    } catch (error) {
+      console.error("Error unenrolling student:", error);
+      throw error;
+    }
+  };
+
+  // Location actions
+  const addLocation = async (location: Omit<Location, "id" | "schedule">) => {
+    try {
+      await locationsApi.create(location);
+      await refreshLocations();
+    } catch (error) {
+      console.error("Error adding location:", error);
+      throw error;
+    }
+  };
+
+  const updateLocation = async (updatedLocation: Location) => {
+    try {
+      await locationsApi.update(updatedLocation.id, updatedLocation);
+      await refreshLocations();
+    } catch (error) {
+      console.error("Error updating location:", error);
+      throw error;
+    }
+  };
+
+  const deleteLocation = async (id: string) => {
+    try {
+      await locationsApi.delete(id);
+      await refreshLocations();
+    } catch (error) {
+      console.error("Error deleting location:", error);
+      throw error;
+    }
+  };
+
+  // Attendance actions
+  const markAttendance = async (records: Omit<AttendanceRecord, "id">[]) => {
+    try {
+      await attendanceApi.createBatch(records);
+      await refreshAttendance();
+      await refreshStudents(); // Refresh to update lastAttendance
+    } catch (error) {
+      console.error("Error marking attendance:", error);
+      throw error;
+    }
+  };
+
+  const value: StoreContextType = {
+    students,
+    classes,
+    locations,
+    attendance,
+    loading,
+    refreshStudents,
+    refreshClasses,
+    refreshLocations,
+    refreshAttendance,
+    addStudent,
+    updateStudent,
+    deleteStudent,
+    addClass,
+    updateClass,
+    deleteClass,
+    enrollStudent,
+    unenrollStudent,
+    addLocation,
+    updateLocation,
+    deleteLocation,
+    markAttendance,
+  };
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
 export function useStore() {
   const context = useContext(StoreContext);
-  if (context === undefined) {
+  if (!context) {
     throw new Error("useStore must be used within a StoreProvider");
   }
   return context;
