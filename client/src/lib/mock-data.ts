@@ -47,16 +47,38 @@ export interface Belt {
   stripe?: string; // Optional stripe color
 }
 
+export interface LocationSchedule {
+  day: string;
+  time: string;
+  activity: string;
+}
+
 export interface Location {
   id: string;
   name: string;
   address?: string;
   country?: string;
+  schedule?: LocationSchedule[];
 }
 
 export const MOCK_LOCATIONS: Location[] = [
-  { id: "1", name: "Main Dojo", address: "123 Martial Arts Way", country: "USA" },
-  { id: "2", name: "Tokyo Central Dojo", address: "4-5-6 Shibuya", country: "Japan" },
+  { 
+    id: "1", 
+    name: "Main Dojo", 
+    address: "123 Martial Arts Way", 
+    country: "USA",
+    schedule: [
+      { day: "Monday", time: "18:00", activity: "Advanced Kata" },
+      { day: "Wednesday", time: "19:00", activity: "Sparring Session" }
+    ]
+  },
+  { 
+    id: "2", 
+    name: "Tokyo Central Dojo", 
+    address: "4-5-6 Shibuya", 
+    country: "Japan",
+    schedule: []
+  },
   { id: "3", name: "London Fight Club", address: "78 Baker St", country: "UK" },
   { id: "4", name: "Madrid Martial Arts", address: "Gran Via 21", country: "Spain" },
   { id: "5", name: "Studio A", address: "Annex Building", country: "USA" },

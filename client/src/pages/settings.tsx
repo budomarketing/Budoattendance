@@ -9,10 +9,10 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import { MOCK_BELTS, Belt, MOCK_LOCATIONS, Location } from "@/lib/mock-data";
+import { MOCK_BELTS, Belt, MOCK_LOCATIONS, Location, LocationSchedule } from "@/lib/mock-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BeltBadge } from "@/components/belt-badge";
@@ -36,6 +36,12 @@ export default function Settings() {
   const [locationFormName, setLocationFormName] = useState("");
   const [locationFormAddress, setLocationFormAddress] = useState("");
   const [locationFormCountry, setLocationFormCountry] = useState("");
+  const [locationFormSchedule, setLocationFormSchedule] = useState<LocationSchedule[]>([]);
+
+  // Schedule Entry State
+  const [scheduleDay, setScheduleDay] = useState("Monday");
+  const [scheduleTime, setScheduleTime] = useState("");
+  const [scheduleActivity, setScheduleActivity] = useState("");
 
   const handleSave = (section: string) => {
     toast({
@@ -77,7 +83,8 @@ export default function Settings() {
       id: Math.random().toString(36).substr(2, 9),
       name: locationFormName,
       address: locationFormAddress,
-      country: locationFormCountry
+      country: locationFormCountry,
+      schedule: locationFormSchedule
     };
     setLocations([...locations, newLocation]);
     resetLocationForm();
@@ -93,6 +100,7 @@ export default function Settings() {
     setLocationFormName(location.name);
     setLocationFormAddress(location.address || "");
     setLocationFormCountry(location.country || "");
+    setLocationFormSchedule(location.schedule || []);
     setIsEditLocationOpen(true);
   };
 
@@ -101,7 +109,7 @@ export default function Settings() {
     
     const updatedLocations = locations.map(loc => 
       loc.id === editingLocation.id 
-        ? { ...loc, name: locationFormName, address: locationFormAddress, country: locationFormCountry }
+        ? { ...loc, name: locationFormName, address: locationFormAddress, country: locationFormCountry, schedule: locationFormSchedule }
         : loc
     );
     
@@ -126,8 +134,32 @@ export default function Settings() {
     setLocationFormName("");
     setLocationFormAddress("");
     setLocationFormCountry("");
+    setLocationFormSchedule([]);
     setEditingLocation(null);
+    setScheduleDay("Monday");
+    setScheduleTime("");
+    setScheduleActivity("");
   };
+
+  const addScheduleItem = () => {
+    if (!scheduleTime || !scheduleActivity) return;
+    const newItem: LocationSchedule = {
+      day: scheduleDay,
+      time: scheduleTime,
+      activity: scheduleActivity
+    };
+    setLocationFormSchedule([...locationFormSchedule, newItem]);
+    setScheduleTime("");
+    setScheduleActivity("");
+  };
+
+  const removeScheduleItem = (index: number) => {
+    const newSchedule = [...locationFormSchedule];
+    newSchedule.splice(index, 1);
+    setLocationFormSchedule(newSchedule);
+  };
+
+  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
   return (
     <Layout>
@@ -200,38 +232,90 @@ export default function Settings() {
                     Add Location
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-w-[700px]">
                   <DialogHeader>
                     <DialogTitle>Add New Location</DialogTitle>
                     <DialogDescription>Enter the details for the new school branch.</DialogDescription>
                   </DialogHeader>
-                  <div className="grid gap-4 py-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="loc-name">Location Name</Label>
-                      <Input 
-                        id="loc-name" 
-                        placeholder="e.g. Downtown Dojo" 
-                        value={locationFormName}
-                        onChange={(e) => setLocationFormName(e.target.value)}
-                      />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+                    <div className="space-y-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="loc-name">Location Name</Label>
+                        <Input 
+                          id="loc-name" 
+                          placeholder="e.g. Downtown Dojo" 
+                          value={locationFormName}
+                          onChange={(e) => setLocationFormName(e.target.value)}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="loc-address">Address</Label>
+                        <Input 
+                          id="loc-address" 
+                          placeholder="e.g. 123 Main St" 
+                          value={locationFormAddress}
+                          onChange={(e) => setLocationFormAddress(e.target.value)}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="loc-country">Country</Label>
+                        <Input 
+                          id="loc-country" 
+                          placeholder="e.g. USA" 
+                          value={locationFormCountry}
+                          onChange={(e) => setLocationFormCountry(e.target.value)}
+                        />
+                      </div>
                     </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="loc-address">Address</Label>
-                      <Input 
-                        id="loc-address" 
-                        placeholder="e.g. 123 Main St" 
-                        value={locationFormAddress}
-                        onChange={(e) => setLocationFormAddress(e.target.value)}
-                      />
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="loc-country">Country</Label>
-                      <Input 
-                        id="loc-country" 
-                        placeholder="e.g. USA" 
-                        value={locationFormCountry}
-                        onChange={(e) => setLocationFormCountry(e.target.value)}
-                      />
+                    
+                    <div className="space-y-4 border-l pl-6">
+                      <Label>Schedule & Classes</Label>
+                      <div className="grid gap-2">
+                        <div className="grid grid-cols-2 gap-2">
+                          <Select value={scheduleDay} onValueChange={setScheduleDay}>
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {days.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                          <Input 
+                            type="time" 
+                            value={scheduleTime}
+                            onChange={(e) => setScheduleTime(e.target.value)}
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <Input 
+                            placeholder="Activity (e.g. Kids Class)" 
+                            value={scheduleActivity}
+                            onChange={(e) => setScheduleActivity(e.target.value)}
+                          />
+                          <Button size="sm" onClick={addScheduleItem} type="button">Add</Button>
+                        </div>
+                      </div>
+                      
+                      <div className="h-[200px] overflow-y-auto border rounded-md p-2 space-y-2 bg-muted/20">
+                        {locationFormSchedule.length > 0 ? (
+                          locationFormSchedule.map((item, idx) => (
+                            <div key={idx} className="flex items-center justify-between text-sm bg-background p-2 rounded shadow-sm border">
+                              <div className="grid gap-0.5">
+                                <span className="font-medium">{item.activity}</span>
+                                <span className="text-xs text-muted-foreground">{item.day} @ {item.time}</span>
+                              </div>
+                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeScheduleItem(idx)}>
+                                <X className="w-3 h-3" />
+                              </Button>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="flex flex-col items-center justify-center h-full text-muted-foreground text-xs text-center p-4">
+                            <Clock className="w-8 h-8 mb-2 opacity-20" />
+                            No schedule items added yet
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <DialogFooter>
@@ -245,38 +329,90 @@ export default function Settings() {
                 setIsEditLocationOpen(open);
                 if (!open) resetLocationForm();
               }}>
-                <DialogContent>
+                <DialogContent className="max-w-[700px]">
                   <DialogHeader>
                     <DialogTitle>Edit Location</DialogTitle>
                     <DialogDescription>Update details for {editingLocation?.name}.</DialogDescription>
                   </DialogHeader>
-                  <div className="grid gap-4 py-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="edit-loc-name">Location Name</Label>
-                      <Input 
-                        id="edit-loc-name" 
-                        placeholder="e.g. Downtown Dojo" 
-                        value={locationFormName}
-                        onChange={(e) => setLocationFormName(e.target.value)}
-                      />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+                    <div className="space-y-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="edit-loc-name">Location Name</Label>
+                        <Input 
+                          id="edit-loc-name" 
+                          placeholder="e.g. Downtown Dojo" 
+                          value={locationFormName}
+                          onChange={(e) => setLocationFormName(e.target.value)}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="edit-loc-address">Address</Label>
+                        <Input 
+                          id="edit-loc-address" 
+                          placeholder="e.g. 123 Main St" 
+                          value={locationFormAddress}
+                          onChange={(e) => setLocationFormAddress(e.target.value)}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="edit-loc-country">Country</Label>
+                        <Input 
+                          id="edit-loc-country" 
+                          placeholder="e.g. USA" 
+                          value={locationFormCountry}
+                          onChange={(e) => setLocationFormCountry(e.target.value)}
+                        />
+                      </div>
                     </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="edit-loc-address">Address</Label>
-                      <Input 
-                        id="edit-loc-address" 
-                        placeholder="e.g. 123 Main St" 
-                        value={locationFormAddress}
-                        onChange={(e) => setLocationFormAddress(e.target.value)}
-                      />
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="edit-loc-country">Country</Label>
-                      <Input 
-                        id="edit-loc-country" 
-                        placeholder="e.g. USA" 
-                        value={locationFormCountry}
-                        onChange={(e) => setLocationFormCountry(e.target.value)}
-                      />
+
+                    <div className="space-y-4 border-l pl-6">
+                      <Label>Schedule & Classes</Label>
+                      <div className="grid gap-2">
+                        <div className="grid grid-cols-2 gap-2">
+                          <Select value={scheduleDay} onValueChange={setScheduleDay}>
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {days.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                          <Input 
+                            type="time" 
+                            value={scheduleTime}
+                            onChange={(e) => setScheduleTime(e.target.value)}
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <Input 
+                            placeholder="Activity (e.g. Kids Class)" 
+                            value={scheduleActivity}
+                            onChange={(e) => setScheduleActivity(e.target.value)}
+                          />
+                          <Button size="sm" onClick={addScheduleItem} type="button">Add</Button>
+                        </div>
+                      </div>
+                      
+                      <div className="h-[200px] overflow-y-auto border rounded-md p-2 space-y-2 bg-muted/20">
+                        {locationFormSchedule.length > 0 ? (
+                          locationFormSchedule.map((item, idx) => (
+                            <div key={idx} className="flex items-center justify-between text-sm bg-background p-2 rounded shadow-sm border">
+                              <div className="grid gap-0.5">
+                                <span className="font-medium">{item.activity}</span>
+                                <span className="text-xs text-muted-foreground">{item.day} @ {item.time}</span>
+                              </div>
+                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeScheduleItem(idx)}>
+                                <X className="w-3 h-3" />
+                              </Button>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="flex flex-col items-center justify-center h-full text-muted-foreground text-xs text-center p-4">
+                            <Clock className="w-8 h-8 mb-2 opacity-20" />
+                            No schedule items added yet
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <DialogFooter>
@@ -292,7 +428,7 @@ export default function Settings() {
                   <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Address</TableHead>
-                    <TableHead>Country</TableHead>
+                    <TableHead>Schedule</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -305,8 +441,28 @@ export default function Settings() {
                           {loc.name}
                         </div>
                       </TableCell>
-                      <TableCell>{loc.address || "-"}</TableCell>
-                      <TableCell>{loc.country || "-"}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col text-sm">
+                          <span>{loc.address || "-"}</span>
+                          <span className="text-xs text-muted-foreground">{loc.country}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                         {loc.schedule && loc.schedule.length > 0 ? (
+                           <div className="flex flex-wrap gap-1">
+                             {loc.schedule.slice(0, 2).map((s, i) => (
+                               <Badge key={i} variant="secondary" className="text-[10px] px-1.5 h-5">
+                                 {s.day.substring(0,3)} {s.time}
+                               </Badge>
+                             ))}
+                             {loc.schedule.length > 2 && (
+                               <Badge variant="outline" className="text-[10px] px-1.5 h-5">+{loc.schedule.length - 2}</Badge>
+                             )}
+                           </div>
+                         ) : (
+                           <span className="text-muted-foreground text-xs italic">No schedule</span>
+                         )}
+                      </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button 
@@ -326,117 +482,6 @@ export default function Settings() {
                             <Trash2 className="w-4 h-4" />
                           </Button>
                         </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="belts">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle>Belt Ranking System</CardTitle>
-                <CardDescription>Manage available belt ranks and colors.</CardDescription>
-              </div>
-              <Dialog open={isAddBeltOpen} onOpenChange={setIsAddBeltOpen}>
-                <DialogTrigger asChild>
-                  <Button size="sm">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add Belt
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Add New Belt Rank</DialogTitle>
-                    <DialogDescription>Define a new belt rank and its associated color.</DialogDescription>
-                  </DialogHeader>
-                  <div className="grid gap-4 py-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="belt-name">Rank Name</Label>
-                      <Input 
-                        id="belt-name" 
-                        placeholder="e.g. Purple Belt" 
-                        value={newBeltName}
-                        onChange={(e) => setNewBeltName(e.target.value)}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="belt-color">Main Color</Label>
-                        <Select value={newBeltColor} onValueChange={setNewBeltColor}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select color" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="white">White</SelectItem>
-                            <SelectItem value="yellow">Yellow</SelectItem>
-                            <SelectItem value="orange">Orange</SelectItem>
-                            <SelectItem value="green">Green</SelectItem>
-                            <SelectItem value="blue">Blue</SelectItem>
-                            <SelectItem value="purple">Purple</SelectItem>
-                            <SelectItem value="brown">Brown</SelectItem>
-                            <SelectItem value="red">Red</SelectItem>
-                            <SelectItem value="black">Black</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="belt-stripe">Stripe (Optional)</Label>
-                        <Select value={newBeltStripe} onValueChange={setNewBeltStripe}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select stripe" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">None</SelectItem>
-                            <SelectItem value="white">White</SelectItem>
-                            <SelectItem value="yellow">Yellow</SelectItem>
-                            <SelectItem value="black">Black</SelectItem>
-                            <SelectItem value="red">Red</SelectItem>
-                            <SelectItem value="blue">Blue</SelectItem>
-                            <SelectItem value="green">Green</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                  </div>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsAddBeltOpen(false)}>Cancel</Button>
-                    <Button onClick={addBelt}>Add Rank</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Rank Name</TableHead>
-                    <TableHead>Color Preview</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {belts.map((belt) => (
-                    <TableRow key={belt.id}>
-                      <TableCell className="font-medium">{belt.name}</TableCell>
-                      <TableCell>
-                        <BeltBadge color={belt.color} stripe={belt.stripe} className="capitalize">
-                          {belt.color} {belt.stripe ? `+ ${belt.stripe} stripe` : ''}
-                        </BeltBadge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="text-muted-foreground hover:text-destructive"
-                          onClick={() => deleteBelt(belt.id)}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}
