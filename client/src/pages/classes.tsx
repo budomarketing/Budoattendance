@@ -8,8 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MOCK_LOCATIONS, ClassSession, AttendanceRecord } from "@/lib/mock-data";
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash } from "lucide-react";
+import { MOCK_LOCATIONS, ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -41,7 +41,7 @@ const classSchema = z.object({
 type ClassFormValues = z.infer<typeof classSchema>;
 
 export default function Classes() {
-  const { classes, students, addClass, updateClass, deleteClass, enrollStudent, unenrollStudent, markAttendance } = useStore();
+  const { classes, students, addClass, updateClass, deleteClass, enrollStudent, unenrollStudent, markAttendance, addStudent } = useStore();
   const [selectedClass, setSelectedClass] = useState<ClassSession | null>(null);
   const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
   const [isManageStudentsOpen, setIsManageStudentsOpen] = useState(false);
@@ -49,6 +49,10 @@ export default function Classes() {
   const [isEditClassOpen, setIsEditClassOpen] = useState(false);
   const [attendanceState, setAttendanceState] = useState<Record<string, 'present' | 'absent' | 'unset'>>({});
   const [studentToAdd, setStudentToAdd] = useState("");
+  const [adhocStudentId, setAdhocStudentId] = useState("");
+  const [adhocStudentIds, setAdhocStudentIds] = useState<string[]>([]);
+  const [walkinDialogOpen, setWalkinDialogOpen] = useState(false);
+  const [walkinForm, setWalkinForm] = useState({ firstName: "", lastName: "", email: "" });
   const { toast } = useToast();
 
   // Reset attendance state when dialog opens for a new class
@@ -164,11 +168,14 @@ export default function Classes() {
     const initialState: Record<string, 'present' | 'absent' | 'unset'> = {};
     session.studentIds.forEach(id => initialState[id] = 'unset');
     setAttendanceState(initialState);
+    setAdhocStudentIds([]);
+    setAdhocStudentId("");
   };
 
   const markAll = (status: 'present' | 'absent', session: ClassSession) => {
-    const newState: Record<string, 'present' | 'absent' | 'unset'> = {};
+    const newState: Record<string, 'present' | 'absent' | 'unset'> = { ...attendanceState };
     session.studentIds.forEach(id => newState[id] = status);
+    adhocStudentIds.forEach(id => newState[id] = status);
     setAttendanceState(newState);
   };
 
@@ -184,6 +191,52 @@ export default function Classes() {
 
   const setStatus = (studentId: string, status: 'present' | 'absent') => {
      setAttendanceState(prev => ({ ...prev, [studentId]: status }));
+  };
+
+  const handleAdhocAdd = () => {
+    if (!adhocStudentId) return;
+    if (selectedClass?.studentIds.includes(adhocStudentId) || adhocStudentIds.includes(adhocStudentId)) {
+        toast({ title: "Already Listed", description: "Student is already in the list", variant: "destructive" });
+        return;
+    }
+    
+    setAdhocStudentIds(prev => [...prev, adhocStudentId]);
+    setAttendanceState(prev => ({ ...prev, [adhocStudentId]: 'present' }));
+    setAdhocStudentId("");
+    toast({ title: "Student Added", description: "Added to attendance list for this session." });
+  };
+
+  const handleWalkinSubmit = () => {
+    if (!walkinForm.firstName || !walkinForm.lastName) {
+        toast({ title: "Missing Info", description: "Name is required", variant: "destructive" });
+        return;
+    }
+
+    const newStudent: Student = {
+        id: Math.random().toString(36).substr(2, 9),
+        firstName: walkinForm.firstName,
+        lastName: walkinForm.lastName,
+        email: walkinForm.email || `walkin-${Date.now()}@example.com`,
+        rank: "White Belt",
+        beltColor: "white",
+        status: "active",
+        enrollmentNumber: `W-${new Date().getFullYear()}-${Math.floor(Math.random()*1000)}`,
+        joinDate: new Date().toISOString().split('T')[0],
+        country: "Walk-in",
+        school: selectedClass?.location || "Unknown",
+        attendanceRate: 0,
+        lastAttendance: "Never"
+    };
+    
+    addStudent(newStudent);
+    
+    // Add to adhoc list immediately
+    setAdhocStudentIds(prev => [...prev, newStudent.id]);
+    setAttendanceState(prev => ({ ...prev, [newStudent.id]: 'present' }));
+    
+    setWalkinDialogOpen(false);
+    setWalkinForm({ firstName: "", lastName: "", email: "" });
+    toast({ title: "Walk-in Registered", description: `${newStudent.firstName} added to attendance.` });
   };
 
   const handleAddStudent = () => {
@@ -777,12 +830,64 @@ export default function Classes() {
                             </DialogDescription>
                           </DialogHeader>
 
+                          <div className="flex items-center gap-2 mb-2 p-2 bg-muted/30 rounded-md">
+                            <Select value={adhocStudentId} onValueChange={setAdhocStudentId}>
+                                <SelectTrigger className="flex-1 h-8 text-sm">
+                                  <SelectValue placeholder="Add student ad-hoc..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {students
+                                    .filter(s => !session.studentIds.includes(s.id) && !adhocStudentIds.includes(s.id))
+                                    .map(student => (
+                                    <SelectItem key={student.id} value={student.id}>
+                                      {student.firstName} {student.lastName}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                            </Select>
+                            <Button size="sm" variant="secondary" className="h-8" onClick={handleAdhocAdd} disabled={!adhocStudentId}>
+                                <Plus className="w-3 h-3 mr-1" /> Add
+                            </Button>
+                            <div className="w-px h-6 bg-border mx-1" />
+                            <Dialog open={walkinDialogOpen} onOpenChange={setWalkinDialogOpen}>
+                                <DialogTrigger asChild>
+                                    <Button size="sm" variant="outline" className="h-8">
+                                        <UserPlus className="w-3 h-3 mr-1" /> Walk-in
+                                    </Button>
+                                </DialogTrigger>
+                                <DialogContent className="sm:max-w-[400px]">
+                                    <DialogHeader>
+                                        <DialogTitle>Walk-in Registration</DialogTitle>
+                                        <DialogDescription>Quickly add a new student for this class.</DialogDescription>
+                                    </DialogHeader>
+                                    <div className="grid gap-3 py-2">
+                                        <div className="grid gap-1">
+                                            <Label>First Name</Label>
+                                            <Input value={walkinForm.firstName} onChange={e => setWalkinForm({...walkinForm, firstName: e.target.value})} />
+                                        </div>
+                                        <div className="grid gap-1">
+                                            <Label>Last Name</Label>
+                                            <Input value={walkinForm.lastName} onChange={e => setWalkinForm({...walkinForm, lastName: e.target.value})} />
+                                        </div>
+                                        <div className="grid gap-1">
+                                            <Label>Email (Optional)</Label>
+                                            <Input value={walkinForm.email} onChange={e => setWalkinForm({...walkinForm, email: e.target.value})} />
+                                        </div>
+                                    </div>
+                                    <DialogFooter>
+                                        <Button onClick={handleWalkinSubmit}>Register & Mark Present</Button>
+                                    </DialogFooter>
+                                </DialogContent>
+                            </Dialog>
+                          </div>
+
                           <div className="flex-1 overflow-y-auto py-4 space-y-1 pr-2">
-                            {session.studentIds.length > 0 ? (
-                              session.studentIds.map((studentId) => {
+                            {(session.studentIds.length > 0 || adhocStudentIds.length > 0) ? (
+                              [...session.studentIds, ...adhocStudentIds].map((studentId) => {
                                 const student = students.find(s => s.id === studentId);
                                 if (!student) return null;
                                 const status = attendanceState[student.id] || 'unset';
+                                const isAdhoc = adhocStudentIds.includes(studentId);
                                 return (
                                   <div 
                                     key={student.id} 
@@ -800,7 +905,10 @@ export default function Classes() {
                                         </AvatarFallback>
                                       </Avatar>
                                       <div>
-                                        <p className="font-medium text-sm">{student.firstName} {student.lastName}</p>
+                                        <div className="flex items-center gap-2">
+                                            <p className="font-medium text-sm">{student.firstName} {student.lastName}</p>
+                                            {isAdhoc && <Badge variant="secondary" className="text-[10px] h-4 px-1">Walk-in</Badge>}
+                                        </div>
                                         <p className="text-xs text-muted-foreground capitalize">{student.rank}</p>
                                       </div>
                                     </div>
