@@ -1,0 +1,161 @@
+
+import { Users, Calendar, Trophy, Globe, Activity } from "lucide-react";
+
+export interface Student {
+  id: string;
+  firstName: string;
+  lastName: string;
+  rank: string;
+  beltColor: string;
+  status: "active" | "inactive" | "suspended";
+  joinDate: string;
+  email: string;
+  country: string;
+  school: string;
+  attendanceRate: number;
+  lastAttendance: string;
+}
+
+export interface ClassSession {
+  id: string;
+  name: string;
+  instructor: string;
+  day: string;
+  time: string;
+  duration: number; // minutes
+  capacity: number;
+  enrolled: number;
+  location: string;
+  level: string; // Added level property
+}
+
+export const MOCK_STUDENTS: Student[] = [
+  {
+    id: "1",
+    firstName: "Kai",
+    lastName: "Tanaka",
+    rank: "1st Dan Black Belt",
+    beltColor: "black",
+    status: "active",
+    joinDate: "2020-03-15",
+    email: "kai.t@example.com",
+    country: "Japan",
+    school: "Tokyo Central Dojo",
+    attendanceRate: 95,
+    lastAttendance: "2025-12-30",
+  },
+  {
+    id: "2",
+    firstName: "Sarah",
+    lastName: "Connor",
+    rank: "Blue Belt",
+    beltColor: "blue",
+    status: "active",
+    joinDate: "2023-01-10",
+    email: "sarah.c@example.com",
+    country: "USA",
+    school: "Los Angeles Dojo",
+    attendanceRate: 88,
+    lastAttendance: "2025-12-28",
+  },
+  {
+    id: "3",
+    firstName: "Miguel",
+    lastName: "Rodriguez",
+    rank: "White Belt",
+    beltColor: "white",
+    status: "active",
+    joinDate: "2025-11-05",
+    email: "m.rod@example.com",
+    country: "Spain",
+    school: "Madrid Martial Arts",
+    attendanceRate: 100,
+    lastAttendance: "2025-12-31",
+  },
+  {
+    id: "4",
+    firstName: "Emily",
+    lastName: "Chen",
+    rank: "Brown Belt",
+    beltColor: "brown",
+    status: "inactive",
+    joinDate: "2021-06-20",
+    email: "emily.c@example.com",
+    country: "Canada",
+    school: "Vancouver Dojo",
+    attendanceRate: 45,
+    lastAttendance: "2025-10-15",
+  },
+  {
+    id: "5",
+    firstName: "David",
+    lastName: "Smith",
+    rank: "Yellow Belt",
+    beltColor: "yellow",
+    status: "active",
+    joinDate: "2024-02-15",
+    email: "d.smith@example.com",
+    country: "UK",
+    school: "London Fight Club",
+    attendanceRate: 92,
+    lastAttendance: "2025-12-29",
+  },
+];
+
+export const MOCK_CLASSES: ClassSession[] = [
+  {
+    id: "1",
+    name: "Advanced Kata",
+    instructor: "Sensei Tanaka",
+    day: "Monday",
+    time: "18:00",
+    duration: 90,
+    capacity: 20,
+    enrolled: 15,
+    location: "Main Dojo",
+    level: "Advanced",
+  },
+  {
+    id: "2",
+    name: "Beginners Basics",
+    instructor: "Inst. Sarah",
+    day: "Tuesday",
+    time: "17:00",
+    duration: 60,
+    capacity: 30,
+    enrolled: 25,
+    location: "Studio B",
+    level: "Beginner",
+  },
+  {
+    id: "3",
+    name: "Sparring Session",
+    instructor: "Sensei Mike",
+    day: "Wednesday",
+    time: "19:00",
+    duration: 90,
+    capacity: 15,
+    enrolled: 12,
+    location: "Main Dojo",
+    level: "Intermediate",
+  },
+  {
+    id: "4",
+    name: "Kids Class",
+    instructor: "Inst. Emily",
+    day: "Thursday",
+    time: "16:00",
+    duration: 45,
+    capacity: 25,
+    enrolled: 20,
+    location: "Studio A",
+    level: "Kids (5-12)",
+  },
+];
+
+export const RECENT_ACTIVITY = [
+  { id: 1, text: "Kai Tanaka achieved 1st Dan Black Belt", time: "2 hours ago", icon: Trophy },
+  { id: 2, text: "New branch opened in Berlin, Germany", time: "5 hours ago", icon: Globe },
+  { id: 3, text: "Beginners Basics class reached capacity", time: "1 day ago", icon: Users },
+  { id: 4, text: "Monthly attendance report generated", time: "1 day ago", icon: Activity },
+];
