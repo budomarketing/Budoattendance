@@ -239,3 +239,30 @@ export const locationsApi = {
     if (!res.ok) throw new Error("Failed to delete location");
   },
 };
+
+// Users API
+export interface User {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string;
+  role: string;
+  status: "active" | "inactive";
+  createdAt?: string;
+}
+
+export const usersApi = {
+  getAll: async (): Promise<User[]> => {
+    const res = await fetch(`${API_BASE}/users`);
+    if (!res.ok) throw new Error("Failed to fetch users");
+    return res.json();
+  },
+
+  getPermissions: async (userId: string): Promise<Record<string, boolean>> => {
+    const res = await fetch(`${API_BASE}/users/${userId}/permissions`);
+    if (!res.ok) throw new Error("Failed to fetch user permissions");
+    const data = await res.json();
+    return data.permissions;
+  },
+};

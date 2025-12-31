@@ -465,10 +465,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getRolePermissions(role: string): Promise<Record<string, boolean>> {
+    const normalizedRole = role.toLowerCase();
     const rolePerms = await db
       .select()
       .from(rolePermissions)
-      .where(eq(rolePermissions.role, role));
+      .where(eq(rolePermissions.role, normalizedRole));
     
     const permMap: Record<string, boolean> = {};
     for (const rp of rolePerms) {
