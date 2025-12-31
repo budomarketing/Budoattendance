@@ -8,9 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MOCK_CLASSES, MOCK_STUDENTS, MOCK_LOCATIONS, ClassSession } from "@/lib/mock-data";
+import { MOCK_LOCATIONS, ClassSession, AttendanceRecord } from "@/lib/mock-data";
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useForm } from "react-hook-form";
@@ -25,6 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useStore } from "@/lib/store";
 
 const classSchema = z.object({
   name: z.string().min(2, "Class name is required"),
@@ -40,7 +41,7 @@ const classSchema = z.object({
 type ClassFormValues = z.infer<typeof classSchema>;
 
 export default function Classes() {
-  const [classes, setClasses] = useState<ClassSession[]>(MOCK_CLASSES);
+  const { classes, students, addClass, updateClass, deleteClass, enrollStudent, unenrollStudent, markAttendance } = useStore();
   const [selectedClass, setSelectedClass] = useState<ClassSession | null>(null);
   const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
   const [isManageStudentsOpen, setIsManageStudentsOpen] = useState(false);
@@ -49,6 +50,13 @@ export default function Classes() {
   const [attendanceState, setAttendanceState] = useState<Record<string, 'present' | 'absent' | 'unset'>>({});
   const [studentToAdd, setStudentToAdd] = useState("");
   const { toast } = useToast();
+
+  // Reset attendance state when dialog opens for a new class
+  useEffect(() => {
+    if (isAttendanceOpen && selectedClass) {
+        initAttendance(selectedClass);
+    }
+  }, [isAttendanceOpen, selectedClass]);
 
   const form = useForm<ClassFormValues>({
     resolver: zodResolver(classSchema),
@@ -86,7 +94,7 @@ export default function Classes() {
       studentIds: [],
     };
     
-    setClasses(prev => [...prev, newClass]);
+    addClass(newClass);
     setIsCreateClassOpen(false);
     form.reset();
     toast({
@@ -98,11 +106,7 @@ export default function Classes() {
   const onUpdateClass = (data: ClassFormValues) => {
     if (!selectedClass) return;
 
-    const updatedClasses = classes.map(c => 
-      c.id === selectedClass.id ? { ...c, ...data } : c
-    );
-
-    setClasses(updatedClasses);
+    updateClass({ ...selectedClass, ...data });
     setIsEditClassOpen(false);
     toast({
       title: "Class Updated",
@@ -111,7 +115,7 @@ export default function Classes() {
   };
 
   const onDeleteClass = (id: string) => {
-    setClasses(prev => prev.filter(c => c.id !== id));
+    deleteClass(id);
     toast({
       title: "Class Deleted",
       description: "The class session has been removed from the schedule.",
@@ -134,6 +138,21 @@ export default function Classes() {
   };
 
   const handleAttendanceSubmit = () => {
+    if (!selectedClass) return;
+    
+    const records: AttendanceRecord[] = Object.entries(attendanceState)
+      .filter(([_, status]) => status !== 'unset')
+      .map(([studentId, status]) => ({
+        id: Math.random().toString(36).substr(2, 9),
+        studentId,
+        classId: selectedClass.id,
+        className: selectedClass.name,
+        date: new Date().toISOString().split('T')[0],
+        status: status as 'present' | 'absent',
+        instructor: selectedClass.instructor
+      }));
+
+    markAttendance(records);
     setIsAttendanceOpen(false);
     toast({
       title: "Attendance Saved",
@@ -167,7 +186,7 @@ export default function Classes() {
      setAttendanceState(prev => ({ ...prev, [studentId]: status }));
   };
 
-  const addStudentToClass = () => {
+  const handleAddStudent = () => {
     if (!selectedClass || !studentToAdd) return;
     
     // Check if student is already in class
@@ -180,22 +199,24 @@ export default function Classes() {
       return;
     }
 
-    const updatedClasses = classes.map(c => {
-      if (c.id === selectedClass.id) {
-        return {
-          ...c,
-          studentIds: [...c.studentIds, studentToAdd],
-          enrolled: c.enrolled + 1
-        };
-      }
-      return c;
-    });
-
-    setClasses(updatedClasses);
+    enrollStudent(selectedClass.id, studentToAdd);
     
-    // Update selected class reference locally to reflect changes in UI immediately
-    const updatedClass = updatedClasses.find(c => c.id === selectedClass.id);
-    if (updatedClass) setSelectedClass(updatedClass);
+    // Update selected class locally just for the dialog until closed? 
+    // Actually, useStore hook updates 'classes', so 'selectedClass' (which is state) might become stale if we don't update it.
+    // However, since we're using 'selectedClass' mainly for ID, we should re-find the class from the store or just rely on the store's data in the render.
+    // A better pattern:
+    // Don't rely on 'selectedClass' for data, only for ID.
+    // But for now, let's update selectedClass manually or re-fetch.
+    
+    // Quick fix: Update selectedClass to match the store update logic
+    setSelectedClass(prev => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        studentIds: [...prev.studentIds, studentToAdd],
+        enrolled: prev.enrolled + 1
+      };
+    });
     
     setStudentToAdd("");
     toast({
@@ -204,25 +225,19 @@ export default function Classes() {
     });
   };
 
-  const removeStudentFromClass = (studentId: string) => {
+  const handleRemoveStudent = (studentId: string) => {
     if (!selectedClass) return;
 
-    const updatedClasses = classes.map(c => {
-      if (c.id === selectedClass.id) {
-        return {
-          ...c,
-          studentIds: c.studentIds.filter(id => id !== studentId),
-          enrolled: c.enrolled - 1
-        };
-      }
-      return c;
+    unenrollStudent(selectedClass.id, studentId);
+    
+    setSelectedClass(prev => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        studentIds: prev.studentIds.filter(id => id !== studentId),
+        enrolled: prev.enrolled - 1
+      };
     });
-
-    setClasses(updatedClasses);
-
-    // Update selected class reference
-    const updatedClass = updatedClasses.find(c => c.id === selectedClass.id);
-    if (updatedClass) setSelectedClass(updatedClass);
 
     toast({
       title: "Student Removed",
@@ -682,20 +697,20 @@ export default function Classes() {
                                   <SelectValue placeholder="Select student to add..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {MOCK_STUDENTS.filter(s => !session.studentIds.includes(s.id)).map(student => (
+                                  {students.filter(s => !session.studentIds.includes(s.id)).map(student => (
                                     <SelectItem key={student.id} value={student.id}>
                                       {student.firstName} {student.lastName} ({student.rank})
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
                               </Select>
-                              <Button onClick={addStudentToClass} disabled={!studentToAdd}>Add</Button>
+                              <Button onClick={handleAddStudent} disabled={!studentToAdd}>Add</Button>
                             </div>
 
                             <div className="border rounded-md divide-y max-h-[300px] overflow-y-auto">
                               {session.studentIds.length > 0 ? (
                                 session.studentIds.map(studentId => {
-                                  const student = MOCK_STUDENTS.find(s => s.id === studentId);
+                                  const student = students.find(s => s.id === studentId);
                                   if (!student) return null;
                                   return (
                                     <div key={student.id} className="flex items-center justify-between p-3">
@@ -714,7 +729,7 @@ export default function Classes() {
                                         variant="ghost" 
                                         size="icon" 
                                         className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                                        onClick={() => removeStudentFromClass(student.id)}
+                                        onClick={() => handleRemoveStudent(student.id)}
                                       >
                                         <Trash2 className="w-4 h-4" />
                                       </Button>
@@ -734,7 +749,6 @@ export default function Classes() {
                       <Dialog open={isAttendanceOpen && selectedClass?.id === session.id} onOpenChange={(open) => {
                         if (open) {
                           setSelectedClass(session);
-                          initAttendance(session);
                           setIsAttendanceOpen(true);
                         } else {
                           setIsAttendanceOpen(false);
@@ -766,7 +780,7 @@ export default function Classes() {
                           <div className="flex-1 overflow-y-auto py-4 space-y-1 pr-2">
                             {session.studentIds.length > 0 ? (
                               session.studentIds.map((studentId) => {
-                                const student = MOCK_STUDENTS.find(s => s.id === studentId);
+                                const student = students.find(s => s.id === studentId);
                                 if (!student) return null;
                                 const status = attendanceState[student.id] || 'unset';
                                 return (

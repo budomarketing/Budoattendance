@@ -3,19 +3,43 @@ import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Calendar, Trophy, Activity, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
-import { MOCK_STUDENTS, RECENT_ACTIVITY } from "@/lib/mock-data";
-
-const data = [
-  { name: "Jan", students: 40 },
-  { name: "Feb", students: 45 },
-  { name: "Mar", students: 48 },
-  { name: "Apr", students: 55 },
-  { name: "May", students: 60 },
-  { name: "Jun", students: 58 },
-  { name: "Jul", students: 65 },
-];
+import { RECENT_ACTIVITY } from "@/lib/mock-data";
+import { useStore } from "@/lib/store";
+import { useMemo } from "react";
+import { format, subMonths } from "date-fns";
 
 export default function Dashboard() {
+  const { students, classes, attendance } = useStore();
+
+  // Calculate stats dynamically
+  const totalStudents = students.length;
+  const activeClasses = classes.length;
+  
+  const retentionRate = useMemo(() => {
+    // Simple mock calculation: (Active Students / Total Students) * 100
+    // For now, let's assume 'active' status means retained
+    const activeCount = students.filter(s => s.status === 'active').length;
+    return totalStudents > 0 ? ((activeCount / totalStudents) * 100).toFixed(1) : "0.0";
+  }, [students, totalStudents]);
+
+  const attendanceRate = useMemo(() => {
+    if (attendance.length === 0) return 0;
+    const present = attendance.filter(r => r.status === 'present').length;
+    return ((present / attendance.length) * 100).toFixed(1);
+  }, [attendance]);
+
+  // Mock growth data based on total students to show some "dynamic" chart
+  const growthData = useMemo(() => {
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      months.push({
+        name: format(subMonths(new Date(), i), 'MMM'),
+        students: Math.max(20, totalStudents - (i * 5)) // Fake historical data relative to current
+      });
+    }
+    return months;
+  }, [totalStudents]);
+
   return (
     <Layout>
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -37,7 +61,7 @@ export default function Dashboard() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{MOCK_STUDENTS.length}</div>
+            <div className="text-2xl font-bold">{totalStudents}</div>
             <p className="text-xs text-muted-foreground flex items-center mt-1">
               <span className="text-green-500 flex items-center mr-1"><ArrowUpRight className="w-3 h-3" /> +12%</span>
               from last month
@@ -51,7 +75,7 @@ export default function Dashboard() {
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">12</div>
+            <div className="text-2xl font-bold">{activeClasses}</div>
             <p className="text-xs text-muted-foreground flex items-center mt-1">
               <span className="text-green-500 flex items-center mr-1"><ArrowUpRight className="w-3 h-3" /> +2</span>
               new this week
@@ -61,11 +85,11 @@ export default function Dashboard() {
 
         <Card className="hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Retention Rate</CardTitle>
+            <CardTitle className="text-sm font-medium">Attendance Rate</CardTitle>
             <Activity className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">94.2%</div>
+            <div className="text-2xl font-bold">{attendanceRate}%</div>
             <p className="text-xs text-muted-foreground flex items-center mt-1">
               <span className="text-red-500 flex items-center mr-1"><ArrowDownRight className="w-3 h-3" /> -1.2%</span>
               from last month
@@ -98,7 +122,7 @@ export default function Dashboard() {
           <CardContent className="pl-2">
             <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={data}>
+                <AreaChart data={growthData}>
                   <defs>
                     <linearGradient id="colorStudents" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
@@ -163,3 +187,4 @@ export default function Dashboard() {
     </Layout>
   );
 }
+

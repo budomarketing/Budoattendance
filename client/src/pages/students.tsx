@@ -29,7 +29,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { MOCK_STUDENTS, MOCK_BELTS, Student } from "@/lib/mock-data";
+import { MOCK_BELTS, Student } from "@/lib/mock-data";
 import { Search, Plus, Filter, MoreHorizontal, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -39,6 +39,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useToast } from "@/hooks/use-toast";
 import { Link, useLocation } from "wouter";
 import { BeltBadge } from "@/components/belt-badge";
+import { useStore } from "@/lib/store";
 
 // Validation schema for student
 const studentSchema = z.object({
@@ -54,8 +55,8 @@ const studentSchema = z.object({
 type StudentFormValues = z.infer<typeof studentSchema>;
 
 export default function Students() {
+  const { students, addStudent } = useStore();
   const [searchTerm, setSearchTerm] = useState("");
-  const [students, setStudents] = useState<Student[]>(MOCK_STUDENTS);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -93,7 +94,7 @@ export default function Students() {
       lastAttendance: "Never",
     };
 
-    setStudents([newStudent, ...students]);
+    addStudent(newStudent);
     setIsAddDialogOpen(false);
     form.reset();
     toast({
