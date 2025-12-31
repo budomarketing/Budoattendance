@@ -30,7 +30,7 @@ import {
   type SchoolProfile,
   type InsertSchoolProfile,
 } from "@shared/schema";
-import { db } from "./db";
+import { db, pool } from "./db";
 import { eq, and, desc, sql, inArray } from "drizzle-orm";
 
 export interface IStorage {
@@ -452,24 +452,33 @@ export class DatabaseStorage implements IStorage {
     return result.rowCount ? result.rowCount > 0 : false;
   }
 
-  // School Profile
+  // School Profile - using raw SQL for production compatibility
   async getSchoolProfile(): Promise<SchoolProfile | undefined> {
-    const [profile] = await db.select().from(schoolProfile).limit(1);
-    return profile || undefined;
+    try {
+      const result = await pool.query(
+        'SELECT id, school_name as "schoolName", contact_email as "contactEmail", currency FROM school_profile LIMIT 1'
+      );
+      return result.rows[0] || undefined;
+    } catch (error) {
+      console.error("Error getting school profile:", error);
+      return undefined;
+    }
   }
 
   async upsertSchoolProfile(profile: InsertSchoolProfile): Promise<SchoolProfile> {
     const existing = await this.getSchoolProfile();
     if (existing) {
-      const [updated] = await db
-        .update(schoolProfile)
-        .set(profile)
-        .where(eq(schoolProfile.id, existing.id))
-        .returning();
-      return updated;
+      const result = await pool.query(
+        'UPDATE school_profile SET school_name = $1, contact_email = $2, currency = $3 WHERE id = $4 RETURNING id, school_name as "schoolName", contact_email as "contactEmail", currency',
+        [profile.schoolName, profile.contactEmail, profile.currency, existing.id]
+      );
+      return result.rows[0];
     } else {
-      const [created] = await db.insert(schoolProfile).values(profile).returning();
-      return created;
+      const result = await pool.query(
+        'INSERT INTO school_profile (school_name, contact_email, currency) VALUES ($1, $2, $3) RETURNING id, school_name as "schoolName", contact_email as "contactEmail", currency',
+        [profile.schoolName, profile.contactEmail, profile.currency]
+      );
+      return result.rows[0];
     }
   }
 }
