@@ -21,6 +21,7 @@ export default function Schools() {
   // Note: We use 'locations' from store instead of local 'schools' state now.
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSchool, setEditingSchool] = useState<Location | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
   
   // Form State
   const [formData, setFormData] = useState({
@@ -102,14 +103,16 @@ export default function Schools() {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete "${name}"? This action cannot be undone.`)) {
-      return;
-    }
+  const handleDeleteClick = (id: string, name: string) => {
+    setDeleteConfirm({ id, name });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirm) return;
     
     try {
-      await deleteLocation(id);
-      toast({ title: "Location Removed", description: `${name} has been removed.` });
+      await deleteLocation(deleteConfirm.id);
+      toast({ title: "Location Removed", description: `${deleteConfirm.name} has been removed.` });
     } catch (error) {
       console.error("Error deleting location:", error);
       toast({ 
@@ -117,6 +120,8 @@ export default function Schools() {
         description: "Could not delete the location. It may have associated data.",
         variant: "destructive"
       });
+    } finally {
+      setDeleteConfirm(null);
     }
   };
 
@@ -229,7 +234,7 @@ export default function Schools() {
                     <Pencil className="mr-2 h-4 w-4" /> Edit Details
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(school.id, school.name)}>
+                  <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDeleteClick(school.id, school.name)}>
                     <Trash className="mr-2 h-4 w-4" /> Delete Location
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -276,6 +281,22 @@ export default function Schools() {
           </Card>
         ))}
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={!!deleteConfirm} onOpenChange={(open) => !open && setDeleteConfirm(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Location</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete "{deleteConfirm?.name}"? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteConfirm(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleConfirmDelete}>Delete</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }
