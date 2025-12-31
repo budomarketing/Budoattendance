@@ -47,6 +47,7 @@ const studentSchema = z.object({
   lastName: z.string().min(2, "Last name is required"),
   enrollmentNumber: z.string().min(2, "Enrollment Number is required"),
   email: z.string().email("Invalid email address"),
+  role: z.string().min(1, "Role is required"),
   rank: z.string().min(1, "Rank is required"),
   country: z.string().min(1, "Country is required"),
   school: z.string().min(1, "School is required"),
@@ -69,6 +70,7 @@ export default function Students() {
       lastName: "",
       enrollmentNumber: "",
       email: "",
+      role: "Student",
       rank: "",
       country: "",
       school: "",
@@ -212,23 +214,25 @@ export default function Students() {
                       </FormItem>
                     )}
                   />
-                  
+
                   <FormField
                     control={form.control}
-                    name="status"
+                    name="role"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Status</FormLabel>
+                        <FormLabel>Role</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder="Select status" />
+                              <SelectValue placeholder="Select role" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="active">Active</SelectItem>
-                            <SelectItem value="inactive">Inactive</SelectItem>
-                            <SelectItem value="suspended">Suspended</SelectItem>
+                            <SelectItem value="Student">Student</SelectItem>
+                            <SelectItem value="Assistant">Assistant</SelectItem>
+                            <SelectItem value="Instructor">Instructor</SelectItem>
+                            <SelectItem value="Master">Master</SelectItem>
+                            <SelectItem value="Program Director">Program Director</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -236,6 +240,29 @@ export default function Students() {
                     )}
                   />
                 </div>
+                  
+                <FormField
+                  control={form.control}
+                  name="status"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Status</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select status" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="active">Active</SelectItem>
+                          <SelectItem value="inactive">Inactive</SelectItem>
+                          <SelectItem value="suspended">Suspended</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <div className="grid grid-cols-2 gap-4">
                    <FormField
@@ -318,7 +345,12 @@ export default function Students() {
                 >
                   <TableCell className="font-medium">
                     <div className="flex flex-col">
-                      <span className="text-base">{student.firstName} {student.lastName}</span>
+                      <span className="text-base flex items-center gap-2">
+                        {student.firstName} {student.lastName}
+                        {student.role && student.role !== 'Student' && (
+                          <Badge variant="secondary" className="text-[10px] h-4 px-1">{student.role}</Badge>
+                        )}
+                      </span>
                       <span className="text-xs text-muted-foreground">{student.email}</span>
                     </div>
                   </TableCell>

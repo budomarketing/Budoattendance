@@ -6,6 +6,7 @@ export interface Student {
   firstName: string;
   lastName: string;
   enrollmentNumber: string; // New field
+  role: string; // New field: Student, Assistant, Instructor, etc.
   rank: string;
   beltColor: string;
   beltStripe?: string; // Added optional stripe
@@ -109,6 +110,7 @@ export const MOCK_STUDENTS: Student[] = [
     firstName: "Kai",
     lastName: "Tanaka",
     enrollmentNumber: "ST-2020-001",
+    role: "Instructor",
     rank: "1st Dan Black Belt",
     beltColor: "black",
     beltStripe: "white",
@@ -125,6 +127,7 @@ export const MOCK_STUDENTS: Student[] = [
     firstName: "Sarah",
     lastName: "Connor",
     enrollmentNumber: "ST-2023-042",
+    role: "Assistant",
     rank: "Blue Belt",
     beltColor: "blue",
     status: "active",
@@ -140,6 +143,7 @@ export const MOCK_STUDENTS: Student[] = [
     firstName: "Miguel",
     lastName: "Rodriguez",
     enrollmentNumber: "ST-2025-108",
+    role: "Student",
     rank: "White Belt",
     beltColor: "white",
     status: "active",
@@ -155,6 +159,7 @@ export const MOCK_STUDENTS: Student[] = [
     firstName: "Emily",
     lastName: "Chen",
     enrollmentNumber: "ST-2021-015",
+    role: "Student",
     rank: "Brown Belt",
     beltColor: "brown",
     status: "inactive",
@@ -170,6 +175,7 @@ export const MOCK_STUDENTS: Student[] = [
     firstName: "David",
     lastName: "Smith",
     enrollmentNumber: "ST-2024-056",
+    role: "Student",
     rank: "Yellow Belt - Black Stripe",
     beltColor: "yellow",
     beltStripe: "black",

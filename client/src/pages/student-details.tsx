@@ -40,6 +40,7 @@ const studentSchema = z.object({
   lastName: z.string().min(2, "Last name is required"),
   enrollmentNumber: z.string().min(2, "Enrollment Number is required"),
   email: z.string().email("Invalid email address"),
+  role: z.string().min(1, "Role is required"),
   rank: z.string().min(1, "Rank is required"),
   country: z.string().min(1, "Country is required"),
   school: z.string().min(1, "School is required"),
@@ -82,6 +83,7 @@ export default function StudentDetails() {
         lastName: student.lastName,
         enrollmentNumber: student.enrollmentNumber || "",
         email: student.email,
+        role: student.role || "Student",
         rank: student.rank,
         country: student.country,
         school: student.school,
@@ -180,7 +182,12 @@ export default function StudentDetails() {
               <BeltBadge color={student.beltColor} stripe={student.beltStripe} className="mb-2 px-3 py-1">
                 {student.rank}
               </BeltBadge>
-              <CardTitle className="text-lg">{student.firstName} {student.lastName}</CardTitle>
+              <CardTitle className="text-lg flex items-center gap-2">
+                {student.firstName} {student.lastName}
+                {student.role && student.role !== 'Student' && (
+                  <Badge variant="secondary" className="text-xs font-normal">{student.role}</Badge>
+                )}
+              </CardTitle>
               <CardDescription className="flex flex-col gap-1">
                 <span>{student.email}</span>
                 <span className="text-xs font-mono bg-muted px-2 py-0.5 rounded-md mx-auto">{student.enrollmentNumber || "N/A"}</span>
@@ -339,8 +346,34 @@ export default function StudentDetails() {
                               </FormItem>
                             )}
                           />
-                          
+
                           <FormField
+                            control={form.control}
+                            name="role"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Role</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                  <FormControl>
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select role" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="Student">Student</SelectItem>
+                                    <SelectItem value="Assistant">Assistant</SelectItem>
+                                    <SelectItem value="Instructor">Instructor</SelectItem>
+                                    <SelectItem value="Master">Master</SelectItem>
+                                    <SelectItem value="Program Director">Program Director</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        <FormField
                             control={form.control}
                             name="status"
                             render={({ field }) => (
@@ -362,7 +395,6 @@ export default function StudentDetails() {
                               </FormItem>
                             )}
                           />
-                        </div>
 
                         <div className="grid grid-cols-2 gap-4">
                            <FormField
