@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { MOCK_STUDENTS, MOCK_ATTENDANCE, MOCK_CLASSES, MOCK_BELTS } from "@/lib/mock-data";
+import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -26,13 +26,14 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { BeltBadge } from "@/components/belt-badge";
+import { useStore } from "@/lib/store";
 
 const studentSchema = z.object({
   firstName: z.string().min(2, "First name is required"),
@@ -50,27 +51,44 @@ type StudentFormValues = z.infer<typeof studentSchema>;
 export default function StudentDetails() {
   const [match, params] = useRoute("/students/:id");
   const studentId = params?.id;
+  const { students, attendance, classes, updateStudent, enrollStudent } = useStore();
   const { toast } = useToast();
   const [isEnrollOpen, setIsEnrollOpen] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState("");
   
-  const student = MOCK_STUDENTS.find(s => s.id === studentId);
-  const attendanceHistory = MOCK_ATTENDANCE.filter(a => a.studentId === studentId);
+  const student = students.find(s => s.id === studentId);
+  const attendanceHistory = attendance.filter(a => a.studentId === studentId);
 
   const form = useForm<StudentFormValues>({
     resolver: zodResolver(studentSchema),
     defaultValues: {
-      firstName: student?.firstName || "",
-      lastName: student?.lastName || "",
-      enrollmentNumber: student?.enrollmentNumber || "",
-      email: student?.email || "",
-      rank: student?.rank || "",
-      country: student?.country || "",
-      school: student?.school || "",
-      status: student?.status || "active",
+      firstName: "",
+      lastName: "",
+      enrollmentNumber: "",
+      email: "",
+      rank: "",
+      country: "",
+      school: "",
+      status: "active",
     },
   });
+
+  // Reset form when student data loads or changes
+  useEffect(() => {
+    if (student) {
+      form.reset({
+        firstName: student.firstName,
+        lastName: student.lastName,
+        enrollmentNumber: student.enrollmentNumber || "",
+        email: student.email,
+        rank: student.rank,
+        country: student.country,
+        school: student.school,
+        status: student.status,
+      });
+    }
+  }, [student, form]);
 
   if (!student) {
     return (
@@ -86,8 +104,9 @@ export default function StudentDetails() {
   }
 
   const handleEnroll = () => {
-    const classToEnroll = MOCK_CLASSES.find(c => c.id === selectedClassId);
-    if (classToEnroll) {
+    const classToEnroll = classes.find(c => c.id === selectedClassId);
+    if (classToEnroll && studentId) {
+      enrollStudent(classToEnroll.id, studentId);
       toast({
         title: "Enrollment Successful",
         description: `${student.firstName} has been enrolled in ${classToEnroll.name}.`,
@@ -97,6 +116,16 @@ export default function StudentDetails() {
   };
 
   const onUpdateProfile = (data: StudentFormValues) => {
+    // Find belt color based on rank name
+    const selectedBelt = MOCK_BELTS.find(b => b.name === data.rank);
+    
+    updateStudent({
+      ...student,
+      ...data,
+      beltColor: selectedBelt ? selectedBelt.color : student.beltColor,
+      beltStripe: selectedBelt?.stripe
+    });
+
     toast({
       title: "Profile Updated",
       description: `${data.firstName}'s profile has been successfully updated.`,
@@ -192,7 +221,7 @@ export default function StudentDetails() {
                             <SelectValue placeholder="Choose a class..." />
                           </SelectTrigger>
                           <SelectContent>
-                            {MOCK_CLASSES.map((c) => (
+                            {classes.map((c) => (
                               <SelectItem key={c.id} value={c.id}>
                                 {c.name} - {c.day} {c.time}
                               </SelectItem>
