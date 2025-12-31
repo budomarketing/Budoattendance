@@ -1,11 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { usersApi } from "@/lib/api";
-import { useAuth } from "@/hooks/use-auth";
-import type { User } from "@shared/schema";
+import { usersApi, User } from "@/lib/api";
 
 interface PermissionsContextType {
   currentUser: User | null;
   permissions: Record<string, boolean>;
+  setCurrentUser: (user: User | null) => void;
   hasPermission: (permissionKey: string) => boolean;
   loading: boolean;
 }
@@ -13,38 +12,55 @@ interface PermissionsContextType {
 const PermissionsContext = createContext<PermissionsContextType | undefined>(undefined);
 
 export function PermissionsProvider({ children }: { children: ReactNode }) {
-  const { user: authUser, isLoading: authLoading } = useAuth();
+  const [currentUser, setCurrentUserState] = useState<User | null>(null);
   const [permissions, setPermissions] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
+  const [users, setUsers] = useState<User[]>([]);
 
   useEffect(() => {
-    if (!authUser) {
+    usersApi.getAll().then(setUsers).catch(console.error);
+  }, []);
+
+  useEffect(() => {
+    if (!currentUser && users.length > 0) {
+      const admin = users.find(u => u.role === "Admin") || users[0];
+      if (admin) setCurrentUserState(admin);
+    }
+  }, [users, currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) {
       setPermissions({});
       return;
     }
     
     setLoading(true);
-    usersApi.getPermissions(authUser.id)
+    usersApi.getPermissions(currentUser.id)
       .then(setPermissions)
       .catch((err) => {
         console.error("Failed to load permissions:", err);
         setPermissions({});
       })
       .finally(() => setLoading(false));
-  }, [authUser?.id]);
+  }, [currentUser]);
+
+  const setCurrentUser = (user: User | null) => {
+    setCurrentUserState(user);
+  };
 
   const hasPermission = (permissionKey: string): boolean => {
-    if (!authUser) return false;
-    if (authUser.role?.toLowerCase() === "admin" || authUser.role?.toLowerCase() === "owner") return true;
+    if (!currentUser) return false;
+    if (currentUser.role === "Admin") return true;
     return permissions[permissionKey] === true;
   };
 
   return (
     <PermissionsContext.Provider value={{ 
-      currentUser: authUser as User | null, 
+      currentUser, 
       permissions, 
+      setCurrentUser, 
       hasPermission,
-      loading: authLoading || loading 
+      loading 
     }}>
       {children}
     </PermissionsContext.Provider>

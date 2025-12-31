@@ -1,20 +1,8 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
-
-// Session storage table for Replit Auth
-// (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
-export const sessions = pgTable(
-  "sessions",
-  {
-    sid: varchar("sid").primaryKey(),
-    sess: jsonb("sess").notNull(),
-    expire: timestamp("expire").notNull(),
-  },
-  (table) => [index("IDX_session_expire").on(table.expire)]
-);
 
 // Locations/Schools Table
 export const locations = pgTable("locations", {
@@ -145,19 +133,14 @@ export const integrationSettings = pgTable("integration_settings", {
 // Users Table (staff/admin users for each location)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  firstName: text("first_name"),
-  lastName: text("last_name"),
-  email: text("email").unique(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  email: text("email").notNull().unique(),
   phone: text("phone"),
   role: text("role").notNull().default("staff"), // owner, admin, instructor, assistant, staff
   status: text("status").notNull().default("active"), // active, inactive
-  profileImageUrl: text("profile_image_url"),
   createdAt: text("created_at").notNull().default(sql`now()`),
-  updatedAt: text("updated_at").default(sql`now()`),
 });
-
-export type UpsertUser = typeof users.$inferInsert;
-export type User = typeof users.$inferSelect;
 
 // User-Location assignments (many-to-many)
 export const userLocations = pgTable("user_locations", {
@@ -257,6 +240,7 @@ export type InsertLocationSchedule = z.infer<typeof insertLocationScheduleSchema
 export type IntegrationSetting = typeof integrationSettings.$inferSelect;
 export type InsertIntegrationSetting = z.infer<typeof insertIntegrationSettingSchema>;
 
+export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 
 export type UserLocation = typeof userLocations.$inferSelect;
