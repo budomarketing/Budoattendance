@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { pool } from "./db";
 import { 
   insertStudentSchema,
   insertClassSchema,
@@ -21,7 +22,31 @@ export async function registerRoutes(
   registerAuthRoutes(app);
   
   // Seed permissions on server startup (runs once)
-  await storage.seedPermissions();
+  try {
+    await storage.seedPermissions();
+  } catch (error) {
+    console.error("Warning: Failed to seed permissions on startup:", error);
+    console.error("The app will continue but some features may not work correctly until the database is accessible.");
+  }
+
+  // Health check endpoint for deployment diagnostics
+  app.get("/api/health", async (req, res) => {
+    const health: { status: string; database: string; error?: string } = {
+      status: "ok",
+      database: "unknown"
+    };
+    
+    try {
+      await pool.query("SELECT 1");
+      health.database = "connected";
+    } catch (error: any) {
+      health.status = "degraded";
+      health.database = "disconnected";
+      health.error = error?.message || "Database connection failed";
+    }
+    
+    res.status(health.status === "ok" ? 200 : 503).json(health);
+  });
   
   // ========== STUDENTS ==========
   app.get("/api/students", async (req, res) => {
