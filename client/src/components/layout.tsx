@@ -9,31 +9,30 @@ import {
   Swords,
   Globe,
   UserCog,
-  ChevronDown
+  Loader2
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { usePermissions, NAV_PERMISSIONS } from "@/lib/permissions";
-import { usersApi, User } from "@/lib/api";
+import { useAuth } from "@/hooks/use-auth";
 
 interface LayoutProps {
   children: React.ReactNode;
 }
 
 export default function Layout({ children }: LayoutProps) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [users, setUsers] = useState<User[]>([]);
-  const { currentUser, setCurrentUser, hasPermission } = usePermissions();
+  const { user, isLoading, isAuthenticated, logout } = useAuth();
 
   useEffect(() => {
-    usersApi.getAll().then(setUsers).catch(console.error);
-  }, []);
+    if (!isLoading && !isAuthenticated) {
+      setLocation("/");
+    }
+  }, [isLoading, isAuthenticated, setLocation]);
 
-  const allNavigation = [
+  const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { name: "Students", href: "/students", icon: Users },
     { name: "Classes", href: "/classes", icon: Calendar },
@@ -42,16 +41,18 @@ export default function Layout({ children }: LayoutProps) {
     { name: "Settings", href: "/settings", icon: Settings },
   ];
 
-  const navigation = allNavigation.filter(item => {
-    const permissionKey = NAV_PERMISSIONS[item.href];
-    if (!permissionKey) return true;
-    return hasPermission(permissionKey);
-  });
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
-  const handleUserChange = (userId: string) => {
-    const user = users.find(u => u.id === userId);
-    if (user) setCurrentUser(user);
-  };
+  const userInitials = user ? 
+    ((user.firstName?.[0] || '') + (user.lastName?.[0] || '')).toUpperCase() || 'U' : 'U';
+  const userName = user ? 
+    `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'User' : 'User';
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-sidebar text-sidebar-foreground border-r border-sidebar-border">
@@ -86,50 +87,35 @@ export default function Layout({ children }: LayoutProps) {
       </nav>
 
       <div className="p-4 border-t border-sidebar-border">
-        <div className="mb-4">
-          <label className="text-xs text-muted-foreground mb-1 block">Current User</label>
-          <Select value={currentUser?.id || ""} onValueChange={handleUserChange}>
-            <SelectTrigger className="w-full bg-sidebar-accent/30 border-sidebar-border">
-              <SelectValue placeholder="Select user" />
-            </SelectTrigger>
-            <SelectContent>
-              {users.map(user => (
-                <SelectItem key={user.id} value={user.id}>
-                  {user.firstName} {user.lastName} ({user.role})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        {currentUser && (
-          <div className="flex items-center gap-3 p-2 rounded-md bg-sidebar-accent/30 mb-4">
-            <Avatar className="w-10 h-10 border border-sidebar-border">
-              <AvatarFallback>{(currentUser.firstName[0] + currentUser.lastName[0]).toUpperCase()}</AvatarFallback>
-            </Avatar>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{currentUser.firstName} {currentUser.lastName}</p>
-              <p className="text-xs text-muted-foreground truncate">{currentUser.role}</p>
-            </div>
+        <div className="flex items-center gap-3 p-2 rounded-md bg-sidebar-accent/30 mb-4">
+          <Avatar className="w-10 h-10 border border-sidebar-border">
+            {user?.profileImageUrl && <AvatarImage src={user.profileImageUrl} />}
+            <AvatarFallback>{userInitials}</AvatarFallback>
+          </Avatar>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium truncate">{userName}</p>
+            <p className="text-xs text-muted-foreground truncate">{user?.email || ''}</p>
           </div>
-        )}
-        <Link href="/">
-          <Button variant="ghost" className="w-full justify-start gap-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
-            <LogOut className="w-4 h-4" />
-            Sign Out
-          </Button>
-        </Link>
+        </div>
+        <Button 
+          variant="ghost" 
+          className="w-full justify-start gap-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          onClick={() => logout()}
+          data-testid="button-logout"
+        >
+          <LogOut className="w-4 h-4" />
+          Sign Out
+        </Button>
       </div>
     </div>
   );
 
   return (
     <div className="min-h-screen bg-background flex">
-      {/* Desktop Sidebar */}
       <div className="hidden md:block w-64 fixed h-full z-30">
         <SidebarContent />
       </div>
 
-      {/* Mobile Sidebar */}
       <div className="md:hidden fixed top-0 left-0 right-0 p-4 bg-sidebar z-40 flex items-center justify-between border-b border-sidebar-border">
         <div className="flex items-center gap-2">
           <Swords className="w-6 h-6 text-sidebar-primary" />
@@ -147,7 +133,6 @@ export default function Layout({ children }: LayoutProps) {
         </Sheet>
       </div>
 
-      {/* Main Content */}
       <main className="flex-1 md:ml-64 p-6 pt-20 md:pt-6 animate-in fade-in duration-500">
         <div className="max-w-7xl mx-auto space-y-8">
           {children}
