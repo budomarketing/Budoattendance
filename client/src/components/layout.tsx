@@ -11,11 +11,12 @@ import {
   UserCog,
   Loader2
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/hooks/use-auth";
+import { usePermissions, NAV_PERMISSIONS } from "@/lib/permissions";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -25,6 +26,7 @@ export default function Layout({ children }: LayoutProps) {
   const [location, setLocation] = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const { user, isLoading, isAuthenticated, logout } = useAuth();
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -32,7 +34,7 @@ export default function Layout({ children }: LayoutProps) {
     }
   }, [isLoading, isAuthenticated, setLocation]);
 
-  const navigation = [
+  const allNavigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { name: "Students", href: "/students", icon: Users },
     { name: "Classes", href: "/classes", icon: Calendar },
@@ -40,6 +42,15 @@ export default function Layout({ children }: LayoutProps) {
     { name: "Staff", href: "/users", icon: UserCog },
     { name: "Settings", href: "/settings", icon: Settings },
   ];
+
+  const navigation = useMemo(() => {
+    if (permissionsLoading) return [];
+    return allNavigation.filter(item => {
+      const requiredPermission = NAV_PERMISSIONS[item.href];
+      if (!requiredPermission) return true;
+      return hasPermission(requiredPermission);
+    });
+  }, [permissionsLoading, hasPermission]);
 
   if (isLoading) {
     return (
