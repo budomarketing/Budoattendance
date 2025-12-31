@@ -4,8 +4,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Globe, MapPin, Phone, Mail, Users } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Schools() {
+  const { toast } = useToast();
+  
   const schools = [
     {
       id: 1,
@@ -52,7 +55,10 @@ export default function Schools() {
           <h1 className="text-3xl font-display font-bold uppercase tracking-tight">Global Locations</h1>
           <p className="text-muted-foreground">Manage your schools across different countries</p>
         </div>
-        <Button className="bg-primary hover:bg-primary/90 text-white">
+        <Button 
+          className="bg-primary hover:bg-primary/90 text-white"
+          onClick={() => toast({ title: "New Location", description: "This feature is coming in the next update." })}
+        >
           <Globe className="w-4 h-4 mr-2" />
           Add New Location
         </Button>
@@ -90,10 +96,10 @@ export default function Schools() {
                 </div>
               </div>
               <div className="flex gap-2 pt-2">
-                <Button variant="outline" size="sm" className="flex-1">
+                <Button variant="outline" size="sm" className="flex-1" onClick={() => toast({ title: "Calling...", description: `Dialing ${school.manager}` })}>
                   <Phone className="w-4 h-4 mr-2" /> Contact
                 </Button>
-                <Button variant="outline" size="sm" className="flex-1">
+                <Button variant="outline" size="sm" className="flex-1" onClick={() => toast({ title: "Email Draft", description: `Drafting email to ${school.name}` })}>
                   <Mail className="w-4 h-4 mr-2" /> Email
                 </Button>
               </div>

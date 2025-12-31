@@ -4,14 +4,36 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { MOCK_STUDENTS, MOCK_ATTENDANCE } from "@/lib/mock-data";
+import { MOCK_STUDENTS, MOCK_ATTENDANCE, MOCK_CLASSES } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin } from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function StudentDetails() {
   const [match, params] = useRoute("/students/:id");
   const studentId = params?.id;
+  const { toast } = useToast();
+  const [isEnrollOpen, setIsEnrollOpen] = useState(false);
+  const [selectedClassId, setSelectedClassId] = useState("");
   
   const student = MOCK_STUDENTS.find(s => s.id === studentId);
   const attendanceHistory = MOCK_ATTENDANCE.filter(a => a.studentId === studentId);
@@ -28,6 +50,17 @@ export default function StudentDetails() {
       </Layout>
     );
   }
+
+  const handleEnroll = () => {
+    const classToEnroll = MOCK_CLASSES.find(c => c.id === selectedClassId);
+    if (classToEnroll) {
+      toast({
+        title: "Enrollment Successful",
+        description: `${student.firstName} has been enrolled in ${classToEnroll.name}.`,
+      });
+      setIsEnrollOpen(false);
+    }
+  };
 
   const getBeltColor = (color: string) => {
     switch(color.toLowerCase()) {
@@ -103,11 +136,49 @@ export default function StudentDetails() {
               </div>
               
               <div className="space-y-2">
-                <Button className="w-full" variant="outline">
+                <Dialog open={isEnrollOpen} onOpenChange={setIsEnrollOpen}>
+                  <DialogTrigger asChild>
+                    <Button className="w-full bg-primary hover:bg-primary/90 text-white">
+                      <PlusCircle className="w-4 h-4 mr-2" />
+                      Add to Class
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Enroll Student</DialogTitle>
+                      <DialogDescription>
+                        Add {student.firstName} to a recurring class or upcoming session.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label>Select Class</Label>
+                        <Select onValueChange={setSelectedClassId}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Choose a class..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {MOCK_CLASSES.map((c) => (
+                              <SelectItem key={c.id} value={c.id}>
+                                {c.name} - {c.day} {c.time}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsEnrollOpen(false)}>Cancel</Button>
+                      <Button onClick={handleEnroll} disabled={!selectedClassId}>Confirm Enrollment</Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+
+                <Button className="w-full" variant="outline" onClick={() => toast({ title: "Message Sent", description: "Email has been sent to the student." })}>
                   <Mail className="w-4 h-4 mr-2" />
                   Send Message
                 </Button>
-                <Button className="w-full" variant="outline">
+                <Button className="w-full" variant="outline" onClick={() => toast({ title: "Edit Profile", description: "Edit functionality coming soon." })}>
                   Edit Profile
                 </Button>
               </div>

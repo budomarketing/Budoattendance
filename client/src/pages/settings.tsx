@@ -7,8 +7,18 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Settings() {
+  const { toast } = useToast();
+
+  const handleSave = (section: string) => {
+    toast({
+      title: "Settings Saved",
+      description: `${section} settings have been updated successfully.`,
+    });
+  };
+
   return (
     <Layout>
       <div className="mb-6">
@@ -21,7 +31,6 @@ export default function Settings() {
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
-          <TabsTrigger value="billing">Billing</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general">
@@ -45,7 +54,7 @@ export default function Settings() {
               </div>
             </CardContent>
             <CardFooter className="border-t bg-muted/50 px-6 py-4">
-              <Button>Save Changes</Button>
+              <Button onClick={() => handleSave("General")}>Save Changes</Button>
             </CardFooter>
           </Card>
         </TabsContent>
@@ -73,6 +82,9 @@ export default function Settings() {
                 <Switch id="attendance" />
               </div>
             </CardContent>
+            <CardFooter className="border-t bg-muted/50 px-6 py-4">
+              <Button onClick={() => handleSave("Notification")}>Save Preferences</Button>
+            </CardFooter>
           </Card>
         </TabsContent>
 
@@ -94,7 +106,7 @@ export default function Settings() {
               <Button variant="outline" className="w-full">Enable Two-Factor Authentication</Button>
             </CardContent>
             <CardFooter className="border-t bg-muted/50 px-6 py-4">
-              <Button>Update Password</Button>
+              <Button onClick={() => handleSave("Security")}>Update Password</Button>
             </CardFooter>
           </Card>
         </TabsContent>
