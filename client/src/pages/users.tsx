@@ -8,9 +8,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Building2, Loader2 } from "lucide-react";
+import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, Shield, Check, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 
 interface User {
@@ -23,6 +26,21 @@ interface User {
   status: string;
   createdAt: string;
   locations: string[];
+}
+
+interface Permission {
+  id: string;
+  key: string;
+  category: string;
+  label: string;
+  description: string | null;
+  sortOrder: number;
+}
+
+interface PermissionsData {
+  permissions: Permission[];
+  grouped: Record<string, Permission[]>;
+  roleDefaults: Record<string, Record<string, boolean>>;
 }
 
 const ROLES = [
@@ -44,6 +62,11 @@ export default function UsersPage() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [filterLocation, setFilterLocation] = useState<string>("all");
   const [filterRole, setFilterRole] = useState<string>("all");
+  const [activeTab, setActiveTab] = useState("details");
+
+  const [permissionsData, setPermissionsData] = useState<PermissionsData | null>(null);
+  const [userPermissions, setUserPermissions] = useState<Record<string, boolean>>({});
+  const [permissionOverrides, setPermissionOverrides] = useState<Record<string, boolean | null>>({});
 
   const [formData, setFormData] = useState({
     firstName: "",
@@ -57,6 +80,7 @@ export default function UsersPage() {
 
   useEffect(() => {
     fetchUsers();
+    fetchPermissions();
   }, [filterLocation]);
 
   const fetchUsers = async () => {
@@ -82,7 +106,34 @@ export default function UsersPage() {
     }
   };
 
-  const handleOpenDialog = (user?: User) => {
+  const fetchPermissions = async () => {
+    try {
+      const response = await fetch('/api/permissions');
+      if (response.ok) {
+        const data = await response.json();
+        setPermissionsData(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch permissions:', error);
+    }
+  };
+
+  const fetchUserPermissions = async (userId: string) => {
+    try {
+      const response = await fetch(`/api/users/${userId}/permissions`);
+      if (response.ok) {
+        const data = await response.json();
+        setUserPermissions(data.permissions);
+      }
+    } catch (error) {
+      console.error('Failed to fetch user permissions:', error);
+    }
+  };
+
+  const handleOpenDialog = async (user?: User) => {
+    setActiveTab("details");
+    setPermissionOverrides({});
+    
     if (user) {
       setEditingUser(user);
       setFormData({
@@ -94,8 +145,10 @@ export default function UsersPage() {
         status: user.status,
         locations: user.locations,
       });
+      await fetchUserPermissions(user.id);
     } else {
       setEditingUser(null);
+      setUserPermissions({});
       setFormData({
         firstName: "",
         lastName: "",
@@ -149,16 +202,29 @@ export default function UsersPage() {
         }
       );
 
-      if (response.ok) {
-        await fetchUsers();
-        setIsDialogOpen(false);
-        toast({
-          title: editingUser ? "User Updated" : "User Added",
-          description: `${formData.firstName} ${formData.lastName} has been ${editingUser ? 'updated' : 'added'}.`,
+      if (!response.ok) throw new Error('Failed to save');
+      
+      const savedUser = await response.json();
+
+      // Save permission overrides if any
+      const overridesArray = Object.entries(permissionOverrides)
+        .filter(([_, allowed]) => allowed !== null)
+        .map(([permissionKey, allowed]) => ({ permissionKey, allowed: allowed as boolean }));
+
+      if (overridesArray.length > 0) {
+        await fetch(`/api/users/${savedUser.id}/permissions`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ overrides: overridesArray }),
         });
-      } else {
-        throw new Error('Failed to save');
       }
+
+      await fetchUsers();
+      setIsDialogOpen(false);
+      toast({
+        title: editingUser ? "User Updated" : "User Added",
+        description: `${formData.firstName} ${formData.lastName} has been ${editingUser ? 'updated' : 'added'}.`,
+      });
     } catch (error) {
       toast({
         title: "Error",
@@ -220,10 +286,66 @@ export default function UsersPage() {
     }
   };
 
+  const getEffectivePermission = (permKey: string): boolean => {
+    // Check for override first
+    if (permissionOverrides[permKey] !== undefined && permissionOverrides[permKey] !== null) {
+      return permissionOverrides[permKey] as boolean;
+    }
+    // For existing users, use their stored permissions
+    if (editingUser && userPermissions[permKey] !== undefined) {
+      return userPermissions[permKey];
+    }
+    // For new users or no stored permission, use role defaults
+    return getRoleDefault(permKey);
+  };
+
+  const getRoleDefault = (permKey: string): boolean => {
+    // Safe access with fallback to false for undefined permissions
+    const rolePerms = permissionsData?.roleDefaults?.[formData.role];
+    if (rolePerms && permKey in rolePerms) {
+      return rolePerms[permKey];
+    }
+    return false;
+  };
+
+  const isOverridden = (permKey: string): boolean => {
+    return permissionOverrides[permKey] !== undefined && permissionOverrides[permKey] !== null;
+  };
+
+  const togglePermission = (permKey: string) => {
+    const currentValue = getEffectivePermission(permKey);
+    const roleDefault = getRoleDefault(permKey);
+    const newValue = !currentValue;
+    
+    // If toggling back to role default, remove the override
+    if (newValue === roleDefault) {
+      setPermissionOverrides(prev => {
+        const updated = { ...prev };
+        delete updated[permKey];
+        return updated;
+      });
+    } else {
+      setPermissionOverrides(prev => ({
+        ...prev,
+        [permKey]: newValue,
+      }));
+    }
+  };
+
+  const resetToRoleDefaults = () => {
+    setPermissionOverrides({});
+    toast({
+      title: "Reset to Defaults",
+      description: `Permissions reset to ${formData.role} role defaults.`,
+    });
+  };
+
   const filteredUsers = users.filter(user => {
     if (filterRole && filterRole !== "all" && user.role !== filterRole) return false;
     return true;
   });
+
+  const categoryOrder = ["Dashboard", "Students", "Classes", "Attendance", "Schools", "Staff", "Settings", "Reports"];
 
   return (
     <Layout>
@@ -239,111 +361,198 @@ export default function UsersPage() {
               Add User
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-[500px]">
+          <DialogContent className="max-w-[700px] max-h-[90vh]">
             <DialogHeader>
               <DialogTitle>{editingUser ? "Edit User" : "Add New User"}</DialogTitle>
               <DialogDescription>
-                {editingUser ? "Update user details and location assignments." : "Add a new staff member to your school."}
+                {editingUser ? "Update user details and permissions." : "Add a new staff member and set their access level."}
               </DialogDescription>
             </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="firstName">First Name *</Label>
-                  <Input
-                    id="firstName"
-                    value={formData.firstName}
-                    onChange={(e) => setFormData(prev => ({ ...prev, firstName: e.target.value }))}
-                    placeholder="John"
-                    data-testid="input-user-firstname"
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="lastName">Last Name *</Label>
-                  <Input
-                    id="lastName"
-                    value={formData.lastName}
-                    onChange={(e) => setFormData(prev => ({ ...prev, lastName: e.target.value }))}
-                    placeholder="Smith"
-                    data-testid="input-user-lastname"
-                  />
-                </div>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="email">Email *</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                  placeholder="john@example.com"
-                  data-testid="input-user-email"
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="phone">Phone</Label>
-                <Input
-                  id="phone"
-                  type="tel"
-                  value={formData.phone}
-                  onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                  placeholder="+1 234 567 8900"
-                  data-testid="input-user-phone"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label>Role *</Label>
-                  <Select
-                    value={formData.role}
-                    onValueChange={(value) => setFormData(prev => ({ ...prev, role: value }))}
-                  >
-                    <SelectTrigger data-testid="select-user-role">
-                      <SelectValue placeholder="Select role" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {ROLES.map((role) => (
-                        <SelectItem key={role.value} value={role.value}>
-                          {role.label}
-                        </SelectItem>
+            
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="details">User Details</TabsTrigger>
+                <TabsTrigger value="permissions" className="flex items-center gap-2">
+                  <Shield className="w-4 h-4" />
+                  Permissions
+                </TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="details" className="mt-4">
+                <div className="grid gap-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="firstName">First Name *</Label>
+                      <Input
+                        id="firstName"
+                        value={formData.firstName}
+                        onChange={(e) => setFormData(prev => ({ ...prev, firstName: e.target.value }))}
+                        placeholder="John"
+                        data-testid="input-user-firstname"
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="lastName">Last Name *</Label>
+                      <Input
+                        id="lastName"
+                        value={formData.lastName}
+                        onChange={(e) => setFormData(prev => ({ ...prev, lastName: e.target.value }))}
+                        placeholder="Smith"
+                        data-testid="input-user-lastname"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="email">Email *</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                      placeholder="john@example.com"
+                      data-testid="input-user-email"
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="phone">Phone</Label>
+                    <Input
+                      id="phone"
+                      type="tel"
+                      value={formData.phone}
+                      onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+                      placeholder="+1 234 567 8900"
+                      data-testid="input-user-phone"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label>Role *</Label>
+                      <Select
+                        value={formData.role}
+                        onValueChange={(value) => {
+                          setFormData(prev => ({ ...prev, role: value }));
+                          setPermissionOverrides({});
+                        }}
+                      >
+                        <SelectTrigger data-testid="select-user-role">
+                          <SelectValue placeholder="Select role" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ROLES.map((role) => (
+                            <SelectItem key={role.value} value={role.value}>
+                              {role.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label>Status</Label>
+                      <Select
+                        value={formData.status}
+                        onValueChange={(value) => setFormData(prev => ({ ...prev, status: value }))}
+                      >
+                        <SelectTrigger data-testid="select-user-status">
+                          <SelectValue placeholder="Select status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="active">Active</SelectItem>
+                          <SelectItem value="inactive">Inactive</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>Assigned Locations *</Label>
+                    <div className="flex flex-wrap gap-2 p-3 border rounded-md bg-muted/20 min-h-[60px]">
+                      {locations.map((loc) => (
+                        <Badge
+                          key={loc.id}
+                          variant={formData.locations.includes(loc.id) ? "default" : "outline"}
+                          className="cursor-pointer"
+                          onClick={() => toggleLocationAssignment(loc.id)}
+                          data-testid={`badge-location-${loc.id}`}
+                        >
+                          {loc.name}
+                        </Badge>
                       ))}
-                    </SelectContent>
-                  </Select>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Click to toggle location assignments</p>
+                  </div>
                 </div>
-                <div className="grid gap-2">
-                  <Label>Status</Label>
-                  <Select
-                    value={formData.status}
-                    onValueChange={(value) => setFormData(prev => ({ ...prev, status: value }))}
-                  >
-                    <SelectTrigger data-testid="select-user-status">
-                      <SelectValue placeholder="Select status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="inactive">Inactive</SelectItem>
-                    </SelectContent>
-                  </Select>
+              </TabsContent>
+              
+              <TabsContent value="permissions" className="mt-4">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium">Access Control for {ROLES.find(r => r.value === formData.role)?.label || formData.role}</p>
+                      <p className="text-xs text-muted-foreground">Toggle checkboxes to grant or remove access. Blue = custom override.</p>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={resetToRoleDefaults}>
+                      Reset to Defaults
+                    </Button>
+                  </div>
+                  
+                  <ScrollArea className="h-[350px] pr-4">
+                    {permissionsData && categoryOrder.map(category => {
+                      const categoryPerms = permissionsData.grouped[category];
+                      if (!categoryPerms || categoryPerms.length === 0) return null;
+                      
+                      return (
+                        <div key={category} className="mb-4">
+                          <h4 className="text-sm font-semibold mb-2 text-muted-foreground uppercase tracking-wide">{category}</h4>
+                          <div className="space-y-2 pl-2">
+                            {categoryPerms.map(perm => {
+                              const isAllowed = getEffectivePermission(perm.key);
+                              const hasOverride = isOverridden(perm.key);
+                              
+                              return (
+                                <div
+                                  key={perm.key}
+                                  className={`flex items-center justify-between p-2 rounded-md border ${hasOverride ? 'border-blue-500 bg-blue-50 dark:bg-blue-950' : 'border-transparent'}`}
+                                  data-testid={`permission-${perm.key}`}
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <Checkbox
+                                      id={perm.key}
+                                      checked={isAllowed}
+                                      onCheckedChange={() => togglePermission(perm.key)}
+                                      data-testid={`checkbox-${perm.key}`}
+                                    />
+                                    <div>
+                                      <Label htmlFor={perm.key} className="text-sm font-medium cursor-pointer">
+                                        {perm.label}
+                                      </Label>
+                                      {perm.description && (
+                                        <p className="text-xs text-muted-foreground">{perm.description}</p>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    {hasOverride && (
+                                      <Badge variant="secondary" className="text-xs">
+                                        Custom
+                                      </Badge>
+                                    )}
+                                    {isAllowed ? (
+                                      <Check className="w-4 h-4 text-green-600" />
+                                    ) : (
+                                      <X className="w-4 h-4 text-red-500" />
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </ScrollArea>
                 </div>
-              </div>
-              <div className="grid gap-2">
-                <Label>Assigned Locations *</Label>
-                <div className="flex flex-wrap gap-2 p-3 border rounded-md bg-muted/20 min-h-[60px]">
-                  {locations.map((loc) => (
-                    <Badge
-                      key={loc.id}
-                      variant={formData.locations.includes(loc.id) ? "default" : "outline"}
-                      className="cursor-pointer"
-                      onClick={() => toggleLocationAssignment(loc.id)}
-                      data-testid={`badge-location-${loc.id}`}
-                    >
-                      {loc.name}
-                    </Badge>
-                  ))}
-                </div>
-                <p className="text-xs text-muted-foreground">Click to toggle location assignments</p>
-              </div>
-            </div>
+              </TabsContent>
+            </Tabs>
+            
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
               <Button onClick={handleSave} disabled={saving} data-testid="button-save-user">

@@ -166,6 +166,44 @@ export const userLocationsRelations = relations(userLocations, ({ one }) => ({
   }),
 }));
 
+// Permissions Catalog - defines all available permissions
+export const permissions = pgTable("permissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  key: text("key").notNull().unique(), // e.g., "dashboard.view", "students.create"
+  category: text("category").notNull(), // e.g., "Dashboard", "Students", "Classes"
+  label: text("label").notNull(), // Human-readable name
+  description: text("description"), // Detailed description
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+// Role Default Permissions - default allow/deny for each role
+export const rolePermissions = pgTable("role_permissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  role: text("role").notNull(), // owner, admin, instructor, assistant, staff
+  permissionKey: text("permission_key").notNull(),
+  allowed: boolean("allowed").notNull().default(false),
+});
+
+// User Permission Overrides - custom overrides per user
+export const userPermissionOverrides = pgTable("user_permission_overrides", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  permissionKey: text("permission_key").notNull(),
+  allowed: boolean("allowed").notNull(),
+});
+
+// Permission relations
+export const permissionsRelations = relations(permissions, ({ many }) => ({
+  roleDefaults: many(rolePermissions),
+}));
+
+export const userPermissionOverridesRelations = relations(userPermissionOverrides, ({ one }) => ({
+  user: one(users, {
+    fields: [userPermissionOverrides.userId],
+    references: [users.id],
+  }),
+}));
+
 // Insert Schemas
 export const insertLocationSchema = createInsertSchema(locations).omit({ id: true });
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true });
@@ -176,6 +214,9 @@ export const insertLocationScheduleSchema = createInsertSchema(locationSchedules
 export const insertIntegrationSettingSchema = createInsertSchema(integrationSettings).omit({ id: true });
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertUserLocationSchema = createInsertSchema(userLocations).omit({ id: true });
+export const insertPermissionSchema = createInsertSchema(permissions).omit({ id: true });
+export const insertRolePermissionSchema = createInsertSchema(rolePermissions).omit({ id: true });
+export const insertUserPermissionOverrideSchema = createInsertSchema(userPermissionOverrides).omit({ id: true });
 
 // Types
 export type Location = typeof locations.$inferSelect;
@@ -204,3 +245,12 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 
 export type UserLocation = typeof userLocations.$inferSelect;
 export type InsertUserLocation = z.infer<typeof insertUserLocationSchema>;
+
+export type Permission = typeof permissions.$inferSelect;
+export type InsertPermission = z.infer<typeof insertPermissionSchema>;
+
+export type RolePermission = typeof rolePermissions.$inferSelect;
+export type InsertRolePermission = z.infer<typeof insertRolePermissionSchema>;
+
+export type UserPermissionOverride = typeof userPermissionOverrides.$inferSelect;
+export type InsertUserPermissionOverride = z.infer<typeof insertUserPermissionOverrideSchema>;

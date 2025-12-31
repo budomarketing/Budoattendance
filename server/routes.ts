@@ -15,6 +15,9 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   
+  // Seed permissions on server startup (runs once)
+  await storage.seedPermissions();
+  
   // ========== STUDENTS ==========
   app.get("/api/students", async (req, res) => {
     try {
@@ -471,6 +474,75 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting user:", error);
       res.status(500).json({ error: "Failed to delete user" });
+    }
+  });
+
+  // ========== PERMISSIONS ==========
+  // Get all permissions with role defaults
+  app.get("/api/permissions", async (req, res) => {
+    try {
+      const allPermissions = await storage.getPermissions();
+      
+      // Get role defaults for all roles
+      const roles = ["owner", "admin", "instructor", "assistant", "staff"];
+      const roleDefaults: Record<string, Record<string, boolean>> = {};
+      
+      for (const role of roles) {
+        roleDefaults[role] = await storage.getRolePermissions(role);
+      }
+      
+      // Group permissions by category
+      const grouped = allPermissions.reduce((acc, perm) => {
+        if (!acc[perm.category]) {
+          acc[perm.category] = [];
+        }
+        acc[perm.category].push(perm);
+        return acc;
+      }, {} as Record<string, typeof allPermissions>);
+      
+      res.json({ permissions: allPermissions, grouped, roleDefaults });
+    } catch (error) {
+      console.error("Error fetching permissions:", error);
+      res.status(500).json({ error: "Failed to fetch permissions" });
+    }
+  });
+
+  // Get user's effective permissions
+  app.get("/api/users/:id/permissions", async (req, res) => {
+    try {
+      const user = await storage.getUser(req.params.id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      const effectivePermissions = await storage.getUserEffectivePermissions(user.id, user.role);
+      res.json({ userId: user.id, role: user.role, permissions: effectivePermissions });
+    } catch (error) {
+      console.error("Error fetching user permissions:", error);
+      res.status(500).json({ error: "Failed to fetch user permissions" });
+    }
+  });
+
+  // Update user's permission overrides
+  app.patch("/api/users/:id/permissions", async (req, res) => {
+    try {
+      const user = await storage.getUser(req.params.id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      const { overrides } = req.body;
+      if (!Array.isArray(overrides)) {
+        return res.status(400).json({ error: "Invalid overrides format" });
+      }
+      
+      await storage.setUserPermissionOverrides(user.id, overrides);
+      
+      const effectivePermissions = await storage.getUserEffectivePermissions(user.id, user.role);
+      res.json({ userId: user.id, role: user.role, permissions: effectivePermissions });
+    } catch (error) {
+      console.error("Error updating user permissions:", error);
+      res.status(400).json({ error: "Failed to update user permissions" });
     }
   });
 
