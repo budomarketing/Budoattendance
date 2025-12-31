@@ -9,11 +9,16 @@ import {
   insertIntegrationSettingSchema,
   insertUserSchema,
 } from "@shared/schema";
+import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  
+  // Setup Replit Auth BEFORE other routes
+  await setupAuth(app);
+  registerAuthRoutes(app);
   
   // Seed permissions on server startup (runs once)
   await storage.seedPermissions();
