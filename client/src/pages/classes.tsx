@@ -220,6 +220,7 @@ export default function Classes() {
         rank: "White Belt",
         beltColor: "white",
         status: "active",
+        role: "Student",
         enrollmentNumber: `W-${new Date().getFullYear()}-${Math.floor(Math.random()*1000)}`,
         joinDate: new Date().toISOString().split('T')[0],
         country: "Walk-in",

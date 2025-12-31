@@ -20,6 +20,11 @@ import {
   DialogTrigger 
 } from "@/components/ui/dialog";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -30,7 +35,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { MOCK_BELTS, Student } from "@/lib/mock-data";
-import { Search, Plus, Filter, MoreHorizontal, UserPlus } from "lucide-react";
+import { Search, Plus, Filter, MoreHorizontal, UserPlus, X } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -60,6 +65,11 @@ export default function Students() {
   const { students, addStudent } = useStore();
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [filters, setFilters] = useState({
+    role: "all",
+    rank: "all",
+    status: "all"
+  });
   const { toast } = useToast();
   const [, setLocation] = useLocation();
 
@@ -78,12 +88,29 @@ export default function Students() {
     },
   });
 
-  const filteredStudents = students.filter(student => 
-    student.firstName.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    student.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    student.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (student.enrollmentNumber && student.enrollmentNumber.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  const filteredStudents = students.filter(student => {
+    const matchesSearch = 
+      student.firstName.toLowerCase().includes(searchTerm.toLowerCase()) || 
+      student.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      student.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (student.enrollmentNumber && student.enrollmentNumber.toLowerCase().includes(searchTerm.toLowerCase()));
+    
+    const matchesRole = filters.role === "all" || student.role === filters.role;
+    const matchesRank = filters.rank === "all" || student.rank === filters.rank;
+    const matchesStatus = filters.status === "all" || student.status === filters.status;
+
+    return matchesSearch && matchesRole && matchesRank && matchesStatus;
+  });
+
+  const activeFilterCount = Object.values(filters).filter(v => v !== "all").length;
+
+  const resetFilters = () => {
+    setFilters({
+      role: "all",
+      rank: "all",
+      status: "all"
+    });
+  };
 
   const onSubmit = (data: StudentFormValues) => {
     // Find belt color based on rank name
@@ -317,9 +344,73 @@ export default function Students() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
-              <Button variant="outline" size="icon">
-                <Filter className="h-4 w-4" />
-              </Button>
+              
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant={activeFilterCount > 0 ? "default" : "outline"} size="icon" className="relative">
+                    <Filter className="h-4 w-4" />
+                    {activeFilterCount > 0 && (
+                      <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-red-500 border-2 border-background" />
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-80" align="end">
+                  <div className="grid gap-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium leading-none">Filters</h4>
+                      <Button variant="ghost" size="sm" onClick={resetFilters} className="h-8 px-2 text-xs">
+                        Reset
+                      </Button>
+                    </div>
+                    <div className="grid gap-2">
+                      <div className="grid gap-1">
+                        <Label>Role</Label>
+                        <Select value={filters.role} onValueChange={(val) => setFilters({...filters, role: val})}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="All Roles" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Roles</SelectItem>
+                            <SelectItem value="Student">Student</SelectItem>
+                            <SelectItem value="Assistant">Assistant</SelectItem>
+                            <SelectItem value="Instructor">Instructor</SelectItem>
+                            <SelectItem value="Master">Master</SelectItem>
+                            <SelectItem value="Program Director">Program Director</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid gap-1">
+                        <Label>Rank</Label>
+                        <Select value={filters.rank} onValueChange={(val) => setFilters({...filters, rank: val})}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="All Ranks" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Ranks</SelectItem>
+                            {MOCK_BELTS.map((belt) => (
+                              <SelectItem key={belt.id} value={belt.name}>{belt.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid gap-1">
+                        <Label>Status</Label>
+                        <Select value={filters.status} onValueChange={(val) => setFilters({...filters, status: val})}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="All Statuses" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Statuses</SelectItem>
+                            <SelectItem value="active">Active</SelectItem>
+                            <SelectItem value="inactive">Inactive</SelectItem>
+                            <SelectItem value="suspended">Suspended</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
         </CardHeader>
@@ -337,61 +428,69 @@ export default function Students() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredStudents.map((student) => (
-                <TableRow 
-                  key={student.id} 
-                  className="group cursor-pointer hover:bg-muted/50"
-                  onClick={() => setLocation(`/students/${student.id}`)}
-                >
-                  <TableCell className="font-medium">
-                    <div className="flex flex-col">
-                      <span className="text-base flex items-center gap-2">
-                        {student.firstName} {student.lastName}
-                        {student.role && student.role !== 'Student' && (
-                          <Badge variant="secondary" className="text-[10px] h-4 px-1">{student.role}</Badge>
-                        )}
-                      </span>
-                      <span className="text-xs text-muted-foreground">{student.email}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="font-mono text-sm text-muted-foreground">{student.enrollmentNumber || "N/A"}</span>
-                  </TableCell>
-                  <TableCell>
-                    <BeltBadge color={student.beltColor} stripe={student.beltStripe} className="capitalize">
-                      {student.rank}
-                    </BeltBadge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full ${student.status === 'active' ? 'bg-green-500' : 'bg-red-400'}`}></span>
-                      <span className="capitalize text-sm">{student.status}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="text-sm">{student.school}</span>
-                      <span className="text-xs text-muted-foreground">{student.country}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <div className="w-16 h-2 bg-secondary rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-primary" 
-                          style={{ width: `${student.attendanceRate}%` }}
-                        ></div>
+              {filteredStudents.length > 0 ? (
+                filteredStudents.map((student) => (
+                  <TableRow 
+                    key={student.id} 
+                    className="group cursor-pointer hover:bg-muted/50"
+                    onClick={() => setLocation(`/students/${student.id}`)}
+                  >
+                    <TableCell className="font-medium">
+                      <div className="flex flex-col">
+                        <span className="text-base flex items-center gap-2">
+                          {student.firstName} {student.lastName}
+                          {student.role && student.role !== 'Student' && (
+                            <Badge variant="secondary" className="text-[10px] h-4 px-1">{student.role}</Badge>
+                          )}
+                        </span>
+                        <span className="text-xs text-muted-foreground">{student.email}</span>
                       </div>
-                      <span className="text-xs text-muted-foreground">{student.attendanceRate}%</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100 transition-opacity">
-                      <MoreHorizontal className="w-4 h-4" />
-                    </Button>
+                    </TableCell>
+                    <TableCell>
+                      <span className="font-mono text-sm text-muted-foreground">{student.enrollmentNumber || "N/A"}</span>
+                    </TableCell>
+                    <TableCell>
+                      <BeltBadge color={student.beltColor} stripe={student.beltStripe} className="capitalize">
+                        {student.rank}
+                      </BeltBadge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span className={`w-2 h-2 rounded-full ${student.status === 'active' ? 'bg-green-500' : 'bg-red-400'}`}></span>
+                        <span className="capitalize text-sm">{student.status}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="text-sm">{student.school}</span>
+                        <span className="text-xs text-muted-foreground">{student.country}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <div className="w-16 h-2 bg-secondary rounded-full overflow-hidden">
+                          <div 
+                            className="h-full bg-primary" 
+                            style={{ width: `${student.attendanceRate}%` }}
+                          ></div>
+                        </div>
+                        <span className="text-xs text-muted-foreground">{student.attendanceRate}%</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100 transition-opacity">
+                        <MoreHorizontal className="w-4 h-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={7} className="h-24 text-center">
+                    No results found.
                   </TableCell>
                 </TableRow>
-              ))}
+              )}
             </TableBody>
           </Table>
         </CardContent>
