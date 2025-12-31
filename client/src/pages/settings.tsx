@@ -91,7 +91,19 @@ export default function Settings() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="currency">Default Currency</Label>
-                <Input id="currency" defaultValue="USD ($)" disabled />
+                <Select defaultValue="USD">
+                  <SelectTrigger id="currency">
+                    <SelectValue placeholder="Select currency" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="USD">USD ($)</SelectItem>
+                    <SelectItem value="EUR">EUR (€)</SelectItem>
+                    <SelectItem value="GBP">GBP (£)</SelectItem>
+                    <SelectItem value="JPY">JPY (¥)</SelectItem>
+                    <SelectItem value="AUD">AUD ($)</SelectItem>
+                    <SelectItem value="CAD">CAD ($)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </CardContent>
             <CardFooter className="border-t bg-muted/50 px-6 py-4">
