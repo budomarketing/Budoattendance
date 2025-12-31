@@ -332,85 +332,67 @@ export default function Students() {
 
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle>All Students</CardTitle>
-            <div className="flex items-center gap-2">
-              <div className="relative w-full max-w-sm">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <CardTitle>All Students</CardTitle>
+              {activeFilterCount > 0 && (
+                <Button variant="ghost" size="sm" onClick={resetFilters} className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground">
+                  <X className="mr-2 h-3 w-3" />
+                  Reset Filters
+                </Button>
+              )}
+            </div>
+            
+            <div className="flex flex-col md:flex-row gap-3 items-start md:items-center justify-between">
+              <div className="relative w-full md:w-72">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input 
                   placeholder="Search students..." 
-                  className="pl-8 w-[250px]" 
+                  className="pl-8" 
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
               
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant={activeFilterCount > 0 ? "default" : "outline"} size="icon" className="relative">
-                    <Filter className="h-4 w-4" />
-                    {activeFilterCount > 0 && (
-                      <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-red-500 border-2 border-background" />
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-80" align="end">
-                  <div className="grid gap-4">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-medium leading-none">Filters</h4>
-                      <Button variant="ghost" size="sm" onClick={resetFilters} className="h-8 px-2 text-xs">
-                        Reset
-                      </Button>
-                    </div>
-                    <div className="grid gap-2">
-                      <div className="grid gap-1">
-                        <Label>Role</Label>
-                        <Select value={filters.role} onValueChange={(val) => setFilters({...filters, role: val})}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="All Roles" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">All Roles</SelectItem>
-                            <SelectItem value="Student">Student</SelectItem>
-                            <SelectItem value="Assistant">Assistant</SelectItem>
-                            <SelectItem value="Instructor">Instructor</SelectItem>
-                            <SelectItem value="Master">Master</SelectItem>
-                            <SelectItem value="Program Director">Program Director</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid gap-1">
-                        <Label>Rank</Label>
-                        <Select value={filters.rank} onValueChange={(val) => setFilters({...filters, rank: val})}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="All Ranks" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">All Ranks</SelectItem>
-                            {MOCK_BELTS.map((belt) => (
-                              <SelectItem key={belt.id} value={belt.name}>{belt.name}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid gap-1">
-                        <Label>Status</Label>
-                        <Select value={filters.status} onValueChange={(val) => setFilters({...filters, status: val})}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="All Statuses" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">All Statuses</SelectItem>
-                            <SelectItem value="active">Active</SelectItem>
-                            <SelectItem value="inactive">Inactive</SelectItem>
-                            <SelectItem value="suspended">Suspended</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                  </div>
-                </PopoverContent>
-              </Popover>
+              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                <Select value={filters.role} onValueChange={(val) => setFilters({...filters, role: val})}>
+                  <SelectTrigger className="w-full md:w-[140px] h-9 text-xs">
+                    <SelectValue placeholder="Filter Role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Roles</SelectItem>
+                    <SelectItem value="Student">Student</SelectItem>
+                    <SelectItem value="Assistant">Assistant</SelectItem>
+                    <SelectItem value="Instructor">Instructor</SelectItem>
+                    <SelectItem value="Master">Master</SelectItem>
+                    <SelectItem value="Program Director">Program Director</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={filters.rank} onValueChange={(val) => setFilters({...filters, rank: val})}>
+                  <SelectTrigger className="w-full md:w-[140px] h-9 text-xs">
+                    <SelectValue placeholder="Filter Rank" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Ranks</SelectItem>
+                    {MOCK_BELTS.map((belt) => (
+                      <SelectItem key={belt.id} value={belt.name}>{belt.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={filters.status} onValueChange={(val) => setFilters({...filters, status: val})}>
+                  <SelectTrigger className="w-full md:w-[140px] h-9 text-xs">
+                    <SelectValue placeholder="Filter Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="inactive">Inactive</SelectItem>
+                    <SelectItem value="suspended">Suspended</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
         </CardHeader>
