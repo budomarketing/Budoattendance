@@ -8,6 +8,7 @@ import NotFound from "@/pages/not-found";
 import Login from "@/pages/login";
 import Dashboard from "@/pages/dashboard";
 import Students from "@/pages/students";
+import StudentDetails from "@/pages/student-details";
 import Classes from "@/pages/classes";
 import Schools from "@/pages/schools";
 import Settings from "@/pages/settings";
@@ -18,6 +19,7 @@ function Router() {
       <Route path="/" component={Login} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/students" component={Students} />
+      <Route path="/students/:id" component={StudentDetails} />
       <Route path="/classes" component={Classes} />
       <Route path="/schools" component={Schools} />
       <Route path="/settings" component={Settings} />

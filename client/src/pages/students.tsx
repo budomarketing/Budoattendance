@@ -37,6 +37,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
+import { Link, useLocation } from "wouter";
 
 // Validation schema for student
 const studentSchema = z.object({
@@ -56,6 +57,7 @@ export default function Students() {
   const [students, setStudents] = useState<Student[]>(MOCK_STUDENTS);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
 
   const form = useForm<StudentFormValues>({
     resolver: zodResolver(studentSchema),
@@ -297,7 +299,11 @@ export default function Students() {
             </TableHeader>
             <TableBody>
               {filteredStudents.map((student) => (
-                <TableRow key={student.id} className="group cursor-pointer hover:bg-muted/50">
+                <TableRow 
+                  key={student.id} 
+                  className="group cursor-pointer hover:bg-muted/50"
+                  onClick={() => setLocation(`/students/${student.id}`)}
+                >
                   <TableCell className="font-medium">
                     <div className="flex flex-col">
                       <span className="text-base">{student.firstName} {student.lastName}</span>

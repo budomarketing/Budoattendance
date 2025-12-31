@@ -26,7 +26,17 @@ export interface ClassSession {
   capacity: number;
   enrolled: number;
   location: string;
-  level: string; // Added level property
+  level: string;
+}
+
+export interface AttendanceRecord {
+  id: string;
+  studentId: string;
+  classId: string;
+  className: string;
+  date: string;
+  status: "present" | "absent" | "late" | "excused";
+  instructor: string;
 }
 
 export const MOCK_STUDENTS: Student[] = [
@@ -151,6 +161,16 @@ export const MOCK_CLASSES: ClassSession[] = [
     location: "Studio A",
     level: "Kids (5-12)",
   },
+];
+
+export const MOCK_ATTENDANCE: AttendanceRecord[] = [
+  { id: "101", studentId: "1", classId: "1", className: "Advanced Kata", date: "2025-12-30", status: "present", instructor: "Sensei Tanaka" },
+  { id: "102", studentId: "1", classId: "1", className: "Advanced Kata", date: "2025-12-23", status: "present", instructor: "Sensei Tanaka" },
+  { id: "103", studentId: "1", classId: "3", className: "Sparring Session", date: "2025-12-25", status: "late", instructor: "Sensei Mike" },
+  { id: "104", studentId: "2", classId: "2", className: "Beginners Basics", date: "2025-12-28", status: "present", instructor: "Inst. Sarah" },
+  { id: "105", studentId: "2", classId: "2", className: "Beginners Basics", date: "2025-12-21", status: "absent", instructor: "Inst. Sarah" },
+  { id: "106", studentId: "3", classId: "2", className: "Beginners Basics", date: "2025-12-31", status: "present", instructor: "Inst. Sarah" },
+  { id: "107", studentId: "5", classId: "3", className: "Sparring Session", date: "2025-12-29", status: "present", instructor: "Sensei Mike" },
 ];
 
 export const RECENT_ACTIVITY = [

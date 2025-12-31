@@ -1,0 +1,182 @@
+
+import Layout from "@/components/layout";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { MOCK_STUDENTS, MOCK_ATTENDANCE } from "@/lib/mock-data";
+import { useRoute, Link } from "wouter";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+export default function StudentDetails() {
+  const [match, params] = useRoute("/students/:id");
+  const studentId = params?.id;
+  
+  const student = MOCK_STUDENTS.find(s => s.id === studentId);
+  const attendanceHistory = MOCK_ATTENDANCE.filter(a => a.studentId === studentId);
+
+  if (!student) {
+    return (
+      <Layout>
+        <div className="flex flex-col items-center justify-center h-[50vh]">
+          <h2 className="text-2xl font-bold mb-4">Student not found</h2>
+          <Link href="/students">
+            <Button>Back to Students</Button>
+          </Link>
+        </div>
+      </Layout>
+    );
+  }
+
+  const getBeltColor = (color: string) => {
+    switch(color.toLowerCase()) {
+      case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
+      case 'brown': return 'bg-amber-900 border-amber-800 text-white';
+      case 'blue': return 'bg-blue-600 border-blue-500 text-white';
+      case 'yellow': return 'bg-yellow-400 border-yellow-300 text-black';
+      case 'white': return 'bg-white border-zinc-200 text-black';
+      default: return 'bg-zinc-100 text-zinc-900';
+    }
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch(status) {
+      case 'present': return <CheckCircle2 className="w-4 h-4 text-green-500" />;
+      case 'absent': return <XCircle className="w-4 h-4 text-red-500" />;
+      case 'late': return <Clock className="w-4 h-4 text-yellow-500" />;
+      case 'excused': return <AlertCircle className="w-4 h-4 text-blue-500" />;
+      default: return null;
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch(status) {
+      case 'present': return <Badge variant="outline" className="bg-green-500/10 text-green-700 border-green-200 hover:bg-green-500/20">Present</Badge>;
+      case 'absent': return <Badge variant="destructive" className="bg-red-500/10 text-red-700 border-red-200 hover:bg-red-500/20 shadow-none">Absent</Badge>;
+      case 'late': return <Badge variant="secondary" className="bg-yellow-500/10 text-yellow-700 border-yellow-200 hover:bg-yellow-500/20">Late</Badge>;
+      case 'excused': return <Badge variant="outline" className="bg-blue-500/10 text-blue-700 border-blue-200 hover:bg-blue-500/20">Excused</Badge>;
+      default: return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  return (
+    <Layout>
+      <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="flex items-center gap-4">
+          <Link href="/students">
+            <Button variant="ghost" size="icon">
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+          </Link>
+          <div>
+            <h1 className="text-2xl font-display font-bold uppercase tracking-tight">{student.firstName} {student.lastName}</h1>
+            <p className="text-muted-foreground flex items-center gap-2 text-sm">
+              <MapPin className="w-3 h-3" /> {student.school}, {student.country}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Profile Card */}
+          <Card className="md:col-span-1 h-fit">
+            <CardHeader className="flex flex-col items-center text-center pb-2">
+              <Avatar className="w-24 h-24 mb-4 border-2 border-border">
+                <AvatarFallback className="text-2xl">{student.firstName[0]}{student.lastName[0]}</AvatarFallback>
+              </Avatar>
+              <Badge className={`${getBeltColor(student.beltColor)} capitalize mb-2 px-3 py-1`}>
+                {student.rank}
+              </Badge>
+              <CardTitle className="text-lg">{student.firstName} {student.lastName}</CardTitle>
+              <CardDescription>{student.email}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-2 text-sm py-4 border-t border-b">
+                <div className="text-center p-2">
+                  <p className="text-2xl font-bold text-primary">{student.attendanceRate}%</p>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Attendance</p>
+                </div>
+                <div className="text-center p-2 border-l">
+                  <p className="text-2xl font-bold">{attendanceHistory.length}</p>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Classes</p>
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Button className="w-full" variant="outline">
+                  <Mail className="w-4 h-4 mr-2" />
+                  Send Message
+                </Button>
+                <Button className="w-full" variant="outline">
+                  Edit Profile
+                </Button>
+              </div>
+
+              <div className="pt-2 text-xs text-muted-foreground space-y-1">
+                <div className="flex justify-between">
+                  <span>Joined:</span>
+                  <span>{student.joinDate}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Last Class:</span>
+                  <span>{student.lastAttendance}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Status:</span>
+                  <span className="capitalize text-foreground font-medium">{student.status}</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Attendance Log */}
+          <Card className="md:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Calendar className="w-5 h-5" />
+                Attendance Log
+              </CardTitle>
+              <CardDescription>
+                Recent class attendance history
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {attendanceHistory.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Class</TableHead>
+                      <TableHead>Instructor</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {attendanceHistory.map((record) => (
+                      <TableRow key={record.id}>
+                        <TableCell className="font-medium">{record.date}</TableCell>
+                        <TableCell>{record.className}</TableCell>
+                        <TableCell className="text-muted-foreground text-sm">{record.instructor}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            {getStatusIcon(record.status)}
+                            {getStatusBadge(record.status)}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="text-center py-12 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                  <Calendar className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                  <p>No attendance records found</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </Layout>
+  );
+}

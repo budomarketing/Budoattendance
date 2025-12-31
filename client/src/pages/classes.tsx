@@ -9,14 +9,24 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MOCK_CLASSES, MOCK_STUDENTS, ClassSession } from "@/lib/mock-data";
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle } from "lucide-react";
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function Classes() {
   const [classes, setClasses] = useState<ClassSession[]>(MOCK_CLASSES);
   const [selectedClass, setSelectedClass] = useState<ClassSession | null>(null);
   const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
+  const [attendanceState, setAttendanceState] = useState<Record<string, 'present' | 'absent' | 'unset'>>({});
   const { toast } = useToast();
 
   const handleAttendanceSubmit = () => {
@@ -25,6 +35,32 @@ export default function Classes() {
       title: "Attendance Saved",
       description: `Attendance record for ${selectedClass?.name} has been updated.`,
     });
+  };
+
+  const initAttendance = () => {
+    const initialState: Record<string, 'present' | 'absent' | 'unset'> = {};
+    MOCK_STUDENTS.forEach(s => initialState[s.id] = 'unset');
+    setAttendanceState(initialState);
+  };
+
+  const markAll = (status: 'present' | 'absent') => {
+    const newState: Record<string, 'present' | 'absent' | 'unset'> = {};
+    MOCK_STUDENTS.forEach(s => newState[s.id] = status);
+    setAttendanceState(newState);
+  };
+
+  const toggleStatus = (studentId: string) => {
+    setAttendanceState(prev => {
+      const current = prev[studentId];
+      let next: 'present' | 'absent' | 'unset' = 'present';
+      if (current === 'present') next = 'absent';
+      else if (current === 'absent') next = 'unset';
+      return { ...prev, [studentId]: next };
+    });
+  };
+
+  const setStatus = (studentId: string, status: 'present' | 'absent') => {
+     setAttendanceState(prev => ({ ...prev, [studentId]: status }));
   };
 
   const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -102,52 +138,87 @@ export default function Classes() {
                     </CardContent>
                     <CardFooter className="pt-2">
                       <Dialog open={isAttendanceOpen && selectedClass?.id === session.id} onOpenChange={(open) => {
-                        if (open) setSelectedClass(session);
-                        setIsAttendanceOpen(open);
+                        if (open) {
+                          setSelectedClass(session);
+                          initAttendance();
+                          setIsAttendanceOpen(true);
+                        } else {
+                          setIsAttendanceOpen(false);
+                        }
                       }}>
                         <DialogTrigger asChild>
                           <Button variant="outline" className="w-full group-hover:bg-primary group-hover:text-white transition-all">
                             Take Attendance
                           </Button>
                         </DialogTrigger>
-                        <DialogContent className="sm:max-w-[600px] max-h-[80vh] flex flex-col">
-                          <DialogHeader>
+                        <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col">
+                          <DialogHeader className="pb-4 border-b">
                             <DialogTitle className="flex items-center gap-2">
                               Mark Attendance
                               <span className="text-muted-foreground font-normal text-sm ml-2">
-                                {session.name} • {session.day}, {session.time}
+                                {session.name}
                               </span>
                             </DialogTitle>
-                            <DialogDescription>
-                              Check off students present for this session.
+                            <DialogDescription className="flex items-center justify-between mt-2">
+                              <span>{session.day}, {session.time}</span>
+                              <div className="flex gap-2">
+                                <Button size="sm" variant="ghost" className="text-xs h-7" onClick={() => markAll('present')}>
+                                  Mark All Present
+                                </Button>
+                              </div>
                             </DialogDescription>
                           </DialogHeader>
 
                           <div className="flex-1 overflow-y-auto py-4 space-y-1 pr-2">
-                            {MOCK_STUDENTS.map((student) => (
-                              <div key={student.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors border border-transparent hover:border-border">
-                                <div className="flex items-center gap-3">
-                                  <div className={`w-2 h-2 rounded-full ${student.status === 'active' ? 'bg-green-500' : 'bg-gray-300'}`} />
-                                  <div>
-                                    <p className="font-medium text-sm">{student.firstName} {student.lastName}</p>
-                                    <p className="text-xs text-muted-foreground capitalize">{student.rank}</p>
+                            {MOCK_STUDENTS.map((student) => {
+                              const status = attendanceState[student.id] || 'unset';
+                              return (
+                                <div 
+                                  key={student.id} 
+                                  className={`flex items-center justify-between p-3 rounded-lg transition-colors border cursor-pointer ${
+                                    status === 'present' ? 'bg-green-500/5 border-green-200' :
+                                    status === 'absent' ? 'bg-red-500/5 border-red-200' :
+                                    'hover:bg-muted/50 border-transparent hover:border-border'
+                                  }`}
+                                  onClick={() => toggleStatus(student.id)}
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <Avatar className="h-9 w-9 border border-border">
+                                      <AvatarFallback className="bg-muted w-full h-full flex items-center justify-center font-bold text-xs">
+                                        {student.firstName[0]}{student.lastName[0]}
+                                      </AvatarFallback>
+                                    </Avatar>
+                                    <div>
+                                      <p className="font-medium text-sm">{student.firstName} {student.lastName}</p>
+                                      <p className="text-xs text-muted-foreground capitalize">{student.rank}</p>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                    <Button 
+                                      size="sm" 
+                                      variant={status === 'present' ? "default" : "outline"} 
+                                      className={`h-8 w-8 p-0 rounded-full ${status === 'present' ? 'bg-green-600 hover:bg-green-700' : 'hover:bg-green-500/10 hover:text-green-600 hover:border-green-500/50'}`}
+                                      onClick={() => setStatus(student.id, 'present')}
+                                    >
+                                      <CheckCircle2 className="w-4 h-4" />
+                                    </Button>
+                                    <Button 
+                                      size="sm" 
+                                      variant={status === 'absent' ? "destructive" : "ghost"}
+                                      className={`h-8 w-8 p-0 rounded-full ${status === 'absent' ? '' : 'text-muted-foreground hover:bg-red-500/10 hover:text-red-600'}`}
+                                      onClick={() => setStatus(student.id, 'absent')}
+                                    >
+                                      <XCircle className="w-4 h-4" />
+                                    </Button>
                                   </div>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                  <Button size="sm" variant="outline" className="h-8 w-8 p-0 rounded-full hover:bg-green-500/10 hover:text-green-600 hover:border-green-500/50">
-                                    <CheckCircle2 className="w-4 h-4" />
-                                  </Button>
-                                  <Button size="sm" variant="ghost" className="h-8 w-8 p-0 rounded-full text-muted-foreground hover:bg-red-500/10 hover:text-red-600">
-                                    <XCircle className="w-4 h-4" />
-                                  </Button>
-                                </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
 
                           <DialogFooter className="mt-4 pt-4 border-t">
                             <Button variant="outline" onClick={() => setIsAttendanceOpen(false)}>Cancel</Button>
-                            <Button onClick={handleAttendanceSubmit}>Save Attendance</Button>
+                            <Button onClick={handleAttendanceSubmit} className="min-w-[120px]">Save Log</Button>
                           </DialogFooter>
                         </DialogContent>
                       </Dialog>
