@@ -5,6 +5,7 @@ import {
   attendanceRecords,
   locations,
   locationSchedules,
+  integrationSettings,
   type Student, 
   type InsertStudent,
   type Class,
@@ -17,6 +18,8 @@ import {
   type InsertLocation,
   type LocationSchedule,
   type InsertLocationSchedule,
+  type IntegrationSetting,
+  type InsertIntegrationSetting,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc } from "drizzle-orm";
@@ -57,6 +60,12 @@ export interface IStorage {
   // Location Schedules
   getLocationSchedules(locationId: string): Promise<LocationSchedule[]>;
   createLocationSchedule(schedule: InsertLocationSchedule): Promise<LocationSchedule>;
+
+  // Integration Settings
+  getIntegrationSettings(): Promise<IntegrationSetting[]>;
+  getIntegrationSetting(provider: string): Promise<IntegrationSetting | undefined>;
+  upsertIntegrationSetting(setting: InsertIntegrationSetting): Promise<IntegrationSetting>;
+  deleteIntegrationSetting(provider: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -235,6 +244,45 @@ export class DatabaseStorage implements IStorage {
       .values(schedule)
       .returning();
     return locationSchedule;
+  }
+
+  // Integration Settings
+  async getIntegrationSettings(): Promise<IntegrationSetting[]> {
+    return await db.select().from(integrationSettings);
+  }
+
+  async getIntegrationSetting(provider: string): Promise<IntegrationSetting | undefined> {
+    const [setting] = await db
+      .select()
+      .from(integrationSettings)
+      .where(eq(integrationSettings.provider, provider));
+    return setting || undefined;
+  }
+
+  async upsertIntegrationSetting(setting: InsertIntegrationSetting): Promise<IntegrationSetting> {
+    const existing = await this.getIntegrationSetting(setting.provider);
+    
+    if (existing) {
+      const [updated] = await db
+        .update(integrationSettings)
+        .set(setting)
+        .where(eq(integrationSettings.provider, setting.provider))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(integrationSettings)
+        .values(setting)
+        .returning();
+      return created;
+    }
+  }
+
+  async deleteIntegrationSetting(provider: string): Promise<boolean> {
+    const result = await db
+      .delete(integrationSettings)
+      .where(eq(integrationSettings.provider, provider));
+    return result.rowCount ? result.rowCount > 0 : false;
   }
 }
 

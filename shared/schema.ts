@@ -117,6 +117,19 @@ export const attendanceRecordsRelations = relations(attendanceRecords, ({ one })
   }),
 }));
 
+// Integration Settings Table (for payment/CRM connections)
+export const integrationSettings = pgTable("integration_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  provider: text("provider").notNull(), // 'stripe', 'gocardless', 'gohighlevel'
+  apiKey: text("api_key"),
+  secretKey: text("secret_key"),
+  webhookSecret: text("webhook_secret"),
+  isEnabled: boolean("is_enabled").notNull().default(false),
+  isConfigured: boolean("is_configured").notNull().default(false),
+  lastTestedAt: text("last_tested_at"),
+  metadata: text("metadata"), // JSON string for additional provider-specific config
+});
+
 // Insert Schemas
 export const insertLocationSchema = createInsertSchema(locations).omit({ id: true });
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true });
@@ -124,6 +137,7 @@ export const insertClassSchema = createInsertSchema(classes).omit({ id: true, en
 export const insertClassEnrollmentSchema = createInsertSchema(classEnrollments).omit({ id: true });
 export const insertAttendanceRecordSchema = createInsertSchema(attendanceRecords).omit({ id: true });
 export const insertLocationScheduleSchema = createInsertSchema(locationSchedules).omit({ id: true });
+export const insertIntegrationSettingSchema = createInsertSchema(integrationSettings).omit({ id: true });
 
 // Types
 export type Location = typeof locations.$inferSelect;
@@ -143,3 +157,6 @@ export type InsertAttendanceRecord = z.infer<typeof insertAttendanceRecordSchema
 
 export type LocationSchedule = typeof locationSchedules.$inferSelect;
 export type InsertLocationSchedule = z.infer<typeof insertLocationScheduleSchema>;
+
+export type IntegrationSetting = typeof integrationSettings.$inferSelect;
+export type InsertIntegrationSetting = z.infer<typeof insertIntegrationSettingSchema>;

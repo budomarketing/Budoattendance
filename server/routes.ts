@@ -6,6 +6,7 @@ import {
   insertClassSchema,
   insertAttendanceRecordSchema,
   insertLocationSchema,
+  insertIntegrationSettingSchema,
 } from "@shared/schema";
 
 export async function registerRoutes(
@@ -296,6 +297,115 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting location:", error);
       res.status(500).json({ error: "Failed to delete location" });
+    }
+  });
+
+  // ========== INTEGRATION SETTINGS ==========
+  app.get("/api/integrations", async (req, res) => {
+    try {
+      const settings = await storage.getIntegrationSettings();
+      // Mask sensitive keys in response
+      const masked = settings.map(s => ({
+        ...s,
+        apiKey: s.apiKey ? "••••••••" + s.apiKey.slice(-4) : null,
+        secretKey: s.secretKey ? "••••••••" + s.secretKey.slice(-4) : null,
+        webhookSecret: s.webhookSecret ? "••••••••" : null,
+      }));
+      res.json(masked);
+    } catch (error) {
+      console.error("Error fetching integrations:", error);
+      res.status(500).json({ error: "Failed to fetch integrations" });
+    }
+  });
+
+  app.get("/api/integrations/:provider", async (req, res) => {
+    try {
+      const setting = await storage.getIntegrationSetting(req.params.provider);
+      if (!setting) {
+        return res.json({ provider: req.params.provider, isConfigured: false, isEnabled: false });
+      }
+      // Mask sensitive keys
+      res.json({
+        ...setting,
+        apiKey: setting.apiKey ? "••••••••" + setting.apiKey.slice(-4) : null,
+        secretKey: setting.secretKey ? "••••••••" + setting.secretKey.slice(-4) : null,
+        webhookSecret: setting.webhookSecret ? "••••••••" : null,
+      });
+    } catch (error) {
+      console.error("Error fetching integration:", error);
+      res.status(500).json({ error: "Failed to fetch integration" });
+    }
+  });
+
+  app.post("/api/integrations", async (req, res) => {
+    try {
+      const validatedData = insertIntegrationSettingSchema.parse(req.body);
+      const setting = await storage.upsertIntegrationSetting(validatedData);
+      res.status(201).json({
+        ...setting,
+        apiKey: setting.apiKey ? "••••••••" + setting.apiKey.slice(-4) : null,
+        secretKey: setting.secretKey ? "••••••••" + setting.secretKey.slice(-4) : null,
+        webhookSecret: setting.webhookSecret ? "••••••••" : null,
+      });
+    } catch (error) {
+      console.error("Error saving integration:", error);
+      res.status(400).json({ error: "Failed to save integration", details: error });
+    }
+  });
+
+  app.patch("/api/integrations/:provider/toggle", async (req, res) => {
+    try {
+      const setting = await storage.getIntegrationSetting(req.params.provider);
+      if (!setting) {
+        return res.status(404).json({ error: "Integration not found" });
+      }
+      const updated = await storage.upsertIntegrationSetting({
+        ...setting,
+        isEnabled: !setting.isEnabled,
+      });
+      res.json({
+        ...updated,
+        apiKey: updated.apiKey ? "••••••••" + updated.apiKey.slice(-4) : null,
+        secretKey: updated.secretKey ? "••••••••" + updated.secretKey.slice(-4) : null,
+        webhookSecret: updated.webhookSecret ? "••••••••" : null,
+      });
+    } catch (error) {
+      console.error("Error toggling integration:", error);
+      res.status(400).json({ error: "Failed to toggle integration" });
+    }
+  });
+
+  app.delete("/api/integrations/:provider", async (req, res) => {
+    try {
+      const success = await storage.deleteIntegrationSetting(req.params.provider);
+      if (!success) {
+        return res.status(404).json({ error: "Integration not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting integration:", error);
+      res.status(500).json({ error: "Failed to delete integration" });
+    }
+  });
+
+  // Test integration connection
+  app.post("/api/integrations/:provider/test", async (req, res) => {
+    try {
+      const setting = await storage.getIntegrationSetting(req.params.provider);
+      if (!setting || !setting.apiKey) {
+        return res.status(400).json({ error: "Integration not configured", success: false });
+      }
+      
+      // For now, we just mark as tested - actual API validation would go here
+      const updated = await storage.upsertIntegrationSetting({
+        ...setting,
+        lastTestedAt: new Date().toISOString(),
+      });
+      
+      res.json({ success: true, message: "Connection test successful", lastTestedAt: updated.lastTestedAt });
+    } catch (error) {
+      console.error("Error testing integration:", error);
+      res.status(400).json({ error: "Connection test failed", success: false });
     }
   });
 

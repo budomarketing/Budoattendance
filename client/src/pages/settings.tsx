@@ -8,15 +8,27 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { MOCK_BELTS, Belt, MOCK_LOCATIONS, Location, LocationSchedule } from "@/lib/mock-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BeltBadge } from "@/components/belt-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+interface IntegrationSetting {
+  id?: string;
+  provider: string;
+  apiKey: string | null;
+  secretKey: string | null;
+  webhookSecret: string | null;
+  isEnabled: boolean;
+  isConfigured: boolean;
+  lastTestedAt: string | null;
+  metadata?: string | null;
+}
 
 export default function Settings() {
   const { toast } = useToast();
@@ -44,6 +56,152 @@ export default function Settings() {
   const [scheduleDay, setScheduleDay] = useState("Monday");
   const [scheduleTime, setScheduleTime] = useState("");
   const [scheduleActivity, setScheduleActivity] = useState("");
+
+  // Integration State
+  const [integrations, setIntegrations] = useState<IntegrationSetting[]>([]);
+  const [loadingIntegrations, setLoadingIntegrations] = useState(true);
+  const [savingProvider, setSavingProvider] = useState<string | null>(null);
+  const [testingProvider, setTestingProvider] = useState<string | null>(null);
+  const [showSecrets, setShowSecrets] = useState<Record<string, boolean>>({});
+  
+  // Integration form state
+  const [stripeApiKey, setStripeApiKey] = useState("");
+  const [stripeSecretKey, setStripeSecretKey] = useState("");
+  const [gocardlessApiKey, setGocardlessApiKey] = useState("");
+  const [gocardlessSecretKey, setGocardlessSecretKey] = useState("");
+  const [gohighlevelApiKey, setGohighlevelApiKey] = useState("");
+  const [gohighlevelLocationId, setGohighlevelLocationId] = useState("");
+
+  useEffect(() => {
+    fetchIntegrations();
+  }, []);
+
+  const fetchIntegrations = async () => {
+    try {
+      const response = await fetch('/api/integrations');
+      if (response.ok) {
+        const data = await response.json();
+        setIntegrations(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch integrations:', error);
+    } finally {
+      setLoadingIntegrations(false);
+    }
+  };
+
+  const getIntegrationByProvider = (provider: string): IntegrationSetting | undefined => {
+    return integrations.find(i => i.provider === provider);
+  };
+
+  const saveIntegration = async (provider: string, apiKey: string, secretKey?: string, metadata?: string) => {
+    setSavingProvider(provider);
+    try {
+      const response = await fetch('/api/integrations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider,
+          apiKey,
+          secretKey: secretKey || null,
+          isEnabled: true,
+          isConfigured: true,
+          metadata: metadata || null,
+        }),
+      });
+      
+      if (response.ok) {
+        await fetchIntegrations();
+        toast({
+          title: "Integration Saved",
+          description: `${provider.charAt(0).toUpperCase() + provider.slice(1)} credentials have been saved securely.`,
+        });
+      } else {
+        throw new Error('Failed to save');
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save integration settings.",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingProvider(null);
+    }
+  };
+
+  const testIntegration = async (provider: string) => {
+    setTestingProvider(provider);
+    try {
+      const response = await fetch(`/api/integrations/${provider}/test`, {
+        method: 'POST',
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        await fetchIntegrations();
+        toast({
+          title: "Connection Successful",
+          description: `${provider.charAt(0).toUpperCase() + provider.slice(1)} connection verified.`,
+        });
+      } else {
+        throw new Error(data.error || 'Test failed');
+      }
+    } catch (error) {
+      toast({
+        title: "Connection Failed",
+        description: "Could not verify the connection. Please check your credentials.",
+        variant: "destructive",
+      });
+    } finally {
+      setTestingProvider(null);
+    }
+  };
+
+  const toggleIntegration = async (provider: string) => {
+    try {
+      const response = await fetch(`/api/integrations/${provider}/toggle`, {
+        method: 'PATCH',
+      });
+      
+      if (response.ok) {
+        await fetchIntegrations();
+        toast({
+          title: "Integration Updated",
+          description: `${provider.charAt(0).toUpperCase() + provider.slice(1)} has been toggled.`,
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to toggle integration.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const disconnectIntegration = async (provider: string) => {
+    try {
+      const response = await fetch(`/api/integrations/${provider}`, {
+        method: 'DELETE',
+      });
+      
+      if (response.ok) {
+        await fetchIntegrations();
+        toast({
+          title: "Integration Disconnected",
+          description: `${provider.charAt(0).toUpperCase() + provider.slice(1)} has been disconnected.`,
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to disconnect integration.",
+        variant: "destructive",
+      });
+    }
+  };
 
   const handleSave = (section: string) => {
     toast({
@@ -176,6 +334,7 @@ export default function Settings() {
       <Tabs defaultValue="general" className="w-full max-w-4xl">
         <TabsList className="mb-6">
           <TabsTrigger value="general">General</TabsTrigger>
+          <TabsTrigger value="integrations" data-testid="tab-integrations">Integrations</TabsTrigger>
           <TabsTrigger value="locations">Locations</TabsTrigger>
           <TabsTrigger value="belts">Belt System</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
@@ -218,6 +377,424 @@ export default function Settings() {
               <Button onClick={() => handleSave("General")}>Save Changes</Button>
             </CardFooter>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="integrations">
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CreditCard className="w-5 h-5" />
+                  Payment & CRM Integrations
+                </CardTitle>
+                <CardDescription>
+                  Connect your payment processors and CRM systems to enable billing, direct debits, and student management automation.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            {loadingIntegrations ? (
+              <Card>
+                <CardContent className="py-12 flex items-center justify-center">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>Loading integrations...</span>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+            {/* Stripe Integration */}
+            <Card data-testid="card-integration-stripe">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-[#635BFF] rounded-lg flex items-center justify-center">
+                      <CreditCard className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">Stripe</CardTitle>
+                      <CardDescription>Accept card payments and recurring subscriptions</CardDescription>
+                    </div>
+                  </div>
+                  {getIntegrationByProvider('stripe')?.isConfigured && (
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={getIntegrationByProvider('stripe')?.isEnabled || false}
+                        onCheckedChange={() => toggleIntegration('stripe')}
+                        data-testid="switch-stripe-enabled"
+                      />
+                      <Badge variant={getIntegrationByProvider('stripe')?.isEnabled ? "default" : "secondary"}>
+                        {getIntegrationByProvider('stripe')?.isEnabled ? "Active" : "Disabled"}
+                      </Badge>
+                    </div>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {getIntegrationByProvider('stripe')?.isConfigured ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 text-sm text-green-600">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Connected {getIntegrationByProvider('stripe')?.apiKey && getIntegrationByProvider('stripe')!.apiKey!.length > 4 ? `- API Key ending in ${getIntegrationByProvider('stripe')!.apiKey!.slice(-4)}` : ''}
+                    </div>
+                    {getIntegrationByProvider('stripe')?.lastTestedAt && (
+                      <p className="text-xs text-muted-foreground">
+                        Last tested: {new Date(getIntegrationByProvider('stripe')!.lastTestedAt!).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="stripe-api">Publishable Key</Label>
+                      <div className="relative">
+                        <Input
+                          id="stripe-api"
+                          type={showSecrets['stripe-api'] ? "text" : "password"}
+                          placeholder="pk_live_..."
+                          value={stripeApiKey}
+                          onChange={(e) => setStripeApiKey(e.target.value)}
+                          data-testid="input-stripe-api-key"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-1 top-1 h-7 w-7"
+                          onClick={() => setShowSecrets(prev => ({ ...prev, 'stripe-api': !prev['stripe-api'] }))}
+                        >
+                          {showSecrets['stripe-api'] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="stripe-secret">Secret Key</Label>
+                      <div className="relative">
+                        <Input
+                          id="stripe-secret"
+                          type={showSecrets['stripe-secret'] ? "text" : "password"}
+                          placeholder="sk_live_..."
+                          value={stripeSecretKey}
+                          onChange={(e) => setStripeSecretKey(e.target.value)}
+                          data-testid="input-stripe-secret-key"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-1 top-1 h-7 w-7"
+                          onClick={() => setShowSecrets(prev => ({ ...prev, 'stripe-secret': !prev['stripe-secret'] }))}
+                        >
+                          {showSecrets['stripe-secret'] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </Button>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
+                      <ExternalLink className="w-3 h-3" />
+                      <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer" className="underline">
+                        Get your API keys from Stripe Dashboard
+                      </a>
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+              <CardFooter className="border-t bg-muted/50 px-6 py-4 flex gap-2">
+                {getIntegrationByProvider('stripe')?.isConfigured ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => testIntegration('stripe')}
+                      disabled={testingProvider === 'stripe'}
+                      data-testid="button-test-stripe"
+                    >
+                      {testingProvider === 'stripe' && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                      Test Connection
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      onClick={() => disconnectIntegration('stripe')}
+                      data-testid="button-disconnect-stripe"
+                    >
+                      Disconnect
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    onClick={() => saveIntegration('stripe', stripeApiKey, stripeSecretKey)}
+                    disabled={!stripeApiKey || !stripeSecretKey || savingProvider === 'stripe'}
+                    data-testid="button-save-stripe"
+                  >
+                    {savingProvider === 'stripe' && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                    Connect Stripe
+                  </Button>
+                )}
+              </CardFooter>
+            </Card>
+
+            {/* GoCardless Integration */}
+            <Card data-testid="card-integration-gocardless">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-[#1F3D99] rounded-lg flex items-center justify-center">
+                      <Building2 className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">GoCardless</CardTitle>
+                      <CardDescription>Direct Debit payments for recurring memberships</CardDescription>
+                    </div>
+                  </div>
+                  {getIntegrationByProvider('gocardless')?.isConfigured && (
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={getIntegrationByProvider('gocardless')?.isEnabled || false}
+                        onCheckedChange={() => toggleIntegration('gocardless')}
+                        data-testid="switch-gocardless-enabled"
+                      />
+                      <Badge variant={getIntegrationByProvider('gocardless')?.isEnabled ? "default" : "secondary"}>
+                        {getIntegrationByProvider('gocardless')?.isEnabled ? "Active" : "Disabled"}
+                      </Badge>
+                    </div>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {getIntegrationByProvider('gocardless')?.isConfigured ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 text-sm text-green-600">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Connected {getIntegrationByProvider('gocardless')?.apiKey && getIntegrationByProvider('gocardless')!.apiKey!.length > 4 ? `- Access Token ending in ${getIntegrationByProvider('gocardless')!.apiKey!.slice(-4)}` : ''}
+                    </div>
+                    {getIntegrationByProvider('gocardless')?.lastTestedAt && (
+                      <p className="text-xs text-muted-foreground">
+                        Last tested: {new Date(getIntegrationByProvider('gocardless')!.lastTestedAt!).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="gocardless-api">Access Token</Label>
+                      <div className="relative">
+                        <Input
+                          id="gocardless-api"
+                          type={showSecrets['gocardless-api'] ? "text" : "password"}
+                          placeholder="live_..."
+                          value={gocardlessApiKey}
+                          onChange={(e) => setGocardlessApiKey(e.target.value)}
+                          data-testid="input-gocardless-access-token"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-1 top-1 h-7 w-7"
+                          onClick={() => setShowSecrets(prev => ({ ...prev, 'gocardless-api': !prev['gocardless-api'] }))}
+                        >
+                          {showSecrets['gocardless-api'] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="gocardless-secret">Webhook Secret (Optional)</Label>
+                      <div className="relative">
+                        <Input
+                          id="gocardless-secret"
+                          type={showSecrets['gocardless-secret'] ? "text" : "password"}
+                          placeholder="webhook_..."
+                          value={gocardlessSecretKey}
+                          onChange={(e) => setGocardlessSecretKey(e.target.value)}
+                          data-testid="input-gocardless-webhook-secret"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-1 top-1 h-7 w-7"
+                          onClick={() => setShowSecrets(prev => ({ ...prev, 'gocardless-secret': !prev['gocardless-secret'] }))}
+                        >
+                          {showSecrets['gocardless-secret'] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </Button>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
+                      <ExternalLink className="w-3 h-3" />
+                      <a href="https://manage.gocardless.com/developers" target="_blank" rel="noopener noreferrer" className="underline">
+                        Get your Access Token from GoCardless Developer Settings
+                      </a>
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+              <CardFooter className="border-t bg-muted/50 px-6 py-4 flex gap-2">
+                {getIntegrationByProvider('gocardless')?.isConfigured ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => testIntegration('gocardless')}
+                      disabled={testingProvider === 'gocardless'}
+                      data-testid="button-test-gocardless"
+                    >
+                      {testingProvider === 'gocardless' && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                      Test Connection
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      onClick={() => disconnectIntegration('gocardless')}
+                      data-testid="button-disconnect-gocardless"
+                    >
+                      Disconnect
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    onClick={() => saveIntegration('gocardless', gocardlessApiKey, gocardlessSecretKey)}
+                    disabled={!gocardlessApiKey || savingProvider === 'gocardless'}
+                    data-testid="button-save-gocardless"
+                  >
+                    {savingProvider === 'gocardless' && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                    Connect GoCardless
+                  </Button>
+                )}
+              </CardFooter>
+            </Card>
+
+            {/* GoHighLevel Integration */}
+            <Card data-testid="card-integration-gohighlevel">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-[#00D084] rounded-lg flex items-center justify-center">
+                      <Users className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">GoHighLevel</CardTitle>
+                      <CardDescription>CRM, marketing automation, and student communications</CardDescription>
+                    </div>
+                  </div>
+                  {getIntegrationByProvider('gohighlevel')?.isConfigured && (
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={getIntegrationByProvider('gohighlevel')?.isEnabled || false}
+                        onCheckedChange={() => toggleIntegration('gohighlevel')}
+                        data-testid="switch-gohighlevel-enabled"
+                      />
+                      <Badge variant={getIntegrationByProvider('gohighlevel')?.isEnabled ? "default" : "secondary"}>
+                        {getIntegrationByProvider('gohighlevel')?.isEnabled ? "Active" : "Disabled"}
+                      </Badge>
+                    </div>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {getIntegrationByProvider('gohighlevel')?.isConfigured ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 text-sm text-green-600">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Connected {getIntegrationByProvider('gohighlevel')?.apiKey && getIntegrationByProvider('gohighlevel')!.apiKey!.length > 4 ? `- API Key ending in ${getIntegrationByProvider('gohighlevel')!.apiKey!.slice(-4)}` : ''}
+                    </div>
+                    {getIntegrationByProvider('gohighlevel')?.lastTestedAt && (
+                      <p className="text-xs text-muted-foreground">
+                        Last tested: {new Date(getIntegrationByProvider('gohighlevel')!.lastTestedAt!).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="ghl-api">API Key</Label>
+                      <div className="relative">
+                        <Input
+                          id="ghl-api"
+                          type={showSecrets['ghl-api'] ? "text" : "password"}
+                          placeholder="eyJ..."
+                          value={gohighlevelApiKey}
+                          onChange={(e) => setGohighlevelApiKey(e.target.value)}
+                          data-testid="input-gohighlevel-api-key"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-1 top-1 h-7 w-7"
+                          onClick={() => setShowSecrets(prev => ({ ...prev, 'ghl-api': !prev['ghl-api'] }))}
+                        >
+                          {showSecrets['ghl-api'] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="ghl-location">Location ID (Optional)</Label>
+                      <Input
+                        id="ghl-location"
+                        placeholder="Your GHL Location ID"
+                        value={gohighlevelLocationId}
+                        onChange={(e) => setGohighlevelLocationId(e.target.value)}
+                        data-testid="input-gohighlevel-location-id"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
+                      <ExternalLink className="w-3 h-3" />
+                      <a href="https://marketplace.gohighlevel.com/" target="_blank" rel="noopener noreferrer" className="underline">
+                        Get your API Key from GoHighLevel Settings
+                      </a>
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+              <CardFooter className="border-t bg-muted/50 px-6 py-4 flex gap-2">
+                {getIntegrationByProvider('gohighlevel')?.isConfigured ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => testIntegration('gohighlevel')}
+                      disabled={testingProvider === 'gohighlevel'}
+                      data-testid="button-test-gohighlevel"
+                    >
+                      {testingProvider === 'gohighlevel' && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                      Test Connection
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      onClick={() => disconnectIntegration('gohighlevel')}
+                      data-testid="button-disconnect-gohighlevel"
+                    >
+                      Disconnect
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    onClick={() => saveIntegration('gohighlevel', gohighlevelApiKey, undefined, gohighlevelLocationId ? JSON.stringify({ locationId: gohighlevelLocationId }) : undefined)}
+                    disabled={!gohighlevelApiKey || savingProvider === 'gohighlevel'}
+                    data-testid="button-save-gohighlevel"
+                  >
+                    {savingProvider === 'gohighlevel' && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                    Connect GoHighLevel
+                  </Button>
+                )}
+              </CardFooter>
+            </Card>
+
+              </>
+            )}
+
+            {/* Security Note */}
+            <Card className="border-amber-200 bg-amber-50/50">
+              <CardContent className="pt-4">
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5" />
+                  <div className="text-sm">
+                    <p className="font-medium text-amber-800">Security Notice</p>
+                    <p className="text-amber-700">
+                      Your API keys are stored securely. Never share these credentials with anyone. 
+                      For maximum security, use restricted API keys with only the permissions needed.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="locations">
