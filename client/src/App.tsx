@@ -13,6 +13,7 @@ import StudentDetails from "@/pages/student-details";
 import Classes from "@/pages/classes";
 import Schools from "@/pages/schools";
 import Settings from "@/pages/settings";
+import UsersPage from "@/pages/users";
 
 function Router() {
   return (
@@ -23,6 +24,7 @@ function Router() {
       <Route path="/students/:id" component={StudentDetails} />
       <Route path="/classes" component={Classes} />
       <Route path="/schools" component={Schools} />
+      <Route path="/users" component={UsersPage} />
       <Route path="/settings" component={Settings} />
       {/* Fallback to 404 */}
       <Route component={NotFound} />

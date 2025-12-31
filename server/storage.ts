@@ -6,6 +6,8 @@ import {
   locations,
   locationSchedules,
   integrationSettings,
+  users,
+  userLocations,
   type Student, 
   type InsertStudent,
   type Class,
@@ -20,9 +22,13 @@ import {
   type InsertLocationSchedule,
   type IntegrationSetting,
   type InsertIntegrationSetting,
+  type User,
+  type InsertUser,
+  type UserLocation,
+  type InsertUserLocation,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, sql, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // Students
@@ -66,6 +72,13 @@ export interface IStorage {
   getIntegrationSetting(provider: string): Promise<IntegrationSetting | undefined>;
   upsertIntegrationSetting(setting: InsertIntegrationSetting): Promise<IntegrationSetting>;
   deleteIntegrationSetting(provider: string): Promise<boolean>;
+
+  // Users
+  getUsers(locationId?: string): Promise<(User & { locations: string[] })[]>;
+  getUser(id: string): Promise<(User & { locations: string[] }) | undefined>;
+  createUser(user: InsertUser, locationIds: string[]): Promise<User & { locations: string[] }>;
+  updateUser(id: string, user: Partial<InsertUser>, locationIds?: string[]): Promise<(User & { locations: string[] }) | undefined>;
+  deleteUser(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -282,6 +295,153 @@ export class DatabaseStorage implements IStorage {
     const result = await db
       .delete(integrationSettings)
       .where(eq(integrationSettings.provider, provider));
+    return result.rowCount ? result.rowCount > 0 : false;
+  }
+
+  // Users
+  async getUsers(locationId?: string): Promise<(User & { locations: string[] })[]> {
+    let allUsers: User[];
+    
+    if (locationId) {
+      // Get users for a specific location
+      const userLocationRows = await db
+        .select()
+        .from(userLocations)
+        .where(eq(userLocations.locationId, locationId));
+      
+      const userIds = userLocationRows.map(ul => ul.userId);
+      if (userIds.length === 0) return [];
+      
+      allUsers = await db
+        .select()
+        .from(users)
+        .where(inArray(users.id, userIds));
+    } else {
+      allUsers = await db.select().from(users);
+    }
+    
+    // Get location assignments for all users
+    const usersWithLocations = await Promise.all(
+      allUsers.map(async (user) => {
+        const assignments = await db
+          .select()
+          .from(userLocations)
+          .where(eq(userLocations.userId, user.id));
+        return {
+          ...user,
+          locations: assignments.map(a => a.locationId),
+        };
+      })
+    );
+    
+    return usersWithLocations;
+  }
+
+  async getUser(id: string): Promise<(User & { locations: string[] }) | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    if (!user) return undefined;
+    
+    const assignments = await db
+      .select()
+      .from(userLocations)
+      .where(eq(userLocations.userId, id));
+    
+    return {
+      ...user,
+      locations: assignments.map(a => a.locationId),
+    };
+  }
+
+  async createUser(insertUser: InsertUser, locationIds: string[]): Promise<User & { locations: string[] }> {
+    // Validate location IDs exist
+    if (locationIds.length > 0) {
+      const existingLocations = await db
+        .select({ id: locations.id })
+        .from(locations)
+        .where(inArray(locations.id, locationIds));
+      
+      const existingIds = new Set(existingLocations.map(l => l.id));
+      const invalidIds = locationIds.filter(id => !existingIds.has(id));
+      
+      if (invalidIds.length > 0) {
+        throw new Error(`Invalid location IDs: ${invalidIds.join(', ')}`);
+      }
+    }
+    
+    const [user] = await db.insert(users).values(insertUser).returning();
+    
+    // Create location assignments
+    if (locationIds.length > 0) {
+      await db.insert(userLocations).values(
+        locationIds.map((locationId, index) => ({
+          userId: user.id,
+          locationId,
+          isPrimary: index === 0,
+        }))
+      );
+    }
+    
+    return {
+      ...user,
+      locations: locationIds,
+    };
+  }
+
+  async updateUser(id: string, updateData: Partial<InsertUser>, locationIds?: string[]): Promise<(User & { locations: string[] }) | undefined> {
+    // Validate location IDs exist if provided
+    if (locationIds !== undefined && locationIds.length > 0) {
+      const existingLocations = await db
+        .select({ id: locations.id })
+        .from(locations)
+        .where(inArray(locations.id, locationIds));
+      
+      const existingIds = new Set(existingLocations.map(l => l.id));
+      const invalidIds = locationIds.filter(locId => !existingIds.has(locId));
+      
+      if (invalidIds.length > 0) {
+        throw new Error(`Invalid location IDs: ${invalidIds.join(', ')}`);
+      }
+    }
+    
+    const [user] = await db
+      .update(users)
+      .set(updateData)
+      .where(eq(users.id, id))
+      .returning();
+    
+    if (!user) return undefined;
+    
+    // Update location assignments if provided
+    if (locationIds !== undefined) {
+      // Remove existing assignments
+      await db.delete(userLocations).where(eq(userLocations.userId, id));
+      
+      // Create new assignments
+      if (locationIds.length > 0) {
+        await db.insert(userLocations).values(
+          locationIds.map((locationId, index) => ({
+            userId: id,
+            locationId,
+            isPrimary: index === 0,
+          }))
+        );
+      }
+    }
+    
+    // Get current assignments
+    const assignments = await db
+      .select()
+      .from(userLocations)
+      .where(eq(userLocations.userId, id));
+    
+    return {
+      ...user,
+      locations: assignments.map(a => a.locationId),
+    };
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    const result = await db.delete(users).where(eq(users.id, id));
     return result.rowCount ? result.rowCount > 0 : false;
   }
 }

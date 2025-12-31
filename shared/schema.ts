@@ -130,6 +130,42 @@ export const integrationSettings = pgTable("integration_settings", {
   metadata: text("metadata"), // JSON string for additional provider-specific config
 });
 
+// Users Table (staff/admin users for each location)
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  email: text("email").notNull().unique(),
+  phone: text("phone"),
+  role: text("role").notNull().default("staff"), // owner, admin, instructor, assistant, staff
+  status: text("status").notNull().default("active"), // active, inactive
+  createdAt: text("created_at").notNull().default(sql`now()`),
+});
+
+// User-Location assignments (many-to-many)
+export const userLocations = pgTable("user_locations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  locationId: varchar("location_id").notNull().references(() => locations.id, { onDelete: "cascade" }),
+  isPrimary: boolean("is_primary").notNull().default(false),
+});
+
+// User relations
+export const usersRelations = relations(users, ({ many }) => ({
+  locationAssignments: many(userLocations),
+}));
+
+export const userLocationsRelations = relations(userLocations, ({ one }) => ({
+  user: one(users, {
+    fields: [userLocations.userId],
+    references: [users.id],
+  }),
+  location: one(locations, {
+    fields: [userLocations.locationId],
+    references: [locations.id],
+  }),
+}));
+
 // Insert Schemas
 export const insertLocationSchema = createInsertSchema(locations).omit({ id: true });
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true });
@@ -138,6 +174,8 @@ export const insertClassEnrollmentSchema = createInsertSchema(classEnrollments).
 export const insertAttendanceRecordSchema = createInsertSchema(attendanceRecords).omit({ id: true });
 export const insertLocationScheduleSchema = createInsertSchema(locationSchedules).omit({ id: true });
 export const insertIntegrationSettingSchema = createInsertSchema(integrationSettings).omit({ id: true });
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
+export const insertUserLocationSchema = createInsertSchema(userLocations).omit({ id: true });
 
 // Types
 export type Location = typeof locations.$inferSelect;
@@ -160,3 +198,9 @@ export type InsertLocationSchedule = z.infer<typeof insertLocationScheduleSchema
 
 export type IntegrationSetting = typeof integrationSettings.$inferSelect;
 export type InsertIntegrationSetting = z.infer<typeof insertIntegrationSettingSchema>;
+
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+
+export type UserLocation = typeof userLocations.$inferSelect;
+export type InsertUserLocation = z.infer<typeof insertUserLocationSchema>;

@@ -8,7 +8,8 @@ import {
   LogOut, 
   Menu,
   Swords,
-  Globe
+  Globe,
+  UserCog
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -28,6 +29,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: "Students", href: "/students", icon: Users },
     { name: "Classes", href: "/classes", icon: Calendar },
     { name: "Schools", href: "/schools", icon: Globe },
+    { name: "Staff", href: "/users", icon: UserCog },
     { name: "Settings", href: "/settings", icon: Settings },
   ];
 

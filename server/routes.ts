@@ -7,6 +7,7 @@ import {
   insertAttendanceRecordSchema,
   insertLocationSchema,
   insertIntegrationSettingSchema,
+  insertUserSchema,
 } from "@shared/schema";
 
 export async function registerRoutes(
@@ -406,6 +407,70 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error testing integration:", error);
       res.status(400).json({ error: "Connection test failed", success: false });
+    }
+  });
+
+  // ========== USERS ==========
+  app.get("/api/users", async (req, res) => {
+    try {
+      const locationId = req.query.locationId as string | undefined;
+      const users = await storage.getUsers(locationId);
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  app.get("/api/users/:id", async (req, res) => {
+    try {
+      const user = await storage.getUser(req.params.id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ error: "Failed to fetch user" });
+    }
+  });
+
+  app.post("/api/users", async (req, res) => {
+    try {
+      const { locations: locationIds, ...userData } = req.body;
+      const validatedData = insertUserSchema.parse(userData);
+      const user = await storage.createUser(validatedData, locationIds || []);
+      res.status(201).json(user);
+    } catch (error) {
+      console.error("Error creating user:", error);
+      res.status(400).json({ error: "Failed to create user", details: error });
+    }
+  });
+
+  app.patch("/api/users/:id", async (req, res) => {
+    try {
+      const { locations: locationIds, ...userData } = req.body;
+      const user = await storage.updateUser(req.params.id, userData, locationIds);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(400).json({ error: "Failed to update user" });
+    }
+  });
+
+  app.delete("/api/users/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteUser(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ error: "Failed to delete user" });
     }
   });
 
