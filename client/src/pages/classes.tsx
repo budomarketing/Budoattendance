@@ -13,6 +13,10 @@ import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertic
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,12 +26,56 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+const classSchema = z.object({
+  name: z.string().min(2, "Class name is required"),
+  instructor: z.string().min(2, "Instructor name is required"),
+  day: z.string(),
+  time: z.string().min(1, "Time is required"),
+  duration: z.coerce.number().min(15, "Duration must be at least 15 mins"),
+  capacity: z.coerce.number().min(1, "Capacity must be at least 1"),
+  location: z.string().min(2, "Location is required"),
+  level: z.string().min(1, "Level is required"),
+});
+
+type ClassFormValues = z.infer<typeof classSchema>;
+
 export default function Classes() {
   const [classes, setClasses] = useState<ClassSession[]>(MOCK_CLASSES);
   const [selectedClass, setSelectedClass] = useState<ClassSession | null>(null);
   const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
+  const [isCreateClassOpen, setIsCreateClassOpen] = useState(false);
   const [attendanceState, setAttendanceState] = useState<Record<string, 'present' | 'absent' | 'unset'>>({});
   const { toast } = useToast();
+
+  const form = useForm<ClassFormValues>({
+    resolver: zodResolver(classSchema),
+    defaultValues: {
+      name: "",
+      instructor: "",
+      day: "Monday",
+      time: "18:00",
+      duration: 60,
+      capacity: 20,
+      location: "Main Dojo",
+      level: "All Levels",
+    },
+  });
+
+  const onCreateClass = (data: ClassFormValues) => {
+    const newClass: ClassSession = {
+      id: Math.random().toString(36).substr(2, 9),
+      ...data,
+      enrolled: 0,
+    };
+    
+    setClasses([...classes, newClass]);
+    setIsCreateClassOpen(false);
+    form.reset();
+    toast({
+      title: "Class Created",
+      description: `${data.name} has been added to the schedule.`,
+    });
+  };
 
   const handleAttendanceSubmit = () => {
     setIsAttendanceOpen(false);
@@ -72,10 +120,165 @@ export default function Classes() {
           <h1 className="text-3xl font-display font-bold uppercase tracking-tight">Class Schedule</h1>
           <p className="text-muted-foreground">Manage weekly sessions and track attendance</p>
         </div>
-        <Button className="bg-primary hover:bg-primary/90 text-white">
-          <Plus className="w-4 h-4 mr-2" />
-          Create Class
-        </Button>
+        
+        <Dialog open={isCreateClassOpen} onOpenChange={setIsCreateClassOpen}>
+          <DialogTrigger asChild>
+            <Button className="bg-primary hover:bg-primary/90 text-white">
+              <Plus className="w-4 h-4 mr-2" />
+              Create Class
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[550px]">
+            <DialogHeader>
+              <DialogTitle>Create New Class</DialogTitle>
+              <DialogDescription>
+                Add a new class session to the weekly schedule.
+              </DialogDescription>
+            </DialogHeader>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onCreateClass)} className="space-y-4 py-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Class Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. Advanced Kata" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="instructor"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Instructor</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. Sensei Tanaka" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="day"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Day of Week</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select day" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {days.map(day => (
+                              <SelectItem key={day} value={day}>{day}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="time"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Start Time</FormLabel>
+                        <FormControl>
+                          <Input type="time" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="duration"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Duration (min)</FormLabel>
+                        <FormControl>
+                          <Input type="number" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="capacity"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Capacity</FormLabel>
+                        <FormControl>
+                          <Input type="number" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                   <FormField
+                    control={form.control}
+                    name="level"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Level</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select level" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="All Levels">All Levels</SelectItem>
+                            <SelectItem value="Beginner">Beginner</SelectItem>
+                            <SelectItem value="Intermediate">Intermediate</SelectItem>
+                            <SelectItem value="Advanced">Advanced</SelectItem>
+                            <SelectItem value="Kids (5-12)">Kids (5-12)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="location"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Location</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. Main Dojo" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <DialogFooter className="mt-4">
+                  <Button type="button" variant="outline" onClick={() => setIsCreateClassOpen(false)}>Cancel</Button>
+                  <Button type="submit">Create Class</Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
       </div>
 
       <Tabs defaultValue="Monday" className="w-full">
@@ -229,7 +432,7 @@ export default function Classes() {
                 <div className="col-span-full py-12 text-center text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
                   <Calendar className="w-10 h-10 mx-auto mb-3 opacity-20" />
                   <p>No classes scheduled for {day}</p>
-                  <Button variant="link" className="text-primary mt-2">Add a class to get started</Button>
+                  <Button variant="link" className="text-primary mt-2" onClick={() => setIsCreateClassOpen(true)}>Add a class to get started</Button>
                 </div>
               )}
             </div>
