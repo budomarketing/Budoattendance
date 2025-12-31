@@ -7,6 +7,7 @@ export interface Student {
   lastName: string;
   rank: string;
   beltColor: string;
+  beltStripe?: string; // Added optional stripe
   status: "active" | "inactive" | "suspended";
   joinDate: string;
   email: string;
@@ -43,17 +44,20 @@ export interface Belt {
   id: string;
   name: string;
   color: string; // Tailwind color class or hex
+  stripe?: string; // Optional stripe color
 }
 
 export const MOCK_BELTS: Belt[] = [
   { id: "1", name: "White Belt", color: "white" },
-  { id: "2", name: "Yellow Belt", color: "yellow" },
-  { id: "3", name: "Orange Belt", color: "orange" },
-  { id: "4", name: "Green Belt", color: "green" },
-  { id: "5", name: "Blue Belt", color: "blue" },
-  { id: "6", name: "Brown Belt", color: "brown" },
-  { id: "7", name: "Black Belt", color: "black" },
-  { id: "8", name: "1st Dan Black Belt", color: "black" },
+  { id: "2", name: "White Belt - Yellow Stripe", color: "white", stripe: "yellow" },
+  { id: "3", name: "Yellow Belt", color: "yellow" },
+  { id: "4", name: "Yellow Belt - Black Stripe", color: "yellow", stripe: "black" },
+  { id: "5", name: "Orange Belt", color: "orange" },
+  { id: "6", name: "Green Belt", color: "green" },
+  { id: "7", name: "Blue Belt", color: "blue" },
+  { id: "8", name: "Brown Belt", color: "brown" },
+  { id: "9", name: "Black Belt", color: "black" },
+  { id: "10", name: "1st Dan Black Belt", color: "black", stripe: "white" },
 ];
 
 export const MOCK_STUDENTS: Student[] = [
@@ -63,6 +67,7 @@ export const MOCK_STUDENTS: Student[] = [
     lastName: "Tanaka",
     rank: "1st Dan Black Belt",
     beltColor: "black",
+    beltStripe: "white",
     status: "active",
     joinDate: "2020-03-15",
     email: "kai.t@example.com",
@@ -117,8 +122,9 @@ export const MOCK_STUDENTS: Student[] = [
     id: "5",
     firstName: "David",
     lastName: "Smith",
-    rank: "Yellow Belt",
+    rank: "Yellow Belt - Black Stripe",
     beltColor: "yellow",
+    beltStripe: "black",
     status: "active",
     joinDate: "2024-02-15",
     email: "d.smith@example.com",

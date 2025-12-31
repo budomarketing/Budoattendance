@@ -32,6 +32,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { BeltBadge } from "@/components/belt-badge";
 
 const studentSchema = z.object({
   firstName: z.string().min(2, "First name is required"),
@@ -101,21 +102,6 @@ export default function StudentDetails() {
     setIsEditProfileOpen(false);
   };
 
-  const getBeltColor = (color: string) => {
-    switch(color.toLowerCase()) {
-      case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
-      case 'brown': return 'bg-amber-900 border-amber-800 text-white';
-      case 'blue': return 'bg-blue-600 border-blue-500 text-white';
-      case 'green': return 'bg-green-600 border-green-500 text-white';
-      case 'orange': return 'bg-orange-500 border-orange-400 text-white';
-      case 'yellow': return 'bg-yellow-400 border-yellow-300 text-black';
-      case 'white': return 'bg-white border-zinc-200 text-black';
-      case 'purple': return 'bg-purple-600 border-purple-500 text-white';
-      case 'red': return 'bg-red-600 border-red-500 text-white';
-      default: return 'bg-zinc-100 text-zinc-900';
-    }
-  };
-
   const getStatusIcon = (status: string) => {
     switch(status) {
       case 'present': return <CheckCircle2 className="w-4 h-4 text-green-500" />;
@@ -160,9 +146,9 @@ export default function StudentDetails() {
               <Avatar className="w-24 h-24 mb-4 border-2 border-border">
                 <AvatarFallback className="text-2xl">{student.firstName[0]}{student.lastName[0]}</AvatarFallback>
               </Avatar>
-              <Badge className={`${getBeltColor(student.beltColor)} capitalize mb-2 px-3 py-1`}>
+              <BeltBadge color={student.beltColor} stripe={student.beltStripe} className="mb-2 px-3 py-1">
                 {student.rank}
-              </Badge>
+              </BeltBadge>
               <CardTitle className="text-lg">{student.firstName} {student.lastName}</CardTitle>
               <CardDescription>{student.email}</CardDescription>
             </CardHeader>

@@ -38,6 +38,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { Link, useLocation } from "wouter";
+import { BeltBadge } from "@/components/belt-badge";
 
 // Validation schema for student
 const studentSchema = z.object({
@@ -87,6 +88,7 @@ export default function Students() {
       ...data,
       joinDate: new Date().toISOString().split('T')[0],
       beltColor: selectedBelt ? selectedBelt.color : "white",
+      beltStripe: selectedBelt?.stripe,
       attendanceRate: 0,
       lastAttendance: "Never",
     };
@@ -98,21 +100,6 @@ export default function Students() {
       title: "Student Added",
       description: `${data.firstName} ${data.lastName} has been successfully registered.`,
     });
-  };
-
-  const getBeltColor = (color: string) => {
-    switch(color.toLowerCase()) {
-      case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
-      case 'brown': return 'bg-amber-900 border-amber-800 text-white';
-      case 'blue': return 'bg-blue-600 border-blue-500 text-white';
-      case 'green': return 'bg-green-600 border-green-500 text-white';
-      case 'orange': return 'bg-orange-500 border-orange-400 text-white';
-      case 'yellow': return 'bg-yellow-400 border-yellow-300 text-black';
-      case 'white': return 'bg-white border-zinc-200 text-black';
-      case 'purple': return 'bg-purple-600 border-purple-500 text-white';
-      case 'red': return 'bg-red-600 border-red-500 text-white';
-      default: return 'bg-zinc-100 text-zinc-900';
-    }
   };
 
   return (
@@ -316,9 +303,9 @@ export default function Students() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={`${getBeltColor(student.beltColor)} capitalize`}>
+                    <BeltBadge color={student.beltColor} stripe={student.beltStripe} className="capitalize">
                       {student.rank}
-                    </Badge>
+                    </BeltBadge>
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">

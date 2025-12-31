@@ -1,0 +1,53 @@
+
+import { Badge } from "@/components/ui/badge";
+
+interface BeltBadgeProps {
+  color: string;
+  stripe?: string;
+  className?: string;
+  children?: React.ReactNode;
+}
+
+export function BeltBadge({ color, stripe, className = "", children }: BeltBadgeProps) {
+  const getBeltColorClass = (c: string) => {
+    switch(c.toLowerCase()) {
+      case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
+      case 'brown': return 'bg-amber-900 border-amber-800 text-white';
+      case 'blue': return 'bg-blue-600 border-blue-500 text-white';
+      case 'green': return 'bg-green-600 border-green-500 text-white';
+      case 'orange': return 'bg-orange-500 border-orange-400 text-white';
+      case 'yellow': return 'bg-yellow-400 border-yellow-300 text-black';
+      case 'white': return 'bg-white border-zinc-300 text-black';
+      case 'purple': return 'bg-purple-600 border-purple-500 text-white';
+      case 'red': return 'bg-red-600 border-red-500 text-white';
+      default: return 'bg-zinc-100 text-zinc-900';
+    }
+  };
+
+  const getStripeColorClass = (c: string) => {
+    switch(c.toLowerCase()) {
+      case 'black': return 'bg-zinc-900';
+      case 'white': return 'bg-white';
+      case 'yellow': return 'bg-yellow-400';
+      case 'red': return 'bg-red-600';
+      case 'blue': return 'bg-blue-600';
+      case 'green': return 'bg-green-600';
+      default: return 'bg-zinc-400';
+    }
+  };
+
+  return (
+    <Badge 
+      variant="outline" 
+      className={`relative overflow-hidden px-3 py-1 border shadow-sm ${getBeltColorClass(color)} ${className}`}
+    >
+      <span className="relative z-10">{children}</span>
+      {stripe && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          {/* Vertical stripe for visual clarity */}
+          <div className={`h-full w-2 rotate-12 transform ${getStripeColorClass(stripe)} opacity-90 border-x border-black/10`} />
+        </div>
+      )}
+    </Badge>
+  );
+}

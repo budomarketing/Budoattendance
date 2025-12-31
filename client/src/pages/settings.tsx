@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { BeltBadge } from "@/components/belt-badge";
 
 export default function Settings() {
   const { toast } = useToast();
@@ -22,6 +23,7 @@ export default function Settings() {
   const [isAddBeltOpen, setIsAddBeltOpen] = useState(false);
   const [newBeltName, setNewBeltName] = useState("");
   const [newBeltColor, setNewBeltColor] = useState("white");
+  const [newBeltStripe, setNewBeltStripe] = useState("none");
 
   const handleSave = (section: string) => {
     toast({
@@ -36,10 +38,12 @@ export default function Settings() {
       id: Math.random().toString(36).substr(2, 9),
       name: newBeltName,
       color: newBeltColor,
+      stripe: newBeltStripe !== "none" ? newBeltStripe : undefined
     };
     setBelts([...belts, newBelt]);
     setNewBeltName("");
     setNewBeltColor("white");
+    setNewBeltStripe("none");
     setIsAddBeltOpen(false);
     toast({
       title: "Belt Added",
@@ -53,21 +57,6 @@ export default function Settings() {
       title: "Belt Removed",
       description: "The belt rank has been removed from the system.",
     });
-  };
-
-  const getBeltColorClass = (color: string) => {
-    switch(color.toLowerCase()) {
-      case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
-      case 'brown': return 'bg-amber-900 border-amber-800 text-white';
-      case 'blue': return 'bg-blue-600 border-blue-500 text-white';
-      case 'green': return 'bg-green-600 border-green-500 text-white';
-      case 'orange': return 'bg-orange-500 border-orange-400 text-white';
-      case 'yellow': return 'bg-yellow-400 border-yellow-300 text-black';
-      case 'white': return 'bg-white border-zinc-200 text-black';
-      case 'purple': return 'bg-purple-600 border-purple-500 text-white';
-      case 'red': return 'bg-red-600 border-red-500 text-white';
-      default: return 'bg-zinc-100 text-zinc-900';
-    }
   };
 
   return (
@@ -140,24 +129,43 @@ export default function Settings() {
                         onChange={(e) => setNewBeltName(e.target.value)}
                       />
                     </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="belt-color">Color</Label>
-                      <Select value={newBeltColor} onValueChange={setNewBeltColor}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select color" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="white">White</SelectItem>
-                          <SelectItem value="yellow">Yellow</SelectItem>
-                          <SelectItem value="orange">Orange</SelectItem>
-                          <SelectItem value="green">Green</SelectItem>
-                          <SelectItem value="blue">Blue</SelectItem>
-                          <SelectItem value="purple">Purple</SelectItem>
-                          <SelectItem value="brown">Brown</SelectItem>
-                          <SelectItem value="red">Red</SelectItem>
-                          <SelectItem value="black">Black</SelectItem>
-                        </SelectContent>
-                      </Select>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="belt-color">Main Color</Label>
+                        <Select value={newBeltColor} onValueChange={setNewBeltColor}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select color" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="white">White</SelectItem>
+                            <SelectItem value="yellow">Yellow</SelectItem>
+                            <SelectItem value="orange">Orange</SelectItem>
+                            <SelectItem value="green">Green</SelectItem>
+                            <SelectItem value="blue">Blue</SelectItem>
+                            <SelectItem value="purple">Purple</SelectItem>
+                            <SelectItem value="brown">Brown</SelectItem>
+                            <SelectItem value="red">Red</SelectItem>
+                            <SelectItem value="black">Black</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="belt-stripe">Stripe (Optional)</Label>
+                        <Select value={newBeltStripe} onValueChange={setNewBeltStripe}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select stripe" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">None</SelectItem>
+                            <SelectItem value="white">White</SelectItem>
+                            <SelectItem value="yellow">Yellow</SelectItem>
+                            <SelectItem value="black">Black</SelectItem>
+                            <SelectItem value="red">Red</SelectItem>
+                            <SelectItem value="blue">Blue</SelectItem>
+                            <SelectItem value="green">Green</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
                   </div>
                   <DialogFooter>
@@ -181,9 +189,9 @@ export default function Settings() {
                     <TableRow key={belt.id}>
                       <TableCell className="font-medium">{belt.name}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={`${getBeltColorClass(belt.color)} capitalize`}>
-                          {belt.color}
-                        </Badge>
+                        <BeltBadge color={belt.color} stripe={belt.stripe} className="capitalize">
+                          {belt.color} {belt.stripe ? `+ ${belt.stripe} stripe` : ''}
+                        </BeltBadge>
                       </TableCell>
                       <TableCell className="text-right">
                         <Button 
