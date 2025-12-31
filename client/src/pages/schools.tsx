@@ -132,9 +132,22 @@ export default function Schools() {
     setIsDialogOpen(false);
   };
 
-  const handleDelete = (id: string) => {
-    deleteLocation(id);
-    toast({ title: "Location Removed", description: "The location has been removed." });
+  const handleDelete = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to delete "${name}"? This action cannot be undone.`)) {
+      return;
+    }
+    
+    try {
+      await deleteLocation(id);
+      toast({ title: "Location Removed", description: `${name} has been removed.` });
+    } catch (error) {
+      console.error("Error deleting location:", error);
+      toast({ 
+        title: "Delete Failed", 
+        description: "Could not delete the location. It may have associated data.",
+        variant: "destructive"
+      });
+    }
   };
 
   return (
@@ -259,7 +272,7 @@ export default function Schools() {
                     <Pencil className="mr-2 h-4 w-4" /> Edit Details
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(school.id)}>
+                  <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(school.id, school.name)}>
                     <Trash className="mr-2 h-4 w-4" /> Delete Location
                   </DropdownMenuItem>
                 </DropdownMenuContent>
