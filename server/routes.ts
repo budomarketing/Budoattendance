@@ -506,5 +506,73 @@ export async function registerRoutes(
     }
   });
 
+  // Diagnostic endpoint to check database table status
+  app.get("/api/debug/db-status", async (req, res) => {
+    try {
+      const { pool } = await import("./db");
+      
+      // Check if table exists
+      const tableCheck = await pool.query(`
+        SELECT EXISTS (
+          SELECT FROM information_schema.tables 
+          WHERE table_name = 'school_profile'
+        )
+      `);
+      const tableExists = tableCheck.rows[0].exists;
+      
+      // Check table structure if it exists
+      let columns: any[] = [];
+      let rowCount = 0;
+      let sampleRow = null;
+      
+      if (tableExists) {
+        const colCheck = await pool.query(`
+          SELECT column_name, data_type, is_nullable, column_default
+          FROM information_schema.columns 
+          WHERE table_name = 'school_profile'
+        `);
+        columns = colCheck.rows;
+        
+        const countCheck = await pool.query('SELECT COUNT(*) FROM school_profile');
+        rowCount = parseInt(countCheck.rows[0].count);
+        
+        if (rowCount > 0) {
+          const sample = await pool.query('SELECT * FROM school_profile LIMIT 1');
+          sampleRow = sample.rows[0];
+        }
+      }
+      
+      // Test write capability
+      let writeTest = "not attempted";
+      if (tableExists) {
+        try {
+          await pool.query('DELETE FROM school_profile');
+          await pool.query(
+            'INSERT INTO school_profile (id, school_name, contact_email, currency) VALUES (gen_random_uuid(), $1, $2, $3)',
+            ['Test School', 'test@test.com', 'USD']
+          );
+          writeTest = "success";
+        } catch (e: any) {
+          writeTest = e?.message || String(e);
+        }
+      }
+      
+      res.json({
+        tableExists,
+        columns,
+        rowCount,
+        sampleRow,
+        writeTest,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error: any) {
+      res.json({
+        error: error?.message || String(error),
+        stack: error?.stack,
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
   return httpServer;
 }
