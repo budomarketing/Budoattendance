@@ -466,19 +466,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertSchoolProfile(profile: InsertSchoolProfile): Promise<SchoolProfile> {
-    const existing = await this.getSchoolProfile();
-    if (existing) {
+    // Use DELETE + INSERT approach to avoid issues with NULL ids or missing records
+    // This is simpler and more reliable than UPDATE with WHERE clause
+    try {
+      // Delete all existing records (there should only be one)
+      await pool.query('DELETE FROM school_profile');
+      
+      // Insert the new record
       const result = await pool.query(
-        'UPDATE school_profile SET school_name = $1, contact_email = $2, currency = $3 WHERE id = $4 RETURNING id, school_name as "schoolName", contact_email as "contactEmail", currency',
-        [profile.schoolName, profile.contactEmail, profile.currency, existing.id]
-      );
-      return result.rows[0];
-    } else {
-      const result = await pool.query(
-        'INSERT INTO school_profile (school_name, contact_email, currency) VALUES ($1, $2, $3) RETURNING id, school_name as "schoolName", contact_email as "contactEmail", currency',
+        'INSERT INTO school_profile (id, school_name, contact_email, currency) VALUES (gen_random_uuid(), $1, $2, $3) RETURNING id, school_name as "schoolName", contact_email as "contactEmail", currency',
         [profile.schoolName, profile.contactEmail, profile.currency]
       );
       return result.rows[0];
+    } catch (error: any) {
+      console.error("Error upserting school profile:", error);
+      throw error;
     }
   }
 }
