@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MOCK_CLASSES, MOCK_STUDENTS, MOCK_LOCATIONS, ClassSession } from "@/lib/mock-data";
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical } from "lucide-react";
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -43,8 +43,10 @@ export default function Classes() {
   const [classes, setClasses] = useState<ClassSession[]>(MOCK_CLASSES);
   const [selectedClass, setSelectedClass] = useState<ClassSession | null>(null);
   const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
+  const [isManageStudentsOpen, setIsManageStudentsOpen] = useState(false);
   const [isCreateClassOpen, setIsCreateClassOpen] = useState(false);
   const [attendanceState, setAttendanceState] = useState<Record<string, 'present' | 'absent' | 'unset'>>({});
+  const [studentToAdd, setStudentToAdd] = useState("");
   const { toast } = useToast();
 
   const form = useForm<ClassFormValues>({
@@ -66,6 +68,7 @@ export default function Classes() {
       id: Math.random().toString(36).substr(2, 9),
       ...data,
       enrolled: 0,
+      studentIds: [],
     };
     
     setClasses([...classes, newClass]);
@@ -85,15 +88,15 @@ export default function Classes() {
     });
   };
 
-  const initAttendance = () => {
+  const initAttendance = (session: ClassSession) => {
     const initialState: Record<string, 'present' | 'absent' | 'unset'> = {};
-    MOCK_STUDENTS.forEach(s => initialState[s.id] = 'unset');
+    session.studentIds.forEach(id => initialState[id] = 'unset');
     setAttendanceState(initialState);
   };
 
-  const markAll = (status: 'present' | 'absent') => {
+  const markAll = (status: 'present' | 'absent', session: ClassSession) => {
     const newState: Record<string, 'present' | 'absent' | 'unset'> = {};
-    MOCK_STUDENTS.forEach(s => newState[s.id] = status);
+    session.studentIds.forEach(id => newState[id] = status);
     setAttendanceState(newState);
   };
 
@@ -109,6 +112,69 @@ export default function Classes() {
 
   const setStatus = (studentId: string, status: 'present' | 'absent') => {
      setAttendanceState(prev => ({ ...prev, [studentId]: status }));
+  };
+
+  const addStudentToClass = () => {
+    if (!selectedClass || !studentToAdd) return;
+    
+    // Check if student is already in class
+    if (selectedClass.studentIds.includes(studentToAdd)) {
+      toast({
+        title: "Student already enrolled",
+        description: "This student is already in the class roster.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const updatedClasses = classes.map(c => {
+      if (c.id === selectedClass.id) {
+        return {
+          ...c,
+          studentIds: [...c.studentIds, studentToAdd],
+          enrolled: c.enrolled + 1
+        };
+      }
+      return c;
+    });
+
+    setClasses(updatedClasses);
+    
+    // Update selected class reference locally to reflect changes in UI immediately
+    const updatedClass = updatedClasses.find(c => c.id === selectedClass.id);
+    if (updatedClass) setSelectedClass(updatedClass);
+    
+    setStudentToAdd("");
+    toast({
+      title: "Student Added",
+      description: "Student successfully added to class roster."
+    });
+  };
+
+  const removeStudentFromClass = (studentId: string) => {
+    if (!selectedClass) return;
+
+    const updatedClasses = classes.map(c => {
+      if (c.id === selectedClass.id) {
+        return {
+          ...c,
+          studentIds: c.studentIds.filter(id => id !== studentId),
+          enrolled: c.enrolled - 1
+        };
+      }
+      return c;
+    });
+
+    setClasses(updatedClasses);
+
+    // Update selected class reference
+    const updatedClass = updatedClasses.find(c => c.id === selectedClass.id);
+    if (updatedClass) setSelectedClass(updatedClass);
+
+    toast({
+      title: "Student Removed",
+      description: "Student removed from class roster."
+    });
   };
 
   const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -350,19 +416,98 @@ export default function Classes() {
                         </div>
                       </div>
                     </CardContent>
-                    <CardFooter className="pt-2">
+                    <CardFooter className="pt-2 grid grid-cols-2 gap-2">
+                      <Dialog open={isManageStudentsOpen && selectedClass?.id === session.id} onOpenChange={(open) => {
+                        if (open) {
+                          setSelectedClass(session);
+                          setIsManageStudentsOpen(true);
+                        } else {
+                          setIsManageStudentsOpen(false);
+                          setStudentToAdd("");
+                        }
+                      }}>
+                        <DialogTrigger asChild>
+                          <Button variant="outline" className="w-full">
+                            <UserPlus className="w-4 h-4 mr-2" />
+                            Roster
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-[500px]">
+                          <DialogHeader>
+                            <DialogTitle>Manage Class Roster</DialogTitle>
+                            <DialogDescription>
+                              Add or remove students for {session.name}
+                            </DialogDescription>
+                          </DialogHeader>
+                          
+                          <div className="space-y-4 py-4">
+                            <div className="flex gap-2">
+                              <Select value={studentToAdd} onValueChange={setStudentToAdd}>
+                                <SelectTrigger className="flex-1">
+                                  <SelectValue placeholder="Select student to add..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {MOCK_STUDENTS.filter(s => !session.studentIds.includes(s.id)).map(student => (
+                                    <SelectItem key={student.id} value={student.id}>
+                                      {student.firstName} {student.lastName} ({student.rank})
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <Button onClick={addStudentToClass} disabled={!studentToAdd}>Add</Button>
+                            </div>
+
+                            <div className="border rounded-md divide-y max-h-[300px] overflow-y-auto">
+                              {session.studentIds.length > 0 ? (
+                                session.studentIds.map(studentId => {
+                                  const student = MOCK_STUDENTS.find(s => s.id === studentId);
+                                  if (!student) return null;
+                                  return (
+                                    <div key={student.id} className="flex items-center justify-between p-3">
+                                      <div className="flex items-center gap-3">
+                                        <Avatar className="h-8 w-8 border">
+                                          <AvatarFallback className="text-xs">
+                                            {student.firstName[0]}{student.lastName[0]}
+                                          </AvatarFallback>
+                                        </Avatar>
+                                        <div className="text-sm">
+                                          <p className="font-medium">{student.firstName} {student.lastName}</p>
+                                          <p className="text-xs text-muted-foreground">{student.rank}</p>
+                                        </div>
+                                      </div>
+                                      <Button 
+                                        variant="ghost" 
+                                        size="icon" 
+                                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                        onClick={() => removeStudentFromClass(student.id)}
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </Button>
+                                    </div>
+                                  );
+                                })
+                              ) : (
+                                <div className="p-8 text-center text-muted-foreground text-sm">
+                                  No students enrolled in this class yet.
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </DialogContent>
+                      </Dialog>
+
                       <Dialog open={isAttendanceOpen && selectedClass?.id === session.id} onOpenChange={(open) => {
                         if (open) {
                           setSelectedClass(session);
-                          initAttendance();
+                          initAttendance(session);
                           setIsAttendanceOpen(true);
                         } else {
                           setIsAttendanceOpen(false);
                         }
                       }}>
                         <DialogTrigger asChild>
-                          <Button variant="outline" className="w-full group-hover:bg-primary group-hover:text-white transition-all">
-                            Take Attendance
+                          <Button className="w-full group-hover:bg-primary group-hover:text-white transition-all">
+                            Attendance
                           </Button>
                         </DialogTrigger>
                         <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col">
@@ -376,7 +521,7 @@ export default function Classes() {
                             <DialogDescription className="flex items-center justify-between mt-2">
                               <span>{session.day}, {session.time}</span>
                               <div className="flex gap-2">
-                                <Button size="sm" variant="ghost" className="text-xs h-7" onClick={() => markAll('present')}>
+                                <Button size="sm" variant="ghost" className="text-xs h-7" onClick={() => markAll('present', session)}>
                                   Mark All Present
                                 </Button>
                               </div>
@@ -384,50 +529,62 @@ export default function Classes() {
                           </DialogHeader>
 
                           <div className="flex-1 overflow-y-auto py-4 space-y-1 pr-2">
-                            {MOCK_STUDENTS.map((student) => {
-                              const status = attendanceState[student.id] || 'unset';
-                              return (
-                                <div 
-                                  key={student.id} 
-                                  className={`flex items-center justify-between p-3 rounded-lg transition-colors border cursor-pointer ${
-                                    status === 'present' ? 'bg-green-500/5 border-green-200' :
-                                    status === 'absent' ? 'bg-red-500/5 border-red-200' :
-                                    'hover:bg-muted/50 border-transparent hover:border-border'
-                                  }`}
-                                  onClick={() => toggleStatus(student.id)}
-                                >
-                                  <div className="flex items-center gap-3">
-                                    <Avatar className="h-9 w-9 border border-border">
-                                      <AvatarFallback className="bg-muted w-full h-full flex items-center justify-center font-bold text-xs">
-                                        {student.firstName[0]}{student.lastName[0]}
-                                      </AvatarFallback>
-                                    </Avatar>
-                                    <div>
-                                      <p className="font-medium text-sm">{student.firstName} {student.lastName}</p>
-                                      <p className="text-xs text-muted-foreground capitalize">{student.rank}</p>
+                            {session.studentIds.length > 0 ? (
+                              session.studentIds.map((studentId) => {
+                                const student = MOCK_STUDENTS.find(s => s.id === studentId);
+                                if (!student) return null;
+                                const status = attendanceState[student.id] || 'unset';
+                                return (
+                                  <div 
+                                    key={student.id} 
+                                    className={`flex items-center justify-between p-3 rounded-lg transition-colors border cursor-pointer ${
+                                      status === 'present' ? 'bg-green-500/5 border-green-200' :
+                                      status === 'absent' ? 'bg-red-500/5 border-red-200' :
+                                      'hover:bg-muted/50 border-transparent hover:border-border'
+                                    }`}
+                                    onClick={() => toggleStatus(student.id)}
+                                  >
+                                    <div className="flex items-center gap-3">
+                                      <Avatar className="h-9 w-9 border border-border">
+                                        <AvatarFallback className="bg-muted w-full h-full flex items-center justify-center font-bold text-xs">
+                                          {student.firstName[0]}{student.lastName[0]}
+                                        </AvatarFallback>
+                                      </Avatar>
+                                      <div>
+                                        <p className="font-medium text-sm">{student.firstName} {student.lastName}</p>
+                                        <p className="text-xs text-muted-foreground capitalize">{student.rank}</p>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                      <Button 
+                                        size="sm" 
+                                        variant={status === 'present' ? "default" : "outline"} 
+                                        className={`h-8 w-8 p-0 rounded-full ${status === 'present' ? 'bg-green-600 hover:bg-green-700' : 'hover:bg-green-500/10 hover:text-green-600 hover:border-green-500/50'}`}
+                                        onClick={() => setStatus(student.id, 'present')}
+                                      >
+                                        <CheckCircle2 className="w-4 h-4" />
+                                      </Button>
+                                      <Button 
+                                        size="sm" 
+                                        variant={status === 'absent' ? "destructive" : "ghost"}
+                                        className={`h-8 w-8 p-0 rounded-full ${status === 'absent' ? '' : 'text-muted-foreground hover:bg-red-500/10 hover:text-red-600'}`}
+                                        onClick={() => setStatus(student.id, 'absent')}
+                                      >
+                                        <XCircle className="w-4 h-4" />
+                                      </Button>
                                     </div>
                                   </div>
-                                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                                    <Button 
-                                      size="sm" 
-                                      variant={status === 'present' ? "default" : "outline"} 
-                                      className={`h-8 w-8 p-0 rounded-full ${status === 'present' ? 'bg-green-600 hover:bg-green-700' : 'hover:bg-green-500/10 hover:text-green-600 hover:border-green-500/50'}`}
-                                      onClick={() => setStatus(student.id, 'present')}
-                                    >
-                                      <CheckCircle2 className="w-4 h-4" />
-                                    </Button>
-                                    <Button 
-                                      size="sm" 
-                                      variant={status === 'absent' ? "destructive" : "ghost"}
-                                      className={`h-8 w-8 p-0 rounded-full ${status === 'absent' ? '' : 'text-muted-foreground hover:bg-red-500/10 hover:text-red-600'}`}
-                                      onClick={() => setStatus(student.id, 'absent')}
-                                    >
-                                      <XCircle className="w-4 h-4" />
-                                    </Button>
-                                  </div>
-                                </div>
-                              );
-                            })}
+                                );
+                              })
+                            ) : (
+                              <div className="text-center py-8 text-muted-foreground">
+                                <p>No students enrolled in this class.</p>
+                                <Button variant="link" onClick={() => {
+                                  setIsAttendanceOpen(false);
+                                  setIsManageStudentsOpen(true);
+                                }}>Manage Roster</Button>
+                              </div>
+                            )}
                           </div>
 
                           <DialogFooter className="mt-4 pt-4 border-t">

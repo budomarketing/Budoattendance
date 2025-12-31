@@ -26,6 +26,7 @@ export interface ClassSession {
   duration: number; // minutes
   capacity: number;
   enrolled: number;
+  studentIds: string[]; // List of enrolled student IDs
   location: string;
   level: string;
 }
@@ -185,7 +186,8 @@ export const MOCK_CLASSES: ClassSession[] = [
     time: "18:00",
     duration: 90,
     capacity: 20,
-    enrolled: 15,
+    enrolled: 1,
+    studentIds: ["1"], // Kai
     location: "Main Dojo",
     level: "Advanced",
   },
@@ -197,7 +199,8 @@ export const MOCK_CLASSES: ClassSession[] = [
     time: "17:00",
     duration: 60,
     capacity: 30,
-    enrolled: 25,
+    enrolled: 2,
+    studentIds: ["2", "3"], // Sarah, Miguel
     location: "Studio B",
     level: "Beginner",
   },
@@ -209,7 +212,8 @@ export const MOCK_CLASSES: ClassSession[] = [
     time: "19:00",
     duration: 90,
     capacity: 15,
-    enrolled: 12,
+    enrolled: 2,
+    studentIds: ["1", "5"], // Kai, David
     location: "Main Dojo",
     level: "Intermediate",
   },
@@ -221,7 +225,8 @@ export const MOCK_CLASSES: ClassSession[] = [
     time: "16:00",
     duration: 45,
     capacity: 25,
-    enrolled: 20,
+    enrolled: 0,
+    studentIds: [],
     location: "Studio A",
     level: "Kids (5-12)",
   },
