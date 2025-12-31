@@ -12,7 +12,7 @@ import { useState } from "react";
 import { MOCK_BELTS, Belt, MOCK_LOCATIONS, Location } from "@/lib/mock-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BeltBadge } from "@/components/belt-badge";
@@ -30,9 +30,12 @@ export default function Settings() {
 
   // Location State
   const [isAddLocationOpen, setIsAddLocationOpen] = useState(false);
-  const [newLocationName, setNewLocationName] = useState("");
-  const [newLocationAddress, setNewLocationAddress] = useState("");
-  const [newLocationCountry, setNewLocationCountry] = useState("");
+  const [isEditLocationOpen, setIsEditLocationOpen] = useState(false);
+  const [editingLocation, setEditingLocation] = useState<Location | null>(null);
+  
+  const [locationFormName, setLocationFormName] = useState("");
+  const [locationFormAddress, setLocationFormAddress] = useState("");
+  const [locationFormCountry, setLocationFormCountry] = useState("");
 
   const handleSave = (section: string) => {
     toast({
@@ -69,21 +72,45 @@ export default function Settings() {
   };
 
   const addLocation = () => {
-    if (!newLocationName) return;
+    if (!locationFormName) return;
     const newLocation: Location = {
       id: Math.random().toString(36).substr(2, 9),
-      name: newLocationName,
-      address: newLocationAddress,
-      country: newLocationCountry
+      name: locationFormName,
+      address: locationFormAddress,
+      country: locationFormCountry
     };
     setLocations([...locations, newLocation]);
-    setNewLocationName("");
-    setNewLocationAddress("");
-    setNewLocationCountry("");
+    resetLocationForm();
     setIsAddLocationOpen(false);
     toast({
       title: "Location Added",
       description: `${newLocation.name} has been added to your locations.`,
+    });
+  };
+
+  const editLocation = (location: Location) => {
+    setEditingLocation(location);
+    setLocationFormName(location.name);
+    setLocationFormAddress(location.address || "");
+    setLocationFormCountry(location.country || "");
+    setIsEditLocationOpen(true);
+  };
+
+  const updateLocation = () => {
+    if (!editingLocation || !locationFormName) return;
+    
+    const updatedLocations = locations.map(loc => 
+      loc.id === editingLocation.id 
+        ? { ...loc, name: locationFormName, address: locationFormAddress, country: locationFormCountry }
+        : loc
+    );
+    
+    setLocations(updatedLocations);
+    setIsEditLocationOpen(false);
+    resetLocationForm();
+    toast({
+      title: "Location Updated",
+      description: `${locationFormName} details have been updated.`,
     });
   };
 
@@ -93,6 +120,13 @@ export default function Settings() {
       title: "Location Removed",
       description: "The location has been removed from the system.",
     });
+  };
+
+  const resetLocationForm = () => {
+    setLocationFormName("");
+    setLocationFormAddress("");
+    setLocationFormCountry("");
+    setEditingLocation(null);
   };
 
   return (
@@ -156,7 +190,10 @@ export default function Settings() {
                 <CardTitle>School Locations</CardTitle>
                 <CardDescription>Manage your dojo branches and training locations.</CardDescription>
               </div>
-              <Dialog open={isAddLocationOpen} onOpenChange={setIsAddLocationOpen}>
+              <Dialog open={isAddLocationOpen} onOpenChange={(open) => {
+                setIsAddLocationOpen(open);
+                if (!open) resetLocationForm();
+              }}>
                 <DialogTrigger asChild>
                   <Button size="sm">
                     <Plus className="w-4 h-4 mr-2" />
@@ -174,8 +211,8 @@ export default function Settings() {
                       <Input 
                         id="loc-name" 
                         placeholder="e.g. Downtown Dojo" 
-                        value={newLocationName}
-                        onChange={(e) => setNewLocationName(e.target.value)}
+                        value={locationFormName}
+                        onChange={(e) => setLocationFormName(e.target.value)}
                       />
                     </div>
                     <div className="grid gap-2">
@@ -183,8 +220,8 @@ export default function Settings() {
                       <Input 
                         id="loc-address" 
                         placeholder="e.g. 123 Main St" 
-                        value={newLocationAddress}
-                        onChange={(e) => setNewLocationAddress(e.target.value)}
+                        value={locationFormAddress}
+                        onChange={(e) => setLocationFormAddress(e.target.value)}
                       />
                     </div>
                     <div className="grid gap-2">
@@ -192,14 +229,59 @@ export default function Settings() {
                       <Input 
                         id="loc-country" 
                         placeholder="e.g. USA" 
-                        value={newLocationCountry}
-                        onChange={(e) => setNewLocationCountry(e.target.value)}
+                        value={locationFormCountry}
+                        onChange={(e) => setLocationFormCountry(e.target.value)}
                       />
                     </div>
                   </div>
                   <DialogFooter>
                     <Button variant="outline" onClick={() => setIsAddLocationOpen(false)}>Cancel</Button>
                     <Button onClick={addLocation}>Add Location</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              <Dialog open={isEditLocationOpen} onOpenChange={(open) => {
+                setIsEditLocationOpen(open);
+                if (!open) resetLocationForm();
+              }}>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Edit Location</DialogTitle>
+                    <DialogDescription>Update details for {editingLocation?.name}.</DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="edit-loc-name">Location Name</Label>
+                      <Input 
+                        id="edit-loc-name" 
+                        placeholder="e.g. Downtown Dojo" 
+                        value={locationFormName}
+                        onChange={(e) => setLocationFormName(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="edit-loc-address">Address</Label>
+                      <Input 
+                        id="edit-loc-address" 
+                        placeholder="e.g. 123 Main St" 
+                        value={locationFormAddress}
+                        onChange={(e) => setLocationFormAddress(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="edit-loc-country">Country</Label>
+                      <Input 
+                        id="edit-loc-country" 
+                        placeholder="e.g. USA" 
+                        value={locationFormCountry}
+                        onChange={(e) => setLocationFormCountry(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsEditLocationOpen(false)}>Cancel</Button>
+                    <Button onClick={updateLocation}>Update Location</Button>
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
@@ -226,14 +308,24 @@ export default function Settings() {
                       <TableCell>{loc.address || "-"}</TableCell>
                       <TableCell>{loc.country || "-"}</TableCell>
                       <TableCell className="text-right">
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="text-muted-foreground hover:text-destructive"
-                          onClick={() => deleteLocation(loc.id)}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        <div className="flex justify-end gap-2">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="text-muted-foreground hover:text-primary"
+                            onClick={() => editLocation(loc)}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="text-muted-foreground hover:text-destructive"
+                            onClick={() => deleteLocation(loc.id)}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
