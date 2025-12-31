@@ -8,15 +8,66 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
+import { MOCK_BELTS, Belt } from "@/lib/mock-data";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Plus, Trash2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function Settings() {
   const { toast } = useToast();
+  const [belts, setBelts] = useState<Belt[]>(MOCK_BELTS);
+  const [isAddBeltOpen, setIsAddBeltOpen] = useState(false);
+  const [newBeltName, setNewBeltName] = useState("");
+  const [newBeltColor, setNewBeltColor] = useState("white");
 
   const handleSave = (section: string) => {
     toast({
       title: "Settings Saved",
       description: `${section} settings have been updated successfully.`,
     });
+  };
+
+  const addBelt = () => {
+    if (!newBeltName) return;
+    const newBelt: Belt = {
+      id: Math.random().toString(36).substr(2, 9),
+      name: newBeltName,
+      color: newBeltColor,
+    };
+    setBelts([...belts, newBelt]);
+    setNewBeltName("");
+    setNewBeltColor("white");
+    setIsAddBeltOpen(false);
+    toast({
+      title: "Belt Added",
+      description: `${newBelt.name} has been added to the belt system.`,
+    });
+  };
+
+  const deleteBelt = (id: string) => {
+    setBelts(belts.filter(b => b.id !== id));
+    toast({
+      title: "Belt Removed",
+      description: "The belt rank has been removed from the system.",
+    });
+  };
+
+  const getBeltColorClass = (color: string) => {
+    switch(color.toLowerCase()) {
+      case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
+      case 'brown': return 'bg-amber-900 border-amber-800 text-white';
+      case 'blue': return 'bg-blue-600 border-blue-500 text-white';
+      case 'green': return 'bg-green-600 border-green-500 text-white';
+      case 'orange': return 'bg-orange-500 border-orange-400 text-white';
+      case 'yellow': return 'bg-yellow-400 border-yellow-300 text-black';
+      case 'white': return 'bg-white border-zinc-200 text-black';
+      case 'purple': return 'bg-purple-600 border-purple-500 text-white';
+      case 'red': return 'bg-red-600 border-red-500 text-white';
+      default: return 'bg-zinc-100 text-zinc-900';
+    }
   };
 
   return (
@@ -29,6 +80,7 @@ export default function Settings() {
       <Tabs defaultValue="general" className="w-full max-w-4xl">
         <TabsList className="mb-6">
           <TabsTrigger value="general">General</TabsTrigger>
+          <TabsTrigger value="belts">Belt System</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
         </TabsList>
@@ -56,6 +108,98 @@ export default function Settings() {
             <CardFooter className="border-t bg-muted/50 px-6 py-4">
               <Button onClick={() => handleSave("General")}>Save Changes</Button>
             </CardFooter>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="belts">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>Belt Ranking System</CardTitle>
+                <CardDescription>Manage available belt ranks and colors.</CardDescription>
+              </div>
+              <Dialog open={isAddBeltOpen} onOpenChange={setIsAddBeltOpen}>
+                <DialogTrigger asChild>
+                  <Button size="sm">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Belt
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add New Belt Rank</DialogTitle>
+                    <DialogDescription>Define a new belt rank and its associated color.</DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="belt-name">Rank Name</Label>
+                      <Input 
+                        id="belt-name" 
+                        placeholder="e.g. Purple Belt" 
+                        value={newBeltName}
+                        onChange={(e) => setNewBeltName(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="belt-color">Color</Label>
+                      <Select value={newBeltColor} onValueChange={setNewBeltColor}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select color" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="white">White</SelectItem>
+                          <SelectItem value="yellow">Yellow</SelectItem>
+                          <SelectItem value="orange">Orange</SelectItem>
+                          <SelectItem value="green">Green</SelectItem>
+                          <SelectItem value="blue">Blue</SelectItem>
+                          <SelectItem value="purple">Purple</SelectItem>
+                          <SelectItem value="brown">Brown</SelectItem>
+                          <SelectItem value="red">Red</SelectItem>
+                          <SelectItem value="black">Black</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsAddBeltOpen(false)}>Cancel</Button>
+                    <Button onClick={addBelt}>Add Rank</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Rank Name</TableHead>
+                    <TableHead>Color Preview</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {belts.map((belt) => (
+                    <TableRow key={belt.id}>
+                      <TableCell className="font-medium">{belt.name}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={`${getBeltColorClass(belt.color)} capitalize`}>
+                          {belt.color}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={() => deleteBelt(belt.id)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
           </Card>
         </TabsContent>
 

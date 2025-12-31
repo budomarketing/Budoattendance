@@ -39,6 +39,23 @@ export interface AttendanceRecord {
   instructor: string;
 }
 
+export interface Belt {
+  id: string;
+  name: string;
+  color: string; // Tailwind color class or hex
+}
+
+export const MOCK_BELTS: Belt[] = [
+  { id: "1", name: "White Belt", color: "white" },
+  { id: "2", name: "Yellow Belt", color: "yellow" },
+  { id: "3", name: "Orange Belt", color: "orange" },
+  { id: "4", name: "Green Belt", color: "green" },
+  { id: "5", name: "Blue Belt", color: "blue" },
+  { id: "6", name: "Brown Belt", color: "brown" },
+  { id: "7", name: "Black Belt", color: "black" },
+  { id: "8", name: "1st Dan Black Belt", color: "black" },
+];
+
 export const MOCK_STUDENTS: Student[] = [
   {
     id: "1",

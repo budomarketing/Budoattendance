@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { MOCK_STUDENTS, MOCK_ATTENDANCE, MOCK_CLASSES } from "@/lib/mock-data";
+import { MOCK_STUDENTS, MOCK_ATTENDANCE, MOCK_CLASSES, MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -106,8 +106,12 @@ export default function StudentDetails() {
       case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
       case 'brown': return 'bg-amber-900 border-amber-800 text-white';
       case 'blue': return 'bg-blue-600 border-blue-500 text-white';
+      case 'green': return 'bg-green-600 border-green-500 text-white';
+      case 'orange': return 'bg-orange-500 border-orange-400 text-white';
       case 'yellow': return 'bg-yellow-400 border-yellow-300 text-black';
       case 'white': return 'bg-white border-zinc-200 text-black';
+      case 'purple': return 'bg-purple-600 border-purple-500 text-white';
+      case 'red': return 'bg-red-600 border-red-500 text-white';
       default: return 'bg-zinc-100 text-zinc-900';
     }
   };
@@ -291,12 +295,9 @@ export default function StudentDetails() {
                                     </SelectTrigger>
                                   </FormControl>
                                   <SelectContent>
-                                    <SelectItem value="White Belt">White Belt</SelectItem>
-                                    <SelectItem value="Yellow Belt">Yellow Belt</SelectItem>
-                                    <SelectItem value="Blue Belt">Blue Belt</SelectItem>
-                                    <SelectItem value="Brown Belt">Brown Belt</SelectItem>
-                                    <SelectItem value="Black Belt">Black Belt</SelectItem>
-                                    <SelectItem value="1st Dan Black Belt">1st Dan Black Belt</SelectItem>
+                                    {MOCK_BELTS.map((belt) => (
+                                      <SelectItem key={belt.id} value={belt.name}>{belt.name}</SelectItem>
+                                    ))}
                                   </SelectContent>
                                 </Select>
                                 <FormMessage />

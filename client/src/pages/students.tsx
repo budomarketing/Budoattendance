@@ -29,7 +29,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { MOCK_STUDENTS, Student } from "@/lib/mock-data";
+import { MOCK_STUDENTS, MOCK_BELTS, Student } from "@/lib/mock-data";
 import { Search, Plus, Filter, MoreHorizontal, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -79,11 +79,14 @@ export default function Students() {
   );
 
   const onSubmit = (data: StudentFormValues) => {
+    // Find belt color based on rank name
+    const selectedBelt = MOCK_BELTS.find(b => b.name === data.rank);
+    
     const newStudent: Student = {
       id: Math.random().toString(36).substr(2, 9),
       ...data,
       joinDate: new Date().toISOString().split('T')[0],
-      beltColor: "white", // Default
+      beltColor: selectedBelt ? selectedBelt.color : "white",
       attendanceRate: 0,
       lastAttendance: "Never",
     };
@@ -102,8 +105,12 @@ export default function Students() {
       case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
       case 'brown': return 'bg-amber-900 border-amber-800 text-white';
       case 'blue': return 'bg-blue-600 border-blue-500 text-white';
+      case 'green': return 'bg-green-600 border-green-500 text-white';
+      case 'orange': return 'bg-orange-500 border-orange-400 text-white';
       case 'yellow': return 'bg-yellow-400 border-yellow-300 text-black';
       case 'white': return 'bg-white border-zinc-200 text-black';
+      case 'purple': return 'bg-purple-600 border-purple-500 text-white';
+      case 'red': return 'bg-red-600 border-red-500 text-white';
       default: return 'bg-zinc-100 text-zinc-900';
     }
   };
@@ -190,11 +197,9 @@ export default function Students() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="White Belt">White Belt</SelectItem>
-                            <SelectItem value="Yellow Belt">Yellow Belt</SelectItem>
-                            <SelectItem value="Blue Belt">Blue Belt</SelectItem>
-                            <SelectItem value="Brown Belt">Brown Belt</SelectItem>
-                            <SelectItem value="Black Belt">Black Belt</SelectItem>
+                            {MOCK_BELTS.map((belt) => (
+                              <SelectItem key={belt.id} value={belt.name}>{belt.name}</SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                         <FormMessage />
