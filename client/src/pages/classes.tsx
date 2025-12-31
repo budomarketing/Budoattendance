@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MOCK_CLASSES, MOCK_STUDENTS, MOCK_LOCATIONS, ClassSession } from "@/lib/mock-data";
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2 } from "lucide-react";
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -45,11 +45,26 @@ export default function Classes() {
   const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
   const [isManageStudentsOpen, setIsManageStudentsOpen] = useState(false);
   const [isCreateClassOpen, setIsCreateClassOpen] = useState(false);
+  const [isEditClassOpen, setIsEditClassOpen] = useState(false);
   const [attendanceState, setAttendanceState] = useState<Record<string, 'present' | 'absent' | 'unset'>>({});
   const [studentToAdd, setStudentToAdd] = useState("");
   const { toast } = useToast();
 
   const form = useForm<ClassFormValues>({
+    resolver: zodResolver(classSchema),
+    defaultValues: {
+      name: "",
+      instructor: "",
+      day: "Monday",
+      time: "18:00",
+      duration: 60,
+      capacity: 20,
+      location: "Main Dojo",
+      level: "All Levels",
+    },
+  });
+
+  const editForm = useForm<ClassFormValues>({
     resolver: zodResolver(classSchema),
     defaultValues: {
       name: "",
@@ -71,16 +86,51 @@ export default function Classes() {
       studentIds: [],
     };
     
-    setClasses([...classes, newClass]);
+    setClasses(prev => [...prev, newClass]);
     setIsCreateClassOpen(false);
     form.reset();
     toast({
       title: "Class Created",
       description: `${data.name} has been added to the schedule.`,
     });
-    
-    // Force a re-render by updating state properly
-    setClasses(prev => [...prev, newClass]);
+  };
+
+  const onUpdateClass = (data: ClassFormValues) => {
+    if (!selectedClass) return;
+
+    const updatedClasses = classes.map(c => 
+      c.id === selectedClass.id ? { ...c, ...data } : c
+    );
+
+    setClasses(updatedClasses);
+    setIsEditClassOpen(false);
+    toast({
+      title: "Class Updated",
+      description: `${data.name} details have been updated.`,
+    });
+  };
+
+  const onDeleteClass = (id: string) => {
+    setClasses(prev => prev.filter(c => c.id !== id));
+    toast({
+      title: "Class Deleted",
+      description: "The class session has been removed from the schedule.",
+    });
+  };
+
+  const openEditDialog = (session: ClassSession) => {
+    setSelectedClass(session);
+    editForm.reset({
+      name: session.name,
+      instructor: session.instructor,
+      day: session.day,
+      time: session.time,
+      duration: session.duration,
+      capacity: session.capacity,
+      location: session.location,
+      level: session.level,
+    });
+    setIsEditClassOpen(true);
   };
 
   const handleAttendanceSubmit = () => {
@@ -359,6 +409,170 @@ export default function Classes() {
             </Form>
           </DialogContent>
         </Dialog>
+
+        <Dialog open={isEditClassOpen} onOpenChange={setIsEditClassOpen}>
+          <DialogContent className="sm:max-w-[550px]">
+            <DialogHeader>
+              <DialogTitle>Edit Class</DialogTitle>
+              <DialogDescription>
+                Update class details.
+              </DialogDescription>
+            </DialogHeader>
+            <Form {...editForm}>
+              <form onSubmit={editForm.handleSubmit(onUpdateClass)} className="space-y-4 py-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={editForm.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Class Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. Advanced Kata" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="instructor"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Instructor</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. Sensei Tanaka" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={editForm.control}
+                    name="day"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Day of Week</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select day" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {days.map(day => (
+                              <SelectItem key={day} value={day}>{day}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="time"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Start Time</FormLabel>
+                        <FormControl>
+                          <Input type="time" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-4">
+                  <FormField
+                    control={editForm.control}
+                    name="duration"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Duration (min)</FormLabel>
+                        <FormControl>
+                          <Input type="number" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="capacity"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Capacity</FormLabel>
+                        <FormControl>
+                          <Input type="number" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                   <FormField
+                    control={editForm.control}
+                    name="level"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Level</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select level" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="All Levels">All Levels</SelectItem>
+                            <SelectItem value="Beginner">Beginner</SelectItem>
+                            <SelectItem value="Intermediate">Intermediate</SelectItem>
+                            <SelectItem value="Advanced">Advanced</SelectItem>
+                            <SelectItem value="Kids (5-12)">Kids (5-12)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={editForm.control}
+                  name="location"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Location</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select location" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {MOCK_LOCATIONS.map((loc) => (
+                            <SelectItem key={loc.id} value={loc.name}>
+                              {loc.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <DialogFooter className="mt-4">
+                  <Button type="button" variant="outline" onClick={() => setIsEditClassOpen(false)}>Cancel</Button>
+                  <Button type="submit">Update Class</Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
       </div>
 
       <Tabs defaultValue="Monday" className="w-full">
@@ -379,8 +593,26 @@ export default function Classes() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {classes.filter(c => c.day === day).length > 0 ? (
                 classes.filter(c => c.day === day).map((session) => (
-                  <Card key={session.id} className="group hover:shadow-lg transition-all duration-300 border-border/60 hover:border-primary/50">
-                    <CardHeader className="pb-3">
+                  <Card key={session.id} className="group hover:shadow-lg transition-all duration-300 border-border/60 hover:border-primary/50 relative">
+                    <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => openEditDialog(session)}>
+                            <Pencil className="mr-2 h-4 w-4" /> Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onDeleteClass(session.id)}>
+                            <Trash className="mr-2 h-4 w-4" /> Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                    <CardHeader className="pb-3 pr-10">
                       <div className="flex justify-between items-start">
                         <Badge variant="secondary" className="mb-2 bg-secondary/50 hover:bg-secondary/70">{session.level}</Badge>
                         {session.enrolled >= session.capacity && (
