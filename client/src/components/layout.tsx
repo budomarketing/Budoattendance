@@ -38,7 +38,7 @@ export default function Layout({ children }: LayoutProps) {
           <Swords className="w-6 h-6 text-sidebar-primary-foreground" />
         </div>
         <div>
-          <h1 className="text-xl font-display font-bold tracking-wider uppercase">DojoMaster</h1>
+          <h1 className="text-xl font-display font-bold tracking-wider uppercase">Budo Attendance</h1>
           <p className="text-xs text-sidebar-foreground/60">Global Management</p>
         </div>
       </div>
@@ -95,7 +95,7 @@ export default function Layout({ children }: LayoutProps) {
       <div className="md:hidden fixed top-0 left-0 right-0 p-4 bg-sidebar z-40 flex items-center justify-between border-b border-sidebar-border">
         <div className="flex items-center gap-2">
           <Swords className="w-6 h-6 text-sidebar-primary" />
-          <span className="font-display font-bold text-lg text-sidebar-foreground">DOJOMASTER</span>
+          <span className="font-display font-bold text-lg text-sidebar-foreground">BUDO ATTENDANCE</span>
         </div>
         <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
           <SheetTrigger asChild>

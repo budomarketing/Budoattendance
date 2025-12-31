@@ -191,11 +191,11 @@ export default function Settings() {
             <CardContent className="space-y-4">
               <div className="grid gap-2">
                 <Label htmlFor="school-name">School Name</Label>
-                <Input id="school-name" defaultValue="DojoMaster Academy" />
+                <Input id="school-name" defaultValue="Budo Attendance Academy" />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="email">Contact Email</Label>
-                <Input id="email" defaultValue="contact@dojomaster.com" />
+                <Input id="email" defaultValue="contact@budoattendance.com" />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="currency">Default Currency</Label>

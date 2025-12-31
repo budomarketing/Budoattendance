@@ -26,7 +26,7 @@ export default function Login() {
         </div>
         
         <div className="text-center mb-8 space-y-2">
-          <h1 className="font-display text-4xl font-bold text-white tracking-wide uppercase">DojoMaster</h1>
+          <h1 className="font-display text-4xl font-bold text-white tracking-wide uppercase">Budo Attendance</h1>
           <p className="text-zinc-400">Enter the dojo. Manage your legacy.</p>
         </div>
 
@@ -68,7 +68,7 @@ export default function Login() {
         </Card>
         
         <p className="mt-8 text-center text-xs text-zinc-600">
-          &copy; 2025 DojoMaster Systems. All rights reserved.
+          &copy; 2025 Budo Attendance Systems. All rights reserved.
         </p>
       </div>
     </div>
