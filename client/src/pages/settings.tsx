@@ -114,9 +114,9 @@ export default function Settings() {
           description: "School profile has been updated successfully.",
         });
       } else {
-        const errorData = await response.text();
+        const errorData = await response.json().catch(() => ({}));
         console.error('Save failed:', response.status, errorData);
-        throw new Error(`Server returned ${response.status}`);
+        throw new Error(errorData?.message || `Server returned ${response.status}`);
       }
     } catch (error: any) {
       console.error('Save error:', error);
