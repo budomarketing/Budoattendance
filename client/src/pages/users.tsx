@@ -8,10 +8,19 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Building2, Loader2 } from "lucide-react";
+import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, Shield, Check, X } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { 
+  ROLE_LABELS, 
+  ROLE_DESCRIPTIONS, 
+  ROLE_PERMISSIONS, 
+  PERMISSION_LABELS,
+  type StaffRole,
+  type Permission
+} from "@/lib/permissions";
 
 interface User {
   id: string;
@@ -25,12 +34,28 @@ interface User {
   locations: string[];
 }
 
-const ROLES = [
-  { value: "owner", label: "Owner" },
-  { value: "admin", label: "Admin" },
-  { value: "instructor", label: "Instructor" },
-  { value: "assistant", label: "Assistant" },
-  { value: "staff", label: "Staff" },
+const ROLES: { value: StaffRole; label: string; description: string }[] = [
+  { value: "owner", label: ROLE_LABELS.owner, description: ROLE_DESCRIPTIONS.owner },
+  { value: "admin", label: ROLE_LABELS.admin, description: ROLE_DESCRIPTIONS.admin },
+  { value: "instructor", label: ROLE_LABELS.instructor, description: ROLE_DESCRIPTIONS.instructor },
+  { value: "assistant", label: ROLE_LABELS.assistant, description: ROLE_DESCRIPTIONS.assistant },
+  { value: "staff", label: ROLE_LABELS.staff, description: ROLE_DESCRIPTIONS.staff },
+];
+
+const ALL_PERMISSIONS: Permission[] = [
+  'view_dashboard',
+  'view_students',
+  'manage_students',
+  'view_classes',
+  'manage_classes',
+  'view_attendance',
+  'take_attendance',
+  'view_schools',
+  'manage_schools',
+  'view_staff',
+  'manage_staff',
+  'view_settings',
+  'manage_integrations',
 ];
 
 export default function UsersPage() {
@@ -327,6 +352,35 @@ export default function UsersPage() {
                 </div>
               </div>
               <div className="grid gap-2">
+                <Label className="flex items-center gap-2">
+                  <Shield className="w-4 h-4" />
+                  Role Permissions
+                </Label>
+                <div className="p-3 border rounded-md bg-muted/20 max-h-[140px] overflow-y-auto">
+                  <p className="text-xs text-muted-foreground mb-2">
+                    {ROLES.find(r => r.value === formData.role)?.description}
+                  </p>
+                  <div className="grid grid-cols-2 gap-1">
+                    {ALL_PERMISSIONS.map((permission) => {
+                      const hasPermission = ROLE_PERMISSIONS[formData.role as StaffRole]?.includes(permission);
+                      return (
+                        <div
+                          key={permission}
+                          className={`flex items-center gap-1 text-xs ${hasPermission ? 'text-foreground' : 'text-muted-foreground/50'}`}
+                        >
+                          {hasPermission ? (
+                            <Check className="w-3 h-3 text-green-500" />
+                          ) : (
+                            <X className="w-3 h-3 text-muted-foreground/30" />
+                          )}
+                          <span>{PERMISSION_LABELS[permission]}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+              <div className="grid gap-2">
                 <Label>Assigned Locations *</Label>
                 <div className="flex flex-wrap gap-2 p-3 border rounded-md bg-muted/20 min-h-[60px]">
                   {locations.map((loc) => (
@@ -445,9 +499,29 @@ export default function UsersPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={getRoleBadgeVariant(user.role)} className="capitalize">
-                        {user.role}
-                      </Badge>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Badge variant={getRoleBadgeVariant(user.role)} className="capitalize cursor-help">
+                            {user.role}
+                          </Badge>
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="max-w-[200px]">
+                          <p className="font-medium mb-1">{ROLE_LABELS[user.role as StaffRole]} Permissions</p>
+                          <div className="text-xs space-y-0.5">
+                            {ROLE_PERMISSIONS[user.role as StaffRole]?.slice(0, 6).map((perm) => (
+                              <div key={perm} className="flex items-center gap-1">
+                                <Check className="w-3 h-3 text-green-500" />
+                                {PERMISSION_LABELS[perm]}
+                              </div>
+                            ))}
+                            {(ROLE_PERMISSIONS[user.role as StaffRole]?.length || 0) > 6 && (
+                              <div className="text-muted-foreground">
+                                +{(ROLE_PERMISSIONS[user.role as StaffRole]?.length || 0) - 6} more
+                              </div>
+                            )}
+                          </div>
+                        </TooltipContent>
+                      </Tooltip>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
