@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_STUDENTS, MOCK_ATTENDANCE, MOCK_CLASSES } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle } from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -25,18 +25,49 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+
+const studentSchema = z.object({
+  firstName: z.string().min(2, "First name is required"),
+  lastName: z.string().min(2, "Last name is required"),
+  email: z.string().email("Invalid email address"),
+  rank: z.string().min(1, "Rank is required"),
+  country: z.string().min(1, "Country is required"),
+  school: z.string().min(1, "School is required"),
+  status: z.enum(["active", "inactive", "suspended"]),
+});
+
+type StudentFormValues = z.infer<typeof studentSchema>;
 
 export default function StudentDetails() {
   const [match, params] = useRoute("/students/:id");
   const studentId = params?.id;
   const { toast } = useToast();
   const [isEnrollOpen, setIsEnrollOpen] = useState(false);
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState("");
   
   const student = MOCK_STUDENTS.find(s => s.id === studentId);
   const attendanceHistory = MOCK_ATTENDANCE.filter(a => a.studentId === studentId);
+
+  const form = useForm<StudentFormValues>({
+    resolver: zodResolver(studentSchema),
+    defaultValues: {
+      firstName: student?.firstName || "",
+      lastName: student?.lastName || "",
+      email: student?.email || "",
+      rank: student?.rank || "",
+      country: student?.country || "",
+      school: student?.school || "",
+      status: student?.status || "active",
+    },
+  });
 
   if (!student) {
     return (
@@ -60,6 +91,14 @@ export default function StudentDetails() {
       });
       setIsEnrollOpen(false);
     }
+  };
+
+  const onUpdateProfile = (data: StudentFormValues) => {
+    toast({
+      title: "Profile Updated",
+      description: `${data.firstName}'s profile has been successfully updated.`,
+    });
+    setIsEditProfileOpen(false);
   };
 
   const getBeltColor = (color: string) => {
@@ -178,9 +217,154 @@ export default function StudentDetails() {
                   <Mail className="w-4 h-4 mr-2" />
                   Send Message
                 </Button>
-                <Button className="w-full" variant="outline" onClick={() => toast({ title: "Edit Profile", description: "Edit functionality coming soon." })}>
-                  Edit Profile
-                </Button>
+                
+                <Dialog open={isEditProfileOpen} onOpenChange={setIsEditProfileOpen}>
+                  <DialogTrigger asChild>
+                    <Button className="w-full" variant="outline">
+                      <Edit className="w-4 h-4 mr-2" />
+                      Edit Profile
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[600px]">
+                    <DialogHeader>
+                      <DialogTitle>Edit Student Profile</DialogTitle>
+                      <DialogDescription>
+                        Update student information and settings.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <Form {...form}>
+                      <form onSubmit={form.handleSubmit(onUpdateProfile)} className="space-y-4 py-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="firstName"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>First Name</FormLabel>
+                                <FormControl>
+                                  <Input {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="lastName"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Last Name</FormLabel>
+                                <FormControl>
+                                  <Input {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                        
+                        <FormField
+                          control={form.control}
+                          name="email"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Email</FormLabel>
+                              <FormControl>
+                                <Input {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="rank"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Rank</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                  <FormControl>
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select rank" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="White Belt">White Belt</SelectItem>
+                                    <SelectItem value="Yellow Belt">Yellow Belt</SelectItem>
+                                    <SelectItem value="Blue Belt">Blue Belt</SelectItem>
+                                    <SelectItem value="Brown Belt">Brown Belt</SelectItem>
+                                    <SelectItem value="Black Belt">Black Belt</SelectItem>
+                                    <SelectItem value="1st Dan Black Belt">1st Dan Black Belt</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          
+                          <FormField
+                            control={form.control}
+                            name="status"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Status</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                  <FormControl>
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select status" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="active">Active</SelectItem>
+                                    <SelectItem value="inactive">Inactive</SelectItem>
+                                    <SelectItem value="suspended">Suspended</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                           <FormField
+                            control={form.control}
+                            name="country"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Country</FormLabel>
+                                <FormControl>
+                                  <Input {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="school"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>School Branch</FormLabel>
+                                <FormControl>
+                                  <Input {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        <DialogFooter className="mt-6">
+                          <Button type="button" variant="outline" onClick={() => setIsEditProfileOpen(false)}>Cancel</Button>
+                          <Button type="submit">Update Profile</Button>
+                        </DialogFooter>
+                      </form>
+                    </Form>
+                  </DialogContent>
+                </Dialog>
               </div>
 
               <div className="pt-2 text-xs text-muted-foreground space-y-1">
