@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { MOCK_BELTS, Belt, MOCK_LOCATIONS, Location, LocationSchedule } from "@/lib/mock-data";
+import { MOCK_BELTS, Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff } from "lucide-react";
@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BeltBadge } from "@/components/belt-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useStore } from "@/lib/store";
 
 interface IntegrationSetting {
   id?: string;
@@ -32,8 +33,9 @@ interface IntegrationSetting {
 
 export default function Settings() {
   const { toast } = useToast();
+  const { locations, addLocation: storeAddLocation, updateLocation: storeUpdateLocation, deleteLocation: storeDeleteLocation } = useStore();
   const [belts, setBelts] = useState<Belt[]>(MOCK_BELTS);
-  const [locations, setLocations] = useState<Location[]>(MOCK_LOCATIONS);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
   
   // Belt State
   const [isAddBeltOpen, setIsAddBeltOpen] = useState(false);
@@ -237,23 +239,28 @@ export default function Settings() {
     });
   };
 
-  const addLocation = () => {
+  const addLocation = async () => {
     if (!locationFormName) return;
-    const newLocation: Location = {
-      id: Math.random().toString(36).substr(2, 9),
-      name: locationFormName,
-      address: locationFormAddress,
-      country: locationFormCountry,
-      logo: locationFormLogo,
-      schedule: locationFormSchedule
-    };
-    setLocations([...locations, newLocation]);
-    resetLocationForm();
-    setIsAddLocationOpen(false);
-    toast({
-      title: "Location Added",
-      description: `${newLocation.name} has been added to your locations.`,
-    });
+    try {
+      await storeAddLocation({
+        name: locationFormName,
+        address: locationFormAddress,
+        country: locationFormCountry,
+        logo: locationFormLogo || null,
+      });
+      resetLocationForm();
+      setIsAddLocationOpen(false);
+      toast({
+        title: "Location Added",
+        description: `${locationFormName} has been added to your locations.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to add location.",
+        variant: "destructive",
+      });
+    }
   };
 
   const editLocation = (location: Location) => {
@@ -266,30 +273,54 @@ export default function Settings() {
     setIsEditLocationOpen(true);
   };
 
-  const updateLocation = () => {
+  const updateLocation = async () => {
     if (!editingLocation || !locationFormName) return;
     
-    const updatedLocations = locations.map(loc => 
-      loc.id === editingLocation.id 
-        ? { ...loc, name: locationFormName, address: locationFormAddress, country: locationFormCountry, logo: locationFormLogo, schedule: locationFormSchedule }
-        : loc
-    );
-    
-    setLocations(updatedLocations);
-    setIsEditLocationOpen(false);
-    resetLocationForm();
-    toast({
-      title: "Location Updated",
-      description: `${locationFormName} details have been updated.`,
-    });
+    try {
+      await storeUpdateLocation({
+        ...editingLocation,
+        name: locationFormName,
+        address: locationFormAddress,
+        country: locationFormCountry,
+        logo: locationFormLogo || null,
+        schedule: locationFormSchedule,
+      });
+      setIsEditLocationOpen(false);
+      resetLocationForm();
+      toast({
+        title: "Location Updated",
+        description: `${locationFormName} details have been updated.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update location.",
+        variant: "destructive",
+      });
+    }
   };
 
-  const deleteLocation = (id: string) => {
-    setLocations(locations.filter(l => l.id !== id));
-    toast({
-      title: "Location Removed",
-      description: "The location has been removed from the system.",
-    });
+  const handleDeleteClick = (id: string, name: string) => {
+    setDeleteConfirm({ id, name });
+  };
+
+  const confirmDeleteLocation = async () => {
+    if (!deleteConfirm) return;
+    try {
+      await storeDeleteLocation(deleteConfirm.id);
+      toast({
+        title: "Location Removed",
+        description: `${deleteConfirm.name} has been removed from the system.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete location.",
+        variant: "destructive",
+      });
+    } finally {
+      setDeleteConfirm(null);
+    }
   };
 
   const resetLocationForm = () => {
@@ -1096,7 +1127,7 @@ export default function Settings() {
                             variant="ghost" 
                             size="icon" 
                             className="text-muted-foreground hover:text-destructive"
-                            onClick={() => deleteLocation(loc.id)}
+                            onClick={() => handleDeleteClick(loc.id, loc.name)}
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
@@ -1273,6 +1304,22 @@ export default function Settings() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Delete Location Confirmation Dialog */}
+      <Dialog open={!!deleteConfirm} onOpenChange={(open) => !open && setDeleteConfirm(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Location</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete "{deleteConfirm?.name}"? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteConfirm(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={confirmDeleteLocation}>Delete</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }
