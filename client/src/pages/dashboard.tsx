@@ -212,19 +212,28 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      {/* Missing Students Alert */}
-      {missingStudents.length > 0 && (
-        <Card className="border-amber-500/30 bg-amber-500/5">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-amber-600">
-              <AlertTriangle className="w-5 h-5" />
-              Students at Risk
-            </CardTitle>
-            <CardDescription>
-              These active students haven't attended class in more than 14 days
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+      {/* Students at Risk */}
+      <Card className={missingStudents.length > 0 ? "border-amber-500/30 bg-amber-500/5" : ""}>
+        <CardHeader>
+          <CardTitle className={`flex items-center gap-2 ${missingStudents.length > 0 ? "text-amber-600" : ""}`}>
+            <AlertTriangle className="w-5 h-5" />
+            Students at Risk
+            {missingStudents.length > 0 && (
+              <span className="ml-2 px-2 py-0.5 text-xs rounded-full bg-amber-500/20 text-amber-600">
+                {missingStudents.length}
+              </span>
+            )}
+          </CardTitle>
+          <CardDescription>
+            Active students who haven't attended class in more than 14 days
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {missingStudents.length === 0 ? (
+            <div className="text-center py-6 text-muted-foreground">
+              <p>No students at risk - all active students have attended recently!</p>
+            </div>
+          ) : (
             <div className="space-y-3">
               {missingStudents.map((student) => (
                 <Link key={student.id} href={`/students/${student.id}`}>
@@ -259,9 +268,9 @@ export default function Dashboard() {
                 </Link>
               ))}
             </div>
-          </CardContent>
-        </Card>
-      )}
+          )}
+        </CardContent>
+      </Card>
     </Layout>
   );
 }
