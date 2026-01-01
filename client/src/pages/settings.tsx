@@ -39,6 +39,8 @@ export default function Settings() {
   
   // Belt State
   const [isAddBeltOpen, setIsAddBeltOpen] = useState(false);
+  const [isEditBeltOpen, setIsEditBeltOpen] = useState(false);
+  const [editingBelt, setEditingBelt] = useState<Belt | null>(null);
   const [newBeltName, setNewBeltName] = useState("");
   const [newBeltColor, setNewBeltColor] = useState("white");
   const [newBeltStripe, setNewBeltStripe] = useState("none");
@@ -351,6 +353,41 @@ export default function Settings() {
     toast({
       title: "Belt Removed",
       description: "The belt rank has been removed from the system.",
+    });
+  };
+
+  const openEditBelt = (belt: Belt) => {
+    setEditingBelt(belt);
+    setNewBeltName(belt.name);
+    setNewBeltColor(belt.color);
+    setNewBeltStripe(belt.stripe || "none");
+    setNewBeltStripeCount(belt.stripeCount || 0);
+    setIsEditBeltOpen(true);
+  };
+
+  const updateBelt = () => {
+    if (!editingBelt || !newBeltName.trim()) return;
+    const updatedBelts = belts.map(b => 
+      b.id === editingBelt.id 
+        ? { 
+            ...b, 
+            name: newBeltName, 
+            color: newBeltColor, 
+            stripe: newBeltStripe !== "none" ? newBeltStripe : undefined,
+            stripeCount: newBeltStripeCount
+          } 
+        : b
+    );
+    setBelts(updatedBelts);
+    setIsEditBeltOpen(false);
+    setEditingBelt(null);
+    setNewBeltName("");
+    setNewBeltColor("white");
+    setNewBeltStripe("none");
+    setNewBeltStripeCount(0);
+    toast({
+      title: "Belt Updated",
+      description: `${newBeltName} has been updated.`,
     });
   };
 
@@ -1512,6 +1549,89 @@ export default function Settings() {
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
+
+              <Dialog open={isEditBeltOpen} onOpenChange={setIsEditBeltOpen}>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Edit Belt Rank</DialogTitle>
+                    <DialogDescription>Update this belt rank's properties.</DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="edit-belt-name">Rank Name</Label>
+                      <Input 
+                        id="edit-belt-name" 
+                        placeholder="e.g. Purple Belt" 
+                        value={newBeltName}
+                        onChange={(e) => setNewBeltName(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="edit-belt-color">Main Color</Label>
+                        <Select value={newBeltColor} onValueChange={setNewBeltColor}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select color" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="white">White</SelectItem>
+                            <SelectItem value="yellow">Yellow</SelectItem>
+                            <SelectItem value="orange">Orange</SelectItem>
+                            <SelectItem value="green">Green</SelectItem>
+                            <SelectItem value="blue">Blue</SelectItem>
+                            <SelectItem value="purple">Purple</SelectItem>
+                            <SelectItem value="brown">Brown</SelectItem>
+                            <SelectItem value="red">Red</SelectItem>
+                            <SelectItem value="black">Black</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="edit-belt-stripe">Center Stripe</Label>
+                        <Select value={newBeltStripe} onValueChange={setNewBeltStripe}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select stripe" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">None</SelectItem>
+                            <SelectItem value="white">White</SelectItem>
+                            <SelectItem value="yellow">Yellow</SelectItem>
+                            <SelectItem value="black">Black</SelectItem>
+                            <SelectItem value="red">Red</SelectItem>
+                            <SelectItem value="blue">Blue</SelectItem>
+                            <SelectItem value="green">Green</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="edit-belt-stripe-count">End Stripes</Label>
+                      <Select value={newBeltStripeCount.toString()} onValueChange={(val) => setNewBeltStripeCount(parseInt(val))}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select stripes" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="0">No Stripes</SelectItem>
+                          <SelectItem value="1">1 Stripe</SelectItem>
+                          <SelectItem value="2">2 Stripes</SelectItem>
+                          <SelectItem value="3">3 Stripes</SelectItem>
+                          <SelectItem value="4">4 Stripes</SelectItem>
+                          <SelectItem value="5">5 Stripes</SelectItem>
+                          <SelectItem value="6">6 Stripes</SelectItem>
+                          <SelectItem value="7">7 Stripes</SelectItem>
+                          <SelectItem value="8">8 Stripes</SelectItem>
+                          <SelectItem value="9">9 Stripes</SelectItem>
+                          <SelectItem value="10">10 Stripes</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsEditBeltOpen(false)}>Cancel</Button>
+                    <Button onClick={updateBelt} disabled={!newBeltName.trim()}>Save Changes</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </CardHeader>
             <CardContent>
               <Table>
@@ -1530,6 +1650,14 @@ export default function Settings() {
                         <BeltBadge color={belt.color} stripe={belt.stripe} stripeCount={belt.stripeCount || 0} className="px-6 py-2" />
                       </TableCell>
                       <TableCell className="text-right">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="text-muted-foreground hover:text-primary"
+                          onClick={() => openEditBelt(belt)}
+                        >
+                          <Edit className="w-4 h-4" />
+                        </Button>
                         <Button 
                           variant="ghost" 
                           size="icon" 
