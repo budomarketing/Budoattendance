@@ -6,10 +6,11 @@ import {
   locations,
   attendanceRecords,
   classEnrollments,
-  users,
-  userLocations,
+  staffMembers,
+  staffLocations,
   schoolProfile,
   externalLinks,
+  beltRanks,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -18,63 +19,81 @@ import {
   type InsertLocation,
   type AttendanceRecord,
   type InsertAttendance,
-  type User,
-  type InsertUser,
+  type StaffMember,
+  type InsertStaffMember,
   type SchoolProfile,
   type InsertSchoolProfile,
   type ExternalLink,
   type InsertExternalLink,
+  type BeltRank,
+  type InsertBeltRank,
 } from "@shared/schema";
 
 export interface IStorage {
-  getStudents(): Promise<Student[]>;
-  getStudent(id: string): Promise<Student | undefined>;
+  // Students
+  getStudents(userId: string): Promise<Student[]>;
+  getStudent(userId: string, id: string): Promise<Student | undefined>;
   createStudent(student: InsertStudent): Promise<Student>;
-  updateStudent(id: string, data: Partial<InsertStudent>): Promise<Student>;
-  deleteStudent(id: string): Promise<void>;
+  updateStudent(userId: string, id: string, data: Partial<InsertStudent>): Promise<Student>;
+  deleteStudent(userId: string, id: string): Promise<void>;
 
-  getClasses(): Promise<(ClassSession & { studentIds: string[] })[]>;
-  getClass(id: string): Promise<(ClassSession & { studentIds: string[] }) | undefined>;
+  // Classes
+  getClasses(userId: string): Promise<(ClassSession & { studentIds: string[] })[]>;
+  getClass(userId: string, id: string): Promise<(ClassSession & { studentIds: string[] }) | undefined>;
   createClass(cls: InsertClass): Promise<ClassSession>;
-  updateClass(id: string, data: Partial<InsertClass>): Promise<ClassSession>;
-  deleteClass(id: string): Promise<void>;
-  enrollStudent(classId: string, studentId: string): Promise<void>;
-  unenrollStudent(classId: string, studentId: string): Promise<void>;
+  updateClass(userId: string, id: string, data: Partial<InsertClass>): Promise<ClassSession>;
+  deleteClass(userId: string, id: string): Promise<void>;
+  enrollStudent(userId: string, classId: string, studentId: string): Promise<void>;
+  unenrollStudent(userId: string, classId: string, studentId: string): Promise<void>;
 
-  getLocations(): Promise<Location[]>;
-  getLocation(id: string): Promise<Location | undefined>;
+  // Locations
+  getLocations(userId: string): Promise<Location[]>;
+  getLocation(userId: string, id: string): Promise<Location | undefined>;
   createLocation(location: InsertLocation): Promise<Location>;
-  updateLocation(id: string, data: Partial<InsertLocation>): Promise<Location>;
-  deleteLocation(id: string): Promise<void>;
+  updateLocation(userId: string, id: string, data: Partial<InsertLocation>): Promise<Location>;
+  deleteLocation(userId: string, id: string): Promise<void>;
 
-  getAttendanceRecords(): Promise<AttendanceRecord[]>;
-  getAttendanceByStudent(studentId: string): Promise<AttendanceRecord[]>;
-  getAttendanceByClass(classId: string, date: string): Promise<AttendanceRecord[]>;
+  // Attendance
+  getAttendanceRecords(userId: string): Promise<AttendanceRecord[]>;
+  getAttendanceByStudent(userId: string, studentId: string): Promise<AttendanceRecord[]>;
+  getAttendanceByClass(userId: string, classId: string, date: string): Promise<AttendanceRecord[]>;
   createAttendance(record: InsertAttendance): Promise<AttendanceRecord>;
   createAttendanceBatch(records: InsertAttendance[]): Promise<AttendanceRecord[]>;
 
-  getUsers(locationId?: string): Promise<(User & { locations: string[] })[]>;
-  getUser(id: string): Promise<(User & { locations: string[] }) | undefined>;
-  createUser(user: InsertUser, locationIds: string[]): Promise<User & { locations: string[] }>;
-  updateUser(id: string, data: Partial<InsertUser>, locationIds?: string[]): Promise<User & { locations: string[] }>;
-  deleteUser(id: string): Promise<void>;
+  // Staff Members
+  getStaffMembers(userId: string, locationId?: string): Promise<(StaffMember & { locations: string[] })[]>;
+  getStaffMember(userId: string, id: string): Promise<(StaffMember & { locations: string[] }) | undefined>;
+  createStaffMember(staff: InsertStaffMember, locationIds: string[]): Promise<StaffMember & { locations: string[] }>;
+  updateStaffMember(userId: string, id: string, data: Partial<InsertStaffMember>, locationIds?: string[]): Promise<StaffMember & { locations: string[] }>;
+  deleteStaffMember(userId: string, id: string): Promise<void>;
 
-  getSchoolProfile(): Promise<SchoolProfile | null>;
+  // School Profile
+  getSchoolProfile(userId: string): Promise<SchoolProfile | null>;
   updateSchoolProfile(data: InsertSchoolProfile): Promise<SchoolProfile>;
 
-  getExternalLinks(): Promise<ExternalLink[]>;
+  // External Links
+  getExternalLinks(userId: string): Promise<ExternalLink[]>;
   createExternalLink(link: InsertExternalLink): Promise<ExternalLink>;
-  updateExternalLink(id: string, data: Partial<InsertExternalLink>): Promise<ExternalLink>;
-  deleteExternalLink(id: string): Promise<void>;
+  updateExternalLink(userId: string, id: string, data: Partial<InsertExternalLink>): Promise<ExternalLink>;
+  deleteExternalLink(userId: string, id: string): Promise<void>;
+
+  // Belt Ranks
+  getBeltRanks(userId: string): Promise<BeltRank[]>;
+  createBeltRank(rank: InsertBeltRank): Promise<BeltRank>;
+  updateBeltRank(userId: string, id: string, data: Partial<InsertBeltRank>): Promise<BeltRank>;
+  deleteBeltRank(userId: string, id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
-  async getStudents(): Promise<Student[]> {
-    return db.select().from(students);
+  // Students
+  async getStudents(userId: string): Promise<Student[]> {
+    return db.select().from(students).where(eq(students.userId, userId));
   }
 
-  async getStudent(id: string): Promise<Student | undefined> {
-    const [student] = await db.select().from(students).where(eq(students.id, id));
+  async getStudent(userId: string, id: string): Promise<Student | undefined> {
+    const [student] = await db.select().from(students).where(
+      and(eq(students.id, id), eq(students.userId, userId))
+    );
     return student;
   }
 
@@ -83,20 +102,29 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateStudent(id: string, data: Partial<InsertStudent>): Promise<Student> {
-    const [updated] = await db.update(students).set(data).where(eq(students.id, id)).returning();
+  async updateStudent(userId: string, id: string, data: Partial<InsertStudent>): Promise<Student> {
+    const [updated] = await db.update(students).set(data).where(
+      and(eq(students.id, id), eq(students.userId, userId))
+    ).returning();
     return updated;
   }
 
-  async deleteStudent(id: string): Promise<void> {
-    await db.delete(attendanceRecords).where(eq(attendanceRecords.studentId, id));
-    await db.delete(classEnrollments).where(eq(classEnrollments.studentId, id));
-    await db.delete(students).where(eq(students.id, id));
+  async deleteStudent(userId: string, id: string): Promise<void> {
+    await db.delete(attendanceRecords).where(
+      and(eq(attendanceRecords.studentId, id), eq(attendanceRecords.userId, userId))
+    );
+    await db.delete(classEnrollments).where(
+      and(eq(classEnrollments.studentId, id), eq(classEnrollments.userId, userId))
+    );
+    await db.delete(students).where(
+      and(eq(students.id, id), eq(students.userId, userId))
+    );
   }
 
-  async getClasses(): Promise<(ClassSession & { studentIds: string[] })[]> {
-    const allClasses = await db.select().from(classes);
-    const allEnrollments = await db.select().from(classEnrollments);
+  // Classes
+  async getClasses(userId: string): Promise<(ClassSession & { studentIds: string[] })[]> {
+    const allClasses = await db.select().from(classes).where(eq(classes.userId, userId));
+    const allEnrollments = await db.select().from(classEnrollments).where(eq(classEnrollments.userId, userId));
     
     return allClasses.map(cls => ({
       ...cls,
@@ -106,11 +134,15 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getClass(id: string): Promise<(ClassSession & { studentIds: string[] }) | undefined> {
-    const [cls] = await db.select().from(classes).where(eq(classes.id, id));
+  async getClass(userId: string, id: string): Promise<(ClassSession & { studentIds: string[] }) | undefined> {
+    const [cls] = await db.select().from(classes).where(
+      and(eq(classes.id, id), eq(classes.userId, userId))
+    );
     if (!cls) return undefined;
     
-    const enrollments = await db.select().from(classEnrollments).where(eq(classEnrollments.classId, id));
+    const enrollments = await db.select().from(classEnrollments).where(
+      and(eq(classEnrollments.classId, id), eq(classEnrollments.userId, userId))
+    );
     
     return {
       ...cls,
@@ -126,62 +158,86 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateClass(id: string, data: Partial<InsertClass>): Promise<ClassSession> {
-    const [updated] = await db.update(classes).set(data).where(eq(classes.id, id)).returning();
+  async updateClass(userId: string, id: string, data: Partial<InsertClass>): Promise<ClassSession> {
+    const [updated] = await db.update(classes).set(data).where(
+      and(eq(classes.id, id), eq(classes.userId, userId))
+    ).returning();
     return updated;
   }
 
-  async deleteClass(id: string): Promise<void> {
-    await db.delete(attendanceRecords).where(eq(attendanceRecords.classId, id));
-    await db.delete(classEnrollments).where(eq(classEnrollments.classId, id));
-    await db.delete(classes).where(eq(classes.id, id));
+  async deleteClass(userId: string, id: string): Promise<void> {
+    await db.delete(attendanceRecords).where(
+      and(eq(attendanceRecords.classId, id), eq(attendanceRecords.userId, userId))
+    );
+    await db.delete(classEnrollments).where(
+      and(eq(classEnrollments.classId, id), eq(classEnrollments.userId, userId))
+    );
+    await db.delete(classes).where(
+      and(eq(classes.id, id), eq(classes.userId, userId))
+    );
   }
 
-  async enrollStudent(classId: string, studentId: string): Promise<void> {
-    const [cls] = await db.select().from(classes).where(eq(classes.id, classId));
+  async enrollStudent(userId: string, classId: string, studentId: string): Promise<void> {
+    const [cls] = await db.select().from(classes).where(
+      and(eq(classes.id, classId), eq(classes.userId, userId))
+    );
     if (!cls) throw new Error("Class not found");
 
     const [existing] = await db.select().from(classEnrollments).where(
-      and(eq(classEnrollments.classId, classId), eq(classEnrollments.studentId, studentId))
+      and(
+        eq(classEnrollments.classId, classId),
+        eq(classEnrollments.studentId, studentId),
+        eq(classEnrollments.userId, userId)
+      )
     );
 
     if (!existing) {
       await db.update(classes).set({
         enrolled: cls.enrolled + 1,
-      }).where(eq(classes.id, classId));
+      }).where(and(eq(classes.id, classId), eq(classes.userId, userId)));
 
-      await db.insert(classEnrollments).values({ classId, studentId });
+      await db.insert(classEnrollments).values({ classId, studentId, userId });
     }
   }
 
-  async unenrollStudent(classId: string, studentId: string): Promise<void> {
-    const [cls] = await db.select().from(classes).where(eq(classes.id, classId));
+  async unenrollStudent(userId: string, classId: string, studentId: string): Promise<void> {
+    const [cls] = await db.select().from(classes).where(
+      and(eq(classes.id, classId), eq(classes.userId, userId))
+    );
     if (!cls) throw new Error("Class not found");
 
     const [existing] = await db.select().from(classEnrollments).where(
-      and(eq(classEnrollments.classId, classId), eq(classEnrollments.studentId, studentId))
+      and(
+        eq(classEnrollments.classId, classId),
+        eq(classEnrollments.studentId, studentId),
+        eq(classEnrollments.userId, userId)
+      )
     );
 
     if (existing) {
       await db.update(classes).set({
         enrolled: Math.max(0, cls.enrolled - 1),
-      }).where(eq(classes.id, classId));
+      }).where(and(eq(classes.id, classId), eq(classes.userId, userId)));
 
       await db.delete(classEnrollments).where(
         and(
           eq(classEnrollments.classId, classId),
-          eq(classEnrollments.studentId, studentId)
+          eq(classEnrollments.studentId, studentId),
+          eq(classEnrollments.userId, userId)
         )
       );
     }
   }
 
-  async getLocations(): Promise<Location[]> {
-    return db.select().from(locations);
+  // Locations
+  async getLocations(userId: string): Promise<Location[]> {
+    return db.select().from(locations).where(eq(locations.userId, userId));
   }
 
-  async getLocation(id: string): Promise<Location | undefined> {
-    const [location] = await db.select().from(locations).where(eq(locations.id, id));
+  async getLocation(userId: string, id: string): Promise<Location | undefined> {
+    const [location] = await db.select().from(locations).where(
+      and(eq(locations.id, id), eq(locations.userId, userId))
+    );
     return location;
   }
 
@@ -190,26 +246,37 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateLocation(id: string, data: Partial<InsertLocation>): Promise<Location> {
-    const [updated] = await db.update(locations).set(data).where(eq(locations.id, id)).returning();
+  async updateLocation(userId: string, id: string, data: Partial<InsertLocation>): Promise<Location> {
+    const [updated] = await db.update(locations).set(data).where(
+      and(eq(locations.id, id), eq(locations.userId, userId))
+    ).returning();
     return updated;
   }
 
-  async deleteLocation(id: string): Promise<void> {
-    await db.delete(locations).where(eq(locations.id, id));
+  async deleteLocation(userId: string, id: string): Promise<void> {
+    await db.delete(locations).where(
+      and(eq(locations.id, id), eq(locations.userId, userId))
+    );
   }
 
-  async getAttendanceRecords(): Promise<AttendanceRecord[]> {
-    return db.select().from(attendanceRecords);
+  // Attendance
+  async getAttendanceRecords(userId: string): Promise<AttendanceRecord[]> {
+    return db.select().from(attendanceRecords).where(eq(attendanceRecords.userId, userId));
   }
 
-  async getAttendanceByStudent(studentId: string): Promise<AttendanceRecord[]> {
-    return db.select().from(attendanceRecords).where(eq(attendanceRecords.studentId, studentId));
-  }
-
-  async getAttendanceByClass(classId: string, date: string): Promise<AttendanceRecord[]> {
+  async getAttendanceByStudent(userId: string, studentId: string): Promise<AttendanceRecord[]> {
     return db.select().from(attendanceRecords).where(
-      and(eq(attendanceRecords.classId, classId), eq(attendanceRecords.date, date))
+      and(eq(attendanceRecords.studentId, studentId), eq(attendanceRecords.userId, userId))
+    );
+  }
+
+  async getAttendanceByClass(userId: string, classId: string, date: string): Promise<AttendanceRecord[]> {
+    return db.select().from(attendanceRecords).where(
+      and(
+        eq(attendanceRecords.classId, classId),
+        eq(attendanceRecords.date, date),
+        eq(attendanceRecords.userId, userId)
+      )
     );
   }
 
@@ -218,7 +285,7 @@ export class DatabaseStorage implements IStorage {
     
     await db.update(students).set({
       lastAttendance: record.date,
-    }).where(eq(students.id, record.studentId));
+    }).where(and(eq(students.id, record.studentId), eq(students.userId, record.userId)));
 
     return created;
   }
@@ -231,48 +298,51 @@ export class DatabaseStorage implements IStorage {
     for (const record of records) {
       await db.update(students).set({
         lastAttendance: record.date,
-      }).where(eq(students.id, record.studentId));
+      }).where(and(eq(students.id, record.studentId), eq(students.userId, record.userId)));
     }
 
     return created;
   }
 
-  async getUsers(locationId?: string): Promise<(User & { locations: string[] })[]> {
-    const allUsers = await db.select().from(users);
-    const allUserLocations = await db.select().from(userLocations);
+  // Staff Members
+  async getStaffMembers(userId: string, locationId?: string): Promise<(StaffMember & { locations: string[] })[]> {
+    const allStaff = await db.select().from(staffMembers).where(eq(staffMembers.userId, userId));
+    const allStaffLocations = await db.select().from(staffLocations);
     
-    let result = allUsers.map(user => ({
-      ...user,
-      locations: allUserLocations
-        .filter(ul => ul.userId === user.id)
-        .map(ul => ul.locationId),
+    let result = allStaff.map(staff => ({
+      ...staff,
+      locations: allStaffLocations
+        .filter(sl => sl.staffMemberId === staff.id)
+        .map(sl => sl.locationId),
     }));
 
     if (locationId) {
-      result = result.filter(user => user.locations.includes(locationId));
+      result = result.filter(staff => staff.locations.includes(locationId));
     }
 
     return result;
   }
 
-  async getUser(id: string): Promise<(User & { locations: string[] }) | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
-    if (!user) return undefined;
+  async getStaffMember(userId: string, id: string): Promise<(StaffMember & { locations: string[] }) | undefined> {
+    const [staff] = await db.select().from(staffMembers).where(
+      and(eq(staffMembers.id, id), eq(staffMembers.userId, userId))
+    );
+    if (!staff) return undefined;
     
-    const locs = await db.select().from(userLocations).where(eq(userLocations.userId, id));
+    const locs = await db.select().from(staffLocations).where(eq(staffLocations.staffMemberId, id));
     
     return {
-      ...user,
+      ...staff,
       locations: locs.map(l => l.locationId),
     };
   }
 
-  async createUser(userData: InsertUser, locationIds: string[]): Promise<User & { locations: string[] }> {
-    const [created] = await db.insert(users).values(userData).returning();
+  async createStaffMember(staffData: InsertStaffMember, locationIds: string[]): Promise<StaffMember & { locations: string[] }> {
+    const [created] = await db.insert(staffMembers).values(staffData).returning();
     
     if (locationIds.length > 0) {
-      await db.insert(userLocations).values(
-        locationIds.map(locationId => ({ userId: created.id, locationId }))
+      await db.insert(staffLocations).values(
+        locationIds.map(locationId => ({ staffMemberId: created.id, locationId }))
       );
     }
     
@@ -282,19 +352,21 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async updateUser(id: string, data: Partial<InsertUser>, locationIds?: string[]): Promise<User & { locations: string[] }> {
-    const [updated] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+  async updateStaffMember(userId: string, id: string, data: Partial<InsertStaffMember>, locationIds?: string[]): Promise<StaffMember & { locations: string[] }> {
+    const [updated] = await db.update(staffMembers).set(data).where(
+      and(eq(staffMembers.id, id), eq(staffMembers.userId, userId))
+    ).returning();
     
     if (locationIds !== undefined) {
-      await db.delete(userLocations).where(eq(userLocations.userId, id));
+      await db.delete(staffLocations).where(eq(staffLocations.staffMemberId, id));
       if (locationIds.length > 0) {
-        await db.insert(userLocations).values(
-          locationIds.map(locationId => ({ userId: id, locationId }))
+        await db.insert(staffLocations).values(
+          locationIds.map(locationId => ({ staffMemberId: id, locationId }))
         );
       }
     }
     
-    const locs = await db.select().from(userLocations).where(eq(userLocations.userId, id));
+    const locs = await db.select().from(staffLocations).where(eq(staffLocations.staffMemberId, id));
     
     return {
       ...updated,
@@ -302,18 +374,21 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async deleteUser(id: string): Promise<void> {
-    await db.delete(userLocations).where(eq(userLocations.userId, id));
-    await db.delete(users).where(eq(users.id, id));
+  async deleteStaffMember(userId: string, id: string): Promise<void> {
+    await db.delete(staffLocations).where(eq(staffLocations.staffMemberId, id));
+    await db.delete(staffMembers).where(
+      and(eq(staffMembers.id, id), eq(staffMembers.userId, userId))
+    );
   }
 
-  async getSchoolProfile(): Promise<SchoolProfile | null> {
-    const [profile] = await db.select().from(schoolProfile);
+  // School Profile
+  async getSchoolProfile(userId: string): Promise<SchoolProfile | null> {
+    const [profile] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, userId));
     return profile || null;
   }
 
   async updateSchoolProfile(data: InsertSchoolProfile): Promise<SchoolProfile> {
-    const existing = await this.getSchoolProfile();
+    const existing = await this.getSchoolProfile(data.userId);
     
     if (existing) {
       const [updated] = await db.update(schoolProfile).set(data).where(eq(schoolProfile.id, existing.id)).returning();
@@ -324,8 +399,9 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getExternalLinks(): Promise<ExternalLink[]> {
-    return db.select().from(externalLinks).orderBy(asc(externalLinks.sortOrder));
+  // External Links
+  async getExternalLinks(userId: string): Promise<ExternalLink[]> {
+    return db.select().from(externalLinks).where(eq(externalLinks.userId, userId)).orderBy(asc(externalLinks.sortOrder));
   }
 
   async createExternalLink(link: InsertExternalLink): Promise<ExternalLink> {
@@ -333,13 +409,40 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateExternalLink(id: string, data: Partial<InsertExternalLink>): Promise<ExternalLink> {
-    const [updated] = await db.update(externalLinks).set(data).where(eq(externalLinks.id, id)).returning();
+  async updateExternalLink(userId: string, id: string, data: Partial<InsertExternalLink>): Promise<ExternalLink> {
+    const [updated] = await db.update(externalLinks).set(data).where(
+      and(eq(externalLinks.id, id), eq(externalLinks.userId, userId))
+    ).returning();
     return updated;
   }
 
-  async deleteExternalLink(id: string): Promise<void> {
-    await db.delete(externalLinks).where(eq(externalLinks.id, id));
+  async deleteExternalLink(userId: string, id: string): Promise<void> {
+    await db.delete(externalLinks).where(
+      and(eq(externalLinks.id, id), eq(externalLinks.userId, userId))
+    );
+  }
+
+  // Belt Ranks
+  async getBeltRanks(userId: string): Promise<BeltRank[]> {
+    return db.select().from(beltRanks).where(eq(beltRanks.userId, userId)).orderBy(asc(beltRanks.sortOrder));
+  }
+
+  async createBeltRank(rank: InsertBeltRank): Promise<BeltRank> {
+    const [created] = await db.insert(beltRanks).values(rank).returning();
+    return created;
+  }
+
+  async updateBeltRank(userId: string, id: string, data: Partial<InsertBeltRank>): Promise<BeltRank> {
+    const [updated] = await db.update(beltRanks).set(data).where(
+      and(eq(beltRanks.id, id), eq(beltRanks.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteBeltRank(userId: string, id: string): Promise<void> {
+    await db.delete(beltRanks).where(
+      and(eq(beltRanks.id, id), eq(beltRanks.userId, userId))
+    );
   }
 }
 

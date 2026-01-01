@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
 import {
@@ -6,28 +6,42 @@ import {
   insertClassSchema,
   insertLocationSchema,
   insertAttendanceSchema,
-  insertUserSchema,
+  insertStaffMemberSchema,
+  insertBeltRankSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { setupAuth, isAuthenticated, registerAuthRoutes } from "./replit_integrations/auth";
+
+// Helper to get userId from authenticated request
+function getUserId(req: Request): string {
+  return (req.user as any)?.claims?.sub;
+}
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
 
-  app.get("/api/students", async (_req, res) => {
+  // Setup authentication FIRST (before other routes)
+  await setupAuth(app);
+  registerAuthRoutes(app);
+
+  // Students
+  app.get("/api/students", isAuthenticated, async (req, res) => {
     try {
-      const students = await storage.getStudents();
+      const userId = getUserId(req);
+      const students = await storage.getStudents(userId);
       res.json(students);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch students" });
     }
   });
 
-  app.get("/api/students/:id", async (req, res) => {
+  app.get("/api/students/:id", isAuthenticated, async (req, res) => {
     try {
-      const student = await storage.getStudent(req.params.id);
+      const userId = getUserId(req);
+      const student = await storage.getStudent(userId, req.params.id);
       if (!student) {
         return res.status(404).json({ message: "Student not found" });
       }
@@ -37,9 +51,10 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/students", async (req, res) => {
+  app.post("/api/students", isAuthenticated, async (req, res) => {
     try {
-      const data = insertStudentSchema.parse(req.body);
+      const userId = getUserId(req);
+      const data = insertStudentSchema.parse({ ...req.body, userId });
       const student = await storage.createStudent(data);
       res.status(201).json(student);
     } catch (error) {
@@ -50,36 +65,41 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/students/:id", async (req, res) => {
+  app.patch("/api/students/:id", isAuthenticated, async (req, res) => {
     try {
-      const student = await storage.updateStudent(req.params.id, req.body);
+      const userId = getUserId(req);
+      const student = await storage.updateStudent(userId, req.params.id, req.body);
       res.json(student);
     } catch (error) {
       res.status(500).json({ message: "Failed to update student" });
     }
   });
 
-  app.delete("/api/students/:id", async (req, res) => {
+  app.delete("/api/students/:id", isAuthenticated, async (req, res) => {
     try {
-      await storage.deleteStudent(req.params.id);
+      const userId = getUserId(req);
+      await storage.deleteStudent(userId, req.params.id);
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete student" });
     }
   });
 
-  app.get("/api/classes", async (_req, res) => {
+  // Classes
+  app.get("/api/classes", isAuthenticated, async (req, res) => {
     try {
-      const classes = await storage.getClasses();
+      const userId = getUserId(req);
+      const classes = await storage.getClasses(userId);
       res.json(classes);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch classes" });
     }
   });
 
-  app.get("/api/classes/:id", async (req, res) => {
+  app.get("/api/classes/:id", isAuthenticated, async (req, res) => {
     try {
-      const cls = await storage.getClass(req.params.id);
+      const userId = getUserId(req);
+      const cls = await storage.getClass(userId, req.params.id);
       if (!cls) {
         return res.status(404).json({ message: "Class not found" });
       }
@@ -89,11 +109,12 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/classes", async (req, res) => {
+  app.post("/api/classes", isAuthenticated, async (req, res) => {
     try {
-      const data = insertClassSchema.parse(req.body);
+      const userId = getUserId(req);
+      const data = insertClassSchema.parse({ ...req.body, userId });
       const created = await storage.createClass(data);
-      const cls = await storage.getClass(created.id);
+      const cls = await storage.getClass(userId, created.id);
       res.status(201).json(cls);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -103,55 +124,62 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/classes/:id", async (req, res) => {
+  app.patch("/api/classes/:id", isAuthenticated, async (req, res) => {
     try {
-      await storage.updateClass(req.params.id, req.body);
-      const cls = await storage.getClass(req.params.id);
+      const userId = getUserId(req);
+      await storage.updateClass(userId, req.params.id, req.body);
+      const cls = await storage.getClass(userId, req.params.id);
       res.json(cls);
     } catch (error) {
       res.status(500).json({ message: "Failed to update class" });
     }
   });
 
-  app.delete("/api/classes/:id", async (req, res) => {
+  app.delete("/api/classes/:id", isAuthenticated, async (req, res) => {
     try {
-      await storage.deleteClass(req.params.id);
+      const userId = getUserId(req);
+      await storage.deleteClass(userId, req.params.id);
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete class" });
     }
   });
 
-  app.post("/api/classes/:classId/enroll/:studentId", async (req, res) => {
+  app.post("/api/classes/:classId/enroll/:studentId", isAuthenticated, async (req, res) => {
     try {
-      await storage.enrollStudent(req.params.classId, req.params.studentId);
+      const userId = getUserId(req);
+      await storage.enrollStudent(userId, req.params.classId, req.params.studentId);
       res.status(200).json({ message: "Student enrolled" });
     } catch (error) {
       res.status(500).json({ message: "Failed to enroll student" });
     }
   });
 
-  app.delete("/api/classes/:classId/enroll/:studentId", async (req, res) => {
+  app.delete("/api/classes/:classId/enroll/:studentId", isAuthenticated, async (req, res) => {
     try {
-      await storage.unenrollStudent(req.params.classId, req.params.studentId);
+      const userId = getUserId(req);
+      await storage.unenrollStudent(userId, req.params.classId, req.params.studentId);
       res.status(200).json({ message: "Student unenrolled" });
     } catch (error) {
       res.status(500).json({ message: "Failed to unenroll student" });
     }
   });
 
-  app.get("/api/locations", async (_req, res) => {
+  // Locations
+  app.get("/api/locations", isAuthenticated, async (req, res) => {
     try {
-      const locs = await storage.getLocations();
+      const userId = getUserId(req);
+      const locs = await storage.getLocations(userId);
       res.json(locs);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch locations" });
     }
   });
 
-  app.get("/api/locations/:id", async (req, res) => {
+  app.get("/api/locations/:id", isAuthenticated, async (req, res) => {
     try {
-      const loc = await storage.getLocation(req.params.id);
+      const userId = getUserId(req);
+      const loc = await storage.getLocation(userId, req.params.id);
       if (!loc) {
         return res.status(404).json({ message: "Location not found" });
       }
@@ -161,9 +189,10 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/locations", async (req, res) => {
+  app.post("/api/locations", isAuthenticated, async (req, res) => {
     try {
-      const data = insertLocationSchema.parse(req.body);
+      const userId = getUserId(req);
+      const data = insertLocationSchema.parse({ ...req.body, userId });
       const loc = await storage.createLocation(data);
       res.status(201).json(loc);
     } catch (error) {
@@ -174,54 +203,61 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/locations/:id", async (req, res) => {
+  app.patch("/api/locations/:id", isAuthenticated, async (req, res) => {
     try {
-      const loc = await storage.updateLocation(req.params.id, req.body);
+      const userId = getUserId(req);
+      const loc = await storage.updateLocation(userId, req.params.id, req.body);
       res.json(loc);
     } catch (error) {
       res.status(500).json({ message: "Failed to update location" });
     }
   });
 
-  app.delete("/api/locations/:id", async (req, res) => {
+  app.delete("/api/locations/:id", isAuthenticated, async (req, res) => {
     try {
-      await storage.deleteLocation(req.params.id);
+      const userId = getUserId(req);
+      await storage.deleteLocation(userId, req.params.id);
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete location" });
     }
   });
 
-  app.get("/api/attendance", async (_req, res) => {
+  // Attendance
+  app.get("/api/attendance", isAuthenticated, async (req, res) => {
     try {
-      const records = await storage.getAttendanceRecords();
+      const userId = getUserId(req);
+      const records = await storage.getAttendanceRecords(userId);
       res.json(records);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch attendance" });
     }
   });
 
-  app.get("/api/attendance/student/:studentId", async (req, res) => {
+  app.get("/api/attendance/student/:studentId", isAuthenticated, async (req, res) => {
     try {
-      const records = await storage.getAttendanceByStudent(req.params.studentId);
+      const userId = getUserId(req);
+      const records = await storage.getAttendanceByStudent(userId, req.params.studentId);
       res.json(records);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch student attendance" });
     }
   });
 
-  app.get("/api/attendance/class/:classId/:date", async (req, res) => {
+  app.get("/api/attendance/class/:classId/:date", isAuthenticated, async (req, res) => {
     try {
-      const records = await storage.getAttendanceByClass(req.params.classId, req.params.date);
+      const userId = getUserId(req);
+      const records = await storage.getAttendanceByClass(userId, req.params.classId, req.params.date);
       res.json(records);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch class attendance" });
     }
   });
 
-  app.post("/api/attendance", async (req, res) => {
+  app.post("/api/attendance", isAuthenticated, async (req, res) => {
     try {
-      const data = insertAttendanceSchema.parse(req.body);
+      const userId = getUserId(req);
+      const data = insertAttendanceSchema.parse({ ...req.body, userId });
       const record = await storage.createAttendance(data);
       res.status(201).json(record);
     } catch (error) {
@@ -232,13 +268,14 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/attendance/batch", async (req, res) => {
+  app.post("/api/attendance/batch", isAuthenticated, async (req, res) => {
     try {
+      const userId = getUserId(req);
       const { records } = req.body;
       if (!Array.isArray(records)) {
         return res.status(400).json({ message: "Records must be an array" });
       }
-      const parsedRecords = records.map((r: unknown) => insertAttendanceSchema.parse(r));
+      const parsedRecords = records.map((r: unknown) => insertAttendanceSchema.parse({ ...(r as object), userId }));
       const created = await storage.createAttendanceBatch(parsedRecords);
       res.status(201).json(created);
     } catch (error) {
@@ -249,73 +286,82 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/users", async (req, res) => {
+  // Staff Members
+  app.get("/api/staff", isAuthenticated, async (req, res) => {
     try {
+      const userId = getUserId(req);
       const locationId = req.query.locationId as string | undefined;
-      const usersData = await storage.getUsers(locationId);
-      res.json(usersData);
+      const staffData = await storage.getStaffMembers(userId, locationId);
+      res.json(staffData);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch users" });
+      res.status(500).json({ message: "Failed to fetch staff members" });
     }
   });
 
-  app.get("/api/users/:id", async (req, res) => {
+  app.get("/api/staff/:id", isAuthenticated, async (req, res) => {
     try {
-      const user = await storage.getUser(req.params.id);
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
+      const userId = getUserId(req);
+      const staff = await storage.getStaffMember(userId, req.params.id);
+      if (!staff) {
+        return res.status(404).json({ message: "Staff member not found" });
       }
-      res.json(user);
+      res.json(staff);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch user" });
+      res.status(500).json({ message: "Failed to fetch staff member" });
     }
   });
 
-  app.post("/api/users", async (req, res) => {
+  app.post("/api/staff", isAuthenticated, async (req, res) => {
     try {
-      const { locations, ...userData } = req.body;
-      const data = insertUserSchema.parse(userData);
-      const user = await storage.createUser(data, locations || []);
-      res.status(201).json(user);
+      const userId = getUserId(req);
+      const { locations, ...staffData } = req.body;
+      const data = insertStaffMemberSchema.parse({ ...staffData, userId });
+      const staff = await storage.createStaffMember(data, locations || []);
+      res.status(201).json(staff);
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Invalid user data", errors: error.errors });
+        return res.status(400).json({ message: "Invalid staff data", errors: error.errors });
       }
-      res.status(500).json({ message: "Failed to create user" });
+      res.status(500).json({ message: "Failed to create staff member" });
     }
   });
 
-  app.patch("/api/users/:id", async (req, res) => {
+  app.patch("/api/staff/:id", isAuthenticated, async (req, res) => {
     try {
-      const { locations, ...userData } = req.body;
-      const user = await storage.updateUser(req.params.id, userData, locations);
-      res.json(user);
+      const userId = getUserId(req);
+      const { locations, ...staffData } = req.body;
+      const staff = await storage.updateStaffMember(userId, req.params.id, staffData, locations);
+      res.json(staff);
     } catch (error) {
-      res.status(500).json({ message: "Failed to update user" });
+      res.status(500).json({ message: "Failed to update staff member" });
     }
   });
 
-  app.delete("/api/users/:id", async (req, res) => {
+  app.delete("/api/staff/:id", isAuthenticated, async (req, res) => {
     try {
-      await storage.deleteUser(req.params.id);
+      const userId = getUserId(req);
+      await storage.deleteStaffMember(userId, req.params.id);
       res.status(204).send();
     } catch (error) {
-      res.status(500).json({ message: "Failed to delete user" });
+      res.status(500).json({ message: "Failed to delete staff member" });
     }
   });
 
-  app.get("/api/school-profile", async (_req, res) => {
+  // School Profile
+  app.get("/api/school-profile", isAuthenticated, async (req, res) => {
     try {
-      const profile = await storage.getSchoolProfile();
-      res.json(profile || { schoolName: "", contactEmail: "", currency: "USD" });
+      const userId = getUserId(req);
+      const profile = await storage.getSchoolProfile(userId);
+      res.json(profile || { userId, schoolName: "", contactEmail: "", currency: "USD" });
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch school profile" });
     }
   });
 
-  app.put("/api/school-profile", async (req, res) => {
+  app.put("/api/school-profile", isAuthenticated, async (req, res) => {
     try {
-      const profile = await storage.updateSchoolProfile(req.body);
+      const userId = getUserId(req);
+      const profile = await storage.updateSchoolProfile({ ...req.body, userId });
       res.json(profile);
     } catch (error: any) {
       console.error("School profile update error:", error);
@@ -323,39 +369,89 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/external-links", async (_req, res) => {
+  // External Links
+  app.get("/api/external-links", isAuthenticated, async (req, res) => {
     try {
-      const links = await storage.getExternalLinks();
+      const userId = getUserId(req);
+      const links = await storage.getExternalLinks(userId);
       res.json(links);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch external links" });
     }
   });
 
-  app.post("/api/external-links", async (req, res) => {
+  app.post("/api/external-links", isAuthenticated, async (req, res) => {
     try {
-      const link = await storage.createExternalLink(req.body);
+      const userId = getUserId(req);
+      const link = await storage.createExternalLink({ ...req.body, userId });
       res.status(201).json(link);
     } catch (error) {
       res.status(500).json({ message: "Failed to create external link" });
     }
   });
 
-  app.patch("/api/external-links/:id", async (req, res) => {
+  app.patch("/api/external-links/:id", isAuthenticated, async (req, res) => {
     try {
-      const link = await storage.updateExternalLink(req.params.id, req.body);
+      const userId = getUserId(req);
+      const link = await storage.updateExternalLink(userId, req.params.id, req.body);
       res.json(link);
     } catch (error) {
       res.status(500).json({ message: "Failed to update external link" });
     }
   });
 
-  app.delete("/api/external-links/:id", async (req, res) => {
+  app.delete("/api/external-links/:id", isAuthenticated, async (req, res) => {
     try {
-      await storage.deleteExternalLink(req.params.id);
+      const userId = getUserId(req);
+      await storage.deleteExternalLink(userId, req.params.id);
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete external link" });
+    }
+  });
+
+  // Belt Ranks
+  app.get("/api/belt-ranks", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const ranks = await storage.getBeltRanks(userId);
+      res.json(ranks);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch belt ranks" });
+    }
+  });
+
+  app.post("/api/belt-ranks", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const data = insertBeltRankSchema.parse({ ...req.body, userId });
+      const rank = await storage.createBeltRank(data);
+      res.status(201).json(rank);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid belt rank data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create belt rank" });
+    }
+  });
+
+  app.patch("/api/belt-ranks/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const rank = await storage.updateBeltRank(userId, req.params.id, req.body);
+      res.json(rank);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update belt rank" });
+    }
+  });
+
+  app.delete("/api/belt-ranks/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteBeltRank(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete belt rank" });
     }
   });
 
