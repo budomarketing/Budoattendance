@@ -28,7 +28,9 @@ export default function Schools() {
     name: "",
     address: "",
     country: "",
-    image: ""
+    image: "",
+    email: "",
+    phone: ""
   });
 
   const handleOpenDialog = (school?: any) => {
@@ -38,7 +40,9 @@ export default function Schools() {
         name: school.name,
         address: school.address || "",
         country: school.country || "",
-        image: school.logo || ""
+        image: school.logo || "",
+        email: school.email || "",
+        phone: school.phone || ""
       });
     } else {
       setEditingSchool(null);
@@ -46,7 +50,9 @@ export default function Schools() {
         name: "",
         address: "",
         country: "",
-        image: ""
+        image: "",
+        email: "",
+        phone: ""
       });
     }
     setIsDialogOpen(true);
@@ -81,6 +87,8 @@ export default function Schools() {
           address: formData.address,
           country: formData.country || "USA",
           logo: formData.image || null,
+          email: formData.email || null,
+          phone: formData.phone || null,
         });
         toast({ title: "Location Updated", description: `${formData.name} has been updated.` });
       } else {
@@ -89,6 +97,8 @@ export default function Schools() {
           address: formData.address,
           country: formData.country || "USA",
           logo: formData.image || null,
+          email: formData.email || null,
+          phone: formData.phone || null,
         });
         toast({ title: "Location Added", description: `${formData.name} has been added.` });
       }
@@ -210,6 +220,30 @@ export default function Schools() {
                 data-testid="input-country"
               />
             </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="email">Email</Label>
+              <Input 
+                id="email" 
+                type="email"
+                value={formData.email} 
+                onChange={(e) => setFormData({...formData, email: e.target.value})}
+                placeholder="e.g. contact@newyorkdojo.com" 
+                data-testid="input-location-email"
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="phone">Phone</Label>
+              <Input 
+                id="phone" 
+                type="tel"
+                value={formData.phone} 
+                onChange={(e) => setFormData({...formData, phone: e.target.value})}
+                placeholder="e.g. +1 (555) 123-4567" 
+                data-testid="input-location-phone"
+              />
+            </div>
           </div>
 
           <DialogFooter>
@@ -276,10 +310,32 @@ export default function Schools() {
                 </div>
               </div>
               <div className="flex gap-2 pt-2">
-                <Button variant="outline" size="sm" className="flex-1" onClick={() => toast({ title: "Calling...", description: `Dialing ${school.manager}` })}>
-                  <Phone className="w-4 h-4 mr-2" /> Contact
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="flex-1" 
+                  onClick={() => {
+                    if (school.phone) {
+                      window.location.href = `tel:${school.phone}`;
+                    } else {
+                      toast({ title: "No Phone", description: "No phone number set for this location. Edit the location to add one.", variant: "destructive" });
+                    }
+                  }}
+                >
+                  <Phone className="w-4 h-4 mr-2" /> Call
                 </Button>
-                <Button variant="outline" size="sm" className="flex-1" onClick={() => toast({ title: "Email Draft", description: `Drafting email to ${school.name}` })}>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="flex-1" 
+                  onClick={() => {
+                    if (school.email) {
+                      window.location.href = `mailto:${school.email}`;
+                    } else {
+                      toast({ title: "No Email", description: "No email address set for this location. Edit the location to add one.", variant: "destructive" });
+                    }
+                  }}
+                >
                   <Mail className="w-4 h-4 mr-2" /> Email
                 </Button>
               </div>

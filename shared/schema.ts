@@ -49,6 +49,8 @@ export const locations = pgTable("locations", {
   address: text("address"),
   country: text("country"),
   logo: text("logo"),
+  email: text("email"),
+  phone: text("phone"),
 });
 
 export const insertLocationSchema = createInsertSchema(locations).omit({ id: true });
