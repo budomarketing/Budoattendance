@@ -1,12 +1,14 @@
 
 import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Calendar, Trophy, Activity, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { Users, Calendar, Trophy, Activity, ArrowUpRight, ArrowDownRight, AlertTriangle } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
 import { RECENT_ACTIVITY } from "@/lib/mock-data";
 import { useStore } from "@/lib/store";
 import { useMemo } from "react";
-import { format, subMonths } from "date-fns";
+import { format, subMonths, differenceInDays, parseISO } from "date-fns";
+import { Link } from "wouter";
+import { BeltBadge } from "@/components/belt-badge";
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: "$",
@@ -49,6 +51,21 @@ export default function Dashboard() {
     }
     return months;
   }, [totalStudents]);
+
+  // Students missing classes for more than 14 days
+  const missingStudents = useMemo(() => {
+    const today = new Date();
+    return students.filter(student => {
+      if (!student.lastAttendance || student.status !== 'active') return false;
+      const lastDate = parseISO(student.lastAttendance);
+      const daysMissing = differenceInDays(today, lastDate);
+      return daysMissing > 14;
+    }).map(student => {
+      const lastDate = parseISO(student.lastAttendance!);
+      const daysMissing = differenceInDays(new Date(), lastDate);
+      return { ...student, daysMissing };
+    }).sort((a, b) => b.daysMissing - a.daysMissing);
+  }, [students]);
 
   return (
     <Layout>
@@ -194,6 +211,57 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Missing Students Alert */}
+      {missingStudents.length > 0 && (
+        <Card className="border-amber-500/30 bg-amber-500/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-amber-600">
+              <AlertTriangle className="w-5 h-5" />
+              Students Missing Classes (14+ Days)
+            </CardTitle>
+            <CardDescription>
+              These active students haven't attended class in more than 14 days
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {missingStudents.map((student) => (
+                <Link key={student.id} href={`/students/${student.id}`}>
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-background hover:bg-secondary/50 transition-colors cursor-pointer border border-border">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center">
+                        <span className="text-sm font-medium">
+                          {student.firstName[0]}{student.lastName[0]}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="font-medium">{student.firstName} {student.lastName}</p>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <span>{student.school}</span>
+                          <span>•</span>
+                          <BeltBadge 
+                            color={student.beltColor || 'white'} 
+                            stripe={student.beltStripe || undefined}
+                            stripeCount={student.stripeCount || 0}
+                            className="px-2 py-0.5 text-xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-medium text-amber-600">{student.daysMissing} days</p>
+                      <p className="text-xs text-muted-foreground">
+                        Last: {format(parseISO(student.lastAttendance!), 'MMM d')}
+                      </p>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </Layout>
   );
 }
