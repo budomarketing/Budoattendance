@@ -110,17 +110,17 @@ export default function Layout({ children }: LayoutProps) {
   );
 
   return (
-    <div className="min-h-screen bg-background flex">
-      {/* Desktop Sidebar */}
-      <div className="hidden md:block w-64 fixed h-full z-30">
+    <div className="min-h-screen bg-background">
+      {/* Desktop Sidebar - only visible on screens >= 768px */}
+      <aside className="fixed left-0 top-0 h-full w-64 z-30 hidden md:flex">
         <SidebarContent />
-      </div>
+      </aside>
 
-      {/* Mobile Sidebar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 p-4 bg-sidebar z-40 flex items-center justify-between border-b border-sidebar-border">
+      {/* Mobile Header - only visible on screens < 768px */}
+      <header className="fixed top-0 left-0 right-0 h-16 p-4 bg-sidebar z-40 flex md:hidden items-center justify-between border-b border-sidebar-border">
         <div className="flex items-center gap-2">
           <Swords className="w-6 h-6 text-sidebar-primary" />
-          <span className="font-display font-bold text-lg text-sidebar-foreground">BUDO ATTENDANCE</span>
+          <span className="font-display font-bold text-lg text-sidebar-foreground">BUDO</span>
         </div>
         <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
           <SheetTrigger asChild>
@@ -128,14 +128,14 @@ export default function Layout({ children }: LayoutProps) {
               <Menu className="w-6 h-6" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="p-0 w-64 bg-sidebar border-r border-sidebar-border">
+          <SheetContent side="left" className="p-0 w-[280px] max-w-[85vw] bg-sidebar border-r border-sidebar-border">
             <SidebarContent />
           </SheetContent>
         </Sheet>
-      </div>
+      </header>
 
       {/* Main Content */}
-      <main className="flex-1 md:ml-64 p-4 sm:p-6 pt-20 md:pt-6 animate-in fade-in duration-500">
+      <main className="min-h-screen pt-16 md:pt-0 md:ml-64 p-4 sm:p-6 animate-in fade-in duration-500">
         <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
           {children}
         </div>
