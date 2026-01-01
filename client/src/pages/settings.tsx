@@ -1508,7 +1508,7 @@ export default function Settings() {
                   </div>
                   <DialogFooter>
                     <Button variant="outline" onClick={() => setIsAddBeltOpen(false)}>Cancel</Button>
-                    <Button onClick={addBelt}>Add Rank</Button>
+                    <Button onClick={addBelt} disabled={!newBeltName.trim()}>Add Rank</Button>
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
