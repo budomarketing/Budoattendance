@@ -12,12 +12,15 @@ import { useState, useEffect } from "react";
 import { MOCK_BELTS, Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BeltBadge } from "@/components/belt-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useStore } from "@/lib/store";
+import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 interface IntegrationSetting {
   id?: string;
@@ -31,11 +34,76 @@ interface IntegrationSetting {
   metadata?: string | null;
 }
 
+function SortableBeltRow({ belt, onEdit, onDelete }: { belt: Belt; onEdit: (belt: Belt) => void; onDelete: (id: string) => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: belt.id });
+  
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <TableRow ref={setNodeRef} style={style} className={isDragging ? "bg-muted" : ""}>
+      <TableCell className="w-10">
+        <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing p-1 hover:bg-secondary rounded">
+          <GripVertical className="w-4 h-4 text-muted-foreground" />
+        </button>
+      </TableCell>
+      <TableCell className="font-medium">{belt.name}</TableCell>
+      <TableCell>
+        <BeltBadge color={belt.color} stripe={belt.stripe} stripeCount={belt.stripeCount || 0} className="px-6 py-2" />
+      </TableCell>
+      <TableCell className="text-right">
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          className="text-muted-foreground hover:text-primary"
+          onClick={() => onEdit(belt)}
+        >
+          <Edit className="w-4 h-4" />
+        </Button>
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          className="text-muted-foreground hover:text-destructive"
+          onClick={() => onDelete(belt.id)}
+        >
+          <Trash2 className="w-4 h-4" />
+        </Button>
+      </TableCell>
+    </TableRow>
+  );
+}
+
 export default function Settings() {
   const { toast } = useToast();
   const { locations, addLocation: storeAddLocation, updateLocation: storeUpdateLocation, deleteLocation: storeDeleteLocation, refreshSchoolProfile, externalLinks, refreshExternalLinks } = useStore();
   const [belts, setBelts] = useState<Belt[]>(MOCK_BELTS);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
+
+  // Drag and drop sensors for belt reordering
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleBeltDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      setBelts((items) => {
+        const oldIndex = items.findIndex((item) => item.id === active.id);
+        const newIndex = items.findIndex((item) => item.id === over.id);
+        return arrayMove(items, oldIndex, newIndex);
+      });
+      toast({
+        title: "Belt Order Updated",
+        description: "The belt ranking order has been saved.",
+      });
+    }
+  };
   
   // Belt State
   const [isAddBeltOpen, setIsAddBeltOpen] = useState(false);
@@ -1634,43 +1702,30 @@ export default function Settings() {
               </Dialog>
             </CardHeader>
             <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Rank Name</TableHead>
-                    <TableHead>Color Preview</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {belts.map((belt) => (
-                    <TableRow key={belt.id}>
-                      <TableCell className="font-medium">{belt.name}</TableCell>
-                      <TableCell>
-                        <BeltBadge color={belt.color} stripe={belt.stripe} stripeCount={belt.stripeCount || 0} className="px-6 py-2" />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="text-muted-foreground hover:text-primary"
-                          onClick={() => openEditBelt(belt)}
-                        >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="text-muted-foreground hover:text-destructive"
-                          onClick={() => deleteBelt(belt.id)}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </TableCell>
+              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleBeltDragEnd}>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-10"></TableHead>
+                      <TableHead>Rank Name</TableHead>
+                      <TableHead>Color Preview</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    <SortableContext items={belts.map(b => b.id)} strategy={verticalListSortingStrategy}>
+                      {belts.map((belt) => (
+                        <SortableBeltRow 
+                          key={belt.id} 
+                          belt={belt} 
+                          onEdit={openEditBelt} 
+                          onDelete={deleteBelt} 
+                        />
+                      ))}
+                    </SortableContext>
+                  </TableBody>
+                </Table>
+              </DndContext>
             </CardContent>
           </Card>
         </TabsContent>
