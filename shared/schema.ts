@@ -1,18 +1,79 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
+export const students = pgTable("students", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  enrollmentNumber: text("enrollment_number").notNull(),
+  email: text("email").notNull(),
+  role: text("role").notNull().default("Student"),
+  rank: text("rank").notNull(),
+  beltColor: text("belt_color").notNull(),
+  beltStripe: text("belt_stripe"),
+  status: text("status").notNull().default("active"),
+  joinDate: text("join_date").notNull(),
+  country: text("country").notNull(),
+  school: text("school").notNull(),
+  attendanceRate: integer("attendance_rate").notNull().default(0),
+  lastAttendance: text("last_attendance").default("Never"),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertStudentSchema = createInsertSchema(students).omit({ id: true });
+export type InsertStudent = z.infer<typeof insertStudentSchema>;
+export type Student = typeof students.$inferSelect;
+
+export const classes = pgTable("classes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  instructor: text("instructor").notNull(),
+  day: text("day").notNull(),
+  time: text("time").notNull(),
+  duration: integer("duration").notNull(),
+  capacity: integer("capacity").notNull(),
+  enrolled: integer("enrolled").notNull().default(0),
+  location: text("location").notNull(),
+  level: text("level").notNull(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export const insertClassSchema = createInsertSchema(classes).omit({ id: true, enrolled: true });
+export type InsertClass = z.infer<typeof insertClassSchema>;
+export type ClassSession = typeof classes.$inferSelect;
+
+export const locations = pgTable("locations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  address: text("address"),
+  country: text("country"),
+  logo: text("logo"),
+});
+
+export const insertLocationSchema = createInsertSchema(locations).omit({ id: true });
+export type InsertLocation = z.infer<typeof insertLocationSchema>;
+export type Location = typeof locations.$inferSelect;
+
+export const attendanceRecords = pgTable("attendance_records", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  studentId: varchar("student_id").notNull(),
+  classId: varchar("class_id").notNull(),
+  className: text("class_name").notNull(),
+  date: text("date").notNull(),
+  status: text("status").notNull(),
+  instructor: text("instructor").notNull(),
+});
+
+export const insertAttendanceSchema = createInsertSchema(attendanceRecords).omit({ id: true });
+export type InsertAttendance = z.infer<typeof insertAttendanceSchema>;
+export type AttendanceRecord = typeof attendanceRecords.$inferSelect;
+
+export const classEnrollments = pgTable("class_enrollments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  classId: varchar("class_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+});
+
+export const insertClassEnrollmentSchema = createInsertSchema(classEnrollments).omit({ id: true });
+export type InsertClassEnrollment = z.infer<typeof insertClassEnrollmentSchema>;
+export type ClassEnrollment = typeof classEnrollments.$inferSelect;

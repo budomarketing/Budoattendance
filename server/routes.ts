@@ -1,16 +1,251 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import { type Server } from "http";
 import { storage } from "./storage";
+import {
+  insertStudentSchema,
+  insertClassSchema,
+  insertLocationSchema,
+  insertAttendanceSchema,
+} from "@shared/schema";
+import { z } from "zod";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  app.get("/api/students", async (_req, res) => {
+    try {
+      const students = await storage.getStudents();
+      res.json(students);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch students" });
+    }
+  });
+
+  app.get("/api/students/:id", async (req, res) => {
+    try {
+      const student = await storage.getStudent(req.params.id);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      res.json(student);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch student" });
+    }
+  });
+
+  app.post("/api/students", async (req, res) => {
+    try {
+      const data = insertStudentSchema.parse(req.body);
+      const student = await storage.createStudent(data);
+      res.status(201).json(student);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid student data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create student" });
+    }
+  });
+
+  app.patch("/api/students/:id", async (req, res) => {
+    try {
+      const student = await storage.updateStudent(req.params.id, req.body);
+      res.json(student);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update student" });
+    }
+  });
+
+  app.delete("/api/students/:id", async (req, res) => {
+    try {
+      await storage.deleteStudent(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete student" });
+    }
+  });
+
+  app.get("/api/classes", async (_req, res) => {
+    try {
+      const classes = await storage.getClasses();
+      res.json(classes);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch classes" });
+    }
+  });
+
+  app.get("/api/classes/:id", async (req, res) => {
+    try {
+      const cls = await storage.getClass(req.params.id);
+      if (!cls) {
+        return res.status(404).json({ message: "Class not found" });
+      }
+      res.json(cls);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch class" });
+    }
+  });
+
+  app.post("/api/classes", async (req, res) => {
+    try {
+      const data = insertClassSchema.parse(req.body);
+      const created = await storage.createClass(data);
+      const cls = await storage.getClass(created.id);
+      res.status(201).json(cls);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid class data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create class" });
+    }
+  });
+
+  app.patch("/api/classes/:id", async (req, res) => {
+    try {
+      await storage.updateClass(req.params.id, req.body);
+      const cls = await storage.getClass(req.params.id);
+      res.json(cls);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update class" });
+    }
+  });
+
+  app.delete("/api/classes/:id", async (req, res) => {
+    try {
+      await storage.deleteClass(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete class" });
+    }
+  });
+
+  app.post("/api/classes/:classId/enroll/:studentId", async (req, res) => {
+    try {
+      await storage.enrollStudent(req.params.classId, req.params.studentId);
+      res.status(200).json({ message: "Student enrolled" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to enroll student" });
+    }
+  });
+
+  app.delete("/api/classes/:classId/enroll/:studentId", async (req, res) => {
+    try {
+      await storage.unenrollStudent(req.params.classId, req.params.studentId);
+      res.status(200).json({ message: "Student unenrolled" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to unenroll student" });
+    }
+  });
+
+  app.get("/api/locations", async (_req, res) => {
+    try {
+      const locs = await storage.getLocations();
+      res.json(locs);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch locations" });
+    }
+  });
+
+  app.get("/api/locations/:id", async (req, res) => {
+    try {
+      const loc = await storage.getLocation(req.params.id);
+      if (!loc) {
+        return res.status(404).json({ message: "Location not found" });
+      }
+      res.json(loc);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch location" });
+    }
+  });
+
+  app.post("/api/locations", async (req, res) => {
+    try {
+      const data = insertLocationSchema.parse(req.body);
+      const loc = await storage.createLocation(data);
+      res.status(201).json(loc);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid location data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create location" });
+    }
+  });
+
+  app.patch("/api/locations/:id", async (req, res) => {
+    try {
+      const loc = await storage.updateLocation(req.params.id, req.body);
+      res.json(loc);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update location" });
+    }
+  });
+
+  app.delete("/api/locations/:id", async (req, res) => {
+    try {
+      await storage.deleteLocation(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete location" });
+    }
+  });
+
+  app.get("/api/attendance", async (_req, res) => {
+    try {
+      const records = await storage.getAttendanceRecords();
+      res.json(records);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch attendance" });
+    }
+  });
+
+  app.get("/api/attendance/student/:studentId", async (req, res) => {
+    try {
+      const records = await storage.getAttendanceByStudent(req.params.studentId);
+      res.json(records);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch student attendance" });
+    }
+  });
+
+  app.get("/api/attendance/class/:classId/:date", async (req, res) => {
+    try {
+      const records = await storage.getAttendanceByClass(req.params.classId, req.params.date);
+      res.json(records);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch class attendance" });
+    }
+  });
+
+  app.post("/api/attendance", async (req, res) => {
+    try {
+      const data = insertAttendanceSchema.parse(req.body);
+      const record = await storage.createAttendance(data);
+      res.status(201).json(record);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid attendance data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create attendance record" });
+    }
+  });
+
+  app.post("/api/attendance/batch", async (req, res) => {
+    try {
+      const { records } = req.body;
+      if (!Array.isArray(records)) {
+        return res.status(400).json({ message: "Records must be an array" });
+      }
+      const parsedRecords = records.map((r: unknown) => insertAttendanceSchema.parse(r));
+      const created = await storage.createAttendanceBatch(parsedRecords);
+      res.status(201).json(created);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid attendance data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create attendance records" });
+    }
+  });
 
   return httpServer;
 }
