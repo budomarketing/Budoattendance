@@ -316,8 +316,9 @@ export async function registerRoutes(
     try {
       const profile = await storage.updateSchoolProfile(req.body);
       res.json(profile);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to update school profile" });
+    } catch (error: any) {
+      console.error("School profile update error:", error);
+      res.status(500).json({ message: "Failed to update school profile", error: error?.message || "Unknown error" });
     }
   });
 

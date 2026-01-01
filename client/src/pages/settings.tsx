@@ -172,13 +172,13 @@ export default function Settings() {
       } else {
         const errorData = await response.json().catch(() => ({}));
         console.error('Save failed:', response.status, errorData);
-        throw new Error(errorData?.message || `Server returned ${response.status}`);
+        throw new Error(errorData?.error || errorData?.message || `Server returned ${response.status}`);
       }
     } catch (error: any) {
       console.error('Save error:', error);
       toast({
         title: "Error",
-        description: error?.message || "Failed to save school profile. Please try again.",
+        description: error?.message || "Failed to update school profile",
         variant: "destructive",
       });
     } finally {
