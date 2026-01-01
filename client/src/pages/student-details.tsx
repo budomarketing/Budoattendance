@@ -43,6 +43,7 @@ const studentSchema = z.object({
   email: z.string().email("Invalid email address"),
   role: z.string().min(1, "Role is required"),
   rank: z.string().min(1, "Rank is required"),
+  beltStripe: z.string().nullable().optional(),
   stripeCount: z.number().min(0).max(5).default(0),
   country: z.string().min(1, "Country is required"),
   school: z.string().min(1, "School is required"),
@@ -122,6 +123,7 @@ export default function StudentDetails() {
       enrollmentNumber: "",
       email: "",
       rank: "",
+      beltStripe: null,
       stripeCount: 0,
       country: "",
       school: "",
@@ -139,6 +141,7 @@ export default function StudentDetails() {
         email: student.email,
         role: student.role || "Student",
         rank: student.rank,
+        beltStripe: student.beltStripe || null,
         stripeCount: student.stripeCount || 0,
         country: student.country,
         school: student.school,
@@ -189,7 +192,7 @@ export default function StudentDetails() {
         ...student,
         ...data,
         beltColor: selectedBelt ? selectedBelt.color : student.beltColor,
-        beltStripe: selectedBelt?.stripe,
+        beltStripe: data.beltStripe || null,
         stripeCount: data.stripeCount
       });
 
@@ -464,10 +467,40 @@ export default function StudentDetails() {
                         <div className="grid grid-cols-2 gap-4">
                           <FormField
                             control={form.control}
+                            name="beltStripe"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Center Stripe</FormLabel>
+                                <Select onValueChange={(val) => field.onChange(val === "none" ? null : val)} value={field.value || "none"}>
+                                  <FormControl>
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select stripe color" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="none">No Stripe</SelectItem>
+                                    <SelectItem value="white">White</SelectItem>
+                                    <SelectItem value="black">Black</SelectItem>
+                                    <SelectItem value="red">Red</SelectItem>
+                                    <SelectItem value="yellow">Yellow</SelectItem>
+                                    <SelectItem value="blue">Blue</SelectItem>
+                                    <SelectItem value="green">Green</SelectItem>
+                                    <SelectItem value="orange">Orange</SelectItem>
+                                    <SelectItem value="purple">Purple</SelectItem>
+                                    <SelectItem value="brown">Brown</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
                             name="stripeCount"
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel>Stripe Count</FormLabel>
+                                <FormLabel>End Stripes</FormLabel>
                                 <Select onValueChange={(val) => field.onChange(parseInt(val))} value={field.value?.toString()}>
                                   <FormControl>
                                     <SelectTrigger>
