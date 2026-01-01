@@ -182,7 +182,7 @@ export default function Students() {
             
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="firstName"
@@ -211,7 +211,7 @@ export default function Students() {
                   />
                 </div>
                 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="enrollmentNumber"
@@ -240,7 +240,7 @@ export default function Students() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="rank"
@@ -313,7 +313,7 @@ export default function Students() {
                   )}
                 />
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                    <FormField
                     control={form.control}
                     name="country"
@@ -373,7 +373,7 @@ export default function Students() {
                   )}
                 />
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="city"
@@ -405,7 +405,7 @@ export default function Students() {
                 <Separator className="my-4" />
                 <h4 className="font-medium text-sm mb-3">Emergency Contact (Optional)</h4>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="emergencyContactName"
@@ -525,15 +525,16 @@ export default function Students() {
           </div>
         </CardHeader>
         <CardContent>
+          <div className="overflow-x-auto -mx-6 px-6">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Student</TableHead>
-                <TableHead>Enrollment No.</TableHead>
+                <TableHead className="hidden md:table-cell">Enrollment No.</TableHead>
                 <TableHead>Rank</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Location</TableHead>
-                <TableHead>Attendance</TableHead>
+                <TableHead className="hidden sm:table-cell">Status</TableHead>
+                <TableHead className="hidden lg:table-cell">Location</TableHead>
+                <TableHead className="hidden md:table-cell">Attendance</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -556,25 +557,25 @@ export default function Students() {
                         <span className="text-xs text-muted-foreground">{student.email}</span>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden md:table-cell">
                       <span className="font-mono text-sm text-muted-foreground">{student.enrollmentNumber || "N/A"}</span>
                     </TableCell>
                     <TableCell>
                       <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} />
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       <div className="flex items-center gap-2">
                         <span className={`w-2 h-2 rounded-full ${student.status === 'active' ? 'bg-green-500' : 'bg-red-400'}`}></span>
                         <span className="capitalize text-sm">{student.status}</span>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden lg:table-cell">
                       <div className="flex flex-col">
                         <span className="text-sm">{student.school}</span>
                         <span className="text-xs text-muted-foreground">{student.country}</span>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden md:table-cell">
                       <div className="flex items-center gap-2">
                         <div className="w-16 h-2 bg-secondary rounded-full overflow-hidden">
                           <div 
@@ -601,6 +602,7 @@ export default function Students() {
               )}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
     </Layout>

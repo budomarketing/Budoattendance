@@ -135,8 +135,8 @@ export default function Layout({ children }: LayoutProps) {
       </div>
 
       {/* Main Content */}
-      <main className="flex-1 md:ml-64 p-6 pt-20 md:pt-6 animate-in fade-in duration-500">
-        <div className="max-w-7xl mx-auto space-y-8">
+      <main className="flex-1 md:ml-64 p-4 sm:p-6 pt-20 md:pt-6 animate-in fade-in duration-500">
+        <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
           {children}
         </div>
       </main>

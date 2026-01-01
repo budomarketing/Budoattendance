@@ -380,7 +380,7 @@ export default function StudentDetails() {
                     </DialogHeader>
                     <Form {...form}>
                       <form onSubmit={form.handleSubmit(onUpdateProfile)} className="space-y-4 py-4">
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <FormField
                             control={form.control}
                             name="firstName"
@@ -409,7 +409,7 @@ export default function StudentDetails() {
                           />
                         </div>
                         
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <FormField
                             control={form.control}
                             name="enrollmentNumber"
@@ -452,7 +452,7 @@ export default function StudentDetails() {
                           )}
                         />
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <FormField
                             control={form.control}
                             name="rank"
@@ -502,7 +502,7 @@ export default function StudentDetails() {
                           />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <FormField
                             control={form.control}
                             name="beltStripe"
@@ -588,7 +588,7 @@ export default function StudentDetails() {
                           />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                            <FormField
                             control={form.control}
                             name="country"
@@ -634,7 +634,7 @@ export default function StudentDetails() {
                           )}
                         />
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <FormField
                             control={form.control}
                             name="city"
@@ -666,7 +666,7 @@ export default function StudentDetails() {
                         <Separator className="my-4" />
                         <h4 className="font-medium text-sm mb-3">Emergency Contact</h4>
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <FormField
                             control={form.control}
                             name="emergencyContactName"

@@ -306,7 +306,7 @@ export default function UsersPage() {
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="firstName">First Name *</Label>
                   <Input
@@ -350,7 +350,7 @@ export default function UsersPage() {
                   data-testid="input-user-phone"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label>Role *</Label>
                   <Select
@@ -480,7 +480,7 @@ export default function UsersPage() {
 
       <Card className="mb-6">
         <CardContent className="pt-6">
-          <div className="flex gap-4">
+          <div className="flex flex-col sm:flex-row gap-4">
             <div className="flex-1">
               <Label className="text-xs text-muted-foreground mb-1 block">Filter by Location</Label>
               <Select value={filterLocation} onValueChange={setFilterLocation}>
@@ -536,14 +536,15 @@ export default function UsersPage() {
               <p className="text-sm">Add your first user to get started</p>
             </div>
           ) : (
+            <div className="overflow-x-auto -mx-6 px-6">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
-                  <TableHead>Contact</TableHead>
+                  <TableHead className="hidden md:table-cell">Contact</TableHead>
                   <TableHead>Role</TableHead>
-                  <TableHead>Locations</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead className="hidden lg:table-cell">Locations</TableHead>
+                  <TableHead className="hidden sm:table-cell">Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -553,7 +554,7 @@ export default function UsersPage() {
                     <TableCell className="font-medium">
                       {user.firstName} {user.lastName}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden md:table-cell">
                       <div className="flex flex-col gap-1 text-sm">
                         <span className="flex items-center gap-1 text-muted-foreground">
                           <Mail className="w-3 h-3" />
@@ -592,7 +593,7 @@ export default function UsersPage() {
                         </TooltipContent>
                       </Tooltip>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden lg:table-cell">
                       <div className="flex flex-wrap gap-1">
                         {user.locations.slice(0, 2).map((locId) => (
                           <Badge key={locId} variant="outline" className="text-xs">
@@ -606,7 +607,7 @@ export default function UsersPage() {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       <Badge variant={user.status === "active" ? "default" : "secondary"}>
                         {user.status}
                       </Badge>
@@ -637,6 +638,7 @@ export default function UsersPage() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>

@@ -1551,7 +1551,7 @@ export default function Settings() {
                         onChange={(e) => setNewBeltName(e.target.value)}
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="grid gap-2">
                         <Label htmlFor="belt-color">Main Color</Label>
                         <Select value={newBeltColor} onValueChange={setNewBeltColor}>
@@ -1634,7 +1634,7 @@ export default function Settings() {
                         onChange={(e) => setNewBeltName(e.target.value)}
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="grid gap-2">
                         <Label htmlFor="edit-belt-color">Main Color</Label>
                         <Select value={newBeltColor} onValueChange={setNewBeltColor}>
