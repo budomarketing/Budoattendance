@@ -11,7 +11,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, Shield, Check, X } from "lucide-react";
+import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, Shield, Check, X, RotateCcw } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Separator } from "@/components/ui/separator";
 import { useStore } from "@/lib/store";
 import { 
   ROLE_LABELS, 
@@ -32,6 +34,7 @@ interface User {
   status: string;
   createdAt: string;
   locations: string[];
+  permissions: string[] | null;
 }
 
 const ROLES: { value: StaffRole; label: string; description: string }[] = [
@@ -78,6 +81,7 @@ export default function UsersPage() {
     role: "staff",
     status: "active",
     locations: [] as string[],
+    permissions: ROLE_PERMISSIONS.staff as string[],
   });
 
   useEffect(() => {
@@ -110,6 +114,7 @@ export default function UsersPage() {
   const handleOpenDialog = (user?: User) => {
     if (user) {
       setEditingUser(user);
+      const rolePermissions = ROLE_PERMISSIONS[user.role as StaffRole] || [];
       setFormData({
         firstName: user.firstName,
         lastName: user.lastName,
@@ -118,6 +123,7 @@ export default function UsersPage() {
         role: user.role,
         status: user.status,
         locations: user.locations,
+        permissions: user.permissions || rolePermissions,
       });
     } else {
       setEditingUser(null);
@@ -129,9 +135,36 @@ export default function UsersPage() {
         role: "staff",
         status: "active",
         locations: [],
+        permissions: [...ROLE_PERMISSIONS.staff],
       });
     }
     setIsDialogOpen(true);
+  };
+
+  const handleRoleChange = (newRole: string) => {
+    const rolePermissions = ROLE_PERMISSIONS[newRole as StaffRole] || [];
+    setFormData(prev => ({
+      ...prev,
+      role: newRole,
+      permissions: [...rolePermissions],
+    }));
+  };
+
+  const togglePermission = (permission: string) => {
+    setFormData(prev => ({
+      ...prev,
+      permissions: prev.permissions.includes(permission)
+        ? prev.permissions.filter(p => p !== permission)
+        : [...prev.permissions, permission],
+    }));
+  };
+
+  const resetToRoleDefaults = () => {
+    const rolePermissions = ROLE_PERMISSIONS[formData.role as StaffRole] || [];
+    setFormData(prev => ({
+      ...prev,
+      permissions: [...rolePermissions],
+    }));
   };
 
   const handleSave = async () => {
@@ -163,6 +196,7 @@ export default function UsersPage() {
         role: formData.role,
         status: formData.status,
         locations: formData.locations,
+        permissions: formData.permissions,
       };
 
       const response = await fetch(
@@ -321,7 +355,7 @@ export default function UsersPage() {
                   <Label>Role *</Label>
                   <Select
                     value={formData.role}
-                    onValueChange={(value) => setFormData(prev => ({ ...prev, role: value }))}
+                    onValueChange={handleRoleChange}
                   >
                     <SelectTrigger data-testid="select-user-role">
                       <SelectValue placeholder="Select role" />
@@ -352,31 +386,66 @@ export default function UsersPage() {
                 </div>
               </div>
               <div className="grid gap-2">
-                <Label className="flex items-center gap-2">
-                  <Shield className="w-4 h-4" />
-                  Role Permissions
-                </Label>
-                <div className="p-3 border rounded-md bg-muted/20 max-h-[140px] overflow-y-auto">
-                  <p className="text-xs text-muted-foreground mb-2">
-                    {ROLES.find(r => r.value === formData.role)?.description}
-                  </p>
-                  <div className="grid grid-cols-2 gap-1">
-                    {ALL_PERMISSIONS.map((permission) => {
-                      const hasPermission = ROLE_PERMISSIONS[formData.role as StaffRole]?.includes(permission);
-                      return (
-                        <div
-                          key={permission}
-                          className={`flex items-center gap-1 text-xs ${hasPermission ? 'text-foreground' : 'text-muted-foreground/50'}`}
-                        >
-                          {hasPermission ? (
-                            <Check className="w-3 h-3 text-green-500" />
-                          ) : (
-                            <X className="w-3 h-3 text-muted-foreground/30" />
-                          )}
-                          <span>{PERMISSION_LABELS[permission]}</span>
+                <div className="flex items-center justify-between">
+                  <Label className="flex items-center gap-2">
+                    <Shield className="w-4 h-4" />
+                    Permissions
+                  </Label>
+                  <Button 
+                    type="button" 
+                    variant="ghost" 
+                    size="sm" 
+                    className="h-7 text-xs"
+                    onClick={resetToRoleDefaults}
+                  >
+                    <RotateCcw className="w-3 h-3 mr-1" />
+                    Reset to Role Defaults
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {ROLES.find(r => r.value === formData.role)?.description}
+                </p>
+                <div className="p-3 border rounded-md bg-muted/20 max-h-[200px] overflow-y-auto space-y-3">
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Dashboard & Views</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {['view_dashboard', 'view_students', 'view_classes', 'view_attendance', 'view_schools', 'view_staff', 'view_settings'].map((permission) => (
+                        <div key={permission} className="flex items-center space-x-2">
+                          <Checkbox
+                            id={`perm-${permission}`}
+                            checked={formData.permissions.includes(permission)}
+                            onCheckedChange={() => togglePermission(permission)}
+                          />
+                          <label 
+                            htmlFor={`perm-${permission}`}
+                            className="text-xs cursor-pointer"
+                          >
+                            {PERMISSION_LABELS[permission as Permission]}
+                          </label>
                         </div>
-                      );
-                    })}
+                      ))}
+                    </div>
+                  </div>
+                  <Separator />
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Management Actions</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {['manage_students', 'manage_classes', 'take_attendance', 'manage_schools', 'manage_staff', 'manage_integrations'].map((permission) => (
+                        <div key={permission} className="flex items-center space-x-2">
+                          <Checkbox
+                            id={`perm-${permission}`}
+                            checked={formData.permissions.includes(permission)}
+                            onCheckedChange={() => togglePermission(permission)}
+                          />
+                          <label 
+                            htmlFor={`perm-${permission}`}
+                            className="text-xs cursor-pointer"
+                          >
+                            {PERMISSION_LABELS[permission as Permission]}
+                          </label>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>

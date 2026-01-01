@@ -97,7 +97,7 @@ export const users = pgTable("users", {
   phone: text("phone"),
   role: text("role").notNull().default("staff"),
   status: text("status").notNull().default("active"),
-  permissions: text("permissions").array(),
+  permissions: text("permissions").array().default([]),
   createdAt: text("created_at").default(sql`now()`),
 });
 
