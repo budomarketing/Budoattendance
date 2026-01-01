@@ -3,8 +3,12 @@ import { pgTable, text, varchar, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Re-export auth schema (users and sessions tables)
+export * from "./models/auth";
+
 export const students = pgTable("students", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
   enrollmentNumber: text("enrollment_number").notNull(),
@@ -36,6 +40,7 @@ export type Student = typeof students.$inferSelect;
 
 export const classes = pgTable("classes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
   name: text("name").notNull(),
   instructor: text("instructor").notNull(),
   day: text("day").notNull(),
@@ -53,6 +58,7 @@ export type ClassSession = typeof classes.$inferSelect;
 
 export const locations = pgTable("locations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
   name: text("name").notNull(),
   address: text("address"),
   country: text("country"),
@@ -67,6 +73,7 @@ export type Location = typeof locations.$inferSelect;
 
 export const attendanceRecords = pgTable("attendance_records", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
   studentId: varchar("student_id").notNull(),
   classId: varchar("class_id").notNull(),
   className: text("class_name").notNull(),
@@ -81,6 +88,7 @@ export type AttendanceRecord = typeof attendanceRecords.$inferSelect;
 
 export const classEnrollments = pgTable("class_enrollments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
   classId: varchar("class_id").notNull(),
   studentId: varchar("student_id").notNull(),
 });
@@ -89,8 +97,10 @@ export const insertClassEnrollmentSchema = createInsertSchema(classEnrollments).
 export type InsertClassEnrollment = z.infer<typeof insertClassEnrollmentSchema>;
 export type ClassEnrollment = typeof classEnrollments.$inferSelect;
 
-export const users = pgTable("users", {
+// Staff members (renamed from users to avoid conflict with auth users table)
+export const staffMembers = pgTable("staff_members", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
   email: text("email").notNull(),
@@ -101,22 +111,23 @@ export const users = pgTable("users", {
   createdAt: text("created_at").default(sql`now()`),
 });
 
-export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export const insertStaffMemberSchema = createInsertSchema(staffMembers).omit({ id: true, createdAt: true });
+export type InsertStaffMember = z.infer<typeof insertStaffMemberSchema>;
+export type StaffMember = typeof staffMembers.$inferSelect;
 
-export const userLocations = pgTable("user_locations", {
+export const staffLocations = pgTable("staff_locations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull(),
+  staffMemberId: varchar("staff_member_id").notNull(),
   locationId: varchar("location_id").notNull(),
 });
 
-export const insertUserLocationSchema = createInsertSchema(userLocations).omit({ id: true });
-export type InsertUserLocation = z.infer<typeof insertUserLocationSchema>;
-export type UserLocation = typeof userLocations.$inferSelect;
+export const insertStaffLocationSchema = createInsertSchema(staffLocations).omit({ id: true });
+export type InsertStaffLocation = z.infer<typeof insertStaffLocationSchema>;
+export type StaffLocation = typeof staffLocations.$inferSelect;
 
 export const schoolProfile = pgTable("school_profile", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(), // Owner (tenant) - one profile per user
   schoolName: text("school_name").notNull().default(""),
   contactEmail: text("contact_email").default(""),
   phoneNumber: text("phone_number").default(""),
@@ -130,6 +141,7 @@ export type SchoolProfile = typeof schoolProfile.$inferSelect;
 
 export const externalLinks = pgTable("external_links", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
   name: text("name").notNull(),
   url: text("url").notNull(),
   icon: text("icon").default("link"),
@@ -139,3 +151,16 @@ export const externalLinks = pgTable("external_links", {
 export const insertExternalLinkSchema = createInsertSchema(externalLinks).omit({ id: true });
 export type InsertExternalLink = z.infer<typeof insertExternalLinkSchema>;
 export type ExternalLink = typeof externalLinks.$inferSelect;
+
+export const beltRanks = pgTable("belt_ranks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  name: text("name").notNull(),
+  color: text("color").notNull(),
+  stripe: text("stripe"),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const insertBeltRankSchema = createInsertSchema(beltRanks).omit({ id: true });
+export type InsertBeltRank = z.infer<typeof insertBeltRankSchema>;
+export type BeltRank = typeof beltRanks.$inferSelect;
