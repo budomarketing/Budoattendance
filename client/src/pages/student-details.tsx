@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera } from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -268,7 +268,18 @@ export default function StudentDetails() {
                   />
                 </label>
               </div>
-              <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} className="mb-2 px-6 py-2" />
+              <div className="flex items-center gap-2 mb-2">
+                <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} className="px-6 py-2" />
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-6 w-6 rounded-full" 
+                  onClick={() => setIsEditProfileOpen(true)}
+                  title="Edit belt"
+                >
+                  <Pencil className="h-3 w-3" />
+                </Button>
+              </div>
               <CardTitle className="text-lg flex items-center gap-2">
                 {student.firstName} {student.lastName}
                 {student.role && student.role !== 'Student' && (
