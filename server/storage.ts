@@ -6,6 +6,8 @@ import {
   locations,
   attendanceRecords,
   classEnrollments,
+  users,
+  userLocations,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -14,6 +16,8 @@ import {
   type InsertLocation,
   type AttendanceRecord,
   type InsertAttendance,
+  type User,
+  type InsertUser,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -42,6 +46,12 @@ export interface IStorage {
   getAttendanceByClass(classId: string, date: string): Promise<AttendanceRecord[]>;
   createAttendance(record: InsertAttendance): Promise<AttendanceRecord>;
   createAttendanceBatch(records: InsertAttendance[]): Promise<AttendanceRecord[]>;
+
+  getUsers(locationId?: string): Promise<(User & { locations: string[] })[]>;
+  getUser(id: string): Promise<(User & { locations: string[] }) | undefined>;
+  createUser(user: InsertUser, locationIds: string[]): Promise<User & { locations: string[] }>;
+  updateUser(id: string, data: Partial<InsertUser>, locationIds?: string[]): Promise<User & { locations: string[] }>;
+  deleteUser(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -211,6 +221,76 @@ export class DatabaseStorage implements IStorage {
     }
 
     return created;
+  }
+
+  async getUsers(locationId?: string): Promise<(User & { locations: string[] })[]> {
+    const allUsers = await db.select().from(users);
+    const allUserLocations = await db.select().from(userLocations);
+    
+    let result = allUsers.map(user => ({
+      ...user,
+      locations: allUserLocations
+        .filter(ul => ul.userId === user.id)
+        .map(ul => ul.locationId),
+    }));
+
+    if (locationId) {
+      result = result.filter(user => user.locations.includes(locationId));
+    }
+
+    return result;
+  }
+
+  async getUser(id: string): Promise<(User & { locations: string[] }) | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    if (!user) return undefined;
+    
+    const locs = await db.select().from(userLocations).where(eq(userLocations.userId, id));
+    
+    return {
+      ...user,
+      locations: locs.map(l => l.locationId),
+    };
+  }
+
+  async createUser(userData: InsertUser, locationIds: string[]): Promise<User & { locations: string[] }> {
+    const [created] = await db.insert(users).values(userData).returning();
+    
+    if (locationIds.length > 0) {
+      await db.insert(userLocations).values(
+        locationIds.map(locationId => ({ userId: created.id, locationId }))
+      );
+    }
+    
+    return {
+      ...created,
+      locations: locationIds,
+    };
+  }
+
+  async updateUser(id: string, data: Partial<InsertUser>, locationIds?: string[]): Promise<User & { locations: string[] }> {
+    const [updated] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    
+    if (locationIds !== undefined) {
+      await db.delete(userLocations).where(eq(userLocations.userId, id));
+      if (locationIds.length > 0) {
+        await db.insert(userLocations).values(
+          locationIds.map(locationId => ({ userId: id, locationId }))
+        );
+      }
+    }
+    
+    const locs = await db.select().from(userLocations).where(eq(userLocations.userId, id));
+    
+    return {
+      ...updated,
+      locations: locs.map(l => l.locationId),
+    };
+  }
+
+  async deleteUser(id: string): Promise<void> {
+    await db.delete(userLocations).where(eq(userLocations.userId, id));
+    await db.delete(users).where(eq(users.id, id));
   }
 }
 

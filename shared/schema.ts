@@ -77,3 +77,28 @@ export const classEnrollments = pgTable("class_enrollments", {
 export const insertClassEnrollmentSchema = createInsertSchema(classEnrollments).omit({ id: true });
 export type InsertClassEnrollment = z.infer<typeof insertClassEnrollmentSchema>;
 export type ClassEnrollment = typeof classEnrollments.$inferSelect;
+
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  role: text("role").notNull().default("staff"),
+  status: text("status").notNull().default("active"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type User = typeof users.$inferSelect;
+
+export const userLocations = pgTable("user_locations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  locationId: varchar("location_id").notNull(),
+});
+
+export const insertUserLocationSchema = createInsertSchema(userLocations).omit({ id: true });
+export type InsertUserLocation = z.infer<typeof insertUserLocationSchema>;
+export type UserLocation = typeof userLocations.$inferSelect;
