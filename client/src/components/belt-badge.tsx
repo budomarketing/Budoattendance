@@ -40,7 +40,7 @@ export function BeltBadge({ color, stripe, stripeCount = 0, className = "", chil
     }
   };
 
-  const stripes = stripeCount > 0 ? Array.from({ length: Math.min(stripeCount, 5) }) : [];
+  const stripes = stripeCount > 0 ? Array.from({ length: Math.min(stripeCount, 10) }) : [];
 
   return (
     <Badge 

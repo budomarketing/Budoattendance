@@ -1497,6 +1497,11 @@ export default function Settings() {
                           <SelectItem value="3">3 Stripes</SelectItem>
                           <SelectItem value="4">4 Stripes</SelectItem>
                           <SelectItem value="5">5 Stripes</SelectItem>
+                          <SelectItem value="6">6 Stripes</SelectItem>
+                          <SelectItem value="7">7 Stripes</SelectItem>
+                          <SelectItem value="8">8 Stripes</SelectItem>
+                          <SelectItem value="9">9 Stripes</SelectItem>
+                          <SelectItem value="10">10 Stripes</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

@@ -44,7 +44,7 @@ const studentSchema = z.object({
   role: z.string().min(1, "Role is required"),
   rank: z.string().min(1, "Rank is required"),
   beltStripe: z.string().nullable().optional(),
-  stripeCount: z.number().min(0).max(5).default(0),
+  stripeCount: z.number().min(0).max(10).default(0),
   country: z.string().min(1, "Country is required"),
   school: z.string().min(1, "School is required"),
   status: z.enum(["active", "inactive", "suspended"]),
@@ -523,6 +523,11 @@ export default function StudentDetails() {
                                     <SelectItem value="3">3 Stripes</SelectItem>
                                     <SelectItem value="4">4 Stripes</SelectItem>
                                     <SelectItem value="5">5 Stripes</SelectItem>
+                                    <SelectItem value="6">6 Stripes</SelectItem>
+                                    <SelectItem value="7">7 Stripes</SelectItem>
+                                    <SelectItem value="8">8 Stripes</SelectItem>
+                                    <SelectItem value="9">9 Stripes</SelectItem>
+                                    <SelectItem value="10">10 Stripes</SelectItem>
                                   </SelectContent>
                                 </Select>
                                 <FormMessage />
