@@ -1113,7 +1113,7 @@ export default function Settings() {
                     Add Location
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="max-w-[700px] max-h-[90vh] overflow-y-auto">
+                <DialogContent className="w-[95vw] sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle>Add New Location</DialogTitle>
                     <DialogDescription>Enter the details for the new school branch.</DialogDescription>
@@ -1226,7 +1226,7 @@ export default function Settings() {
                 setIsEditLocationOpen(open);
                 if (!open) resetLocationForm();
               }}>
-                <DialogContent className="max-w-[700px] max-h-[90vh] overflow-y-auto">
+                <DialogContent className="w-[95vw] sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle>Edit Location</DialogTitle>
                     <DialogDescription>Update details for {editingLocation?.name}.</DialogDescription>
