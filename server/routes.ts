@@ -18,6 +18,12 @@ function getUserId(req: Request): string {
   return (req.user as any)?.claims?.sub;
 }
 
+// Helper to strip userId from request body (to prevent tampering)
+function sanitizeBody<T extends Record<string, any>>(body: T): Omit<T, 'userId'> {
+  const { userId, ...rest } = body;
+  return rest as Omit<T, 'userId'>;
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -54,8 +60,9 @@ export async function registerRoutes(
   app.post("/api/students", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const data = insertStudentSchema.parse({ ...req.body, userId });
-      const student = await storage.createStudent(data);
+      const body = sanitizeBody(req.body);
+      const data = insertStudentSchema.omit({ userId: true }).parse(body);
+      const student = await storage.createStudent(userId, data);
       res.status(201).json(student);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -68,7 +75,8 @@ export async function registerRoutes(
   app.patch("/api/students/:id", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const student = await storage.updateStudent(userId, req.params.id, req.body);
+      const body = sanitizeBody(req.body);
+      const student = await storage.updateStudent(userId, req.params.id, body);
       res.json(student);
     } catch (error) {
       res.status(500).json({ message: "Failed to update student" });
@@ -112,8 +120,9 @@ export async function registerRoutes(
   app.post("/api/classes", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const data = insertClassSchema.parse({ ...req.body, userId });
-      const created = await storage.createClass(data);
+      const body = sanitizeBody(req.body);
+      const data = insertClassSchema.omit({ userId: true }).parse(body);
+      const created = await storage.createClass(userId, data);
       const cls = await storage.getClass(userId, created.id);
       res.status(201).json(cls);
     } catch (error) {
@@ -127,7 +136,8 @@ export async function registerRoutes(
   app.patch("/api/classes/:id", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      await storage.updateClass(userId, req.params.id, req.body);
+      const body = sanitizeBody(req.body);
+      await storage.updateClass(userId, req.params.id, body);
       const cls = await storage.getClass(userId, req.params.id);
       res.json(cls);
     } catch (error) {
@@ -192,8 +202,9 @@ export async function registerRoutes(
   app.post("/api/locations", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const data = insertLocationSchema.parse({ ...req.body, userId });
-      const loc = await storage.createLocation(data);
+      const body = sanitizeBody(req.body);
+      const data = insertLocationSchema.omit({ userId: true }).parse(body);
+      const loc = await storage.createLocation(userId, data);
       res.status(201).json(loc);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -206,7 +217,8 @@ export async function registerRoutes(
   app.patch("/api/locations/:id", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const loc = await storage.updateLocation(userId, req.params.id, req.body);
+      const body = sanitizeBody(req.body);
+      const loc = await storage.updateLocation(userId, req.params.id, body);
       res.json(loc);
     } catch (error) {
       res.status(500).json({ message: "Failed to update location" });
@@ -257,8 +269,9 @@ export async function registerRoutes(
   app.post("/api/attendance", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const data = insertAttendanceSchema.parse({ ...req.body, userId });
-      const record = await storage.createAttendance(data);
+      const body = sanitizeBody(req.body);
+      const data = insertAttendanceSchema.omit({ userId: true }).parse(body);
+      const record = await storage.createAttendance(userId, data);
       res.status(201).json(record);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -275,8 +288,11 @@ export async function registerRoutes(
       if (!Array.isArray(records)) {
         return res.status(400).json({ message: "Records must be an array" });
       }
-      const parsedRecords = records.map((r: unknown) => insertAttendanceSchema.parse({ ...(r as object), userId }));
-      const created = await storage.createAttendanceBatch(parsedRecords);
+      const parsedRecords = records.map((r: unknown) => {
+        const sanitized = sanitizeBody(r as any);
+        return insertAttendanceSchema.omit({ userId: true }).parse(sanitized);
+      });
+      const created = await storage.createAttendanceBatch(userId, parsedRecords);
       res.status(201).json(created);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -314,9 +330,10 @@ export async function registerRoutes(
   app.post("/api/staff", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { locations, ...staffData } = req.body;
-      const data = insertStaffMemberSchema.parse({ ...staffData, userId });
-      const staff = await storage.createStaffMember(data, locations || []);
+      const { locations, ...rawStaffData } = req.body;
+      const staffData = sanitizeBody(rawStaffData);
+      const data = insertStaffMemberSchema.omit({ userId: true }).parse(staffData);
+      const staff = await storage.createStaffMember(userId, data, locations || []);
       res.status(201).json(staff);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -329,7 +346,8 @@ export async function registerRoutes(
   app.patch("/api/staff/:id", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { locations, ...staffData } = req.body;
+      const { locations, ...rawStaffData } = req.body;
+      const staffData = sanitizeBody(rawStaffData);
       const staff = await storage.updateStaffMember(userId, req.params.id, staffData, locations);
       res.json(staff);
     } catch (error) {
@@ -361,7 +379,8 @@ export async function registerRoutes(
   app.put("/api/school-profile", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const profile = await storage.updateSchoolProfile({ ...req.body, userId });
+      const body = sanitizeBody(req.body);
+      const profile = await storage.updateSchoolProfile(userId, body);
       res.json(profile);
     } catch (error: any) {
       console.error("School profile update error:", error);
@@ -383,7 +402,8 @@ export async function registerRoutes(
   app.post("/api/external-links", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const link = await storage.createExternalLink({ ...req.body, userId });
+      const body = sanitizeBody(req.body);
+      const link = await storage.createExternalLink(userId, body);
       res.status(201).json(link);
     } catch (error) {
       res.status(500).json({ message: "Failed to create external link" });
@@ -393,7 +413,8 @@ export async function registerRoutes(
   app.patch("/api/external-links/:id", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const link = await storage.updateExternalLink(userId, req.params.id, req.body);
+      const body = sanitizeBody(req.body);
+      const link = await storage.updateExternalLink(userId, req.params.id, body);
       res.json(link);
     } catch (error) {
       res.status(500).json({ message: "Failed to update external link" });
@@ -424,8 +445,9 @@ export async function registerRoutes(
   app.post("/api/belt-ranks", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const data = insertBeltRankSchema.parse({ ...req.body, userId });
-      const rank = await storage.createBeltRank(data);
+      const body = sanitizeBody(req.body);
+      const data = insertBeltRankSchema.omit({ userId: true }).parse(body);
+      const rank = await storage.createBeltRank(userId, data);
       res.status(201).json(rank);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -438,7 +460,8 @@ export async function registerRoutes(
   app.patch("/api/belt-ranks/:id", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const rank = await storage.updateBeltRank(userId, req.params.id, req.body);
+      const body = sanitizeBody(req.body);
+      const rank = await storage.updateBeltRank(userId, req.params.id, body);
       res.json(rank);
     } catch (error) {
       res.status(500).json({ message: "Failed to update belt rank" });

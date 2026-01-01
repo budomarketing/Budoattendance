@@ -29,19 +29,25 @@ import {
   type InsertBeltRank,
 } from "@shared/schema";
 
+// Helper to strip userId from data to prevent tampering
+function sanitizeData<T extends { userId?: string }>(data: T): Omit<T, 'userId'> {
+  const { userId, ...rest } = data;
+  return rest as Omit<T, 'userId'>;
+}
+
 export interface IStorage {
   // Students
   getStudents(userId: string): Promise<Student[]>;
   getStudent(userId: string, id: string): Promise<Student | undefined>;
-  createStudent(student: InsertStudent): Promise<Student>;
-  updateStudent(userId: string, id: string, data: Partial<InsertStudent>): Promise<Student>;
+  createStudent(userId: string, data: Omit<InsertStudent, 'userId'>): Promise<Student>;
+  updateStudent(userId: string, id: string, data: Partial<Omit<InsertStudent, 'userId'>>): Promise<Student>;
   deleteStudent(userId: string, id: string): Promise<void>;
 
   // Classes
   getClasses(userId: string): Promise<(ClassSession & { studentIds: string[] })[]>;
   getClass(userId: string, id: string): Promise<(ClassSession & { studentIds: string[] }) | undefined>;
-  createClass(cls: InsertClass): Promise<ClassSession>;
-  updateClass(userId: string, id: string, data: Partial<InsertClass>): Promise<ClassSession>;
+  createClass(userId: string, data: Omit<InsertClass, 'userId'>): Promise<ClassSession>;
+  updateClass(userId: string, id: string, data: Partial<Omit<InsertClass, 'userId'>>): Promise<ClassSession>;
   deleteClass(userId: string, id: string): Promise<void>;
   enrollStudent(userId: string, classId: string, studentId: string): Promise<void>;
   unenrollStudent(userId: string, classId: string, studentId: string): Promise<void>;
@@ -49,38 +55,38 @@ export interface IStorage {
   // Locations
   getLocations(userId: string): Promise<Location[]>;
   getLocation(userId: string, id: string): Promise<Location | undefined>;
-  createLocation(location: InsertLocation): Promise<Location>;
-  updateLocation(userId: string, id: string, data: Partial<InsertLocation>): Promise<Location>;
+  createLocation(userId: string, data: Omit<InsertLocation, 'userId'>): Promise<Location>;
+  updateLocation(userId: string, id: string, data: Partial<Omit<InsertLocation, 'userId'>>): Promise<Location>;
   deleteLocation(userId: string, id: string): Promise<void>;
 
   // Attendance
   getAttendanceRecords(userId: string): Promise<AttendanceRecord[]>;
   getAttendanceByStudent(userId: string, studentId: string): Promise<AttendanceRecord[]>;
   getAttendanceByClass(userId: string, classId: string, date: string): Promise<AttendanceRecord[]>;
-  createAttendance(record: InsertAttendance): Promise<AttendanceRecord>;
-  createAttendanceBatch(records: InsertAttendance[]): Promise<AttendanceRecord[]>;
+  createAttendance(userId: string, data: Omit<InsertAttendance, 'userId'>): Promise<AttendanceRecord>;
+  createAttendanceBatch(userId: string, records: Omit<InsertAttendance, 'userId'>[]): Promise<AttendanceRecord[]>;
 
   // Staff Members
   getStaffMembers(userId: string, locationId?: string): Promise<(StaffMember & { locations: string[] })[]>;
   getStaffMember(userId: string, id: string): Promise<(StaffMember & { locations: string[] }) | undefined>;
-  createStaffMember(staff: InsertStaffMember, locationIds: string[]): Promise<StaffMember & { locations: string[] }>;
-  updateStaffMember(userId: string, id: string, data: Partial<InsertStaffMember>, locationIds?: string[]): Promise<StaffMember & { locations: string[] }>;
+  createStaffMember(userId: string, data: Omit<InsertStaffMember, 'userId'>, locationIds: string[]): Promise<StaffMember & { locations: string[] }>;
+  updateStaffMember(userId: string, id: string, data: Partial<Omit<InsertStaffMember, 'userId'>>, locationIds?: string[]): Promise<StaffMember & { locations: string[] }>;
   deleteStaffMember(userId: string, id: string): Promise<void>;
 
   // School Profile
   getSchoolProfile(userId: string): Promise<SchoolProfile | null>;
-  updateSchoolProfile(data: InsertSchoolProfile): Promise<SchoolProfile>;
+  updateSchoolProfile(userId: string, data: Omit<InsertSchoolProfile, 'userId'>): Promise<SchoolProfile>;
 
   // External Links
   getExternalLinks(userId: string): Promise<ExternalLink[]>;
-  createExternalLink(link: InsertExternalLink): Promise<ExternalLink>;
-  updateExternalLink(userId: string, id: string, data: Partial<InsertExternalLink>): Promise<ExternalLink>;
+  createExternalLink(userId: string, data: Omit<InsertExternalLink, 'userId'>): Promise<ExternalLink>;
+  updateExternalLink(userId: string, id: string, data: Partial<Omit<InsertExternalLink, 'userId'>>): Promise<ExternalLink>;
   deleteExternalLink(userId: string, id: string): Promise<void>;
 
   // Belt Ranks
   getBeltRanks(userId: string): Promise<BeltRank[]>;
-  createBeltRank(rank: InsertBeltRank): Promise<BeltRank>;
-  updateBeltRank(userId: string, id: string, data: Partial<InsertBeltRank>): Promise<BeltRank>;
+  createBeltRank(userId: string, data: Omit<InsertBeltRank, 'userId'>): Promise<BeltRank>;
+  updateBeltRank(userId: string, id: string, data: Partial<Omit<InsertBeltRank, 'userId'>>): Promise<BeltRank>;
   deleteBeltRank(userId: string, id: string): Promise<void>;
 }
 
@@ -97,13 +103,15 @@ export class DatabaseStorage implements IStorage {
     return student;
   }
 
-  async createStudent(student: InsertStudent): Promise<Student> {
-    const [created] = await db.insert(students).values(student).returning();
+  async createStudent(userId: string, data: Omit<InsertStudent, 'userId'>): Promise<Student> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(students).values({ ...sanitized, userId }).returning();
     return created;
   }
 
-  async updateStudent(userId: string, id: string, data: Partial<InsertStudent>): Promise<Student> {
-    const [updated] = await db.update(students).set(data).where(
+  async updateStudent(userId: string, id: string, data: Partial<Omit<InsertStudent, 'userId'>>): Promise<Student> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(students).set(sanitized).where(
       and(eq(students.id, id), eq(students.userId, userId))
     ).returning();
     return updated;
@@ -150,16 +158,19 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async createClass(cls: InsertClass): Promise<ClassSession> {
+  async createClass(userId: string, data: Omit<InsertClass, 'userId'>): Promise<ClassSession> {
+    const sanitized = sanitizeData(data as any);
     const [created] = await db.insert(classes).values({
-      ...cls,
+      ...sanitized,
+      userId,
       enrolled: 0,
     }).returning();
     return created;
   }
 
-  async updateClass(userId: string, id: string, data: Partial<InsertClass>): Promise<ClassSession> {
-    const [updated] = await db.update(classes).set(data).where(
+  async updateClass(userId: string, id: string, data: Partial<Omit<InsertClass, 'userId'>>): Promise<ClassSession> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(classes).set(sanitized).where(
       and(eq(classes.id, id), eq(classes.userId, userId))
     ).returning();
     return updated;
@@ -241,13 +252,15 @@ export class DatabaseStorage implements IStorage {
     return location;
   }
 
-  async createLocation(location: InsertLocation): Promise<Location> {
-    const [created] = await db.insert(locations).values(location).returning();
+  async createLocation(userId: string, data: Omit<InsertLocation, 'userId'>): Promise<Location> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(locations).values({ ...sanitized, userId }).returning();
     return created;
   }
 
-  async updateLocation(userId: string, id: string, data: Partial<InsertLocation>): Promise<Location> {
-    const [updated] = await db.update(locations).set(data).where(
+  async updateLocation(userId: string, id: string, data: Partial<Omit<InsertLocation, 'userId'>>): Promise<Location> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(locations).set(sanitized).where(
       and(eq(locations.id, id), eq(locations.userId, userId))
     ).returning();
     return updated;
@@ -280,25 +293,31 @@ export class DatabaseStorage implements IStorage {
     );
   }
 
-  async createAttendance(record: InsertAttendance): Promise<AttendanceRecord> {
-    const [created] = await db.insert(attendanceRecords).values(record).returning();
+  async createAttendance(userId: string, data: Omit<InsertAttendance, 'userId'>): Promise<AttendanceRecord> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(attendanceRecords).values({ ...sanitized, userId }).returning();
     
     await db.update(students).set({
-      lastAttendance: record.date,
-    }).where(and(eq(students.id, record.studentId), eq(students.userId, record.userId)));
+      lastAttendance: sanitized.date,
+    }).where(and(eq(students.id, sanitized.studentId), eq(students.userId, userId)));
 
     return created;
   }
 
-  async createAttendanceBatch(records: InsertAttendance[]): Promise<AttendanceRecord[]> {
+  async createAttendanceBatch(userId: string, records: Omit<InsertAttendance, 'userId'>[]): Promise<AttendanceRecord[]> {
     if (records.length === 0) return [];
     
-    const created = await db.insert(attendanceRecords).values(records).returning();
+    const sanitizedRecords = records.map(r => {
+      const sanitized = sanitizeData(r as any);
+      return { ...sanitized, userId };
+    });
     
-    for (const record of records) {
+    const created = await db.insert(attendanceRecords).values(sanitizedRecords).returning();
+    
+    for (const record of sanitizedRecords) {
       await db.update(students).set({
         lastAttendance: record.date,
-      }).where(and(eq(students.id, record.studentId), eq(students.userId, record.userId)));
+      }).where(and(eq(students.id, record.studentId), eq(students.userId, userId)));
     }
 
     return created;
@@ -307,7 +326,7 @@ export class DatabaseStorage implements IStorage {
   // Staff Members
   async getStaffMembers(userId: string, locationId?: string): Promise<(StaffMember & { locations: string[] })[]> {
     const allStaff = await db.select().from(staffMembers).where(eq(staffMembers.userId, userId));
-    const allStaffLocations = await db.select().from(staffLocations);
+    const allStaffLocations = await db.select().from(staffLocations).where(eq(staffLocations.userId, userId));
     
     let result = allStaff.map(staff => ({
       ...staff,
@@ -329,7 +348,9 @@ export class DatabaseStorage implements IStorage {
     );
     if (!staff) return undefined;
     
-    const locs = await db.select().from(staffLocations).where(eq(staffLocations.staffMemberId, id));
+    const locs = await db.select().from(staffLocations).where(
+      and(eq(staffLocations.staffMemberId, id), eq(staffLocations.userId, userId))
+    );
     
     return {
       ...staff,
@@ -337,36 +358,57 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async createStaffMember(staffData: InsertStaffMember, locationIds: string[]): Promise<StaffMember & { locations: string[] }> {
-    const [created] = await db.insert(staffMembers).values(staffData).returning();
+  async createStaffMember(userId: string, data: Omit<InsertStaffMember, 'userId'>, locationIds: string[]): Promise<StaffMember & { locations: string[] }> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(staffMembers).values({ ...sanitized, userId }).returning();
     
+    let validLocationIds: string[] = [];
     if (locationIds.length > 0) {
-      await db.insert(staffLocations).values(
-        locationIds.map(locationId => ({ staffMemberId: created.id, locationId }))
-      );
-    }
-    
-    return {
-      ...created,
-      locations: locationIds,
-    };
-  }
-
-  async updateStaffMember(userId: string, id: string, data: Partial<InsertStaffMember>, locationIds?: string[]): Promise<StaffMember & { locations: string[] }> {
-    const [updated] = await db.update(staffMembers).set(data).where(
-      and(eq(staffMembers.id, id), eq(staffMembers.userId, userId))
-    ).returning();
-    
-    if (locationIds !== undefined) {
-      await db.delete(staffLocations).where(eq(staffLocations.staffMemberId, id));
-      if (locationIds.length > 0) {
+      // Verify all locations belong to this tenant
+      const ownedLocations = await db.select().from(locations).where(eq(locations.userId, userId));
+      const ownedLocationIds = new Set(ownedLocations.map(l => l.id));
+      validLocationIds = locationIds.filter(id => ownedLocationIds.has(id));
+      
+      if (validLocationIds.length > 0) {
         await db.insert(staffLocations).values(
-          locationIds.map(locationId => ({ staffMemberId: id, locationId }))
+          validLocationIds.map(locationId => ({ staffMemberId: created.id, locationId, userId }))
         );
       }
     }
     
-    const locs = await db.select().from(staffLocations).where(eq(staffLocations.staffMemberId, id));
+    return {
+      ...created,
+      locations: validLocationIds,
+    };
+  }
+
+  async updateStaffMember(userId: string, id: string, data: Partial<Omit<InsertStaffMember, 'userId'>>, locationIds?: string[]): Promise<StaffMember & { locations: string[] }> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(staffMembers).set(sanitized).where(
+      and(eq(staffMembers.id, id), eq(staffMembers.userId, userId))
+    ).returning();
+    
+    if (locationIds !== undefined) {
+      await db.delete(staffLocations).where(
+        and(eq(staffLocations.staffMemberId, id), eq(staffLocations.userId, userId))
+      );
+      if (locationIds.length > 0) {
+        // Verify all locations belong to this tenant
+        const ownedLocations = await db.select().from(locations).where(eq(locations.userId, userId));
+        const ownedLocationIds = new Set(ownedLocations.map(l => l.id));
+        const validLocationIds = locationIds.filter(lid => ownedLocationIds.has(lid));
+        
+        if (validLocationIds.length > 0) {
+          await db.insert(staffLocations).values(
+            validLocationIds.map(locationId => ({ staffMemberId: id, locationId, userId }))
+          );
+        }
+      }
+    }
+    
+    const locs = await db.select().from(staffLocations).where(
+      and(eq(staffLocations.staffMemberId, id), eq(staffLocations.userId, userId))
+    );
     
     return {
       ...updated,
@@ -375,7 +417,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteStaffMember(userId: string, id: string): Promise<void> {
-    await db.delete(staffLocations).where(eq(staffLocations.staffMemberId, id));
+    await db.delete(staffLocations).where(
+      and(eq(staffLocations.staffMemberId, id), eq(staffLocations.userId, userId))
+    );
     await db.delete(staffMembers).where(
       and(eq(staffMembers.id, id), eq(staffMembers.userId, userId))
     );
@@ -387,14 +431,17 @@ export class DatabaseStorage implements IStorage {
     return profile || null;
   }
 
-  async updateSchoolProfile(data: InsertSchoolProfile): Promise<SchoolProfile> {
-    const existing = await this.getSchoolProfile(data.userId);
+  async updateSchoolProfile(userId: string, data: Omit<InsertSchoolProfile, 'userId'>): Promise<SchoolProfile> {
+    const sanitized = sanitizeData(data as any);
+    const existing = await this.getSchoolProfile(userId);
     
     if (existing) {
-      const [updated] = await db.update(schoolProfile).set(data).where(eq(schoolProfile.id, existing.id)).returning();
+      const [updated] = await db.update(schoolProfile).set(sanitized).where(
+        eq(schoolProfile.userId, userId)
+      ).returning();
       return updated;
     } else {
-      const [created] = await db.insert(schoolProfile).values(data).returning();
+      const [created] = await db.insert(schoolProfile).values({ ...sanitized, userId }).returning();
       return created;
     }
   }
@@ -404,13 +451,15 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(externalLinks).where(eq(externalLinks.userId, userId)).orderBy(asc(externalLinks.sortOrder));
   }
 
-  async createExternalLink(link: InsertExternalLink): Promise<ExternalLink> {
-    const [created] = await db.insert(externalLinks).values(link).returning();
+  async createExternalLink(userId: string, data: Omit<InsertExternalLink, 'userId'>): Promise<ExternalLink> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(externalLinks).values({ ...sanitized, userId }).returning();
     return created;
   }
 
-  async updateExternalLink(userId: string, id: string, data: Partial<InsertExternalLink>): Promise<ExternalLink> {
-    const [updated] = await db.update(externalLinks).set(data).where(
+  async updateExternalLink(userId: string, id: string, data: Partial<Omit<InsertExternalLink, 'userId'>>): Promise<ExternalLink> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(externalLinks).set(sanitized).where(
       and(eq(externalLinks.id, id), eq(externalLinks.userId, userId))
     ).returning();
     return updated;
@@ -427,13 +476,15 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(beltRanks).where(eq(beltRanks.userId, userId)).orderBy(asc(beltRanks.sortOrder));
   }
 
-  async createBeltRank(rank: InsertBeltRank): Promise<BeltRank> {
-    const [created] = await db.insert(beltRanks).values(rank).returning();
+  async createBeltRank(userId: string, data: Omit<InsertBeltRank, 'userId'>): Promise<BeltRank> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(beltRanks).values({ ...sanitized, userId }).returning();
     return created;
   }
 
-  async updateBeltRank(userId: string, id: string, data: Partial<InsertBeltRank>): Promise<BeltRank> {
-    const [updated] = await db.update(beltRanks).set(data).where(
+  async updateBeltRank(userId: string, id: string, data: Partial<Omit<InsertBeltRank, 'userId'>>): Promise<BeltRank> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(beltRanks).set(sanitized).where(
       and(eq(beltRanks.id, id), eq(beltRanks.userId, userId))
     ).returning();
     return updated;

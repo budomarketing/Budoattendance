@@ -117,6 +117,7 @@ export type StaffMember = typeof staffMembers.$inferSelect;
 
 export const staffLocations = pgTable("staff_locations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
   staffMemberId: varchar("staff_member_id").notNull(),
   locationId: varchar("location_id").notNull(),
 });
