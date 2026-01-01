@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
@@ -41,6 +42,7 @@ const studentSchema = z.object({
   lastName: z.string().min(2, "Last name is required"),
   enrollmentNumber: z.string().min(2, "Enrollment Number is required"),
   email: z.string().email("Invalid email address"),
+  phone: z.string().optional().nullable(),
   role: z.string().min(1, "Role is required"),
   rank: z.string().min(1, "Rank is required"),
   beltStripe: z.string().nullable().optional(),
@@ -48,6 +50,12 @@ const studentSchema = z.object({
   country: z.string().min(1, "Country is required"),
   school: z.string().min(1, "School is required"),
   status: z.enum(["active", "inactive", "suspended"]),
+  address: z.string().optional().nullable(),
+  city: z.string().optional().nullable(),
+  postalCode: z.string().optional().nullable(),
+  emergencyContactName: z.string().optional().nullable(),
+  emergencyContactPhone: z.string().optional().nullable(),
+  emergencyContactRelation: z.string().optional().nullable(),
 });
 
 type StudentFormValues = z.infer<typeof studentSchema>;
@@ -139,6 +147,7 @@ export default function StudentDetails() {
         lastName: student.lastName,
         enrollmentNumber: student.enrollmentNumber || "",
         email: student.email,
+        phone: student.phone || "",
         role: student.role || "Student",
         rank: student.rank,
         beltStripe: student.beltStripe || null,
@@ -146,6 +155,12 @@ export default function StudentDetails() {
         country: student.country,
         school: student.school,
         status: student.status as "active" | "inactive" | "suspended",
+        address: student.address || "",
+        city: student.city || "",
+        postalCode: student.postalCode || "",
+        emergencyContactName: student.emergencyContactName || "",
+        emergencyContactPhone: student.emergencyContactPhone || "",
+        emergencyContactRelation: student.emergencyContactRelation || "",
       });
     }
   }, [student, form]);
@@ -423,6 +438,20 @@ export default function StudentDetails() {
                           />
                         </div>
 
+                        <FormField
+                          control={form.control}
+                          name="phone"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Phone Number</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="+1 234 567 8900" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
                         <div className="grid grid-cols-2 gap-4">
                           <FormField
                             control={form.control}
@@ -588,6 +617,98 @@ export default function StudentDetails() {
                           />
                         </div>
 
+                        <Separator className="my-4" />
+                        <h4 className="font-medium text-sm mb-3">Address Details</h4>
+                        
+                        <FormField
+                          control={form.control}
+                          name="address"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Street Address</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="123 Main Street" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="city"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>City</FormLabel>
+                                <FormControl>
+                                  <Input {...field} value={field.value || ""} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="postalCode"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Postal Code</FormLabel>
+                                <FormControl>
+                                  <Input {...field} value={field.value || ""} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        <Separator className="my-4" />
+                        <h4 className="font-medium text-sm mb-3">Emergency Contact</h4>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="emergencyContactName"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Contact Name</FormLabel>
+                                <FormControl>
+                                  <Input {...field} value={field.value || ""} placeholder="Jane Doe" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="emergencyContactRelation"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Relationship</FormLabel>
+                                <FormControl>
+                                  <Input {...field} value={field.value || ""} placeholder="Parent, Spouse, etc." />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        <FormField
+                          control={form.control}
+                          name="emergencyContactPhone"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Emergency Phone</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="+1 234 567 8900" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
                         <DialogFooter className="mt-6">
                           <Button type="button" variant="outline" onClick={() => setIsEditProfileOpen(false)}>Cancel</Button>
                           <Button type="submit">Update Profile</Button>
@@ -612,6 +733,56 @@ export default function StudentDetails() {
                   <span className="capitalize text-foreground font-medium">{student.status}</span>
                 </div>
               </div>
+
+              {(student.phone || student.address) && (
+                <>
+                  <Separator className="my-4" />
+                  <div className="text-xs space-y-2">
+                    <h4 className="font-medium text-sm text-foreground">Contact Details</h4>
+                    {student.phone && (
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Phone:</span>
+                        <a href={`tel:${student.phone}`} className="text-foreground hover:underline">{student.phone}</a>
+                      </div>
+                    )}
+                    {student.address && (
+                      <div className="text-muted-foreground">
+                        <span className="block mb-1">Address:</span>
+                        <span className="text-foreground block pl-2">
+                          {student.address}
+                          {student.city && <>, {student.city}</>}
+                          {student.postalCode && <> {student.postalCode}</>}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {student.emergencyContactName && (
+                <>
+                  <Separator className="my-4" />
+                  <div className="text-xs space-y-2">
+                    <h4 className="font-medium text-sm text-foreground">Emergency Contact</h4>
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Name:</span>
+                      <span className="text-foreground">{student.emergencyContactName}</span>
+                    </div>
+                    {student.emergencyContactRelation && (
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Relationship:</span>
+                        <span className="text-foreground">{student.emergencyContactRelation}</span>
+                      </div>
+                    )}
+                    {student.emergencyContactPhone && (
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Phone:</span>
+                        <a href={`tel:${student.emergencyContactPhone}`} className="text-foreground hover:underline">{student.emergencyContactPhone}</a>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
 

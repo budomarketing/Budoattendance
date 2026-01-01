@@ -9,6 +9,7 @@ export const students = pgTable("students", {
   lastName: text("last_name").notNull(),
   enrollmentNumber: text("enrollment_number").notNull(),
   email: text("email").notNull(),
+  phone: text("phone"),
   role: text("role").notNull().default("Student"),
   rank: text("rank").notNull(),
   beltColor: text("belt_color").notNull(),
@@ -21,6 +22,12 @@ export const students = pgTable("students", {
   attendanceRate: integer("attendance_rate").notNull().default(0),
   lastAttendance: text("last_attendance").default("Never"),
   photoUrl: text("photo_url"),
+  address: text("address"),
+  city: text("city"),
+  postalCode: text("postal_code"),
+  emergencyContactName: text("emergency_contact_name"),
+  emergencyContactPhone: text("emergency_contact_phone"),
+  emergencyContactRelation: text("emergency_contact_relation"),
 });
 
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true });
