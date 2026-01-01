@@ -9,6 +9,7 @@ export interface Student {
   rank: string;
   beltColor: string;
   beltStripe?: string | null;
+  stripeCount?: number;
   status: string;
   joinDate: string;
   email: string;
@@ -16,6 +17,7 @@ export interface Student {
   school: string;
   attendanceRate: number;
   lastAttendance?: string | null;
+  photoUrl?: string | null;
 }
 
 export interface ClassSession {
@@ -48,6 +50,8 @@ export interface Location {
   address?: string | null;
   country?: string | null;
   logo?: string | null;
+  email?: string | null;
+  phone?: string | null;
 }
 
 export interface LocationSchedule {

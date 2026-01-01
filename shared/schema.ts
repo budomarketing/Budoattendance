@@ -13,6 +13,7 @@ export const students = pgTable("students", {
   rank: text("rank").notNull(),
   beltColor: text("belt_color").notNull(),
   beltStripe: text("belt_stripe"),
+  stripeCount: integer("stripe_count").default(0),
   status: text("status").notNull().default("active"),
   joinDate: text("join_date").notNull(),
   country: text("country").notNull(),

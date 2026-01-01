@@ -43,6 +43,7 @@ const studentSchema = z.object({
   email: z.string().email("Invalid email address"),
   role: z.string().min(1, "Role is required"),
   rank: z.string().min(1, "Rank is required"),
+  stripeCount: z.number().min(0).max(5).default(0),
   country: z.string().min(1, "Country is required"),
   school: z.string().min(1, "School is required"),
   status: z.enum(["active", "inactive", "suspended"]),
@@ -121,6 +122,7 @@ export default function StudentDetails() {
       enrollmentNumber: "",
       email: "",
       rank: "",
+      stripeCount: 0,
       country: "",
       school: "",
       status: "active",
@@ -137,9 +139,10 @@ export default function StudentDetails() {
         email: student.email,
         role: student.role || "Student",
         rank: student.rank,
+        stripeCount: student.stripeCount || 0,
         country: student.country,
         school: student.school,
-        status: student.status,
+        status: student.status as "active" | "inactive" | "suspended",
       });
     }
   }, [student, form]);
@@ -186,7 +189,8 @@ export default function StudentDetails() {
         ...student,
         ...data,
         beltColor: selectedBelt ? selectedBelt.color : student.beltColor,
-        beltStripe: selectedBelt?.stripe
+        beltStripe: selectedBelt?.stripe,
+        stripeCount: data.stripeCount
       });
 
       toast({
@@ -261,7 +265,7 @@ export default function StudentDetails() {
                   />
                 </label>
               </div>
-              <BeltBadge color={student.beltColor} stripe={student.beltStripe} className="mb-2 px-3 py-1">
+              <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} className="mb-2 px-3 py-1">
                 {student.rank}
               </BeltBadge>
               <CardTitle className="text-lg flex items-center gap-2">
@@ -457,7 +461,34 @@ export default function StudentDetails() {
                           />
                         </div>
 
-                        <FormField
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="stripeCount"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Stripe Count</FormLabel>
+                                <Select onValueChange={(val) => field.onChange(parseInt(val))} value={field.value?.toString()}>
+                                  <FormControl>
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select stripes" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="0">No Stripes</SelectItem>
+                                    <SelectItem value="1">1 Stripe</SelectItem>
+                                    <SelectItem value="2">2 Stripes</SelectItem>
+                                    <SelectItem value="3">3 Stripes</SelectItem>
+                                    <SelectItem value="4">4 Stripes</SelectItem>
+                                    <SelectItem value="5">5 Stripes</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
                             control={form.control}
                             name="status"
                             render={({ field }) => (
@@ -479,6 +510,7 @@ export default function StudentDetails() {
                               </FormItem>
                             )}
                           />
+                        </div>
 
                         <div className="grid grid-cols-2 gap-4">
                            <FormField

@@ -3,12 +3,13 @@ import { Badge } from "@/components/ui/badge";
 
 interface BeltBadgeProps {
   color: string;
-  stripe?: string;
+  stripe?: string | null;
+  stripeCount?: number;
   className?: string;
   children?: React.ReactNode;
 }
 
-export function BeltBadge({ color, stripe, className = "", children }: BeltBadgeProps) {
+export function BeltBadge({ color, stripe, stripeCount = 0, className = "", children }: BeltBadgeProps) {
   const getBeltColorClass = (c: string) => {
     switch(c.toLowerCase()) {
       case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
@@ -32,9 +33,14 @@ export function BeltBadge({ color, stripe, className = "", children }: BeltBadge
       case 'red': return 'bg-red-600';
       case 'blue': return 'bg-blue-600';
       case 'green': return 'bg-green-600';
+      case 'orange': return 'bg-orange-500';
+      case 'purple': return 'bg-purple-600';
+      case 'brown': return 'bg-amber-900';
       default: return 'bg-zinc-400';
     }
   };
+
+  const stripes = stripeCount > 0 ? Array.from({ length: Math.min(stripeCount, 5) }) : [];
 
   return (
     <Badge 
@@ -43,9 +49,18 @@ export function BeltBadge({ color, stripe, className = "", children }: BeltBadge
     >
       <span className="relative z-10">{children}</span>
       {stripe && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          {/* Vertical stripe for visual clarity */}
-          <div className={`h-full w-2 rotate-12 transform ${getStripeColorClass(stripe)} opacity-90 border-x border-black/10`} />
+        <div className="absolute inset-0 flex items-center pointer-events-none">
+          <div className={`w-full h-1.5 ${getStripeColorClass(stripe)} opacity-90`} />
+        </div>
+      )}
+      {stripes.length > 0 && (
+        <div className="absolute right-1 inset-y-0 flex items-center gap-0.5 pointer-events-none">
+          {stripes.map((_, i) => (
+            <div 
+              key={i} 
+              className={`h-3/4 w-0.5 ${stripe ? getStripeColorClass(stripe) : 'bg-white'} opacity-90 rounded-sm`} 
+            />
+          ))}
         </div>
       )}
     </Badge>

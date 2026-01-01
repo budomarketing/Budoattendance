@@ -5,11 +5,12 @@ export interface Student {
   id: string;
   firstName: string;
   lastName: string;
-  enrollmentNumber: string; // New field
-  role: string; // New field: Student, Assistant, Instructor, etc.
+  enrollmentNumber: string;
+  role: string;
   rank: string;
   beltColor: string;
-  beltStripe?: string; // Added optional stripe
+  beltStripe?: string | null;
+  stripeCount?: number;
   status: "active" | "inactive" | "suspended";
   joinDate: string;
   email: string;
@@ -17,6 +18,7 @@ export interface Student {
   school: string;
   attendanceRate: number;
   lastAttendance: string;
+  photoUrl?: string | null;
 }
 
 export interface ClassSession {
