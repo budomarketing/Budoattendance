@@ -13,7 +13,8 @@ import {
   ExternalLink as ExternalLinkIcon
 } from "lucide-react";
 import { useState } from "react";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useStore } from "@/lib/store";
@@ -129,6 +130,9 @@ export default function Layout({ children }: LayoutProps) {
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="p-0 w-[280px] max-w-[85vw] bg-sidebar border-r border-sidebar-border">
+            <VisuallyHidden>
+              <SheetTitle>Navigation Menu</SheetTitle>
+            </VisuallyHidden>
             <SidebarContent />
           </SheetContent>
         </Sheet>
