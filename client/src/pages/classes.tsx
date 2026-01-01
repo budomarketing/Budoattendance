@@ -361,7 +361,7 @@ export default function Classes() {
     <Layout>
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-display font-bold uppercase tracking-tight">Class Schedule</h1>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Class Schedule</h1>
           <p className="text-muted-foreground">Manage weekly sessions and track attendance</p>
         </div>
         
@@ -448,7 +448,7 @@ export default function Classes() {
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <FormField
                     control={form.control}
                     name="duration"
@@ -612,7 +612,7 @@ export default function Classes() {
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <FormField
                     control={editForm.control}
                     name="duration"

@@ -139,7 +139,7 @@ export default function Schools() {
     <Layout>
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-display font-bold uppercase tracking-tight">Global Locations</h1>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Global Locations</h1>
           <p className="text-muted-foreground">Manage your schools across different countries</p>
         </div>
         <Button 

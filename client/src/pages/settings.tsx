@@ -578,19 +578,19 @@ export default function Settings() {
   return (
     <Layout>
       <div className="mb-6">
-        <h1 className="text-3xl font-display font-bold uppercase tracking-tight">Settings</h1>
+        <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Settings</h1>
         <p className="text-muted-foreground">Configure your application preferences</p>
       </div>
 
       <Tabs defaultValue="general" className="w-full max-w-4xl">
-        <TabsList className="mb-6">
-          <TabsTrigger value="general">General</TabsTrigger>
-          <TabsTrigger value="integrations" data-testid="tab-integrations">Integrations</TabsTrigger>
-          <TabsTrigger value="locations">Locations</TabsTrigger>
-          <TabsTrigger value="links">External Links</TabsTrigger>
-          <TabsTrigger value="belts">Belt System</TabsTrigger>
-          <TabsTrigger value="notifications">Notifications</TabsTrigger>
-          <TabsTrigger value="security">Security</TabsTrigger>
+        <TabsList className="mb-6 w-full h-auto flex-wrap sm:flex-nowrap overflow-x-auto">
+          <TabsTrigger value="general" className="flex-shrink-0">General</TabsTrigger>
+          <TabsTrigger value="integrations" data-testid="tab-integrations" className="flex-shrink-0">Integrations</TabsTrigger>
+          <TabsTrigger value="locations" className="flex-shrink-0">Locations</TabsTrigger>
+          <TabsTrigger value="links" className="flex-shrink-0">Links</TabsTrigger>
+          <TabsTrigger value="belts" className="flex-shrink-0">Belts</TabsTrigger>
+          <TabsTrigger value="notifications" className="flex-shrink-0">Alerts</TabsTrigger>
+          <TabsTrigger value="security" className="flex-shrink-0">Security</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general">

@@ -161,7 +161,7 @@ export default function Students() {
     <Layout>
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-display font-bold uppercase tracking-tight">Students</h1>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Students</h1>
           <p className="text-muted-foreground">Manage profiles, ranks, and attendance</p>
         </div>
         
