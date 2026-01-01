@@ -42,3 +42,14 @@ waitForPort = 5000
 [agent]
 mockupState = "FULLSTACK"
 integrations = ["javascript_database:1.0.0"]
+
+[userenv]
+
+[userenv.production]
+
+[userenv.production."psql 'postgresql:"]
+
+[userenv.production."psql 'postgresql:".""]
+
+[userenv.production."psql 'postgresql:".""."neondb_owner:npg_pWVhMXrZF1z0@ep-odd-hall-abbbtc4t-pooler.eu-west-2.aws.neon.tech"]
+"neondb?sslmode=require&chan" = ""
