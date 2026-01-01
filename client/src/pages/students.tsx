@@ -439,9 +439,7 @@ export default function Students() {
                       <span className="font-mono text-sm text-muted-foreground">{student.enrollmentNumber || "N/A"}</span>
                     </TableCell>
                     <TableCell>
-                      <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} className="capitalize">
-                        {student.rank}
-                      </BeltBadge>
+                      <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} />
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">

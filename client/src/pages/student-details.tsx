@@ -268,9 +268,7 @@ export default function StudentDetails() {
                   />
                 </label>
               </div>
-              <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} className="mb-2 px-3 py-1">
-                {student.rank}
-              </BeltBadge>
+              <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} className="mb-2 px-6 py-2" />
               <CardTitle className="text-lg flex items-center gap-2">
                 {student.firstName} {student.lastName}
                 {student.role && student.role !== 'Student' && (
