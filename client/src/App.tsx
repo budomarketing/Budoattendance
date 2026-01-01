@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { StoreProvider } from "@/lib/store";
+import { useAuth } from "@/hooks/use-auth";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Students from "@/pages/students";
@@ -12,34 +13,54 @@ import Classes from "@/pages/classes";
 import Schools from "@/pages/schools";
 import Settings from "@/pages/settings";
 import Users from "@/pages/users";
+import Landing from "@/pages/landing";
+import { Loader2 } from "lucide-react";
 
-function Router() {
+function AuthenticatedRouter() {
   return (
-    <Switch>
-      <Route path="/">
-        <Redirect to="/dashboard" />
-      </Route>
-      <Route path="/dashboard" component={Dashboard} />
-      <Route path="/students" component={Students} />
-      <Route path="/students/:id" component={StudentDetails} />
-      <Route path="/classes" component={Classes} />
-      <Route path="/schools" component={Schools} />
-      <Route path="/users" component={Users} />
-      <Route path="/settings" component={Settings} />
-      <Route component={NotFound} />
-    </Switch>
+    <StoreProvider>
+      <Switch>
+        <Route path="/">
+          <Redirect to="/dashboard" />
+        </Route>
+        <Route path="/dashboard" component={Dashboard} />
+        <Route path="/students" component={Students} />
+        <Route path="/students/:id" component={StudentDetails} />
+        <Route path="/classes" component={Classes} />
+        <Route path="/schools" component={Schools} />
+        <Route path="/users" component={Users} />
+        <Route path="/settings" component={Settings} />
+        <Route component={NotFound} />
+      </Switch>
+    </StoreProvider>
   );
+}
+
+function AppContent() {
+  const { isLoading, isAuthenticated } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Landing />;
+  }
+
+  return <AuthenticatedRouter />;
 }
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <StoreProvider>
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
-      </StoreProvider>
+      <TooltipProvider>
+        <Toaster />
+        <AppContent />
+      </TooltipProvider>
     </QueryClientProvider>
   );
 }
