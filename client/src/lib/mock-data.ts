@@ -48,8 +48,9 @@ export interface AttendanceRecord {
 export interface Belt {
   id: string;
   name: string;
-  color: string; // Tailwind color class or hex
-  stripe?: string; // Optional stripe color
+  color: string;
+  stripe?: string;
+  stripeCount?: number;
 }
 
 export interface LocationSchedule {

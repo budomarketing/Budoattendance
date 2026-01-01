@@ -42,6 +42,7 @@ export default function Settings() {
   const [newBeltName, setNewBeltName] = useState("");
   const [newBeltColor, setNewBeltColor] = useState("white");
   const [newBeltStripe, setNewBeltStripe] = useState("none");
+  const [newBeltStripeCount, setNewBeltStripeCount] = useState(0);
 
   // Location State
   const [isAddLocationOpen, setIsAddLocationOpen] = useState(false);
@@ -330,12 +331,14 @@ export default function Settings() {
       id: Math.random().toString(36).substr(2, 9),
       name: newBeltName,
       color: newBeltColor,
-      stripe: newBeltStripe !== "none" ? newBeltStripe : undefined
+      stripe: newBeltStripe !== "none" ? newBeltStripe : undefined,
+      stripeCount: newBeltStripeCount
     };
     setBelts([...belts, newBelt]);
     setNewBeltName("");
     setNewBeltColor("white");
     setNewBeltStripe("none");
+    setNewBeltStripeCount(0);
     setIsAddBeltOpen(false);
     toast({
       title: "Belt Added",
@@ -1464,7 +1467,7 @@ export default function Settings() {
                         </Select>
                       </div>
                       <div className="grid gap-2">
-                        <Label htmlFor="belt-stripe">Stripe (Optional)</Label>
+                        <Label htmlFor="belt-stripe">Center Stripe</Label>
                         <Select value={newBeltStripe} onValueChange={setNewBeltStripe}>
                           <SelectTrigger>
                             <SelectValue placeholder="Select stripe" />
@@ -1480,6 +1483,22 @@ export default function Settings() {
                           </SelectContent>
                         </Select>
                       </div>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="belt-stripe-count">End Stripes</Label>
+                      <Select value={newBeltStripeCount.toString()} onValueChange={(val) => setNewBeltStripeCount(parseInt(val))}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select stripes" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="0">No Stripes</SelectItem>
+                          <SelectItem value="1">1 Stripe</SelectItem>
+                          <SelectItem value="2">2 Stripes</SelectItem>
+                          <SelectItem value="3">3 Stripes</SelectItem>
+                          <SelectItem value="4">4 Stripes</SelectItem>
+                          <SelectItem value="5">5 Stripes</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                   <DialogFooter>
@@ -1503,9 +1522,7 @@ export default function Settings() {
                     <TableRow key={belt.id}>
                       <TableCell className="font-medium">{belt.name}</TableCell>
                       <TableCell>
-                        <BeltBadge color={belt.color} stripe={belt.stripe} className="capitalize">
-                          {belt.color} {belt.stripe ? `+ ${belt.stripe} stripe` : ''}
-                        </BeltBadge>
+                        <BeltBadge color={belt.color} stripe={belt.stripe} stripeCount={belt.stripeCount || 0} className="px-6 py-2" />
                       </TableCell>
                       <TableCell className="text-right">
                         <Button 
