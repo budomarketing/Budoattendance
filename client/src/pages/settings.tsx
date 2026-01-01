@@ -69,6 +69,8 @@ export default function Settings() {
   // School Profile State
   const [schoolName, setSchoolName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [address, setAddress] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [savingProfile, setSavingProfile] = useState(false);
   
@@ -147,6 +149,8 @@ export default function Settings() {
         const data = await response.json();
         setSchoolName(data.schoolName || "");
         setContactEmail(data.contactEmail || "");
+        setPhoneNumber(data.phoneNumber || "");
+        setAddress(data.address || "");
         setCurrency(data.currency || "USD");
       }
     } catch (error) {
@@ -160,7 +164,7 @@ export default function Settings() {
       const response = await fetch('/api/school-profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ schoolName, contactEmail, currency }),
+        body: JSON.stringify({ schoolName, contactEmail, phoneNumber, address, currency }),
       });
       
       if (response.ok) {
@@ -507,6 +511,27 @@ export default function Settings() {
                   value={contactEmail}
                   onChange={(e) => setContactEmail(e.target.value)}
                   placeholder="contact@example.com"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="phone">Phone Number</Label>
+                <Input 
+                  id="phone" 
+                  data-testid="input-phone-number"
+                  type="tel"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="+1 (555) 123-4567"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="address">Address</Label>
+                <Input 
+                  id="address" 
+                  data-testid="input-address"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="123 Main St, City, State, ZIP"
                 />
               </div>
               <div className="grid gap-2">

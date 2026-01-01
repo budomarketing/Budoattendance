@@ -108,6 +108,8 @@ export const schoolProfile = pgTable("school_profile", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   schoolName: text("school_name").notNull().default(""),
   contactEmail: text("contact_email").default(""),
+  phoneNumber: text("phone_number").default(""),
+  address: text("address").default(""),
   currency: text("currency").default("USD"),
 });
 
