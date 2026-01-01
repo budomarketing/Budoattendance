@@ -326,9 +326,11 @@ export default function StudentDetails() {
                   </DialogContent>
                 </Dialog>
 
-                <Button className="w-full" variant="outline" onClick={() => toast({ title: "Message Sent", description: "Email has been sent to the student." })}>
-                  <Mail className="w-4 h-4 mr-2" />
-                  Send Message
+                <Button className="w-full" variant="outline" asChild>
+                  <a href={`mailto:${student.email}`}>
+                    <Mail className="w-4 h-4 mr-2" />
+                    Send Message
+                  </a>
                 </Button>
                 
                 <Dialog open={isEditProfileOpen} onOpenChange={setIsEditProfileOpen}>
