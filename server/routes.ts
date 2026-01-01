@@ -9,6 +9,7 @@ import {
   insertUserSchema,
 } from "@shared/schema";
 import { z } from "zod";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -357,6 +358,9 @@ export async function registerRoutes(
       res.status(500).json({ message: "Failed to delete external link" });
     }
   });
+
+  // Register object storage routes for file uploads
+  registerObjectStorageRoutes(app);
 
   return httpServer;
 }

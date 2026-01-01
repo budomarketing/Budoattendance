@@ -19,6 +19,7 @@ export const students = pgTable("students", {
   school: text("school").notNull(),
   attendanceRate: integer("attendance_rate").notNull().default(0),
   lastAttendance: text("last_attendance").default("Never"),
+  photoUrl: text("photo_url"),
 });
 
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true });

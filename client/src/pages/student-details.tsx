@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit } from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -34,6 +34,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { BeltBadge } from "@/components/belt-badge";
 import { useStore } from "@/lib/store";
+import { useUpload } from "@/hooks/use-upload";
 
 const studentSchema = z.object({
   firstName: z.string().min(2, "First name is required"),
@@ -60,6 +61,57 @@ export default function StudentDetails() {
   
   const student = students.find(s => s.id === studentId);
   const attendanceHistory = attendance.filter(a => a.studentId === studentId);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const fileInputRef = useState<HTMLInputElement | null>(null);
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !studentId || !student) return;
+    
+    setUploadingPhoto(true);
+    try {
+      // Request presigned URL
+      const response = await fetch("/api/uploads/request-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: file.name,
+          size: file.size,
+          contentType: file.type,
+        }),
+      });
+      
+      if (!response.ok) throw new Error("Failed to get upload URL");
+      const { uploadURL, objectPath } = await response.json();
+      
+      // Upload file directly to presigned URL
+      const uploadRes = await fetch(uploadURL, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
+      
+      if (!uploadRes.ok) throw new Error("Failed to upload photo");
+      
+      // Update student with photo URL using PATCH API directly
+      const updateRes = await fetch(`/api/students/${studentId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ photoUrl: objectPath }),
+      });
+      
+      if (!updateRes.ok) throw new Error("Failed to update student");
+      
+      // Refresh students list
+      window.location.reload();
+      
+      toast({ title: "Photo uploaded", description: "Student photo has been updated." });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to upload photo", variant: "destructive" });
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
 
   const form = useForm<StudentFormValues>({
     resolver: zodResolver(studentSchema),
@@ -192,9 +244,23 @@ export default function StudentDetails() {
           {/* Profile Card */}
           <Card className="md:col-span-1 h-fit">
             <CardHeader className="flex flex-col items-center text-center pb-2">
-              <Avatar className="w-24 h-24 mb-4 border-2 border-border">
-                <AvatarFallback className="text-2xl">{student.firstName[0]}{student.lastName[0]}</AvatarFallback>
-              </Avatar>
+              <div className="relative">
+                <Avatar className="w-24 h-24 mb-4 border-2 border-border">
+                  {student.photoUrl && <AvatarImage src={student.photoUrl} alt={`${student.firstName} ${student.lastName}`} />}
+                  <AvatarFallback className="text-2xl">{student.firstName[0]}{student.lastName[0]}</AvatarFallback>
+                </Avatar>
+                <label className="absolute bottom-2 right-0 bg-primary text-primary-foreground rounded-full p-1.5 cursor-pointer hover:bg-primary/90 transition-colors">
+                  <Camera className="w-4 h-4" />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handlePhotoUpload}
+                    disabled={uploadingPhoto}
+                    data-testid="input-photo-upload"
+                  />
+                </label>
+              </div>
               <BeltBadge color={student.beltColor} stripe={student.beltStripe} className="mb-2 px-3 py-1">
                 {student.rank}
               </BeltBadge>
