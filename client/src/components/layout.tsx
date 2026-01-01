@@ -111,21 +111,21 @@ export default function Layout({ children }: LayoutProps) {
   );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background overflow-x-hidden w-full">
       {/* Desktop Sidebar - only visible on screens >= 768px */}
       <aside className="fixed left-0 top-0 h-full w-64 z-30 hidden md:flex">
         <SidebarContent />
       </aside>
 
       {/* Mobile Header - only visible on screens < 768px */}
-      <header className="fixed top-0 left-0 right-0 h-16 p-4 bg-sidebar z-40 flex md:hidden items-center justify-between border-b border-sidebar-border">
-        <div className="flex items-center gap-2">
-          <Swords className="w-6 h-6 text-sidebar-primary" />
-          <span className="font-display font-bold text-lg text-sidebar-foreground">BUDO</span>
+      <header className="fixed top-0 left-0 right-0 h-16 px-4 bg-sidebar z-40 flex md:hidden items-center justify-between border-b border-sidebar-border">
+        <div className="flex items-center gap-2 min-w-0">
+          <Swords className="w-6 h-6 text-sidebar-primary flex-shrink-0" />
+          <span className="font-display font-bold text-lg text-sidebar-foreground truncate">BUDO</span>
         </div>
         <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="text-sidebar-foreground">
+            <Button variant="ghost" size="icon" className="text-sidebar-foreground flex-shrink-0">
               <Menu className="w-6 h-6" />
             </Button>
           </SheetTrigger>
@@ -139,8 +139,8 @@ export default function Layout({ children }: LayoutProps) {
       </header>
 
       {/* Main Content */}
-      <main className="min-h-screen pt-16 md:pt-0 md:ml-64 p-4 sm:p-6 animate-in fade-in duration-500">
-        <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
+      <main className="min-h-screen pt-16 md:pt-0 md:ml-64 px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden">
+        <div className="w-full max-w-7xl mx-auto space-y-4 sm:space-y-6">
           {children}
         </div>
       </main>
