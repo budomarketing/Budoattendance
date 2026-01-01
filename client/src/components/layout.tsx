@@ -31,10 +31,10 @@ export default function Layout({ children }: LayoutProps) {
 
   const userInitials = user?.firstName && user?.lastName 
     ? `${user.firstName[0]}${user.lastName[0]}`.toUpperCase()
-    : user?.username?.substring(0, 2).toUpperCase() || "U";
+    : user?.email?.substring(0, 2).toUpperCase() || "U";
   const displayName = user?.firstName && user?.lastName
     ? `${user.firstName} ${user.lastName}`
-    : user?.username || "User";
+    : user?.email || "User";
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
