@@ -8,6 +8,7 @@ import {
   classEnrollments,
   users,
   userLocations,
+  schoolProfile,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -18,6 +19,8 @@ import {
   type InsertAttendance,
   type User,
   type InsertUser,
+  type SchoolProfile,
+  type InsertSchoolProfile,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -52,6 +55,9 @@ export interface IStorage {
   createUser(user: InsertUser, locationIds: string[]): Promise<User & { locations: string[] }>;
   updateUser(id: string, data: Partial<InsertUser>, locationIds?: string[]): Promise<User & { locations: string[] }>;
   deleteUser(id: string): Promise<void>;
+
+  getSchoolProfile(): Promise<SchoolProfile | null>;
+  updateSchoolProfile(data: InsertSchoolProfile): Promise<SchoolProfile>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -291,6 +297,23 @@ export class DatabaseStorage implements IStorage {
   async deleteUser(id: string): Promise<void> {
     await db.delete(userLocations).where(eq(userLocations.userId, id));
     await db.delete(users).where(eq(users.id, id));
+  }
+
+  async getSchoolProfile(): Promise<SchoolProfile | null> {
+    const [profile] = await db.select().from(schoolProfile);
+    return profile || null;
+  }
+
+  async updateSchoolProfile(data: InsertSchoolProfile): Promise<SchoolProfile> {
+    const existing = await this.getSchoolProfile();
+    
+    if (existing) {
+      const [updated] = await db.update(schoolProfile).set(data).where(eq(schoolProfile.id, existing.id)).returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(schoolProfile).values(data).returning();
+      return created;
+    }
   }
 }
 

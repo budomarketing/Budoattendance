@@ -303,5 +303,23 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/school-profile", async (_req, res) => {
+    try {
+      const profile = await storage.getSchoolProfile();
+      res.json(profile || { schoolName: "", contactEmail: "", currency: "USD" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch school profile" });
+    }
+  });
+
+  app.put("/api/school-profile", async (req, res) => {
+    try {
+      const profile = await storage.updateSchoolProfile(req.body);
+      res.json(profile);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update school profile" });
+    }
+  });
+
   return httpServer;
 }

@@ -10,17 +10,26 @@ import {
   attendanceApi
 } from "@/lib/api";
 
+export interface SchoolProfile {
+  id?: string;
+  schoolName: string;
+  contactEmail: string;
+  currency: string;
+}
+
 interface StoreContextType {
   students: Student[];
   classes: ClassSession[];
   locations: Location[];
   attendance: AttendanceRecord[];
+  schoolProfile: SchoolProfile;
   loading: boolean;
   
   refreshStudents: () => Promise<void>;
   refreshClasses: () => Promise<void>;
   refreshLocations: () => Promise<void>;
   refreshAttendance: () => Promise<void>;
+  refreshSchoolProfile: () => Promise<void>;
   
   addStudent: (student: Omit<Student, "id">) => Promise<void>;
   updateStudent: (student: Student) => Promise<void>;
@@ -46,6 +55,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [classes, setClasses] = useState<ClassSession[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [schoolProfile, setSchoolProfile] = useState<SchoolProfile>({ schoolName: "", contactEmail: "", currency: "USD" });
   const [loading, setLoading] = useState(true);
 
   // Load all data on mount
@@ -53,17 +63,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const loadData = async () => {
       try {
         setLoading(true);
-        const [studentsData, classesData, locationsData, attendanceData] = await Promise.all([
+        const [studentsData, classesData, locationsData, attendanceData, profileData] = await Promise.all([
           studentsApi.getAll(),
           classesApi.getAll(),
           locationsApi.getAll(),
           attendanceApi.getAll(),
+          fetch('/api/school-profile').then(r => r.json()).catch(() => ({ schoolName: "", contactEmail: "", currency: "USD" })),
         ]);
         
         setStudents(studentsData);
         setClasses(classesData);
         setLocations(locationsData);
         setAttendance(attendanceData);
+        setSchoolProfile(profileData);
       } catch (error) {
         console.error("Error loading data:", error);
       } finally {
@@ -108,6 +120,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setAttendance(data);
     } catch (error) {
       console.error("Error refreshing attendance:", error);
+    }
+  };
+
+  const refreshSchoolProfile = async () => {
+    try {
+      const data = await fetch('/api/school-profile').then(r => r.json());
+      setSchoolProfile(data);
+    } catch (error) {
+      console.error("Error refreshing school profile:", error);
     }
   };
 
@@ -241,11 +262,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     classes,
     locations,
     attendance,
+    schoolProfile,
     loading,
     refreshStudents,
     refreshClasses,
     refreshLocations,
     refreshAttendance,
+    refreshSchoolProfile,
     addStudent,
     updateStudent,
     deleteStudent,

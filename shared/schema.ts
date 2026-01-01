@@ -102,3 +102,14 @@ export const userLocations = pgTable("user_locations", {
 export const insertUserLocationSchema = createInsertSchema(userLocations).omit({ id: true });
 export type InsertUserLocation = z.infer<typeof insertUserLocationSchema>;
 export type UserLocation = typeof userLocations.$inferSelect;
+
+export const schoolProfile = pgTable("school_profile", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolName: text("school_name").notNull().default(""),
+  contactEmail: text("contact_email").default(""),
+  currency: text("currency").default("USD"),
+});
+
+export const insertSchoolProfileSchema = createInsertSchema(schoolProfile).omit({ id: true });
+export type InsertSchoolProfile = z.infer<typeof insertSchoolProfileSchema>;
+export type SchoolProfile = typeof schoolProfile.$inferSelect;

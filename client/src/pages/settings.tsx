@@ -33,7 +33,7 @@ interface IntegrationSetting {
 
 export default function Settings() {
   const { toast } = useToast();
-  const { locations, addLocation: storeAddLocation, updateLocation: storeUpdateLocation, deleteLocation: storeDeleteLocation } = useStore();
+  const { locations, addLocation: storeAddLocation, updateLocation: storeUpdateLocation, deleteLocation: storeDeleteLocation, refreshSchoolProfile } = useStore();
   const [belts, setBelts] = useState<Belt[]>(MOCK_BELTS);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
   
@@ -109,6 +109,7 @@ export default function Settings() {
       });
       
       if (response.ok) {
+        await refreshSchoolProfile();
         toast({
           title: "Settings Saved",
           description: "School profile has been updated successfully.",

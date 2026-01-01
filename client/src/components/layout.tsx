@@ -15,6 +15,7 @@ import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useStore } from "@/lib/store";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -23,6 +24,7 @@ interface LayoutProps {
 export default function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const { schoolProfile } = useStore();
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -41,7 +43,7 @@ export default function Layout({ children }: LayoutProps) {
         </div>
         <div>
           <h1 className="text-xl font-display font-bold tracking-wider uppercase">Budo Attendance</h1>
-          <p className="text-xs text-sidebar-foreground/60">Global Management</p>
+          <p className="text-xs text-sidebar-foreground/60">{schoolProfile.schoolName || "Global Management"}</p>
         </div>
       </div>
 
