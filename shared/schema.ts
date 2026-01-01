@@ -113,3 +113,15 @@ export const schoolProfile = pgTable("school_profile", {
 export const insertSchoolProfileSchema = createInsertSchema(schoolProfile).omit({ id: true });
 export type InsertSchoolProfile = z.infer<typeof insertSchoolProfileSchema>;
 export type SchoolProfile = typeof schoolProfile.$inferSelect;
+
+export const externalLinks = pgTable("external_links", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  icon: text("icon").default("link"),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const insertExternalLinkSchema = createInsertSchema(externalLinks).omit({ id: true });
+export type InsertExternalLink = z.infer<typeof insertExternalLinkSchema>;
+export type ExternalLink = typeof externalLinks.$inferSelect;

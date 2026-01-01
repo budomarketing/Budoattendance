@@ -321,5 +321,41 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/external-links", async (_req, res) => {
+    try {
+      const links = await storage.getExternalLinks();
+      res.json(links);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch external links" });
+    }
+  });
+
+  app.post("/api/external-links", async (req, res) => {
+    try {
+      const link = await storage.createExternalLink(req.body);
+      res.status(201).json(link);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create external link" });
+    }
+  });
+
+  app.patch("/api/external-links/:id", async (req, res) => {
+    try {
+      const link = await storage.updateExternalLink(req.params.id, req.body);
+      res.json(link);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update external link" });
+    }
+  });
+
+  app.delete("/api/external-links/:id", async (req, res) => {
+    try {
+      await storage.deleteExternalLink(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete external link" });
+    }
+  });
+
   return httpServer;
 }

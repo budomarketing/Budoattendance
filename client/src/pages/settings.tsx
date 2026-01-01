@@ -33,7 +33,7 @@ interface IntegrationSetting {
 
 export default function Settings() {
   const { toast } = useToast();
-  const { locations, addLocation: storeAddLocation, updateLocation: storeUpdateLocation, deleteLocation: storeDeleteLocation, refreshSchoolProfile } = useStore();
+  const { locations, addLocation: storeAddLocation, updateLocation: storeUpdateLocation, deleteLocation: storeDeleteLocation, refreshSchoolProfile, externalLinks, refreshExternalLinks } = useStore();
   const [belts, setBelts] = useState<Belt[]>(MOCK_BELTS);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
   
@@ -79,6 +79,61 @@ export default function Settings() {
   const [gocardlessSecretKey, setGocardlessSecretKey] = useState("");
   const [gohighlevelApiKey, setGohighlevelApiKey] = useState("");
   const [gohighlevelLocationId, setGohighlevelLocationId] = useState("");
+
+  // External Links State
+  const [isAddLinkOpen, setIsAddLinkOpen] = useState(false);
+  const [editingLink, setEditingLink] = useState<{ id: string; name: string; url: string } | null>(null);
+  const [linkName, setLinkName] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [savingLink, setSavingLink] = useState(false);
+
+  const saveExternalLink = async () => {
+    if (!linkName || !linkUrl) {
+      toast({ title: "Error", description: "Please fill in both name and URL", variant: "destructive" });
+      return;
+    }
+    setSavingLink(true);
+    try {
+      const method = editingLink ? 'PATCH' : 'POST';
+      const url = editingLink ? `/api/external-links/${editingLink.id}` : '/api/external-links';
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: linkName, url: linkUrl }),
+      });
+      if (response.ok) {
+        await refreshExternalLinks();
+        setIsAddLinkOpen(false);
+        setEditingLink(null);
+        setLinkName("");
+        setLinkUrl("");
+        toast({ title: "Success", description: editingLink ? "Link updated" : "Link added" });
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to save link", variant: "destructive" });
+    } finally {
+      setSavingLink(false);
+    }
+  };
+
+  const deleteExternalLink = async (id: string) => {
+    try {
+      const response = await fetch(`/api/external-links/${id}`, { method: 'DELETE' });
+      if (response.ok) {
+        await refreshExternalLinks();
+        toast({ title: "Deleted", description: "Link removed from sidebar" });
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete link", variant: "destructive" });
+    }
+  };
+
+  const openEditLink = (link: { id: string; name: string; url: string }) => {
+    setEditingLink(link);
+    setLinkName(link.name);
+    setLinkUrl(link.url);
+    setIsAddLinkOpen(true);
+  };
 
   useEffect(() => {
     fetchIntegrations();
@@ -420,6 +475,7 @@ export default function Settings() {
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="integrations" data-testid="tab-integrations">Integrations</TabsTrigger>
           <TabsTrigger value="locations">Locations</TabsTrigger>
+          <TabsTrigger value="links">External Links</TabsTrigger>
           <TabsTrigger value="belts">Belt System</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
@@ -1216,6 +1272,119 @@ export default function Settings() {
                   ))}
                 </TableBody>
               </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="links">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>External Links</CardTitle>
+                <CardDescription>Add custom links that appear in the sidebar navigation.</CardDescription>
+              </div>
+              <Dialog open={isAddLinkOpen} onOpenChange={(open) => {
+                setIsAddLinkOpen(open);
+                if (!open) {
+                  setEditingLink(null);
+                  setLinkName("");
+                  setLinkUrl("");
+                }
+              }}>
+                <DialogTrigger asChild>
+                  <Button size="sm" data-testid="button-add-link">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Link
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>{editingLink ? "Edit Link" : "Add External Link"}</DialogTitle>
+                    <DialogDescription>Add a link that will appear in your sidebar navigation.</DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="link-name">Link Name</Label>
+                      <Input
+                        id="link-name"
+                        placeholder="e.g. Member Portal"
+                        value={linkName}
+                        onChange={(e) => setLinkName(e.target.value)}
+                        data-testid="input-link-name"
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="link-url">URL</Label>
+                      <Input
+                        id="link-url"
+                        placeholder="https://example.com"
+                        value={linkUrl}
+                        onChange={(e) => setLinkUrl(e.target.value)}
+                        data-testid="input-link-url"
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsAddLinkOpen(false)}>Cancel</Button>
+                    <Button onClick={saveExternalLink} disabled={savingLink} data-testid="button-save-link">
+                      {savingLink && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                      {editingLink ? "Update" : "Add"} Link
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </CardHeader>
+            <CardContent>
+              {externalLinks.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <ExternalLink className="w-12 h-12 mx-auto mb-4 opacity-20" />
+                  <p>No external links added yet</p>
+                  <p className="text-sm">Add links to external sites that will appear in your sidebar</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>URL</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {externalLinks.map((link) => (
+                      <TableRow key={link.id} data-testid={`row-link-${link.id}`}>
+                        <TableCell className="font-medium">{link.name}</TableCell>
+                        <TableCell>
+                          <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline flex items-center gap-1">
+                            {link.url}
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-muted-foreground hover:text-primary"
+                              onClick={() => openEditLink(link)}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-muted-foreground hover:text-destructive"
+                              onClick={() => deleteExternalLink(link.id)}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

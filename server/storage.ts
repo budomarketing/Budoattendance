@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, asc } from "drizzle-orm";
 import { db } from "./db";
 import {
   students,
@@ -9,6 +9,7 @@ import {
   users,
   userLocations,
   schoolProfile,
+  externalLinks,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -21,6 +22,8 @@ import {
   type InsertUser,
   type SchoolProfile,
   type InsertSchoolProfile,
+  type ExternalLink,
+  type InsertExternalLink,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -58,6 +61,11 @@ export interface IStorage {
 
   getSchoolProfile(): Promise<SchoolProfile | null>;
   updateSchoolProfile(data: InsertSchoolProfile): Promise<SchoolProfile>;
+
+  getExternalLinks(): Promise<ExternalLink[]>;
+  createExternalLink(link: InsertExternalLink): Promise<ExternalLink>;
+  updateExternalLink(id: string, data: Partial<InsertExternalLink>): Promise<ExternalLink>;
+  deleteExternalLink(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -314,6 +322,24 @@ export class DatabaseStorage implements IStorage {
       const [created] = await db.insert(schoolProfile).values(data).returning();
       return created;
     }
+  }
+
+  async getExternalLinks(): Promise<ExternalLink[]> {
+    return db.select().from(externalLinks).orderBy(asc(externalLinks.sortOrder));
+  }
+
+  async createExternalLink(link: InsertExternalLink): Promise<ExternalLink> {
+    const [created] = await db.insert(externalLinks).values(link).returning();
+    return created;
+  }
+
+  async updateExternalLink(id: string, data: Partial<InsertExternalLink>): Promise<ExternalLink> {
+    const [updated] = await db.update(externalLinks).set(data).where(eq(externalLinks.id, id)).returning();
+    return updated;
+  }
+
+  async deleteExternalLink(id: string): Promise<void> {
+    await db.delete(externalLinks).where(eq(externalLinks.id, id));
   }
 }
 

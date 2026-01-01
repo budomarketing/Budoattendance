@@ -17,12 +17,21 @@ export interface SchoolProfile {
   currency: string;
 }
 
+export interface ExternalLink {
+  id: string;
+  name: string;
+  url: string;
+  icon: string | null;
+  sortOrder: number | null;
+}
+
 interface StoreContextType {
   students: Student[];
   classes: ClassSession[];
   locations: Location[];
   attendance: AttendanceRecord[];
   schoolProfile: SchoolProfile;
+  externalLinks: ExternalLink[];
   loading: boolean;
   
   refreshStudents: () => Promise<void>;
@@ -30,6 +39,7 @@ interface StoreContextType {
   refreshLocations: () => Promise<void>;
   refreshAttendance: () => Promise<void>;
   refreshSchoolProfile: () => Promise<void>;
+  refreshExternalLinks: () => Promise<void>;
   
   addStudent: (student: Omit<Student, "id">) => Promise<void>;
   updateStudent: (student: Student) => Promise<void>;
@@ -56,6 +66,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [locations, setLocations] = useState<Location[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [schoolProfile, setSchoolProfile] = useState<SchoolProfile>({ schoolName: "", contactEmail: "", currency: "USD" });
+  const [externalLinks, setExternalLinks] = useState<ExternalLink[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Load all data on mount
@@ -63,12 +74,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const loadData = async () => {
       try {
         setLoading(true);
-        const [studentsData, classesData, locationsData, attendanceData, profileData] = await Promise.all([
+        const [studentsData, classesData, locationsData, attendanceData, profileData, linksData] = await Promise.all([
           studentsApi.getAll(),
           classesApi.getAll(),
           locationsApi.getAll(),
           attendanceApi.getAll(),
           fetch('/api/school-profile').then(r => r.json()).catch(() => ({ schoolName: "", contactEmail: "", currency: "USD" })),
+          fetch('/api/external-links').then(r => r.json()).catch(() => []),
         ]);
         
         setStudents(studentsData);
@@ -76,6 +88,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setLocations(locationsData);
         setAttendance(attendanceData);
         setSchoolProfile(profileData);
+        setExternalLinks(linksData);
       } catch (error) {
         console.error("Error loading data:", error);
       } finally {
@@ -129,6 +142,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setSchoolProfile(data);
     } catch (error) {
       console.error("Error refreshing school profile:", error);
+    }
+  };
+
+  const refreshExternalLinks = async () => {
+    try {
+      const data = await fetch('/api/external-links').then(r => r.json());
+      setExternalLinks(data);
+    } catch (error) {
+      console.error("Error refreshing external links:", error);
     }
   };
 
@@ -263,12 +285,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     locations,
     attendance,
     schoolProfile,
+    externalLinks,
     loading,
     refreshStudents,
     refreshClasses,
     refreshLocations,
     refreshAttendance,
     refreshSchoolProfile,
+    refreshExternalLinks,
     addStudent,
     updateStudent,
     deleteStudent,

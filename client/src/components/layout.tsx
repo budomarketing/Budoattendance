@@ -9,7 +9,8 @@ import {
   Menu,
   Swords,
   Globe,
-  UserCog
+  UserCog,
+  ExternalLink as ExternalLinkIcon
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -24,7 +25,7 @@ interface LayoutProps {
 export default function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const { schoolProfile } = useStore();
+  const { schoolProfile, externalLinks } = useStore();
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -47,7 +48,7 @@ export default function Layout({ children }: LayoutProps) {
         </div>
       </div>
 
-      <nav className="flex-1 px-4 py-6 space-y-2">
+      <nav className="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
         {navigation.map((item) => {
           const isActive = location === item.href;
           return (
@@ -65,6 +66,26 @@ export default function Layout({ children }: LayoutProps) {
             </Link>
           );
         })}
+        
+        {externalLinks.length > 0 && (
+          <>
+            <div className="pt-4 pb-2">
+              <p className="px-4 text-xs font-semibold uppercase text-sidebar-foreground/50 tracking-wider">External Links</p>
+            </div>
+            {externalLinks.map((link) => (
+              <a
+                key={link.id}
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+              >
+                <ExternalLinkIcon className="w-5 h-5 group-hover:text-sidebar-primary transition-colors" />
+                {link.name}
+              </a>
+            ))}
+          </>
+        )}
       </nav>
 
       <div className="p-4 border-t border-sidebar-border">
