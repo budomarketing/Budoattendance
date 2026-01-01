@@ -218,7 +218,7 @@ export default function Dashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-amber-600">
               <AlertTriangle className="w-5 h-5" />
-              Students Missing Classes (14+ Days)
+              Students at Risk
             </CardTitle>
             <CardDescription>
               These active students haven't attended class in more than 14 days
