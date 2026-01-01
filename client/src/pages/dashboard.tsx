@@ -8,8 +8,18 @@ import { useStore } from "@/lib/store";
 import { useMemo } from "react";
 import { format, subMonths } from "date-fns";
 
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: "$",
+  EUR: "€",
+  GBP: "£",
+  JPY: "¥",
+  AUD: "A$",
+  CAD: "C$",
+};
+
 export default function Dashboard() {
-  const { students, classes, attendance } = useStore();
+  const { students, classes, attendance, schoolProfile } = useStore();
+  const currencySymbol = CURRENCY_SYMBOLS[schoolProfile.currency] || schoolProfile.currency;
 
   // Calculate stats dynamically
   const totalStudents = students.length;
@@ -103,7 +113,7 @@ export default function Dashboard() {
             <Trophy className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-primary">$124,500</div>
+            <div className="text-2xl font-bold text-primary">{currencySymbol}124,500</div>
             <p className="text-xs text-primary/70 flex items-center mt-1">
               <span className="flex items-center mr-1"><ArrowUpRight className="w-3 h-3" /> +18%</span>
               annual growth
