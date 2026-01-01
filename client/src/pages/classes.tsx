@@ -372,7 +372,7 @@ export default function Classes() {
               Create Class
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-[550px]">
+          <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Create New Class</DialogTitle>
               <DialogDescription>
@@ -536,7 +536,7 @@ export default function Classes() {
         </Dialog>
 
         <Dialog open={isEditClassOpen} onOpenChange={setIsEditClassOpen}>
-          <DialogContent className="sm:max-w-[550px]">
+          <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Edit Class</DialogTitle>
               <DialogDescription>
@@ -792,7 +792,7 @@ export default function Classes() {
                             Roster
                           </Button>
                         </DialogTrigger>
-                        <DialogContent className="sm:max-w-[500px]">
+                        <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                           <DialogHeader>
                             <DialogTitle>Manage Class Roster</DialogTitle>
                             <DialogDescription>
@@ -912,7 +912,7 @@ export default function Classes() {
                                         <UserPlus className="w-3 h-3 mr-1" /> Walk-in
                                     </Button>
                                 </DialogTrigger>
-                                <DialogContent className="sm:max-w-[400px]">
+                                <DialogContent className="sm:max-w-[400px] max-h-[90vh] overflow-y-auto">
                                     <DialogHeader>
                                         <DialogTitle>Walk-in Registration</DialogTitle>
                                         <DialogDescription>Quickly add a new student for this class.</DialogDescription>
