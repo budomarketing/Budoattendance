@@ -92,8 +92,8 @@ export default function UsersPage() {
     setLoading(true);
     try {
       const url = filterLocation && filterLocation !== "all" 
-        ? `/api/users?locationId=${filterLocation}`
-        : '/api/users';
+        ? `/api/staff?locationId=${filterLocation}`
+        : '/api/staff';
       const response = await fetch(url);
       if (response.ok) {
         const data = await response.json();
@@ -200,7 +200,7 @@ export default function UsersPage() {
       };
 
       const response = await fetch(
-        editingUser ? `/api/users/${editingUser.id}` : '/api/users',
+        editingUser ? `/api/staff/${editingUser.id}` : '/api/staff',
         {
           method: editingUser ? 'PATCH' : 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -235,7 +235,7 @@ export default function UsersPage() {
     }
 
     try {
-      const response = await fetch(`/api/users/${user.id}`, {
+      const response = await fetch(`/api/staff/${user.id}`, {
         method: 'DELETE',
       });
 
