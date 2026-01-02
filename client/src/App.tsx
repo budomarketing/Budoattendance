@@ -13,6 +13,7 @@ import Classes from "@/pages/classes";
 import Schools from "@/pages/schools";
 import Settings from "@/pages/settings";
 import Users from "@/pages/users";
+import Reports from "@/pages/reports";
 import Login from "@/pages/login";
 import { Loader2 } from "lucide-react";
 
@@ -29,6 +30,7 @@ function AuthenticatedRouter() {
         <Route path="/classes" component={Classes} />
         <Route path="/schools" component={Schools} />
         <Route path="/users" component={Users} />
+        <Route path="/reports" component={Reports} />
         <Route path="/settings" component={Settings} />
         <Route component={NotFound} />
       </Switch>

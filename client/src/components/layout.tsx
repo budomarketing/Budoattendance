@@ -9,6 +9,7 @@ import {
   Swords,
   Globe,
   UserCog,
+  FileText,
   ExternalLink as ExternalLinkIcon
 } from "lucide-react";
 import { useState } from "react";
@@ -42,6 +43,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: "Classes", href: "/classes", icon: Calendar },
     { name: "Schools", href: "/schools", icon: Globe },
     { name: "Staff", href: "/users", icon: UserCog },
+    { name: "Reports", href: "/reports", icon: FileText },
     { name: "Settings", href: "/settings", icon: Settings },
   ];
 

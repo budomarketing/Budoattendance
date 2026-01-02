@@ -659,6 +659,157 @@ export async function registerRoutes(
     }
   });
 
+  // Reports
+  app.get("/api/reports/students", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      
+      const students = await storage.getStudents(userId);
+      
+      const csvRows = ['First Name,Last Name,Email,Phone,Belt Rank,Status,Enrollment Number'];
+      for (const student of students) {
+        const firstName = (student.firstName || '').replace(/,/g, ' ');
+        const lastName = (student.lastName || '').replace(/,/g, ' ');
+        const email = (student.email || '').replace(/,/g, ' ');
+        const phone = (student.phone || '').replace(/,/g, ' ');
+        const rank = (student.rank || '').replace(/,/g, ' ');
+        const status = student.status || 'active';
+        const enrollmentNumber = student.enrollmentNumber || '';
+        csvRows.push(`${firstName},${lastName},${email},${phone},${rank},${status},${enrollmentNumber}`);
+      }
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="student-list.csv"');
+      res.send(csvRows.join('\n'));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate student report" });
+    }
+  });
+
+  app.get("/api/reports/attendance", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const locationId = req.query.locationId as string | undefined;
+      
+      const [students, classes, attendanceRecords, locations] = await Promise.all([
+        storage.getStudents(userId),
+        storage.getClasses(userId),
+        storage.getAttendanceRecords(userId),
+        storage.getLocations(userId),
+      ]);
+      
+      type StudentType = typeof students[number];
+      type ClassType = typeof classes[number];
+      const studentMap = new Map<string, StudentType>(students.map(s => [s.id, s]));
+      const classMap = new Map<string, ClassType>(classes.map(c => [c.id, c]));
+      
+      let records = attendanceRecords.filter(a => a.status === 'present');
+      if (locationId && locationId !== "all") {
+        const location = locations.find(l => l.id === locationId);
+        const locationName = location?.name || locationId;
+        const locationClassIds = new Set(classes.filter(c => c.location === locationName).map(c => c.id));
+        records = records.filter(a => locationClassIds.has(a.classId));
+      }
+      
+      const csvRows = ['Student Name,Class Name,Date,Status'];
+      for (const record of records) {
+        const student = studentMap.get(record.studentId);
+        const cls = classMap.get(record.classId);
+        if (!student || !cls) continue;
+        
+        const studentName = `${student.firstName} ${student.lastName}`.replace(/,/g, ' ');
+        const className = (cls.name || '').replace(/,/g, ' ');
+        const date = record.date || '';
+        csvRows.push(`${studentName},${className},${date},Present`);
+      }
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="attendance-report.csv"');
+      res.send(csvRows.join('\n'));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate attendance report" });
+    }
+  });
+
+  app.get("/api/reports/missed-classes", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const locationId = req.query.locationId as string | undefined;
+      
+      const [students, classes, attendanceRecords, locations] = await Promise.all([
+        storage.getStudents(userId),
+        storage.getClasses(userId),
+        storage.getAttendanceRecords(userId),
+        storage.getLocations(userId),
+      ]);
+      
+      type StudentType = typeof students[number];
+      type ClassType = typeof classes[number];
+      const studentMap = new Map<string, StudentType>(students.map(s => [s.id, s]));
+      const classMap = new Map<string, ClassType>(classes.map(c => [c.id, c]));
+      
+      let records = attendanceRecords.filter(a => a.status === 'absent');
+      if (locationId && locationId !== "all") {
+        const location = locations.find(l => l.id === locationId);
+        const locationName = location?.name || locationId;
+        const locationClassIds = new Set(classes.filter(c => c.location === locationName).map(c => c.id));
+        records = records.filter(a => locationClassIds.has(a.classId));
+      }
+      
+      const csvRows = ['Student Name,Class Name,Date'];
+      for (const record of records) {
+        const student = studentMap.get(record.studentId);
+        const cls = classMap.get(record.classId);
+        if (!student || !cls) continue;
+        
+        const studentName = `${student.firstName} ${student.lastName}`.replace(/,/g, ' ');
+        const className = (cls.name || '').replace(/,/g, ' ');
+        const date = record.date || '';
+        csvRows.push(`${studentName},${className},${date}`);
+      }
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="missed-classes.csv"');
+      res.send(csvRows.join('\n'));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate missed classes report" });
+    }
+  });
+
+  app.get("/api/reports/points", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      
+      const [students, allAwards] = await Promise.all([
+        storage.getStudents(userId),
+        storage.getAllStudentAwards(userId),
+      ]);
+      
+      const studentIds = new Set(students.map(s => s.id));
+      
+      const csvRows = ['Student Name,Email,Award Type,Points,Date,Note'];
+      for (const award of allAwards) {
+        if (!studentIds.has(award.studentId)) continue;
+        const student = students.find(s => s.id === award.studentId);
+        if (!student) continue;
+        
+        const studentName = `${student.firstName} ${student.lastName}`.replace(/,/g, ' ');
+        const email = (student.email || '').replace(/,/g, ' ');
+        const awardType = (award.awardTypeName || '').replace(/,/g, ' ');
+        const points = award.pointsAwarded || 0;
+        const date = award.awardedAt || '';
+        const note = (award.note || '').replace(/,/g, ' ').replace(/\n/g, ' ');
+        csvRows.push(`${studentName},${email},${awardType},${points},${date},${note}`);
+      }
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="points-awards.csv"');
+      res.send(csvRows.join('\n'));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate points report" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 
