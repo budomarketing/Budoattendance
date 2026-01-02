@@ -11,6 +11,9 @@ import {
   schoolProfile,
   externalLinks,
   beltRanks,
+  awardTypes,
+  studentAwards,
+  awardSettings,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -27,6 +30,12 @@ import {
   type InsertExternalLink,
   type BeltRank,
   type InsertBeltRank,
+  type AwardType,
+  type InsertAwardType,
+  type StudentAward,
+  type InsertStudentAward,
+  type AwardSettings,
+  type InsertAwardSettings,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -88,6 +97,23 @@ export interface IStorage {
   createBeltRank(userId: string, data: Omit<InsertBeltRank, 'userId'>): Promise<BeltRank>;
   updateBeltRank(userId: string, id: string, data: Partial<Omit<InsertBeltRank, 'userId'>>): Promise<BeltRank>;
   deleteBeltRank(userId: string, id: string): Promise<void>;
+
+  // Award Types
+  getAwardTypes(userId: string): Promise<AwardType[]>;
+  createAwardType(userId: string, data: Omit<InsertAwardType, 'userId'>): Promise<AwardType>;
+  updateAwardType(userId: string, id: string, data: Partial<Omit<InsertAwardType, 'userId'>>): Promise<AwardType>;
+  deleteAwardType(userId: string, id: string): Promise<void>;
+
+  // Student Awards
+  getStudentAwards(userId: string, studentId: string): Promise<StudentAward[]>;
+  getStudentAwardsSince(userId: string, studentId: string, since: string): Promise<StudentAward[]>;
+  createStudentAward(userId: string, data: Omit<InsertStudentAward, 'userId'>): Promise<StudentAward>;
+  deleteStudentAward(userId: string, id: string): Promise<void>;
+  getStudentPointsSummary(userId: string, studentId: string, since: string): Promise<number>;
+
+  // Award Settings
+  getAwardSettings(userId: string): Promise<AwardSettings | null>;
+  updateAwardSettings(userId: string, data: Omit<InsertAwardSettings, 'userId'>): Promise<AwardSettings>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -494,6 +520,78 @@ export class DatabaseStorage implements IStorage {
     await db.delete(beltRanks).where(
       and(eq(beltRanks.id, id), eq(beltRanks.userId, userId))
     );
+  }
+
+  // Award Types
+  async getAwardTypes(userId: string): Promise<AwardType[]> {
+    return db.select().from(awardTypes).where(eq(awardTypes.userId, userId)).orderBy(asc(awardTypes.sortOrder));
+  }
+
+  async createAwardType(userId: string, data: Omit<InsertAwardType, 'userId'>): Promise<AwardType> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(awardTypes).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateAwardType(userId: string, id: string, data: Partial<Omit<InsertAwardType, 'userId'>>): Promise<AwardType> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(awardTypes).set(sanitized).where(
+      and(eq(awardTypes.id, id), eq(awardTypes.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteAwardType(userId: string, id: string): Promise<void> {
+    await db.delete(awardTypes).where(
+      and(eq(awardTypes.id, id), eq(awardTypes.userId, userId))
+    );
+  }
+
+  // Student Awards
+  async getStudentAwards(userId: string, studentId: string): Promise<StudentAward[]> {
+    return db.select().from(studentAwards).where(
+      and(eq(studentAwards.userId, userId), eq(studentAwards.studentId, studentId))
+    );
+  }
+
+  async getStudentAwardsSince(userId: string, studentId: string, since: string): Promise<StudentAward[]> {
+    const allAwards = await this.getStudentAwards(userId, studentId);
+    return allAwards.filter(award => award.awardedAt >= since);
+  }
+
+  async createStudentAward(userId: string, data: Omit<InsertStudentAward, 'userId'>): Promise<StudentAward> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(studentAwards).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async deleteStudentAward(userId: string, id: string): Promise<void> {
+    await db.delete(studentAwards).where(
+      and(eq(studentAwards.id, id), eq(studentAwards.userId, userId))
+    );
+  }
+
+  async getStudentPointsSummary(userId: string, studentId: string, since: string): Promise<number> {
+    const awards = await this.getStudentAwardsSince(userId, studentId, since);
+    return awards.reduce((total, award) => total + award.pointsAwarded, 0);
+  }
+
+  // Award Settings
+  async getAwardSettings(userId: string): Promise<AwardSettings | null> {
+    const [settings] = await db.select().from(awardSettings).where(eq(awardSettings.userId, userId));
+    return settings || null;
+  }
+
+  async updateAwardSettings(userId: string, data: Omit<InsertAwardSettings, 'userId'>): Promise<AwardSettings> {
+    const existing = await this.getAwardSettings(userId);
+    const sanitized = sanitizeData(data as any);
+    if (existing) {
+      const [updated] = await db.update(awardSettings).set(sanitized).where(eq(awardSettings.userId, userId)).returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(awardSettings).values({ ...sanitized, userId }).returning();
+      return created;
+    }
   }
 }
 

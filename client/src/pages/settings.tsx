@@ -10,9 +10,10 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { MOCK_BELTS, Belt, Location, LocationSchedule } from "@/lib/mock-data";
+import { awardTypesApi, awardSettingsApi, type AwardType, type AwardSettings } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BeltBadge } from "@/components/belt-badge";
@@ -160,6 +161,17 @@ export default function Settings() {
   const [linkUrl, setLinkUrl] = useState("");
   const [savingLink, setSavingLink] = useState(false);
 
+  // Award Types State
+  const [awardTypes, setAwardTypes] = useState<AwardType[]>([]);
+  const [awardSettings, setAwardSettings] = useState<AwardSettings>({ accumulationPeriod: "monthly" });
+  const [loadingAwards, setLoadingAwards] = useState(true);
+  const [isAddAwardOpen, setIsAddAwardOpen] = useState(false);
+  const [editingAward, setEditingAward] = useState<AwardType | null>(null);
+  const [awardName, setAwardName] = useState("");
+  const [awardPoints, setAwardPoints] = useState(1);
+  const [savingAward, setSavingAward] = useState(false);
+  const [savingAwardSettings, setSavingAwardSettings] = useState(false);
+
   const saveExternalLink = async () => {
     if (!linkName || !linkUrl) {
       toast({ title: "Error", description: "Please fill in both name and URL", variant: "destructive" });
@@ -211,7 +223,91 @@ export default function Settings() {
   useEffect(() => {
     fetchIntegrations();
     fetchSchoolProfile();
+    fetchAwardData();
   }, []);
+
+  // Award Functions
+  const fetchAwardData = async () => {
+    setLoadingAwards(true);
+    try {
+      const [types, settings] = await Promise.all([
+        awardTypesApi.getAll(),
+        awardSettingsApi.get(),
+      ]);
+      setAwardTypes(types);
+      setAwardSettings(settings);
+    } catch (error) {
+      console.error('Failed to fetch award data:', error);
+    } finally {
+      setLoadingAwards(false);
+    }
+  };
+
+  const saveAwardType = async () => {
+    if (!awardName.trim()) {
+      toast({ title: "Error", description: "Please enter an award name", variant: "destructive" });
+      return;
+    }
+    setSavingAward(true);
+    try {
+      if (editingAward) {
+        const updated = await awardTypesApi.update(editingAward.id, { name: awardName, pointValue: awardPoints });
+        setAwardTypes(prev => prev.map(a => a.id === updated.id ? updated : a));
+        toast({ title: "Success", description: "Award type updated" });
+      } else {
+        const created = await awardTypesApi.create({ name: awardName, pointValue: awardPoints, isActive: 1 });
+        setAwardTypes(prev => [...prev, created]);
+        toast({ title: "Success", description: "Award type created" });
+      }
+      setIsAddAwardOpen(false);
+      setEditingAward(null);
+      setAwardName("");
+      setAwardPoints(1);
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to save award type", variant: "destructive" });
+    } finally {
+      setSavingAward(false);
+    }
+  };
+
+  const deleteAwardType = async (id: string) => {
+    try {
+      await awardTypesApi.delete(id);
+      setAwardTypes(prev => prev.filter(a => a.id !== id));
+      toast({ title: "Deleted", description: "Award type removed" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete award type", variant: "destructive" });
+    }
+  };
+
+  const toggleAwardActive = async (award: AwardType) => {
+    try {
+      const updated = await awardTypesApi.update(award.id, { isActive: award.isActive === 1 ? 0 : 1 });
+      setAwardTypes(prev => prev.map(a => a.id === updated.id ? updated : a));
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to update award", variant: "destructive" });
+    }
+  };
+
+  const openEditAward = (award: AwardType) => {
+    setEditingAward(award);
+    setAwardName(award.name);
+    setAwardPoints(award.pointValue);
+    setIsAddAwardOpen(true);
+  };
+
+  const saveAwardSettings = async () => {
+    setSavingAwardSettings(true);
+    try {
+      const updated = await awardSettingsApi.update(awardSettings);
+      setAwardSettings(updated);
+      toast({ title: "Success", description: "Award settings saved" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to save settings", variant: "destructive" });
+    } finally {
+      setSavingAwardSettings(false);
+    }
+  };
 
   const fetchSchoolProfile = async () => {
     try {
@@ -589,6 +685,7 @@ export default function Settings() {
           <TabsTrigger value="locations" className="flex-shrink-0">Locations</TabsTrigger>
           <TabsTrigger value="links" className="flex-shrink-0">Links</TabsTrigger>
           <TabsTrigger value="belts" className="flex-shrink-0">Belts</TabsTrigger>
+          <TabsTrigger value="awards" className="flex-shrink-0">Awards</TabsTrigger>
           <TabsTrigger value="notifications" className="flex-shrink-0">Alerts</TabsTrigger>
           <TabsTrigger value="security" className="flex-shrink-0">Security</TabsTrigger>
         </TabsList>
@@ -1765,6 +1862,168 @@ export default function Settings() {
               </DndContext>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="awards">
+          <div className="space-y-6">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Award className="w-5 h-5" />
+                    Award Types
+                  </CardTitle>
+                  <CardDescription>Define the types of awards students can earn.</CardDescription>
+                </div>
+                <Dialog open={isAddAwardOpen} onOpenChange={(open) => {
+                  setIsAddAwardOpen(open);
+                  if (!open) {
+                    setEditingAward(null);
+                    setAwardName("");
+                    setAwardPoints(1);
+                  }
+                }}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" data-testid="button-add-award">
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Award Type
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{editingAward ? "Edit Award Type" : "Add Award Type"}</DialogTitle>
+                      <DialogDescription>Define an award that can be given to students.</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="award-name">Award Name</Label>
+                        <Input
+                          id="award-name"
+                          data-testid="input-award-name"
+                          placeholder="e.g. Class Participation"
+                          value={awardName}
+                          onChange={(e) => setAwardName(e.target.value)}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="award-points">Point Value</Label>
+                        <Input
+                          id="award-points"
+                          data-testid="input-award-points"
+                          type="number"
+                          min={1}
+                          value={awardPoints}
+                          onChange={(e) => setAwardPoints(parseInt(e.target.value) || 1)}
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsAddAwardOpen(false)}>Cancel</Button>
+                      <Button onClick={saveAwardType} disabled={savingAward} data-testid="button-save-award">
+                        {savingAward ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                        {editingAward ? "Update" : "Add"} Award
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                {loadingAwards ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : awardTypes.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Star className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                    <p>No award types configured yet.</p>
+                    <p className="text-sm">Add your first award type to start recognizing students.</p>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Award Name</TableHead>
+                        <TableHead>Points</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {awardTypes.map((award) => (
+                        <TableRow key={award.id} data-testid={`row-award-${award.id}`}>
+                          <TableCell className="font-medium">{award.name}</TableCell>
+                          <TableCell>
+                            <Badge variant="secondary">{award.pointValue} pts</Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Switch
+                              checked={award.isActive === 1}
+                              onCheckedChange={() => toggleAwardActive(award)}
+                              data-testid={`switch-award-active-${award.id}`}
+                            />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openEditAward(award)}
+                              data-testid={`button-edit-award-${award.id}`}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => deleteAwardType(award.id)}
+                              data-testid={`button-delete-award-${award.id}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Award Settings</CardTitle>
+                <CardDescription>Configure how points are accumulated and reset.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="accumulation-period">Points Accumulation Period</Label>
+                  <Select
+                    value={awardSettings.accumulationPeriod}
+                    onValueChange={(value) => setAwardSettings(prev => ({ ...prev, accumulationPeriod: value }))}
+                  >
+                    <SelectTrigger data-testid="select-accumulation-period">
+                      <SelectValue placeholder="Select period" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="weekly">Weekly</SelectItem>
+                      <SelectItem value="monthly">Monthly</SelectItem>
+                      <SelectItem value="quarterly">Quarterly</SelectItem>
+                      <SelectItem value="yearly">Yearly</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-sm text-muted-foreground">
+                    Points will be tracked and can be viewed per {awardSettings.accumulationPeriod} period.
+                  </p>
+                </div>
+              </CardContent>
+              <CardFooter className="border-t bg-muted/50 px-6 py-4">
+                <Button onClick={saveAwardSettings} disabled={savingAwardSettings} data-testid="button-save-award-settings">
+                  {savingAwardSettings ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                  Save Settings
+                </Button>
+              </CardFooter>
+            </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="notifications">

@@ -8,6 +8,9 @@ import {
   insertAttendanceSchema,
   insertStaffMemberSchema,
   insertBeltRankSchema,
+  insertAwardTypeSchema,
+  insertStudentAwardSchema,
+  insertAwardSettingsSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
@@ -475,6 +478,129 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete belt rank" });
+    }
+  });
+
+  // Award Types
+  app.get("/api/award-types", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const awardTypes = await storage.getAwardTypes(userId);
+      res.json(awardTypes);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch award types" });
+    }
+  });
+
+  app.post("/api/award-types", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAwardTypeSchema.omit({ userId: true }).parse(body);
+      const awardType = await storage.createAwardType(userId, data);
+      res.status(201).json(awardType);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid award type data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create award type" });
+    }
+  });
+
+  app.patch("/api/award-types/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const awardType = await storage.updateAwardType(userId, req.params.id, body);
+      res.json(awardType);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update award type" });
+    }
+  });
+
+  app.delete("/api/award-types/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteAwardType(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete award type" });
+    }
+  });
+
+  // Student Awards
+  app.get("/api/students/:studentId/awards", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const awards = await storage.getStudentAwards(userId, req.params.studentId);
+      res.json(awards);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch student awards" });
+    }
+  });
+
+  app.get("/api/students/:studentId/points", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const since = req.query.since as string || new Date(0).toISOString();
+      const totalPoints = await storage.getStudentPointsSummary(userId, req.params.studentId, since);
+      res.json({ totalPoints });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch student points" });
+    }
+  });
+
+  app.post("/api/students/:studentId/awards", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertStudentAwardSchema.omit({ userId: true }).parse({
+        ...body,
+        studentId: req.params.studentId,
+      });
+      const award = await storage.createStudentAward(userId, data);
+      res.status(201).json(award);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid award data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create student award" });
+    }
+  });
+
+  app.delete("/api/awards/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteStudentAward(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete award" });
+    }
+  });
+
+  // Award Settings
+  app.get("/api/award-settings", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const settings = await storage.getAwardSettings(userId);
+      res.json(settings || { accumulationPeriod: "monthly", periodStartDate: null });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch award settings" });
+    }
+  });
+
+  app.put("/api/award-settings", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAwardSettingsSchema.omit({ userId: true }).parse(body);
+      const settings = await storage.updateAwardSettings(userId, data);
+      res.json(settings);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid settings data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update award settings" });
     }
   });
 

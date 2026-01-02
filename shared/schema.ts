@@ -165,3 +165,45 @@ export const beltRanks = pgTable("belt_ranks", {
 export const insertBeltRankSchema = createInsertSchema(beltRanks).omit({ id: true });
 export type InsertBeltRank = z.infer<typeof insertBeltRankSchema>;
 export type BeltRank = typeof beltRanks.$inferSelect;
+
+// Award Types - configurable award options with point values
+export const awardTypes = pgTable("award_types", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  name: text("name").notNull(),
+  pointValue: integer("point_value").notNull().default(1),
+  isActive: integer("is_active").notNull().default(1), // 1 = active, 0 = inactive
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const insertAwardTypeSchema = createInsertSchema(awardTypes).omit({ id: true });
+export type InsertAwardType = z.infer<typeof insertAwardTypeSchema>;
+export type AwardType = typeof awardTypes.$inferSelect;
+
+// Student Awards - records of points awarded to students
+export const studentAwards = pgTable("student_awards", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  studentId: varchar("student_id").notNull(),
+  awardTypeId: varchar("award_type_id").notNull(),
+  awardTypeName: text("award_type_name").notNull(), // Denormalized for history
+  pointsAwarded: integer("points_awarded").notNull(),
+  awardedAt: text("awarded_at").notNull(), // ISO date string
+  note: text("note"),
+});
+
+export const insertStudentAwardSchema = createInsertSchema(studentAwards).omit({ id: true });
+export type InsertStudentAward = z.infer<typeof insertStudentAwardSchema>;
+export type StudentAward = typeof studentAwards.$inferSelect;
+
+// Award Settings - configuration for the award system
+export const awardSettings = pgTable("award_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(), // One settings record per tenant
+  accumulationPeriod: text("accumulation_period").notNull().default("monthly"), // weekly, monthly, quarterly, yearly
+  periodStartDate: text("period_start_date"), // Optional custom start date
+});
+
+export const insertAwardSettingsSchema = createInsertSchema(awardSettings).omit({ id: true });
+export type InsertAwardSettings = z.infer<typeof insertAwardSettingsSchema>;
+export type AwardSettings = typeof awardSettings.$inferSelect;

@@ -246,3 +246,117 @@ export const locationsApi = {
     if (!res.ok) throw new Error("Failed to delete location");
   },
 };
+
+// Award Types
+export interface AwardType {
+  id: string;
+  name: string;
+  pointValue: number;
+  isActive: number;
+  sortOrder?: number;
+}
+
+// Student Awards
+export interface StudentAward {
+  id: string;
+  studentId: string;
+  awardTypeId: string;
+  awardTypeName: string;
+  pointsAwarded: number;
+  awardedAt: string;
+  note?: string | null;
+}
+
+// Award Settings
+export interface AwardSettings {
+  id?: string;
+  accumulationPeriod: string;
+  periodStartDate?: string | null;
+}
+
+export const awardTypesApi = {
+  getAll: async (): Promise<AwardType[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/award-types`);
+    if (!res.ok) throw new Error("Failed to fetch award types");
+    return res.json();
+  },
+
+  create: async (data: Omit<AwardType, "id">): Promise<AwardType> => {
+    const res = await fetchWithCredentials(`${API_BASE}/award-types`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create award type");
+    return res.json();
+  },
+
+  update: async (id: string, data: Partial<AwardType>): Promise<AwardType> => {
+    const res = await fetchWithCredentials(`${API_BASE}/award-types/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update award type");
+    return res.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/award-types/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete award type");
+  },
+};
+
+export const studentAwardsApi = {
+  getByStudent: async (studentId: string): Promise<StudentAward[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/awards`);
+    if (!res.ok) throw new Error("Failed to fetch student awards");
+    return res.json();
+  },
+
+  getPoints: async (studentId: string, since?: string): Promise<{ totalPoints: number }> => {
+    const url = since 
+      ? `${API_BASE}/students/${studentId}/points?since=${encodeURIComponent(since)}`
+      : `${API_BASE}/students/${studentId}/points`;
+    const res = await fetchWithCredentials(url);
+    if (!res.ok) throw new Error("Failed to fetch student points");
+    return res.json();
+  },
+
+  create: async (studentId: string, data: { awardTypeId: string; awardTypeName: string; pointsAwarded: number; awardedAt: string; note?: string }): Promise<StudentAward> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/awards`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create student award");
+    return res.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/awards/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete award");
+  },
+};
+
+export const awardSettingsApi = {
+  get: async (): Promise<AwardSettings> => {
+    const res = await fetchWithCredentials(`${API_BASE}/award-settings`);
+    if (!res.ok) throw new Error("Failed to fetch award settings");
+    return res.json();
+  },
+
+  update: async (data: AwardSettings): Promise<AwardSettings> => {
+    const res = await fetchWithCredentials(`${API_BASE}/award-settings`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update award settings");
+    return res.json();
+  },
+};

@@ -41,6 +41,9 @@ Key entities include:
 - Attendance Records (linking students to class sessions)
 - Class Enrollments (many-to-many student-class relationships)
 - Integration Settings (for third-party service configuration)
+- Award Types (configurable awards with point values)
+- Student Awards (records of points awarded to students)
+- Award Settings (accumulation period configuration: weekly/monthly/quarterly/yearly)
 
 ### Shared Code
 The `shared/` directory contains code used by both frontend and backend:
