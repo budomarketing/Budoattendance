@@ -36,8 +36,8 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { MOCK_BELTS, Student } from "@/lib/mock-data";
-import { Search, Plus, Filter, MoreHorizontal, UserPlus, X } from "lucide-react";
-import { useState } from "react";
+import { Search, Plus, Filter, MoreHorizontal, UserPlus, X, Upload, FileSpreadsheet, Loader2 } from "lucide-react";
+import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -73,6 +73,11 @@ export default function Students() {
   const { students, addStudent } = useStore();
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState({ current: 0, total: 0 });
+  const [importResults, setImportResults] = useState<{ success: number; failed: number; errors: string[] }>({ success: 0, failed: 0, errors: [] });
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [filters, setFilters] = useState({
     role: "all",
     rank: "all",
@@ -80,6 +85,118 @@ export default function Students() {
   });
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+
+  const parseCSV = (text: string): Record<string, string>[] => {
+    const lines = text.trim().split('\n');
+    if (lines.length < 2) return [];
+    
+    const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+    const rows: Record<string, string>[] = [];
+    
+    for (let i = 1; i < lines.length; i++) {
+      const values: string[] = [];
+      let current = '';
+      let inQuotes = false;
+      
+      for (const char of lines[i]) {
+        if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === ',' && !inQuotes) {
+          values.push(current.trim());
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      values.push(current.trim());
+      
+      const row: Record<string, string> = {};
+      headers.forEach((header, index) => {
+        row[header.toLowerCase().replace(/\s+/g, '')] = values[index] || '';
+      });
+      rows.push(row);
+    }
+    
+    return rows;
+  };
+
+  const handleCSVImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+    setImportResults({ success: 0, failed: 0, errors: [] });
+
+    try {
+      const text = await file.text();
+      const rows = parseCSV(text);
+      
+      if (rows.length === 0) {
+        toast({ title: "Empty File", description: "No data found in CSV file", variant: "destructive" });
+        setIsImporting(false);
+        return;
+      }
+
+      setImportProgress({ current: 0, total: rows.length });
+      let success = 0;
+      let failed = 0;
+      const errors: string[] = [];
+
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        try {
+          const studentData = {
+            firstName: row.firstname || row.first || row.name?.split(' ')[0] || '',
+            lastName: row.lastname || row.last || row.name?.split(' ').slice(1).join(' ') || '',
+            email: row.email || '',
+            enrollmentNumber: row.enrollmentnumber || row.enrollment || row.studentid || row.id || `STU-${Date.now()}-${i}`,
+            role: row.role || 'Student',
+            rank: row.rank || row.belt || 'White Belt',
+            beltColor: row.beltcolor || row.belt || 'white',
+            status: (row.status as 'active' | 'inactive' | 'suspended') || 'active',
+            country: row.country || '',
+            school: row.school || row.location || '',
+            phone: row.phone || row.telephone || null,
+            address: row.address || null,
+            city: row.city || null,
+            postalCode: row.postalcode || row.zip || row.zipcode || null,
+            emergencyContactName: row.emergencycontactname || row.emergencycontact || null,
+            emergencyContactPhone: row.emergencycontactphone || row.emergencyphone || null,
+            emergencyContactRelation: row.emergencycontactrelation || row.emergencyrelation || null,
+            joinDate: row.joindate || new Date().toISOString().split('T')[0],
+            attendanceRate: parseInt(row.attendancerate || '0') || 0,
+          };
+
+          if (!studentData.firstName || !studentData.lastName || !studentData.email) {
+            throw new Error(`Row ${i + 2}: Missing required fields (firstName, lastName, or email)`);
+          }
+
+          await addStudent(studentData);
+          success++;
+        } catch (err: any) {
+          failed++;
+          errors.push(err.message || `Row ${i + 2}: Failed to import`);
+        }
+        setImportProgress({ current: i + 1, total: rows.length });
+      }
+
+      setImportResults({ success, failed, errors });
+      
+      if (success > 0) {
+        toast({ 
+          title: "Import Complete", 
+          description: `Successfully imported ${success} student${success !== 1 ? 's' : ''}${failed > 0 ? `. ${failed} failed.` : ''}` 
+        });
+      } else {
+        toast({ title: "Import Failed", description: "No students were imported", variant: "destructive" });
+      }
+    } catch (err: any) {
+      toast({ title: "Import Error", description: err.message || "Failed to parse CSV file", variant: "destructive" });
+    }
+
+    setIsImporting(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   const form = useForm<StudentFormValues>({
     resolver: zodResolver(studentSchema),
@@ -165,13 +282,98 @@ export default function Students() {
           <p className="text-muted-foreground">Manage profiles, ranks, and attendance</p>
         </div>
         
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-primary hover:bg-primary/90 text-white">
-              <UserPlus className="w-4 h-4 mr-2" />
-              Add Student
-            </Button>
-          </DialogTrigger>
+        <div className="flex gap-2">
+          <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" data-testid="button-import-csv">
+                <Upload className="w-4 h-4 mr-2" />
+                Import CSV
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[500px]">
+              <DialogHeader>
+                <DialogTitle>Import Students from CSV</DialogTitle>
+                <DialogDescription>
+                  Upload a CSV file with student data. Required columns: firstName, lastName, email
+                </DialogDescription>
+              </DialogHeader>
+              
+              <div className="space-y-4 py-4">
+                <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-8 text-center">
+                  <FileSpreadsheet className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Upload a CSV file with student information
+                  </p>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv"
+                    onChange={handleCSVImport}
+                    className="hidden"
+                    data-testid="input-csv-file"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isImporting}
+                    data-testid="button-select-csv"
+                  >
+                    {isImporting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Importing ({importProgress.current}/{importProgress.total})
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4 mr-2" />
+                        Select CSV File
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                {importResults.success > 0 || importResults.failed > 0 ? (
+                  <div className="space-y-2">
+                    <div className="flex gap-4 text-sm">
+                      <span className="text-green-600">Imported: {importResults.success}</span>
+                      {importResults.failed > 0 && (
+                        <span className="text-red-600">Failed: {importResults.failed}</span>
+                      )}
+                    </div>
+                    {importResults.errors.length > 0 && (
+                      <div className="max-h-32 overflow-y-auto text-xs text-red-600 bg-red-50 dark:bg-red-950 p-2 rounded">
+                        {importResults.errors.map((err, i) => (
+                          <div key={i}>{err}</div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <p><strong>Supported columns:</strong></p>
+                  <p>firstName, lastName, email (required)</p>
+                  <p>enrollmentNumber, role, rank, beltColor, status, country, school, phone, address, city, postalCode</p>
+                  <p>emergencyContactName, emergencyContactPhone, emergencyContactRelation</p>
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsImportDialogOpen(false)}>
+                  Close
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-primary hover:bg-primary/90 text-white" data-testid="button-add-student">
+                <UserPlus className="w-4 h-4 mr-2" />
+                Add Student
+              </Button>
+            </DialogTrigger>
           <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Add New Student</DialogTitle>
@@ -456,6 +658,7 @@ export default function Students() {
             </Form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <Card>
