@@ -18,6 +18,13 @@ export interface Student {
   attendanceRate: number;
   lastAttendance?: string | null;
   photoUrl?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  city?: string | null;
+  postalCode?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
+  emergencyContactRelation?: string | null;
 }
 
 export interface ClassSession {
@@ -325,7 +332,7 @@ export const studentAwardsApi = {
     return res.json();
   },
 
-  create: async (studentId: string, data: { awardTypeId: string; awardTypeName: string; pointsAwarded: number; awardedAt: string; note?: string }): Promise<StudentAward> => {
+  create: async (studentId: string, data: { awardTypeId: string; note?: string }): Promise<StudentAward> => {
     const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/awards`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -333,6 +340,15 @@ export const studentAwardsApi = {
     });
     if (!res.ok) throw new Error("Failed to create student award");
     return res.json();
+  },
+
+  exportCsv: async (since?: string): Promise<Blob> => {
+    const url = since 
+      ? `${API_BASE}/students/points/export?since=${encodeURIComponent(since)}`
+      : `${API_BASE}/students/points/export`;
+    const res = await fetchWithCredentials(url);
+    if (!res.ok) throw new Error("Failed to export student points");
+    return res.blob();
   },
 
   delete: async (id: string): Promise<void> => {

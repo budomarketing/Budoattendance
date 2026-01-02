@@ -9,8 +9,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User } from "lucide-react";
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star } from "lucide-react";
 import { useState, useEffect } from "react";
+import { awardTypesApi, studentAwardsApi, AwardType } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useForm } from "react-hook-form";
@@ -53,7 +54,26 @@ export default function Classes() {
   const [adhocStudentIds, setAdhocStudentIds] = useState<string[]>([]);
   const [walkinDialogOpen, setWalkinDialogOpen] = useState(false);
   const [walkinForm, setWalkinForm] = useState({ firstName: "", lastName: "", email: "" });
+  const [awardTypes, setAwardTypes] = useState<AwardType[]>([]);
+  const [awardingStudentId, setAwardingStudentId] = useState<string | null>(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (isAttendanceOpen) {
+      awardTypesApi.getAll().then(types => setAwardTypes(types.filter(t => t.isActive === 1))).catch(() => {});
+    }
+  }, [isAttendanceOpen]);
+
+  const handleAwardStudent = async (studentId: string, awardTypeId: string) => {
+    try {
+      await studentAwardsApi.create(studentId, { awardTypeId });
+      const awardType = awardTypes.find(t => t.id === awardTypeId);
+      toast({ title: "Award Given!", description: `${awardType?.name || 'Award'} points awarded.` });
+      setAwardingStudentId(null);
+    } catch (error) {
+      toast({ title: "Failed to Award", description: "Could not award points.", variant: "destructive" });
+    }
+  };
 
   // Reset attendance state when dialog opens for a new class
   useEffect(() => {
@@ -986,6 +1006,34 @@ export default function Classes() {
                                       >
                                         <XCircle className="w-4 h-4" />
                                       </Button>
+                                      {awardTypes.length > 0 && (
+                                        <DropdownMenu open={awardingStudentId === student.id} onOpenChange={(open) => setAwardingStudentId(open ? student.id : null)}>
+                                          <DropdownMenuTrigger asChild>
+                                            <Button 
+                                              size="sm" 
+                                              variant="ghost"
+                                              className="h-8 w-8 p-0 rounded-full text-yellow-600 hover:bg-yellow-500/10"
+                                              title="Award Points"
+                                              data-testid={`button-award-${student.id}`}
+                                            >
+                                              <Star className="w-4 h-4" />
+                                            </Button>
+                                          </DropdownMenuTrigger>
+                                          <DropdownMenuContent align="end">
+                                            <DropdownMenuLabel>Award Points</DropdownMenuLabel>
+                                            <DropdownMenuSeparator />
+                                            {awardTypes.map(awardType => (
+                                              <DropdownMenuItem 
+                                                key={awardType.id}
+                                                onClick={() => handleAwardStudent(student.id, awardType.id)}
+                                              >
+                                                <Star className="w-4 h-4 mr-2 text-yellow-500" />
+                                                {awardType.name} (+{awardType.pointValue})
+                                              </DropdownMenuItem>
+                                            ))}
+                                          </DropdownMenuContent>
+                                        </DropdownMenu>
+                                      )}
                                     </div>
                                   </div>
                                 );

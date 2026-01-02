@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil } from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star } from "lucide-react";
+import { studentAwardsApi } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -73,6 +74,15 @@ export default function StudentDetails() {
   const attendanceHistory = attendance.filter(a => a.studentId === studentId);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const fileInputRef = useState<HTMLInputElement | null>(null);
+  const [totalPoints, setTotalPoints] = useState(0);
+
+  useEffect(() => {
+    if (studentId) {
+      studentAwardsApi.getPoints(studentId).then(data => {
+        setTotalPoints(data.totalPoints);
+      }).catch(() => setTotalPoints(0));
+    }
+  }, [studentId]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -307,7 +317,7 @@ export default function StudentDetails() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-2 text-sm py-4 border-t border-b">
+              <div className="grid grid-cols-3 gap-2 text-sm py-4 border-t border-b">
                 <div className="text-center p-2">
                   <p className="text-2xl font-bold text-primary">{student.attendanceRate}%</p>
                   <p className="text-xs text-muted-foreground uppercase tracking-wide">Attendance</p>
@@ -315,6 +325,13 @@ export default function StudentDetails() {
                 <div className="text-center p-2 border-l">
                   <p className="text-2xl font-bold">{attendanceHistory.length}</p>
                   <p className="text-xs text-muted-foreground uppercase tracking-wide">Classes</p>
+                </div>
+                <div className="text-center p-2 border-l" data-testid="stat-total-points">
+                  <p className="text-2xl font-bold flex items-center justify-center gap-1">
+                    <Star className="w-5 h-5 text-yellow-500" />
+                    {totalPoints}
+                  </p>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Points</p>
                 </div>
               </div>
               
