@@ -62,21 +62,29 @@ export interface LocationSchedule {
 
 const API_BASE = "/api";
 
+// Helper to include credentials with all requests
+const fetchWithCredentials = (url: string, options: RequestInit = {}) => {
+  return fetch(url, {
+    ...options,
+    credentials: 'include',
+  });
+};
+
 export const studentsApi = {
   getAll: async (): Promise<Student[]> => {
-    const res = await fetch(`${API_BASE}/students`);
+    const res = await fetchWithCredentials(`${API_BASE}/students`);
     if (!res.ok) throw new Error("Failed to fetch students");
     return res.json();
   },
 
   getById: async (id: string): Promise<Student> => {
-    const res = await fetch(`${API_BASE}/students/${id}`);
+    const res = await fetchWithCredentials(`${API_BASE}/students/${id}`);
     if (!res.ok) throw new Error("Failed to fetch student");
     return res.json();
   },
 
   create: async (student: Omit<Student, "id">): Promise<Student> => {
-    const res = await fetch(`${API_BASE}/students`, {
+    const res = await fetchWithCredentials(`${API_BASE}/students`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(student),
@@ -86,7 +94,7 @@ export const studentsApi = {
   },
 
   update: async (id: string, data: Partial<Student>): Promise<Student> => {
-    const res = await fetch(`${API_BASE}/students/${id}`, {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
@@ -96,7 +104,7 @@ export const studentsApi = {
   },
 
   delete: async (id: string): Promise<void> => {
-    const res = await fetch(`${API_BASE}/students/${id}`, {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${id}`, {
       method: "DELETE",
     });
     if (!res.ok) throw new Error("Failed to delete student");
@@ -105,19 +113,19 @@ export const studentsApi = {
 
 export const classesApi = {
   getAll: async (): Promise<ClassSession[]> => {
-    const res = await fetch(`${API_BASE}/classes`);
+    const res = await fetchWithCredentials(`${API_BASE}/classes`);
     if (!res.ok) throw new Error("Failed to fetch classes");
     return res.json();
   },
 
   getById: async (id: string): Promise<ClassSession> => {
-    const res = await fetch(`${API_BASE}/classes/${id}`);
+    const res = await fetchWithCredentials(`${API_BASE}/classes/${id}`);
     if (!res.ok) throw new Error("Failed to fetch class");
     return res.json();
   },
 
   create: async (cls: Omit<ClassSession, "id" | "studentIds" | "enrolled">): Promise<ClassSession> => {
-    const res = await fetch(`${API_BASE}/classes`, {
+    const res = await fetchWithCredentials(`${API_BASE}/classes`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(cls),
@@ -127,7 +135,7 @@ export const classesApi = {
   },
 
   update: async (id: string, data: Partial<ClassSession>): Promise<ClassSession> => {
-    const res = await fetch(`${API_BASE}/classes/${id}`, {
+    const res = await fetchWithCredentials(`${API_BASE}/classes/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
@@ -137,21 +145,21 @@ export const classesApi = {
   },
 
   delete: async (id: string): Promise<void> => {
-    const res = await fetch(`${API_BASE}/classes/${id}`, {
+    const res = await fetchWithCredentials(`${API_BASE}/classes/${id}`, {
       method: "DELETE",
     });
     if (!res.ok) throw new Error("Failed to delete class");
   },
 
   enroll: async (classId: string, studentId: string): Promise<void> => {
-    const res = await fetch(`${API_BASE}/classes/${classId}/enroll/${studentId}`, {
+    const res = await fetchWithCredentials(`${API_BASE}/classes/${classId}/enroll/${studentId}`, {
       method: "POST",
     });
     if (!res.ok) throw new Error("Failed to enroll student");
   },
 
   unenroll: async (classId: string, studentId: string): Promise<void> => {
-    const res = await fetch(`${API_BASE}/classes/${classId}/enroll/${studentId}`, {
+    const res = await fetchWithCredentials(`${API_BASE}/classes/${classId}/enroll/${studentId}`, {
       method: "DELETE",
     });
     if (!res.ok) throw new Error("Failed to unenroll student");
@@ -160,25 +168,25 @@ export const classesApi = {
 
 export const attendanceApi = {
   getAll: async (): Promise<AttendanceRecord[]> => {
-    const res = await fetch(`${API_BASE}/attendance`);
+    const res = await fetchWithCredentials(`${API_BASE}/attendance`);
     if (!res.ok) throw new Error("Failed to fetch attendance");
     return res.json();
   },
 
   getByStudent: async (studentId: string): Promise<AttendanceRecord[]> => {
-    const res = await fetch(`${API_BASE}/attendance/student/${studentId}`);
+    const res = await fetchWithCredentials(`${API_BASE}/attendance/student/${studentId}`);
     if (!res.ok) throw new Error("Failed to fetch student attendance");
     return res.json();
   },
 
   getByClass: async (classId: string, date: string): Promise<AttendanceRecord[]> => {
-    const res = await fetch(`${API_BASE}/attendance/class/${classId}/${date}`);
+    const res = await fetchWithCredentials(`${API_BASE}/attendance/class/${classId}/${date}`);
     if (!res.ok) throw new Error("Failed to fetch class attendance");
     return res.json();
   },
 
   create: async (record: Omit<AttendanceRecord, "id">): Promise<AttendanceRecord> => {
-    const res = await fetch(`${API_BASE}/attendance`, {
+    const res = await fetchWithCredentials(`${API_BASE}/attendance`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(record),
@@ -188,7 +196,7 @@ export const attendanceApi = {
   },
 
   createBatch: async (records: Omit<AttendanceRecord, "id">[]): Promise<AttendanceRecord[]> => {
-    const res = await fetch(`${API_BASE}/attendance/batch`, {
+    const res = await fetchWithCredentials(`${API_BASE}/attendance/batch`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ records }),
@@ -200,19 +208,19 @@ export const attendanceApi = {
 
 export const locationsApi = {
   getAll: async (): Promise<Location[]> => {
-    const res = await fetch(`${API_BASE}/locations`);
+    const res = await fetchWithCredentials(`${API_BASE}/locations`);
     if (!res.ok) throw new Error("Failed to fetch locations");
     return res.json();
   },
 
   getById: async (id: string): Promise<Location> => {
-    const res = await fetch(`${API_BASE}/locations/${id}`);
+    const res = await fetchWithCredentials(`${API_BASE}/locations/${id}`);
     if (!res.ok) throw new Error("Failed to fetch location");
     return res.json();
   },
 
   create: async (location: Omit<Location, "id">): Promise<Location> => {
-    const res = await fetch(`${API_BASE}/locations`, {
+    const res = await fetchWithCredentials(`${API_BASE}/locations`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(location),
@@ -222,7 +230,7 @@ export const locationsApi = {
   },
 
   update: async (id: string, data: Partial<Location>): Promise<Location> => {
-    const res = await fetch(`${API_BASE}/locations/${id}`, {
+    const res = await fetchWithCredentials(`${API_BASE}/locations/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
@@ -232,7 +240,7 @@ export const locationsApi = {
   },
 
   delete: async (id: string): Promise<void> => {
-    const res = await fetch(`${API_BASE}/locations/${id}`, {
+    const res = await fetchWithCredentials(`${API_BASE}/locations/${id}`, {
       method: "DELETE",
     });
     if (!res.ok) throw new Error("Failed to delete location");

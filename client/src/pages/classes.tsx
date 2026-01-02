@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MOCK_LOCATIONS, ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
+import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -41,7 +41,7 @@ const classSchema = z.object({
 type ClassFormValues = z.infer<typeof classSchema>;
 
 export default function Classes() {
-  const { classes, students, addClass, updateClass, deleteClass, enrollStudent, unenrollStudent, markAttendance, addStudent } = useStore();
+  const { classes, students, locations, addClass, updateClass, deleteClass, enrollStudent, unenrollStudent, markAttendance, addStudent } = useStore();
   const [selectedClass, setSelectedClass] = useState<ClassSession | null>(null);
   const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
   const [isManageStudentsOpen, setIsManageStudentsOpen] = useState(false);
@@ -514,7 +514,7 @@ export default function Classes() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {MOCK_LOCATIONS.map((loc) => (
+                          {locations.map((loc) => (
                             <SelectItem key={loc.id} value={loc.name}>
                               {loc.name}
                             </SelectItem>
@@ -678,7 +678,7 @@ export default function Classes() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {MOCK_LOCATIONS.map((loc) => (
+                          {locations.map((loc) => (
                             <SelectItem key={loc.id} value={loc.name}>
                               {loc.name}
                             </SelectItem>
