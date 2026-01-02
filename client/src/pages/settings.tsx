@@ -690,6 +690,43 @@ export default function Settings() {
                   Connect your payment processors and CRM systems to enable billing, direct debits, and student management automation.
                 </CardDescription>
               </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  <h4 className="text-sm font-medium text-muted-foreground">Connected Integrations</h4>
+                  {loadingIntegrations ? (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Loading...
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {integrations.filter(i => i.isConfigured && i.isEnabled).length > 0 ? (
+                        integrations.filter(i => i.isConfigured && i.isEnabled).map((integration) => (
+                          <Badge key={integration.id} variant="default" className="flex items-center gap-1.5 px-3 py-1.5">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span className="capitalize">{integration.provider}</span>
+                          </Badge>
+                        ))
+                      ) : (
+                        <p className="text-sm text-muted-foreground">No integrations connected yet. Configure one below to get started.</p>
+                      )}
+                    </div>
+                  )}
+                  {!loadingIntegrations && integrations.filter(i => i.isConfigured && !i.isEnabled).length > 0 && (
+                    <div className="pt-2 border-t">
+                      <h4 className="text-sm font-medium text-muted-foreground mb-2">Configured but Disabled</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {integrations.filter(i => i.isConfigured && !i.isEnabled).map((integration) => (
+                          <Badge key={integration.id} variant="secondary" className="flex items-center gap-1.5 px-3 py-1.5">
+                            <AlertCircle className="w-3 h-3" />
+                            <span className="capitalize">{integration.provider}</span>
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
             </Card>
 
             {loadingIntegrations ? (
