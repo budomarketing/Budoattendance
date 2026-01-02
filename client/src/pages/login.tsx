@@ -1,23 +1,87 @@
-
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Swords, ArrowRight } from "lucide-react";
-import { Link } from "wouter";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Swords, ArrowRight, Loader2 } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 import heroBg from "@assets/generated_images/minimalist_martial_arts_dojo_background.png";
 
 export default function Login() {
+  const { login, register, isLoggingIn, isRegistering } = useAuth();
+  const { toast } = useToast();
+  
+  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+  const [registerForm, setRegisterForm] = useState({ 
+    email: "", 
+    password: "", 
+    confirmPassword: "",
+    firstName: "", 
+    lastName: "" 
+  });
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await login(loginForm);
+      toast({ title: "Welcome back!", description: "You have successfully logged in." });
+    } catch (error: any) {
+      toast({ 
+        title: "Login Failed", 
+        description: error.message || "Invalid email or password", 
+        variant: "destructive" 
+      });
+    }
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (registerForm.password !== registerForm.confirmPassword) {
+      toast({ 
+        title: "Passwords Don't Match", 
+        description: "Please make sure your passwords match.", 
+        variant: "destructive" 
+      });
+      return;
+    }
+
+    if (registerForm.password.length < 6) {
+      toast({ 
+        title: "Password Too Short", 
+        description: "Password must be at least 6 characters.", 
+        variant: "destructive" 
+      });
+      return;
+    }
+
+    try {
+      await register({
+        email: registerForm.email,
+        password: registerForm.password,
+        firstName: registerForm.firstName || undefined,
+        lastName: registerForm.lastName || undefined,
+      });
+      toast({ title: "Welcome!", description: "Your account has been created successfully." });
+    } catch (error: any) {
+      toast({ 
+        title: "Registration Failed", 
+        description: error.message || "Could not create account", 
+        variant: "destructive" 
+      });
+    }
+  };
+
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-zinc-900 relative overflow-hidden">
-      {/* Background Image with Overlay */}
       <div 
         className="absolute inset-0 z-0 opacity-40 bg-cover bg-center"
         style={{ backgroundImage: `url(${heroBg})` }}
       />
       <div className="absolute inset-0 z-10 bg-gradient-to-t from-zinc-900 via-zinc-900/80 to-transparent" />
 
-      {/* Login Card */}
       <div className="relative z-20 w-full max-w-md px-4 animate-in slide-in-from-bottom-8 duration-700 fade-in">
         <div className="flex justify-center mb-8">
           <div className="p-4 bg-primary rounded-full shadow-2xl ring-4 ring-primary/20">
@@ -31,40 +95,159 @@ export default function Login() {
         </div>
 
         <Card className="border-zinc-800 bg-zinc-900/90 backdrop-blur-xl shadow-2xl">
-          <CardHeader>
-            <CardTitle className="text-white text-xl">Sign In</CardTitle>
-            <CardDescription className="text-zinc-400">Access your school administration portal</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email" className="text-zinc-300">Email Address</Label>
-              <Input 
-                id="email" 
-                type="email" 
-                placeholder="sensei@dojo.com" 
-                className="bg-zinc-800/50 border-zinc-700 text-white placeholder:text-zinc-600 focus:ring-primary focus:border-primary"
-              />
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password" className="text-zinc-300">Password</Label>
-                <a href="#" className="text-xs text-primary hover:text-primary/80">Forgot password?</a>
-              </div>
-              <Input 
-                id="password" 
-                type="password" 
-                placeholder="••••••••" 
-                className="bg-zinc-800/50 border-zinc-700 text-white placeholder:text-zinc-600 focus:ring-primary focus:border-primary"
-              />
-            </div>
-          </CardContent>
-          <CardFooter>
-            <Link href="/dashboard" className="w-full">
-              <Button className="w-full bg-primary hover:bg-primary/90 text-white h-11 font-medium tracking-wide">
-                ENTER DOJO <ArrowRight className="ml-2 w-4 h-4" />
-              </Button>
-            </Link>
-          </CardFooter>
+          <Tabs defaultValue="login" className="w-full">
+            <CardHeader className="pb-2">
+              <TabsList className="grid w-full grid-cols-2 bg-zinc-800/50">
+                <TabsTrigger value="login" className="data-[state=active]:bg-primary" data-testid="tab-login">Sign In</TabsTrigger>
+                <TabsTrigger value="register" className="data-[state=active]:bg-primary" data-testid="tab-register">Create Account</TabsTrigger>
+              </TabsList>
+            </CardHeader>
+            
+            <TabsContent value="login" className="mt-0">
+              <form onSubmit={handleLogin}>
+                <CardContent className="space-y-4">
+                  <CardDescription className="text-zinc-400">Access your school administration portal</CardDescription>
+                  <div className="space-y-2">
+                    <Label htmlFor="login-email" className="text-zinc-300">Email Address</Label>
+                    <Input 
+                      id="login-email" 
+                      type="email" 
+                      placeholder="sensei@dojo.com" 
+                      className="bg-zinc-800/50 border-zinc-700 text-white placeholder:text-zinc-600 focus:ring-primary focus:border-primary"
+                      value={loginForm.email}
+                      onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
+                      required
+                      data-testid="input-login-email"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="login-password" className="text-zinc-300">Password</Label>
+                    <Input 
+                      id="login-password" 
+                      type="password" 
+                      placeholder="••••••••" 
+                      className="bg-zinc-800/50 border-zinc-700 text-white placeholder:text-zinc-600 focus:ring-primary focus:border-primary"
+                      value={loginForm.password}
+                      onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                      required
+                      data-testid="input-login-password"
+                    />
+                  </div>
+                </CardContent>
+                <CardFooter>
+                  <Button 
+                    type="submit"
+                    className="w-full bg-primary hover:bg-primary/90 text-white h-11 font-medium tracking-wide"
+                    disabled={isLoggingIn}
+                    data-testid="button-login"
+                  >
+                    {isLoggingIn ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Signing in...
+                      </>
+                    ) : (
+                      <>
+                        ENTER DOJO <ArrowRight className="ml-2 w-4 h-4" />
+                      </>
+                    )}
+                  </Button>
+                </CardFooter>
+              </form>
+            </TabsContent>
+            
+            <TabsContent value="register" className="mt-0">
+              <form onSubmit={handleRegister}>
+                <CardContent className="space-y-4">
+                  <CardDescription className="text-zinc-400">Create your school management account</CardDescription>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="register-firstname" className="text-zinc-300">First Name</Label>
+                      <Input 
+                        id="register-firstname" 
+                        type="text" 
+                        placeholder="John" 
+                        className="bg-zinc-800/50 border-zinc-700 text-white placeholder:text-zinc-600"
+                        value={registerForm.firstName}
+                        onChange={(e) => setRegisterForm({ ...registerForm, firstName: e.target.value })}
+                        data-testid="input-register-firstname"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="register-lastname" className="text-zinc-300">Last Name</Label>
+                      <Input 
+                        id="register-lastname" 
+                        type="text" 
+                        placeholder="Doe" 
+                        className="bg-zinc-800/50 border-zinc-700 text-white placeholder:text-zinc-600"
+                        value={registerForm.lastName}
+                        onChange={(e) => setRegisterForm({ ...registerForm, lastName: e.target.value })}
+                        data-testid="input-register-lastname"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="register-email" className="text-zinc-300">Email Address</Label>
+                    <Input 
+                      id="register-email" 
+                      type="email" 
+                      placeholder="sensei@dojo.com" 
+                      className="bg-zinc-800/50 border-zinc-700 text-white placeholder:text-zinc-600"
+                      value={registerForm.email}
+                      onChange={(e) => setRegisterForm({ ...registerForm, email: e.target.value })}
+                      required
+                      data-testid="input-register-email"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="register-password" className="text-zinc-300">Password</Label>
+                    <Input 
+                      id="register-password" 
+                      type="password" 
+                      placeholder="Min. 6 characters" 
+                      className="bg-zinc-800/50 border-zinc-700 text-white placeholder:text-zinc-600"
+                      value={registerForm.password}
+                      onChange={(e) => setRegisterForm({ ...registerForm, password: e.target.value })}
+                      required
+                      data-testid="input-register-password"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="register-confirm" className="text-zinc-300">Confirm Password</Label>
+                    <Input 
+                      id="register-confirm" 
+                      type="password" 
+                      placeholder="Confirm your password" 
+                      className="bg-zinc-800/50 border-zinc-700 text-white placeholder:text-zinc-600"
+                      value={registerForm.confirmPassword}
+                      onChange={(e) => setRegisterForm({ ...registerForm, confirmPassword: e.target.value })}
+                      required
+                      data-testid="input-register-confirm"
+                    />
+                  </div>
+                </CardContent>
+                <CardFooter>
+                  <Button 
+                    type="submit"
+                    className="w-full bg-primary hover:bg-primary/90 text-white h-11 font-medium tracking-wide"
+                    disabled={isRegistering}
+                    data-testid="button-register"
+                  >
+                    {isRegistering ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Creating account...
+                      </>
+                    ) : (
+                      <>
+                        CREATE ACCOUNT <ArrowRight className="ml-2 w-4 h-4" />
+                      </>
+                    )}
+                  </Button>
+                </CardFooter>
+              </form>
+            </TabsContent>
+          </Tabs>
         </Card>
         
         <p className="mt-8 text-center text-xs text-zinc-600">

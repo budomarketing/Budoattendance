@@ -13,7 +13,7 @@ import Classes from "@/pages/classes";
 import Schools from "@/pages/schools";
 import Settings from "@/pages/settings";
 import Users from "@/pages/users";
-import Landing from "@/pages/landing";
+import Login from "@/pages/login";
 import { Loader2 } from "lucide-react";
 
 function AuthenticatedRouter() {
@@ -48,7 +48,7 @@ function AppContent() {
   }
 
   if (!isAuthenticated) {
-    return <Landing />;
+    return <Login />;
   }
 
   return <AuthenticatedRouter />;
