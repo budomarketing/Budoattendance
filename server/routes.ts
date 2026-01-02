@@ -553,17 +553,34 @@ export async function registerRoutes(
   app.post("/api/students/:studentId/awards", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const body = sanitizeBody(req.body);
-      const data = insertStudentAwardSchema.omit({ userId: true }).parse({
-        ...body,
+      const { awardTypeId, note } = req.body;
+      
+      if (!awardTypeId) {
+        return res.status(400).json({ message: "awardTypeId is required" });
+      }
+      
+      // Fetch award type to verify ownership and get name/points
+      const awardType = await storage.getAwardType(userId, awardTypeId);
+      if (!awardType) {
+        return res.status(404).json({ message: "Award type not found" });
+      }
+      
+      if (awardType.isActive !== 1) {
+        return res.status(400).json({ message: "Award type is not active" });
+      }
+      
+      const data = {
         studentId: req.params.studentId,
-      });
+        awardTypeId: awardType.id,
+        awardTypeName: awardType.name,
+        pointsAwarded: awardType.pointValue,
+        awardedAt: new Date().toISOString(),
+        note: note || null,
+      };
+      
       const award = await storage.createStudentAward(userId, data);
       res.status(201).json(award);
     } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Invalid award data", errors: error.errors });
-      }
       res.status(500).json({ message: "Failed to create student award" });
     }
   });
@@ -601,6 +618,44 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Invalid settings data", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to update award settings" });
+    }
+  });
+
+  // Student Points Export (CSV)
+  app.get("/api/students/points/export", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const since = req.query.since as string || new Date(0).toISOString();
+      
+      // Get all students and their awards
+      const [students, allAwards] = await Promise.all([
+        storage.getStudents(userId),
+        storage.getAllStudentAwards(userId),
+      ]);
+      
+      // Calculate points per student
+      const studentPoints = new Map<string, number>();
+      for (const award of allAwards) {
+        if (award.awardedAt >= since) {
+          const current = studentPoints.get(award.studentId) || 0;
+          studentPoints.set(award.studentId, current + award.pointsAwarded);
+        }
+      }
+      
+      // Build CSV
+      const csvRows = ['Student Name,Email,Total Points'];
+      for (const student of students) {
+        const points = studentPoints.get(student.id) || 0;
+        const name = `${student.firstName} ${student.lastName}`.replace(/,/g, ' ');
+        const email = (student.email || '').replace(/,/g, ' ');
+        csvRows.push(`${name},${email},${points}`);
+      }
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="student-points.csv"');
+      res.send(csvRows.join('\n'));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to export student points" });
     }
   });
 

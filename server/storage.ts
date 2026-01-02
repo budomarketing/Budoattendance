@@ -100,12 +100,14 @@ export interface IStorage {
 
   // Award Types
   getAwardTypes(userId: string): Promise<AwardType[]>;
+  getAwardType(userId: string, id: string): Promise<AwardType | undefined>;
   createAwardType(userId: string, data: Omit<InsertAwardType, 'userId'>): Promise<AwardType>;
   updateAwardType(userId: string, id: string, data: Partial<Omit<InsertAwardType, 'userId'>>): Promise<AwardType>;
   deleteAwardType(userId: string, id: string): Promise<void>;
 
   // Student Awards
   getStudentAwards(userId: string, studentId: string): Promise<StudentAward[]>;
+  getAllStudentAwards(userId: string): Promise<StudentAward[]>;
   getStudentAwardsSince(userId: string, studentId: string, since: string): Promise<StudentAward[]>;
   createStudentAward(userId: string, data: Omit<InsertStudentAward, 'userId'>): Promise<StudentAward>;
   deleteStudentAward(userId: string, id: string): Promise<void>;
@@ -527,6 +529,13 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(awardTypes).where(eq(awardTypes.userId, userId)).orderBy(asc(awardTypes.sortOrder));
   }
 
+  async getAwardType(userId: string, id: string): Promise<AwardType | undefined> {
+    const [awardType] = await db.select().from(awardTypes).where(
+      and(eq(awardTypes.id, id), eq(awardTypes.userId, userId))
+    );
+    return awardType;
+  }
+
   async createAwardType(userId: string, data: Omit<InsertAwardType, 'userId'>): Promise<AwardType> {
     const sanitized = sanitizeData(data as any);
     const [created] = await db.insert(awardTypes).values({ ...sanitized, userId }).returning();
@@ -552,6 +561,10 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(studentAwards).where(
       and(eq(studentAwards.userId, userId), eq(studentAwards.studentId, studentId))
     );
+  }
+
+  async getAllStudentAwards(userId: string): Promise<StudentAward[]> {
+    return db.select().from(studentAwards).where(eq(studentAwards.userId, userId));
   }
 
   async getStudentAwardsSince(userId: string, studentId: string, since: string): Promise<StudentAward[]> {
