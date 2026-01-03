@@ -249,7 +249,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const updateLocation = async (updatedLocation: Location) => {
     try {
-      await locationsApi.update(updatedLocation.id, updatedLocation);
+      const { id, schedule, ...data } = updatedLocation;
+      await locationsApi.update(id, data);
       await refreshLocations();
     } catch (error) {
       console.error("Error updating location:", error);
