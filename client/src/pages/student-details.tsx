@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2 } from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink } from "lucide-react";
 import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, type Programme, type StudentProgramme, type PaymentLink } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -1209,15 +1209,16 @@ export default function StudentDetails() {
                               const link = getPaymentLinkById(sp.paymentLinkId);
                               return link ? (
                                 <div className="flex items-center gap-2">
-                                  <a 
-                                    href={link.url} 
-                                    target="_blank" 
-                                    rel="noopener noreferrer" 
-                                    className="text-xs text-blue-600 hover:underline truncate max-w-32"
-                                    data-testid={`link-payment-${sp.id}`}
+                                  <span className="text-xs truncate max-w-24">{link.name}</span>
+                                  <Button 
+                                    size="sm" 
+                                    variant="default"
+                                    onClick={() => window.open(link.url, '_blank')}
+                                    data-testid={`button-open-payment-link-${sp.id}`}
                                   >
-                                    {link.name}
-                                  </a>
+                                    <ExternalLink className="w-3 h-3 mr-1" />
+                                    Open Link
+                                  </Button>
                                   <Button size="sm" variant="ghost" onClick={() => startEditingPaymentLink(sp)} data-testid={`button-edit-payment-link-${sp.id}`}>
                                     <Pencil className="w-3 h-3" />
                                   </Button>
