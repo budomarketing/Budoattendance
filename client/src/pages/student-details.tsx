@@ -57,6 +57,12 @@ const studentSchema = z.object({
   emergencyContactName: z.string().optional().nullable(),
   emergencyContactPhone: z.string().optional().nullable(),
   emergencyContactRelation: z.string().optional().nullable(),
+  medicalConditions: z.string().optional().nullable(),
+  allergies: z.string().optional().nullable(),
+  medications: z.string().optional().nullable(),
+  medicalNotes: z.string().optional().nullable(),
+  physicianName: z.string().optional().nullable(),
+  physicianPhone: z.string().optional().nullable(),
 });
 
 type StudentFormValues = z.infer<typeof studentSchema>;
@@ -171,6 +177,12 @@ export default function StudentDetails() {
         emergencyContactName: student.emergencyContactName || "",
         emergencyContactPhone: student.emergencyContactPhone || "",
         emergencyContactRelation: student.emergencyContactRelation || "",
+        medicalConditions: student.medicalConditions || "",
+        allergies: student.allergies || "",
+        medications: student.medications || "",
+        medicalNotes: student.medicalNotes || "",
+        physicianName: student.physicianName || "",
+        physicianPhone: student.physicianPhone || "",
       });
     }
   }, [student, form]);
@@ -726,6 +738,94 @@ export default function StudentDetails() {
                           )}
                         />
 
+                        <Separator className="my-4" />
+                        <h4 className="font-medium text-sm mb-3">Medical Information</h4>
+
+                        <FormField
+                          control={form.control}
+                          name="medicalConditions"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Medical Conditions</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="e.g., Asthma, Diabetes, Heart condition" data-testid="input-medical-conditions" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="allergies"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Allergies</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="e.g., Peanuts, Penicillin, Latex" data-testid="input-allergies" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="medications"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Current Medications</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="e.g., Inhaler, Insulin" data-testid="input-medications" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="medicalNotes"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Additional Notes</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="Any other medical information" data-testid="input-medical-notes" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="physicianName"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Physician Name</FormLabel>
+                                <FormControl>
+                                  <Input {...field} value={field.value || ""} placeholder="Dr. Smith" data-testid="input-physician-name" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="physicianPhone"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Physician Phone</FormLabel>
+                                <FormControl>
+                                  <Input {...field} value={field.value || ""} placeholder="+1 234 567 8900" data-testid="input-physician-phone" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
                         <DialogFooter className="mt-6">
                           <Button type="button" variant="outline" onClick={() => setIsEditProfileOpen(false)}>Cancel</Button>
                           <Button type="submit">Update Profile</Button>
@@ -795,6 +895,54 @@ export default function StudentDetails() {
                       <div className="flex justify-between text-muted-foreground">
                         <span>Phone:</span>
                         <a href={`tel:${student.emergencyContactPhone}`} className="text-foreground hover:underline">{student.emergencyContactPhone}</a>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {(student.medicalConditions || student.allergies || student.medications || student.medicalNotes || student.physicianName) && (
+                <>
+                  <Separator className="my-4" />
+                  <div className="text-xs space-y-2" data-testid="section-medical-info">
+                    <h4 className="font-medium text-sm text-foreground flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-destructive" />
+                      Medical Information
+                    </h4>
+                    {student.medicalConditions && (
+                      <div className="text-muted-foreground">
+                        <span className="block mb-1">Conditions:</span>
+                        <span className="text-foreground block pl-2" data-testid="text-medical-conditions">{student.medicalConditions}</span>
+                      </div>
+                    )}
+                    {student.allergies && (
+                      <div className="text-muted-foreground">
+                        <span className="block mb-1">Allergies:</span>
+                        <span className="text-foreground block pl-2" data-testid="text-allergies">{student.allergies}</span>
+                      </div>
+                    )}
+                    {student.medications && (
+                      <div className="text-muted-foreground">
+                        <span className="block mb-1">Medications:</span>
+                        <span className="text-foreground block pl-2" data-testid="text-medications">{student.medications}</span>
+                      </div>
+                    )}
+                    {student.medicalNotes && (
+                      <div className="text-muted-foreground">
+                        <span className="block mb-1">Notes:</span>
+                        <span className="text-foreground block pl-2" data-testid="text-medical-notes">{student.medicalNotes}</span>
+                      </div>
+                    )}
+                    {student.physicianName && (
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Physician:</span>
+                        <span className="text-foreground" data-testid="text-physician-name">{student.physicianName}</span>
+                      </div>
+                    )}
+                    {student.physicianPhone && (
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Physician Phone:</span>
+                        <a href={`tel:${student.physicianPhone}`} className="text-foreground hover:underline" data-testid="text-physician-phone">{student.physicianPhone}</a>
                       </div>
                     )}
                   </div>
