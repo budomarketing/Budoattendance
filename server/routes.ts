@@ -23,7 +23,8 @@ async function getGoCardlessClient(apiKey: string, useSandbox: boolean) {
   if (!gocardlessClient) {
     // Dynamic import works in both ESM and bundled CJS
     const gocardlessModule = await import("gocardless-nodejs");
-    const constantsModule = await import("gocardless-nodejs/constants");
+    // Use .js extension for CommonJS compatibility in production
+    const constantsModule = await import("gocardless-nodejs/constants.js");
     gocardlessClient = gocardlessModule.default || gocardlessModule;
     gocardlessEnvs = constantsModule.Environments || constantsModule.default?.Environments;
   }
