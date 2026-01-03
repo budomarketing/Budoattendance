@@ -284,6 +284,8 @@ export const studentProgrammes = pgTable("student_programmes", {
   status: text("status").notNull().default("pending"), // pending, active, cancelled, paused
   startDate: text("start_date"),
   endDate: text("end_date"),
+  paymentLink: text("payment_link"), // Manual payment link URL (e.g., GoCardless, Stripe)
+  paymentLinkLabel: text("payment_link_label"), // Optional label for the payment link
   goCardlessMandateId: text("gocardless_mandate_id"),
   goCardlessSubscriptionId: text("gocardless_subscription_id"),
   goCardlessCustomerId: text("gocardless_customer_id"),

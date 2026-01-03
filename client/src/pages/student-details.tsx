@@ -142,23 +142,26 @@ export default function StudentDetails() {
     }
   };
 
-  const [settingUpPayment, setSettingUpPayment] = useState<string | null>(null);
+  const [editingPaymentLink, setEditingPaymentLink] = useState<string | null>(null);
+  const [paymentLinkInput, setPaymentLinkInput] = useState("");
 
-  const handleSetupPayment = async (sp: StudentProgramme) => {
-    if (!studentId) return;
-    setSettingUpPayment(sp.id);
+  const handleSavePaymentLink = async (spId: string) => {
     try {
-      const result = await studentProgrammesApi.setupPayment(sp.id, studentId, sp.programmeId);
-      if (result.setupUrl) {
-        window.location.href = result.setupUrl;
-      } else {
-        toast({ title: "Error", description: result.message || "No setup URL returned", variant: "destructive" });
-      }
+      await studentProgrammesApi.updatePaymentLink(spId, paymentLinkInput);
+      setStudentProgrammes(prev => prev.map(sp => 
+        sp.id === spId ? { ...sp, paymentLink: paymentLinkInput || null } : sp
+      ));
+      setEditingPaymentLink(null);
+      setPaymentLinkInput("");
+      toast({ title: "Saved", description: "Payment link updated" });
     } catch (error: any) {
-      toast({ title: "Error", description: error.message || "Failed to setup payment", variant: "destructive" });
-    } finally {
-      setSettingUpPayment(null);
+      toast({ title: "Error", description: error.message || "Failed to save payment link", variant: "destructive" });
     }
+  };
+
+  const startEditingPaymentLink = (sp: StudentProgramme) => {
+    setEditingPaymentLink(sp.id);
+    setPaymentLinkInput(sp.paymentLink || "");
   };
 
   const formatBillingType = (type: string) => {
@@ -1129,36 +1132,51 @@ export default function StudentDetails() {
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            {sp.goCardlessSubscriptionId ? (
-                              <Badge variant="default" className="bg-green-600">
-                                <CheckCircle2 className="w-3 h-3 mr-1" />
-                                Active
-                              </Badge>
+                            {editingPaymentLink === sp.id ? (
+                              <div className="flex gap-2 items-center">
+                                <Input
+                                  type="url"
+                                  placeholder="https://pay.gocardless.com/..."
+                                  value={paymentLinkInput}
+                                  onChange={(e) => setPaymentLinkInput(e.target.value)}
+                                  className="text-xs h-8 w-48"
+                                  data-testid={`input-payment-link-${sp.id}`}
+                                />
+                                <Button size="sm" variant="default" onClick={() => handleSavePaymentLink(sp.id)} data-testid={`button-save-payment-link-${sp.id}`}>
+                                  Save
+                                </Button>
+                                <Button size="sm" variant="ghost" onClick={() => setEditingPaymentLink(null)}>
+                                  Cancel
+                                </Button>
+                              </div>
+                            ) : sp.paymentLink ? (
+                              <div className="flex items-center gap-2">
+                                <a 
+                                  href={sp.paymentLink} 
+                                  target="_blank" 
+                                  rel="noopener noreferrer" 
+                                  className="text-xs text-blue-600 hover:underline truncate max-w-32"
+                                  data-testid={`link-payment-${sp.id}`}
+                                >
+                                  Payment Link
+                                </a>
+                                <Button size="sm" variant="ghost" onClick={() => startEditingPaymentLink(sp)} data-testid={`button-edit-payment-link-${sp.id}`}>
+                                  <Pencil className="w-3 h-3" />
+                                </Button>
+                              </div>
                             ) : (
-                              <Badge variant="outline" className="text-amber-600 border-amber-600">
-                                Pending Setup
-                              </Badge>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right space-x-1">
-                            {!sp.goCardlessSubscriptionId && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleSetupPayment(sp)}
-                                disabled={settingUpPayment === sp.id}
-                                data-testid={`button-setup-payment-${sp.id}`}
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                onClick={() => startEditingPaymentLink(sp)}
+                                data-testid={`button-add-payment-link-${sp.id}`}
                               >
-                                {settingUpPayment === sp.id ? (
-                                  <Loader2 className="w-4 h-4 animate-spin" />
-                                ) : (
-                                  <>
-                                    <CreditCard className="w-4 h-4 mr-1" />
-                                    Set Up Payment
-                                  </>
-                                )}
+                                <CreditCard className="w-3 h-3 mr-1" />
+                                Add Link
                               </Button>
                             )}
+                          </TableCell>
+                          <TableCell className="text-right">
                             <Button
                               variant="ghost"
                               size="icon"

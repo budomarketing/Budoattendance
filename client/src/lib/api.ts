@@ -479,17 +479,13 @@ export const studentProgrammesApi = {
     if (!res.ok) throw new Error("Failed to remove student from programme");
   },
 
-  setupPayment: async (studentProgrammeId: string, studentId: string, programmeId: string): Promise<{ success: boolean; setupUrl?: string; message: string }> => {
-    const res = await fetchWithCredentials(`${API_BASE}/gocardless/setup-payment`, {
-      method: "POST",
+  updatePaymentLink: async (id: string, paymentLink: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/student-programmes/${id}/payment-link`, {
+      method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ studentProgrammeId, studentId, programmeId }),
+      body: JSON.stringify({ paymentLink }),
     });
-    if (!res.ok) {
-      const error = await res.json();
-      throw new Error(error.message || "Failed to setup payment");
-    }
-    return res.json();
+    if (!res.ok) throw new Error("Failed to update payment link");
   },
 };
 
