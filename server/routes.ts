@@ -15,11 +15,21 @@ import {
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, isAuthenticated, registerAuthRoutes } from "./replit_integrations/auth";
-// GoCardless uses CommonJS export, so we need createRequire in ESM
-import { createRequire } from "module";
-const require = createRequire(import.meta.url);
-const gocardless = require("gocardless-nodejs");
-const gocardlessConstants = require("gocardless-nodejs/constants");
+// GoCardless client - dynamically imported to handle both ESM and CJS contexts
+let gocardlessClient: any = null;
+let gocardlessEnvs: any = null;
+
+async function getGoCardlessClient(apiKey: string, useSandbox: boolean) {
+  if (!gocardlessClient) {
+    // Dynamic import works in both ESM and bundled CJS
+    const gocardlessModule = await import("gocardless-nodejs");
+    const constantsModule = await import("gocardless-nodejs/constants");
+    gocardlessClient = gocardlessModule.default || gocardlessModule;
+    gocardlessEnvs = constantsModule.Environments || constantsModule.default?.Environments;
+  }
+  const env = useSandbox ? gocardlessEnvs.Sandbox : gocardlessEnvs.Live;
+  return gocardlessClient(apiKey, env);
+}
 
 // Helper to get userId from authenticated request
 function getUserId(req: Request): string {
@@ -1085,10 +1095,7 @@ export async function registerRoutes(
       
       // Initialize GoCardless client
       const useSandbox = gcIntegration.metadata?.includes("sandbox") || process.env.NODE_ENV !== "production";
-      const client = gocardless(
-        gcIntegration.apiKey,
-        useSandbox ? gocardlessConstants.Environments.Sandbox : gocardlessConstants.Environments.Live
-      );
+      const client = await getGoCardlessClient(gcIntegration.apiKey, useSandbox);
       
       // Create billing request for mandate
       const billingRequest = await client.billingRequests.create({
@@ -1153,10 +1160,7 @@ export async function registerRoutes(
       for (const integration of allIntegrations) {
         try {
           const useSandbox = integration.metadata?.includes("sandbox") || process.env.NODE_ENV !== "production";
-          const client = gocardless(
-            integration.apiKey,
-            useSandbox ? gocardlessConstants.Environments.Sandbox : gocardlessConstants.Environments.Live
-          );
+          const client = await getGoCardlessClient(integration.apiKey, useSandbox);
           
           let billingRequest: any;
           
