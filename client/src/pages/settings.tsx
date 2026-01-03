@@ -986,7 +986,7 @@ export default function Settings() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <CreditCard className="w-5 h-5" />
-                Programmes & Fees
+                Programmes & Courses
               </CardTitle>
               <CardDescription>
                 Create programmes with monthly fees that can be linked to GoCardless for automatic billing.
