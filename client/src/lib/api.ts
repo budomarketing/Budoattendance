@@ -25,6 +25,12 @@ export interface Student {
   emergencyContactName?: string | null;
   emergencyContactPhone?: string | null;
   emergencyContactRelation?: string | null;
+  medicalConditions?: string | null;
+  allergies?: string | null;
+  medications?: string | null;
+  medicalNotes?: string | null;
+  physicianName?: string | null;
+  physicianPhone?: string | null;
 }
 
 export interface ClassSession {

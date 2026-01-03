@@ -32,6 +32,12 @@ export const students = pgTable("students", {
   emergencyContactName: text("emergency_contact_name"),
   emergencyContactPhone: text("emergency_contact_phone"),
   emergencyContactRelation: text("emergency_contact_relation"),
+  medicalConditions: text("medical_conditions"),
+  allergies: text("allergies"),
+  medications: text("medications"),
+  medicalNotes: text("medical_notes"),
+  physicianName: text("physician_name"),
+  physicianPhone: text("physician_phone"),
 });
 
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true });
