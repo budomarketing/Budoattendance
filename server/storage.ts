@@ -14,6 +14,7 @@ import {
   awardTypes,
   studentAwards,
   awardSettings,
+  qrAttendanceSessions,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -36,6 +37,8 @@ import {
   type InsertStudentAward,
   type AwardSettings,
   type InsertAwardSettings,
+  type QrAttendanceSession,
+  type InsertQrAttendanceSession,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -605,6 +608,56 @@ export class DatabaseStorage implements IStorage {
       const [created] = await db.insert(awardSettings).values({ ...sanitized, userId }).returning();
       return created;
     }
+  }
+
+  // QR Attendance Sessions
+  async createQrSession(userId: string, data: Omit<InsertQrAttendanceSession, 'userId'>): Promise<QrAttendanceSession> {
+    await db.update(qrAttendanceSessions)
+      .set({ status: 'expired' })
+      .where(and(
+        eq(qrAttendanceSessions.userId, userId),
+        eq(qrAttendanceSessions.classId, data.classId),
+        eq(qrAttendanceSessions.date, data.date),
+        eq(qrAttendanceSessions.status, 'active')
+      ));
+    
+    const [created] = await db.insert(qrAttendanceSessions).values({ ...data, userId }).returning();
+    return created;
+  }
+
+  async getQrSessionByToken(token: string): Promise<QrAttendanceSession | null> {
+    const [session] = await db.select().from(qrAttendanceSessions).where(eq(qrAttendanceSessions.token, token));
+    return session || null;
+  }
+
+  async getStudentByEnrollmentNumber(userId: string, enrollmentNumber: string): Promise<Student | null> {
+    const [student] = await db.select().from(students).where(
+      and(eq(students.userId, userId), eq(students.enrollmentNumber, enrollmentNumber))
+    );
+    return student || null;
+  }
+
+  async isStudentEnrolledInClass(userId: string, classId: string, studentId: string): Promise<boolean> {
+    const [enrollment] = await db.select().from(classEnrollments).where(
+      and(
+        eq(classEnrollments.userId, userId),
+        eq(classEnrollments.classId, classId),
+        eq(classEnrollments.studentId, studentId)
+      )
+    );
+    return !!enrollment;
+  }
+
+  async hasAttendanceRecord(userId: string, classId: string, studentId: string, date: string): Promise<boolean> {
+    const [record] = await db.select().from(attendanceRecords).where(
+      and(
+        eq(attendanceRecords.userId, userId),
+        eq(attendanceRecords.classId, classId),
+        eq(attendanceRecords.studentId, studentId),
+        eq(attendanceRecords.date, date)
+      )
+    );
+    return !!record;
   }
 }
 

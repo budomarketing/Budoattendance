@@ -213,3 +213,18 @@ export const awardSettings = pgTable("award_settings", {
 export const insertAwardSettingsSchema = createInsertSchema(awardSettings).omit({ id: true });
 export type InsertAwardSettings = z.infer<typeof insertAwardSettingsSchema>;
 export type AwardSettings = typeof awardSettings.$inferSelect;
+
+// QR Attendance Sessions - for QR code-based check-in
+export const qrAttendanceSessions = pgTable("qr_attendance_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  classId: varchar("class_id").notNull(),
+  date: text("date").notNull(), // ISO date string for the class date
+  token: varchar("token").notNull().unique(), // Unique token for QR code
+  expiresAt: text("expires_at").notNull(), // ISO timestamp when token expires
+  status: text("status").notNull().default("active"), // active, expired, used
+});
+
+export const insertQrAttendanceSessionSchema = createInsertSchema(qrAttendanceSessions).omit({ id: true });
+export type InsertQrAttendanceSession = z.infer<typeof insertQrAttendanceSessionSchema>;
+export type QrAttendanceSession = typeof qrAttendanceSessions.$inferSelect;
