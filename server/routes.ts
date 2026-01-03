@@ -16,6 +16,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./replit_integrations/auth";
+import { requirePermission } from "./middleware/permissions";
 
 // Helper to get userId from authenticated request
 function getUserId(req: Request): string {
@@ -61,7 +62,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/students", isAuthenticated, async (req, res) => {
+  app.post("/api/students", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -76,7 +77,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/students/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/students/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -87,7 +88,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/students/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/students/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       await storage.deleteStudent(userId, req.params.id);
@@ -121,7 +122,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/classes", isAuthenticated, async (req, res) => {
+  app.post("/api/classes", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -137,7 +138,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/classes/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/classes/:id", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -149,7 +150,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/classes/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/classes/:id", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       await storage.deleteClass(userId, req.params.id);
@@ -203,7 +204,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/locations", isAuthenticated, async (req, res) => {
+  app.post("/api/locations", isAuthenticated, requirePermission("schools.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -218,7 +219,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/locations/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/locations/:id", isAuthenticated, requirePermission("schools.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -229,7 +230,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/locations/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/locations/:id", isAuthenticated, requirePermission("schools.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       await storage.deleteLocation(userId, req.params.id);
@@ -331,7 +332,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/staff", isAuthenticated, async (req, res) => {
+  app.post("/api/staff", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const { locations, ...rawStaffData } = req.body;
@@ -347,7 +348,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/staff/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/staff/:id", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const { locations, ...rawStaffData } = req.body;
@@ -359,7 +360,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/staff/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/staff/:id", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       await storage.deleteStaffMember(userId, req.params.id);
@@ -370,7 +371,7 @@ export async function registerRoutes(
   });
 
   // Create login account for staff member
-  app.post("/api/staff/:id/create-account", isAuthenticated, async (req, res) => {
+  app.post("/api/staff/:id/create-account", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const staff = await storage.getStaffMember(userId, req.params.id);
@@ -402,6 +403,7 @@ export async function registerRoutes(
         password: hashedPassword,
         firstName: staff.firstName,
         lastName: staff.lastName,
+        role: staff.role || 'instructor',
       });
 
       res.json({
@@ -426,7 +428,7 @@ export async function registerRoutes(
     }
   });
 
-  app.put("/api/school-profile", isAuthenticated, async (req, res) => {
+  app.put("/api/school-profile", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -492,7 +494,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/belt-ranks", isAuthenticated, async (req, res) => {
+  app.post("/api/belt-ranks", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -507,7 +509,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/belt-ranks/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/belt-ranks/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -518,7 +520,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/belt-ranks/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/belt-ranks/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       await storage.deleteBeltRank(userId, req.params.id);
@@ -539,7 +541,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/award-types", isAuthenticated, async (req, res) => {
+  app.post("/api/award-types", isAuthenticated, requirePermission("awards.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -554,7 +556,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/award-types/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/award-types/:id", isAuthenticated, requirePermission("awards.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -565,7 +567,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/award-types/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/award-types/:id", isAuthenticated, requirePermission("awards.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       await storage.deleteAwardType(userId, req.params.id);
@@ -632,7 +634,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/awards/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/awards/:id", isAuthenticated, requirePermission("awards.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       await storage.deleteStudentAward(userId, req.params.id);
@@ -653,7 +655,7 @@ export async function registerRoutes(
     }
   });
 
-  app.put("/api/award-settings", isAuthenticated, async (req, res) => {
+  app.put("/api/award-settings", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);

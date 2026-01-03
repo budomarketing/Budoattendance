@@ -1,0 +1,97 @@
+export type StaffRole = 'owner' | 'admin' | 'instructor' | 'front_desk';
+
+export type Permission =
+  | 'dashboard.view'
+  | 'students.view'
+  | 'students.manage'
+  | 'classes.view'
+  | 'classes.manage'
+  | 'attendance.view'
+  | 'attendance.mark'
+  | 'schools.view'
+  | 'schools.manage'
+  | 'staff.view'
+  | 'staff.manage'
+  | 'reports.view'
+  | 'reports.export'
+  | 'leaderboard.view'
+  | 'awards.view'
+  | 'awards.manage'
+  | 'settings.view'
+  | 'settings.manage'
+  | 'belt_ranks.manage';
+
+export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
+  owner: [
+    'dashboard.view',
+    'students.view',
+    'students.manage',
+    'classes.view',
+    'classes.manage',
+    'attendance.view',
+    'attendance.mark',
+    'schools.view',
+    'schools.manage',
+    'staff.view',
+    'staff.manage',
+    'reports.view',
+    'reports.export',
+    'leaderboard.view',
+    'awards.view',
+    'awards.manage',
+    'settings.view',
+    'settings.manage',
+    'belt_ranks.manage',
+  ],
+  admin: [
+    'dashboard.view',
+    'students.view',
+    'students.manage',
+    'classes.view',
+    'classes.manage',
+    'attendance.view',
+    'attendance.mark',
+    'schools.view',
+    'schools.manage',
+    'staff.view',
+    'staff.manage',
+    'reports.view',
+    'reports.export',
+    'leaderboard.view',
+    'awards.view',
+    'awards.manage',
+    'settings.view',
+  ],
+  instructor: [
+    'dashboard.view',
+    'students.view',
+    'classes.view',
+    'attendance.view',
+    'attendance.mark',
+    'leaderboard.view',
+    'awards.view',
+    'awards.manage',
+  ],
+  front_desk: [
+    'dashboard.view',
+    'students.view',
+    'classes.view',
+    'attendance.view',
+    'attendance.mark',
+    'leaderboard.view',
+  ],
+};
+
+export function getRolePermissions(role: StaffRole): Permission[] {
+  return ROLE_PERMISSIONS[role] || [];
+}
+
+export function hasPermission(role: StaffRole, permission: Permission): boolean {
+  const permissions = getRolePermissions(role);
+  return permissions.includes(permission);
+}
+
+export function hasAnyPermission(role: StaffRole, permissions: Permission[]): boolean {
+  const rolePerms = getRolePermissions(role);
+  return permissions.some(p => rolePerms.includes(p));
+}

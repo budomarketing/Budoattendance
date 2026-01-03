@@ -55,6 +55,7 @@ export async function setupAuth(app: Express) {
             email: user.email,
             firstName: user.firstName,
             lastName: user.lastName,
+            role: user.role || 'owner',
           });
         } catch (error) {
           return done(error);
@@ -94,6 +95,7 @@ export async function setupAuth(app: Express) {
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
+          role: user.role || 'owner',
         },
         (err) => {
           if (err) {
@@ -104,6 +106,7 @@ export async function setupAuth(app: Express) {
             email: user.email,
             firstName: user.firstName,
             lastName: user.lastName,
+            role: user.role || 'owner',
           });
         }
       );
@@ -130,6 +133,7 @@ export async function setupAuth(app: Express) {
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
+          role: user.role,
         });
       });
     })(req, res, next);

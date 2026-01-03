@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { StoreProvider } from "@/lib/store";
 import { useAuth } from "@/hooks/use-auth";
+import { ProtectedRoute } from "@/components/protected-route";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Students from "@/pages/students";
@@ -26,15 +27,51 @@ function AuthenticatedRouter() {
         <Route path="/">
           <Redirect to="/dashboard" />
         </Route>
-        <Route path="/dashboard" component={Dashboard} />
-        <Route path="/students" component={Students} />
-        <Route path="/students/:id" component={StudentDetails} />
-        <Route path="/classes" component={Classes} />
-        <Route path="/schools" component={Schools} />
-        <Route path="/users" component={Users} />
-        <Route path="/reports" component={Reports} />
-        <Route path="/leaderboard" component={Leaderboard} />
-        <Route path="/settings" component={Settings} />
+        <Route path="/dashboard">
+          <ProtectedRoute permission="dashboard.view">
+            <Dashboard />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/students">
+          <ProtectedRoute permission="students.view">
+            <Students />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/students/:id">
+          <ProtectedRoute permission="students.view">
+            <StudentDetails />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/classes">
+          <ProtectedRoute permission="classes.view">
+            <Classes />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/schools">
+          <ProtectedRoute permission="schools.view">
+            <Schools />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/users">
+          <ProtectedRoute permission="staff.view">
+            <Users />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/reports">
+          <ProtectedRoute permission="reports.view">
+            <Reports />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/leaderboard">
+          <ProtectedRoute permission="leaderboard.view">
+            <Leaderboard />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/settings">
+          <ProtectedRoute permission="settings.view">
+            <Settings />
+          </ProtectedRoute>
+        </Route>
         <Route component={NotFound} />
       </Switch>
     </StoreProvider>

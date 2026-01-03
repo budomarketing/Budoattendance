@@ -20,6 +20,8 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useStore } from "@/lib/store";
 import { useAuth } from "@/hooks/use-auth";
+import { usePermissions } from "@/hooks/use-permissions";
+import type { Permission } from "@shared/permissions";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -38,16 +40,20 @@ export default function Layout({ children }: LayoutProps) {
     ? `${user.firstName} ${user.lastName}`
     : user?.email || "User";
 
-  const navigation = [
-    { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-    { name: "Students", href: "/students", icon: Users },
-    { name: "Classes", href: "/classes", icon: Calendar },
-    { name: "Schools", href: "/schools", icon: Globe },
-    { name: "Staff", href: "/users", icon: UserCog },
-    { name: "Reports", href: "/reports", icon: FileText },
-    { name: "Star Rankings", href: "/leaderboard", icon: Trophy },
-    { name: "Settings", href: "/settings", icon: Settings },
+  const { can, role } = usePermissions();
+
+  const navigation: { name: string; href: string; icon: any; permission: Permission }[] = [
+    { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
+    { name: "Students", href: "/students", icon: Users, permission: "students.view" },
+    { name: "Classes", href: "/classes", icon: Calendar, permission: "classes.view" },
+    { name: "Schools", href: "/schools", icon: Globe, permission: "schools.view" },
+    { name: "Staff", href: "/users", icon: UserCog, permission: "staff.view" },
+    { name: "Reports", href: "/reports", icon: FileText, permission: "reports.view" },
+    { name: "Star Rankings", href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
+    { name: "Settings", href: "/settings", icon: Settings, permission: "settings.view" },
   ];
+
+  const filteredNavigation = navigation.filter(item => can(item.permission));
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-sidebar text-sidebar-foreground border-r border-sidebar-border">
@@ -62,7 +68,7 @@ export default function Layout({ children }: LayoutProps) {
       </div>
 
       <nav className="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
-        {navigation.map((item) => {
+        {filteredNavigation.map((item) => {
           const isActive = location === item.href;
           return (
             <Link key={item.name} href={item.href}>
@@ -109,7 +115,7 @@ export default function Layout({ children }: LayoutProps) {
           </Avatar>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium truncate">{displayName}</p>
-            <p className="text-xs text-muted-foreground truncate">School Owner</p>
+            <p className="text-xs text-muted-foreground truncate capitalize">{role.replace('_', ' ')}</p>
           </div>
         </div>
         <Button 
