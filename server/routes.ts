@@ -810,6 +810,110 @@ export async function registerRoutes(
     }
   });
 
+  // QR Attendance
+  app.post("/api/qr-sessions", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { classId, date, expiryMinutes = 10 } = req.body;
+      
+      if (!classId || !date) {
+        return res.status(400).json({ message: "classId and date are required" });
+      }
+      
+      const token = crypto.randomUUID();
+      const expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000).toISOString();
+      
+      const session = await storage.createQrSession(userId, {
+        classId,
+        date,
+        token,
+        expiresAt,
+        status: "active",
+      });
+      
+      res.status(201).json(session);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create QR session" });
+    }
+  });
+
+  // Public check-in endpoint (no auth required - validates via token)
+  app.post("/api/qr-checkin", async (req, res) => {
+    try {
+      const { token, enrollmentNumber } = req.body;
+      
+      if (!token || !enrollmentNumber) {
+        return res.status(400).json({ message: "Token and enrollment number are required" });
+      }
+      
+      const session = await storage.getQrSessionByToken(token);
+      if (!session) {
+        return res.status(404).json({ message: "Invalid or expired QR code" });
+      }
+      
+      if (session.status !== "active") {
+        return res.status(400).json({ message: "This QR code is no longer active" });
+      }
+      
+      if (new Date(session.expiresAt) < new Date()) {
+        return res.status(400).json({ message: "This QR code has expired. Please ask the instructor for a new one." });
+      }
+      
+      const student = await storage.getStudentByEnrollmentNumber(session.userId, enrollmentNumber);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found. Please check your enrollment number." });
+      }
+      
+      const hasExisting = await storage.hasAttendanceRecord(session.userId, session.classId, student.id, session.date);
+      if (hasExisting) {
+        return res.status(400).json({ message: "You are already checked in for this class." });
+      }
+      
+      const cls = await storage.getClass(session.userId, session.classId);
+      if (!cls) {
+        return res.status(404).json({ message: "Class not found" });
+      }
+      
+      await storage.createAttendance(session.userId, {
+        studentId: student.id,
+        classId: session.classId,
+        className: cls.name,
+        date: session.date,
+        status: "present",
+        instructor: cls.instructor,
+      });
+      
+      res.json({ 
+        success: true, 
+        message: `Welcome, ${student.firstName}! You're checked in.`,
+        studentName: `${student.firstName} ${student.lastName}`
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Check-in failed. Please try again." });
+    }
+  });
+
+  // Get session info for check-in page
+  app.get("/api/qr-sessions/:token", async (req, res) => {
+    try {
+      const session = await storage.getQrSessionByToken(req.params.token);
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+      
+      const cls = await storage.getClass(session.userId, session.classId);
+      
+      res.json({
+        className: cls?.name || "Unknown Class",
+        date: session.date,
+        expiresAt: session.expiresAt,
+        isExpired: new Date(session.expiresAt) < new Date() || session.status !== "active",
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch session" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 
