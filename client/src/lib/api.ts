@@ -383,6 +383,33 @@ export const awardSettingsApi = {
   },
 };
 
+// Star Levels
+export interface StarLevel {
+  id: string;
+  level: number;
+  minPoints: number;
+  color: string;
+  label: string | null;
+}
+
+export const starLevelsApi = {
+  getAll: async (): Promise<StarLevel[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/star-levels`);
+    if (!res.ok) throw new Error("Failed to fetch star levels");
+    return res.json();
+  },
+
+  update: async (levels: Omit<StarLevel, 'id'>[]): Promise<StarLevel[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/star-levels`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ levels }),
+    });
+    if (!res.ok) throw new Error("Failed to update star levels");
+    return res.json();
+  },
+};
+
 // Programmes
 export interface Programme {
   id: string;

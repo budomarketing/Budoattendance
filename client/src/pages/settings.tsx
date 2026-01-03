@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { MOCK_BELTS, Belt, Location, LocationSchedule } from "@/lib/mock-data";
-import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, type AwardType, type AwardSettings, type Programme, type PaymentLink } from "@/lib/api";
+import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star } from "lucide-react";
@@ -195,6 +195,11 @@ export default function Settings() {
   const [paymentLinkProgrammeId, setPaymentLinkProgrammeId] = useState<string>("none");
   const [savingPaymentLink, setSavingPaymentLink] = useState(false);
 
+  // Star Levels State
+  const [starLevels, setStarLevels] = useState<StarLevel[]>([]);
+  const [loadingStarLevels, setLoadingStarLevels] = useState(true);
+  const [savingStarLevels, setSavingStarLevels] = useState(false);
+
   const saveExternalLink = async () => {
     if (!linkName || !linkUrl) {
       toast({ title: "Error", description: "Please fill in both name and URL", variant: "destructive" });
@@ -249,6 +254,7 @@ export default function Settings() {
     fetchAwardData();
     fetchProgrammes();
     fetchPaymentLinks();
+    fetchStarLevels();
   }, []);
 
   // Award Functions
@@ -511,6 +517,44 @@ export default function Settings() {
       toast({ title: "Error", description: "Failed to save settings", variant: "destructive" });
     } finally {
       setSavingAwardSettings(false);
+    }
+  };
+
+  // Star Levels Functions
+  const fetchStarLevels = async () => {
+    setLoadingStarLevels(true);
+    try {
+      const levels = await starLevelsApi.getAll();
+      setStarLevels(levels);
+    } catch (error) {
+      console.error('Failed to fetch star levels:', error);
+    } finally {
+      setLoadingStarLevels(false);
+    }
+  };
+
+  const updateStarLevel = (index: number, field: keyof StarLevel, value: number | string) => {
+    setStarLevels(prev => prev.map((level, i) => 
+      i === index ? { ...level, [field]: value } : level
+    ));
+  };
+
+  const saveStarLevels = async () => {
+    setSavingStarLevels(true);
+    try {
+      const levelsToSave = starLevels.map(({ level, minPoints, color, label }) => ({
+        level,
+        minPoints,
+        color,
+        label,
+      }));
+      const updated = await starLevelsApi.update(levelsToSave);
+      setStarLevels(updated);
+      toast({ title: "Success", description: "Star levels saved" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to save star levels", variant: "destructive" });
+    } finally {
+      setSavingStarLevels(false);
     }
   };
 
@@ -2575,6 +2619,82 @@ export default function Settings() {
                 <Button onClick={saveAwardSettings} disabled={savingAwardSettings} data-testid="button-save-award-settings">
                   {savingAwardSettings ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                   Save Settings
+                </Button>
+              </CardFooter>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Star className="w-5 h-5" />
+                  Star Levels
+                </CardTitle>
+                <CardDescription>Configure 10 achievement levels with point thresholds and colors. Students earn colored stars based on their accumulated points.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {loadingStarLevels ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin" />
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {starLevels.map((level, index) => (
+                      <div key={level.id} className="flex items-center gap-4 p-3 border rounded-lg" data-testid={`star-level-${level.level}`}>
+                        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-muted font-bold text-sm">
+                          {level.level}
+                        </div>
+                        <Star className="w-6 h-6" style={{ color: level.color, fill: level.color }} />
+                        <div className="flex-1 grid grid-cols-3 gap-3">
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Min Points</Label>
+                            <Input
+                              type="number"
+                              value={level.minPoints}
+                              onChange={(e) => updateStarLevel(index, 'minPoints', parseInt(e.target.value) || 0)}
+                              className="h-8"
+                              data-testid={`input-star-min-points-${level.level}`}
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Color</Label>
+                            <div className="flex gap-2">
+                              <Input
+                                type="color"
+                                value={level.color}
+                                onChange={(e) => updateStarLevel(index, 'color', e.target.value)}
+                                className="h-8 w-12 p-1 cursor-pointer"
+                                data-testid={`input-star-color-${level.level}`}
+                              />
+                              <Input
+                                type="text"
+                                value={level.color}
+                                onChange={(e) => updateStarLevel(index, 'color', e.target.value)}
+                                className="h-8 flex-1"
+                                placeholder="#FFD700"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Label</Label>
+                            <Input
+                              type="text"
+                              value={level.label || ""}
+                              onChange={(e) => updateStarLevel(index, 'label', e.target.value)}
+                              className="h-8"
+                              placeholder="e.g., Gold Star"
+                              data-testid={`input-star-label-${level.level}`}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+              <CardFooter className="border-t bg-muted/50 px-6 py-4">
+                <Button onClick={saveStarLevels} disabled={savingStarLevels} data-testid="button-save-star-levels">
+                  {savingStarLevels ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                  Save Star Levels
                 </Button>
               </CardFooter>
             </Card>
