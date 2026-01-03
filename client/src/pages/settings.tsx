@@ -317,6 +317,7 @@ export default function Settings() {
       setProgrammesList(progs);
     } catch (error) {
       console.error("Failed to fetch programmes:", error);
+      toast({ title: "Error", description: "Failed to load programmes", variant: "destructive" });
     } finally {
       setLoadingProgrammes(false);
     }
@@ -327,9 +328,14 @@ export default function Settings() {
       toast({ title: "Error", description: "Name and amount are required", variant: "destructive" });
       return;
     }
+    const parsedAmount = parseFloat(programmeAmount);
+    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      toast({ title: "Error", description: "Amount must be a positive number", variant: "destructive" });
+      return;
+    }
     setSavingProgramme(true);
     try {
-      const amountInPence = Math.round(parseFloat(programmeAmount) * 100);
+      const amountInPence = Math.round(parsedAmount * 100);
       if (editingProgramme) {
         const updated = await programmesApi.update(editingProgramme.id, {
           name: programmeName,
