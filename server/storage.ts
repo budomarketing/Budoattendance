@@ -135,6 +135,7 @@ export interface IStorage {
   // Integration Settings
   getIntegrations(userId: string): Promise<IntegrationSetting[]>;
   getIntegration(userId: string, provider: string): Promise<IntegrationSetting | undefined>;
+  getAllGoCardlessIntegrations(): Promise<(IntegrationSetting & { userId: string })[]>;
   saveIntegration(userId: string, data: Omit<InsertIntegrationSetting, 'userId'>): Promise<IntegrationSetting>;
   updateIntegration(userId: string, provider: string, data: Partial<Omit<InsertIntegrationSetting, 'userId'>>): Promise<IntegrationSetting>;
   deleteIntegration(userId: string, provider: string): Promise<void>;
@@ -702,6 +703,16 @@ export class DatabaseStorage implements IStorage {
       and(eq(integrationSettings.userId, userId), eq(integrationSettings.provider, provider))
     );
     return setting;
+  }
+
+  async getAllGoCardlessIntegrations(): Promise<(IntegrationSetting & { userId: string })[]> {
+    return db.select().from(integrationSettings).where(
+      and(
+        eq(integrationSettings.provider, "gocardless"),
+        eq(integrationSettings.isEnabled, 1),
+        eq(integrationSettings.isConfigured, 1)
+      )
+    );
   }
 
   async saveIntegration(userId: string, data: Omit<InsertIntegrationSetting, 'userId'>): Promise<IntegrationSetting> {

@@ -478,6 +478,19 @@ export const studentProgrammesApi = {
     });
     if (!res.ok) throw new Error("Failed to remove student from programme");
   },
+
+  setupPayment: async (studentProgrammeId: string, studentId: string, programmeId: string): Promise<{ success: boolean; setupUrl?: string; message: string }> => {
+    const res = await fetchWithCredentials(`${API_BASE}/gocardless/setup-payment`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentProgrammeId, studentId, programmeId }),
+    });
+    if (!res.ok) {
+      const error = await res.json();
+      throw new Error(error.message || "Failed to setup payment");
+    }
+    return res.json();
+  },
 };
 
 export async function uploadImageToObjectStorage(file: File): Promise<string> {

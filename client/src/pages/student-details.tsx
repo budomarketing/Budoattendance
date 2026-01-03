@@ -142,6 +142,25 @@ export default function StudentDetails() {
     }
   };
 
+  const [settingUpPayment, setSettingUpPayment] = useState<string | null>(null);
+
+  const handleSetupPayment = async (sp: StudentProgramme) => {
+    if (!studentId) return;
+    setSettingUpPayment(sp.id);
+    try {
+      const result = await studentProgrammesApi.setupPayment(sp.id, studentId, sp.programmeId);
+      if (result.setupUrl) {
+        window.location.href = result.setupUrl;
+      } else {
+        toast({ title: "Error", description: result.message || "No setup URL returned", variant: "destructive" });
+      }
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to setup payment", variant: "destructive" });
+    } finally {
+      setSettingUpPayment(null);
+    }
+  };
+
   const formatBillingType = (type: string) => {
     const types: Record<string, string> = { monthly: "Monthly", weekly: "Weekly", annual: "Annual", one_time: "One-time" };
     return types[type] || type;
@@ -1121,7 +1140,25 @@ export default function StudentDetails() {
                               </Badge>
                             )}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-right space-x-1">
+                            {!sp.goCardlessSubscriptionId && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleSetupPayment(sp)}
+                                disabled={settingUpPayment === sp.id}
+                                data-testid={`button-setup-payment-${sp.id}`}
+                              >
+                                {settingUpPayment === sp.id ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <>
+                                    <CreditCard className="w-4 h-4 mr-1" />
+                                    Set Up Payment
+                                  </>
+                                )}
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="icon"

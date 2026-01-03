@@ -15,6 +15,8 @@ import {
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, isAuthenticated, registerAuthRoutes } from "./replit_integrations/auth";
+import GoCardless from "gocardless-nodejs";
+import { Environments } from "gocardless-nodejs/constants";
 
 // Helper to get userId from authenticated request
 function getUserId(req: Request): string {
@@ -1078,16 +1080,186 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Student or programme not found" });
       }
       
-      // For now, return setup instructions - actual GoCardless API integration would go here
+      // Initialize GoCardless client
+      const useSandbox = gcIntegration.metadata?.includes("sandbox") || process.env.NODE_ENV !== "production";
+      const client = GoCardless(
+        gcIntegration.apiKey,
+        useSandbox ? Environments.Sandbox : Environments.Live
+      );
+      
+      // Create billing request for mandate
+      const billingRequest = await client.billingRequests.create({
+        mandate_request: {
+          currency: programme.currency,
+        },
+        metadata: {
+          studentProgrammeId,
+          studentId,
+          programmeId,
+          userId,
+        }
+      });
+      
+      // Create billing request flow with redirect
+      const baseUrl = process.env.REPLIT_DEV_DOMAIN 
+        ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
+        : `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
+      
+      const billingRequestFlow = await client.billingRequestFlows.create({
+        redirect_uri: `${baseUrl}/api/gocardless/callback`,
+        exit_uri: `${baseUrl}/students/${studentId}?payment=cancelled`,
+        links: {
+          billing_request: billingRequest.id,
+        },
+        prefilled_customer: {
+          email: student.email,
+          given_name: student.firstName,
+          family_name: student.lastName,
+        },
+      });
+      
       res.json({
         success: true,
         message: "Payment setup initiated",
-        setupUrl: null, // Would be GoCardless redirect flow URL
-        student: { id: student.id, name: `${student.firstName} ${student.lastName}`, email: student.email },
-        programme: { id: programme.id, name: programme.name, amount: programme.amount, billingType: programme.billingType },
+        setupUrl: billingRequestFlow.authorisation_url,
+        billingRequestId: billingRequest.id,
       });
-    } catch (error) {
-      res.status(500).json({ message: "Failed to setup GoCardless payment" });
+    } catch (error: any) {
+      console.error("GoCardless setup error:", error);
+      res.status(500).json({ message: error.message || "Failed to setup GoCardless payment" });
+    }
+  });
+  
+  // GoCardless Callback - Complete mandate setup
+  app.get("/api/gocardless/callback", async (req, res) => {
+    try {
+      // GoCardless returns billing_request_flow_id in the callback
+      const billingRequestFlowId = req.query.billing_request_flow_id as string;
+      const billingRequestId = req.query.billing_request as string;
+      
+      console.log("GoCardless callback received:", { billingRequestFlowId, billingRequestId });
+      
+      if (!billingRequestFlowId && !billingRequestId) {
+        console.error("Missing billing_request_flow_id and billing_request in callback");
+        return res.redirect("/?error=missing_billing_request");
+      }
+      
+      // Get all GoCardless integrations to find the right one
+      const allIntegrations = await storage.getAllGoCardlessIntegrations();
+      
+      for (const integration of allIntegrations) {
+        try {
+          const useSandbox = integration.metadata?.includes("sandbox") || process.env.NODE_ENV !== "production";
+          const client = GoCardless(
+            integration.apiKey,
+            useSandbox ? Environments.Sandbox : Environments.Live
+          );
+          
+          let billingRequest: any;
+          
+          // If we have billing_request_flow_id, we need to process the flow
+          if (billingRequestFlowId) {
+            try {
+              // Get the flow to find the billing request ID
+              const flow = await client.billingRequestFlows.get(billingRequestFlowId);
+              if (flow.links?.billing_request) {
+                // Get the billing request 
+                billingRequest = await client.billingRequests.get(flow.links.billing_request);
+                
+                console.log("Billing request status:", billingRequest.status);
+                
+                // If status is 'ready_to_fulfil', we need to manually fulfil it
+                // (this happens when auto_fulfil is false)
+                if (billingRequest.status === "ready_to_fulfil") {
+                  console.log("Fulfilling billing request...");
+                  billingRequest = await client.billingRequests.fulfil(flow.links.billing_request);
+                  console.log("Billing request fulfilled, new status:", billingRequest.status);
+                }
+                
+                // If still pending, the customer hasn't completed the flow yet
+                if (billingRequest.status === "pending") {
+                  console.log("Billing request still pending, customer may not have completed flow");
+                  continue;
+                }
+              }
+            } catch (flowErr: any) {
+              console.error("Error processing billing request flow:", flowErr.message);
+              continue;
+            }
+          } else if (billingRequestId) {
+            billingRequest = await client.billingRequests.get(billingRequestId);
+            
+            // Check if we need to fulfil
+            if (billingRequest.status === "ready_to_fulfil") {
+              console.log("Fulfilling billing request...");
+              billingRequest = await client.billingRequests.fulfil(billingRequestId);
+            }
+          }
+          
+          if (!billingRequest || billingRequest.metadata?.userId !== integration.userId) {
+            continue;
+          }
+          
+          const mandateId = billingRequest.links?.mandate_request_mandate;
+          const customerId = billingRequest.links?.customer;
+          const studentProgrammeId = billingRequest.metadata?.studentProgrammeId;
+          const programmeId = billingRequest.metadata?.programmeId;
+          const studentId = billingRequest.metadata?.studentId;
+          
+          console.log("GoCardless billing request found:", { mandateId, customerId, studentProgrammeId });
+          
+          if (mandateId && studentProgrammeId) {
+            // Get programme for subscription details
+            const programme = await storage.getProgramme(integration.userId, programmeId);
+            
+            if (programme && programme.billingType !== "one_time") {
+              // Create subscription for recurring payments
+              const intervalUnit = programme.billingType === "weekly" ? "weekly" : 
+                                 programme.billingType === "annual" ? "yearly" : "monthly";
+              
+              const subscription = await client.subscriptions.create({
+                amount: String(programme.amount),
+                currency: programme.currency,
+                name: programme.name,
+                interval_unit: intervalUnit,
+                links: {
+                  mandate: mandateId,
+                },
+              });
+              
+              console.log("GoCardless subscription created:", subscription.id);
+              
+              // Update student programme with GoCardless IDs
+              await storage.updateStudentProgramme(integration.userId, studentProgrammeId, {
+                goCardlessMandateId: mandateId,
+                goCardlessSubscriptionId: subscription.id,
+                goCardlessCustomerId: customerId,
+                paymentStatus: "active",
+                status: "active",
+              });
+            } else {
+              // One-time payment - just store the mandate
+              await storage.updateStudentProgramme(integration.userId, studentProgrammeId, {
+                goCardlessMandateId: mandateId,
+                goCardlessCustomerId: customerId,
+                paymentStatus: "active",
+                status: "active",
+              });
+            }
+            
+            return res.redirect(`/students/${studentId}?payment=success`);
+          }
+        } catch (err: any) {
+          console.error("GoCardless callback error for integration:", err.message);
+          continue;
+        }
+      }
+      
+      console.error("No matching integration found for GoCardless callback");
+      res.redirect("/?error=payment_setup_failed");
+    } catch (error: any) {
+      console.error("GoCardless callback error:", error);
+      res.redirect("/?error=payment_setup_failed");
     }
   });
 
