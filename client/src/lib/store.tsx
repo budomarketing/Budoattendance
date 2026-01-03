@@ -51,7 +51,7 @@ interface StoreContextType {
   enrollStudent: (classId: string, studentId: string) => Promise<void>;
   unenrollStudent: (classId: string, studentId: string) => Promise<void>;
   
-  addLocation: (location: Omit<Location, "id" | "schedule">) => Promise<void>;
+  addLocation: (location: Omit<Location, "id">) => Promise<void>;
   updateLocation: (location: Location) => Promise<void>;
   deleteLocation: (id: string) => Promise<void>;
   
@@ -237,7 +237,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   // Location actions
-  const addLocation = async (location: Omit<Location, "id" | "schedule">) => {
+  const addLocation = async (location: Omit<Location, "id">) => {
     try {
       await locationsApi.create(location);
       await refreshLocations();
@@ -249,7 +249,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const updateLocation = async (updatedLocation: Location) => {
     try {
-      const { id, schedule, ...data } = updatedLocation;
+      const { id, ...data } = updatedLocation;
       await locationsApi.update(id, data);
       await refreshLocations();
     } catch (error) {
