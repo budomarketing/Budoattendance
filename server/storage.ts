@@ -54,6 +54,9 @@ import {
   type InsertStudentProgramme,
   type PaymentLink,
   type InsertPaymentLink,
+  starLevels,
+  type StarLevel,
+  type InsertStarLevel,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -134,6 +137,11 @@ export interface IStorage {
   // Award Settings
   getAwardSettings(userId: string): Promise<AwardSettings | null>;
   updateAwardSettings(userId: string, data: Omit<InsertAwardSettings, 'userId'>): Promise<AwardSettings>;
+
+  // Star Levels
+  getStarLevels(userId: string): Promise<StarLevel[]>;
+  updateStarLevels(userId: string, levels: Omit<InsertStarLevel, 'userId' | 'id'>[]): Promise<StarLevel[]>;
+  initializeDefaultStarLevels(userId: string): Promise<StarLevel[]>;
 
   // Integration Settings
   getIntegrations(userId: string): Promise<IntegrationSetting[]>;
@@ -651,6 +659,37 @@ export class DatabaseStorage implements IStorage {
       const [created] = await db.insert(awardSettings).values({ ...sanitized, userId }).returning();
       return created;
     }
+  }
+
+  // Star Levels
+  async getStarLevels(userId: string): Promise<StarLevel[]> {
+    return db.select().from(starLevels).where(eq(starLevels.userId, userId)).orderBy(asc(starLevels.level));
+  }
+
+  async updateStarLevels(userId: string, levels: Omit<InsertStarLevel, 'userId' | 'id'>[]): Promise<StarLevel[]> {
+    await db.delete(starLevels).where(eq(starLevels.userId, userId));
+    if (levels.length === 0) return [];
+    const toInsert = levels.map(level => ({ ...level, userId }));
+    return db.insert(starLevels).values(toInsert).returning();
+  }
+
+  async initializeDefaultStarLevels(userId: string): Promise<StarLevel[]> {
+    const existing = await this.getStarLevels(userId);
+    if (existing.length > 0) return existing;
+    
+    const defaults: Omit<InsertStarLevel, 'userId' | 'id'>[] = [
+      { level: 1, minPoints: 10, color: "#CD7F32", label: "Bronze Star" },
+      { level: 2, minPoints: 25, color: "#CD7F32", label: "Bronze Star II" },
+      { level: 3, minPoints: 50, color: "#C0C0C0", label: "Silver Star" },
+      { level: 4, minPoints: 100, color: "#C0C0C0", label: "Silver Star II" },
+      { level: 5, minPoints: 200, color: "#FFD700", label: "Gold Star" },
+      { level: 6, minPoints: 350, color: "#FFD700", label: "Gold Star II" },
+      { level: 7, minPoints: 500, color: "#E5E4E2", label: "Platinum Star" },
+      { level: 8, minPoints: 750, color: "#E5E4E2", label: "Platinum Star II" },
+      { level: 9, minPoints: 1000, color: "#B9F2FF", label: "Diamond Star" },
+      { level: 10, minPoints: 1500, color: "#B9F2FF", label: "Diamond Star II" },
+    ];
+    return this.updateStarLevels(userId, defaults);
   }
 
   // QR Attendance Sessions
