@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2 } from "lucide-react";
-import { studentAwardsApi, programmesApi, studentProgrammesApi, type Programme, type StudentProgramme } from "@/lib/api";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, type Programme, type StudentProgramme, type PaymentLink } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -96,6 +96,7 @@ export default function StudentDetails() {
       }).catch(() => setTotalPoints(0));
       
       fetchProgrammeData();
+      fetchPaymentLinks();
     }
   }, [studentId]);
 
@@ -143,25 +144,59 @@ export default function StudentDetails() {
   };
 
   const [editingPaymentLink, setEditingPaymentLink] = useState<string | null>(null);
-  const [paymentLinkInput, setPaymentLinkInput] = useState("");
+  const [selectedPaymentLinkId, setSelectedPaymentLinkId] = useState<string>("");
+  const [paymentLinks, setPaymentLinks] = useState<PaymentLink[]>([]);
+  const [loadingPaymentLinks, setLoadingPaymentLinks] = useState(true);
+
+  const fetchPaymentLinks = async () => {
+    setLoadingPaymentLinks(true);
+    try {
+      const links = await paymentLinksApi.getAll();
+      setPaymentLinks(links.filter(l => l.isActive === 1));
+    } catch (error) {
+      console.error("Failed to fetch payment links:", error);
+      toast({ title: "Warning", description: "Could not load payment links", variant: "destructive" });
+    } finally {
+      setLoadingPaymentLinks(false);
+    }
+  };
+
+  const [savingPaymentLinkId, setSavingPaymentLinkId] = useState<string | null>(null);
 
   const handleSavePaymentLink = async (spId: string) => {
+    setSavingPaymentLinkId(spId);
     try {
-      await studentProgrammesApi.updatePaymentLink(spId, paymentLinkInput);
+      await studentProgrammesApi.updatePaymentLink(spId, selectedPaymentLinkId || null);
+      const assignedLink = selectedPaymentLinkId ? paymentLinks.find(l => l.id === selectedPaymentLinkId) : null;
       setStudentProgrammes(prev => prev.map(sp => 
-        sp.id === spId ? { ...sp, paymentLink: paymentLinkInput || null } : sp
+        sp.id === spId ? { 
+          ...sp, 
+          paymentLinkId: selectedPaymentLinkId || null,
+          paymentLink: assignedLink?.url || null 
+        } : sp
       ));
       setEditingPaymentLink(null);
-      setPaymentLinkInput("");
+      setSelectedPaymentLinkId("");
       toast({ title: "Saved", description: "Payment link updated" });
     } catch (error: any) {
       toast({ title: "Error", description: error.message || "Failed to save payment link", variant: "destructive" });
+    } finally {
+      setSavingPaymentLinkId(null);
     }
   };
 
   const startEditingPaymentLink = (sp: StudentProgramme) => {
     setEditingPaymentLink(sp.id);
-    setPaymentLinkInput(sp.paymentLink || "");
+    setSelectedPaymentLinkId(sp.paymentLinkId || "");
+  };
+
+  const getPaymentLinkById = (linkId: string | null) => {
+    if (!linkId) return null;
+    return paymentLinks.find(l => l.id === linkId);
+  };
+
+  const getAvailablePaymentLinksForProgramme = (programmeId: string) => {
+    return paymentLinks.filter(l => !l.programmeId || l.programmeId === programmeId);
   };
 
   const formatBillingType = (type: string) => {
@@ -1134,47 +1169,73 @@ export default function StudentDetails() {
                           <TableCell>
                             {editingPaymentLink === sp.id ? (
                               <div className="flex gap-2 items-center">
-                                <Input
-                                  type="url"
-                                  placeholder="https://pay.gocardless.com/..."
-                                  value={paymentLinkInput}
-                                  onChange={(e) => setPaymentLinkInput(e.target.value)}
-                                  className="text-xs h-8 w-48"
-                                  data-testid={`input-payment-link-${sp.id}`}
-                                />
-                                <Button size="sm" variant="default" onClick={() => handleSavePaymentLink(sp.id)} data-testid={`button-save-payment-link-${sp.id}`}>
-                                  Save
+                                <Select 
+                                  value={selectedPaymentLinkId} 
+                                  onValueChange={setSelectedPaymentLinkId}
+                                  disabled={loadingPaymentLinks}
+                                >
+                                  <SelectTrigger className="w-48 h-8 text-xs" data-testid={`select-payment-link-${sp.id}`}>
+                                    {loadingPaymentLinks ? (
+                                      <span className="text-muted-foreground">Loading...</span>
+                                    ) : (
+                                      <SelectValue placeholder="Select payment link" />
+                                    )}
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="">No link</SelectItem>
+                                    {getAvailablePaymentLinksForProgramme(sp.programmeId).map((link) => (
+                                      <SelectItem key={link.id} value={link.id}>
+                                        {link.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                <Button 
+                                  size="sm" 
+                                  variant="default" 
+                                  onClick={() => handleSavePaymentLink(sp.id)} 
+                                  disabled={loadingPaymentLinks || savingPaymentLinkId === sp.id}
+                                  data-testid={`button-save-payment-link-${sp.id}`}
+                                >
+                                  {savingPaymentLinkId === sp.id ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : "Save"}
                                 </Button>
-                                <Button size="sm" variant="ghost" onClick={() => setEditingPaymentLink(null)}>
+                                <Button size="sm" variant="ghost" onClick={() => setEditingPaymentLink(null)} disabled={savingPaymentLinkId === sp.id}>
                                   Cancel
                                 </Button>
                               </div>
-                            ) : sp.paymentLink ? (
-                              <div className="flex items-center gap-2">
-                                <a 
-                                  href={sp.paymentLink} 
-                                  target="_blank" 
-                                  rel="noopener noreferrer" 
-                                  className="text-xs text-blue-600 hover:underline truncate max-w-32"
-                                  data-testid={`link-payment-${sp.id}`}
+                            ) : (() => {
+                              const link = getPaymentLinkById(sp.paymentLinkId);
+                              return link ? (
+                                <div className="flex items-center gap-2">
+                                  <a 
+                                    href={link.url} 
+                                    target="_blank" 
+                                    rel="noopener noreferrer" 
+                                    className="text-xs text-blue-600 hover:underline truncate max-w-32"
+                                    data-testid={`link-payment-${sp.id}`}
+                                  >
+                                    {link.name}
+                                  </a>
+                                  <Button size="sm" variant="ghost" onClick={() => startEditingPaymentLink(sp)} data-testid={`button-edit-payment-link-${sp.id}`}>
+                                    <Pencil className="w-3 h-3" />
+                                  </Button>
+                                </div>
+                              ) : paymentLinks.length > 0 ? (
+                                <Button 
+                                  size="sm" 
+                                  variant="outline" 
+                                  onClick={() => startEditingPaymentLink(sp)}
+                                  data-testid={`button-add-payment-link-${sp.id}`}
                                 >
-                                  Payment Link
-                                </a>
-                                <Button size="sm" variant="ghost" onClick={() => startEditingPaymentLink(sp)} data-testid={`button-edit-payment-link-${sp.id}`}>
-                                  <Pencil className="w-3 h-3" />
+                                  <CreditCard className="w-3 h-3 mr-1" />
+                                  Assign Link
                                 </Button>
-                              </div>
-                            ) : (
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
-                                onClick={() => startEditingPaymentLink(sp)}
-                                data-testid={`button-add-payment-link-${sp.id}`}
-                              >
-                                <CreditCard className="w-3 h-3 mr-1" />
-                                Add Link
-                              </Button>
-                            )}
+                              ) : (
+                                <span className="text-xs text-muted-foreground">No links configured</span>
+                              );
+                            })()}
                           </TableCell>
                           <TableCell className="text-right">
                             <Button
