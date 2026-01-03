@@ -17,6 +17,7 @@ import bcrypt from "bcryptjs";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./replit_integrations/auth";
 import { requirePermission } from "./middleware/permissions";
+import { sendStaffCredentialsEmail } from "./email";
 
 // Helper to get userId from authenticated request
 function getUserId(req: Request): string {
@@ -408,10 +409,20 @@ export async function registerRoutes(
         role: staff.role || 'instructor',
       });
 
+      // Send email with credentials
+      const loginUrl = `${req.protocol}://${req.get('host')}/`;
+      const emailSent = await sendStaffCredentialsEmail(
+        staff.email,
+        staff.firstName,
+        tempPassword,
+        loginUrl
+      );
+
       res.json({
         email: staff.email,
         tempPassword: tempPassword,
         message: "Account created successfully",
+        emailSent: emailSent,
       });
     } catch (error) {
       console.error("Failed to create staff account:", error);
