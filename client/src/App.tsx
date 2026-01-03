@@ -14,6 +14,7 @@ import Schools from "@/pages/schools";
 import Settings from "@/pages/settings";
 import Users from "@/pages/users";
 import Reports from "@/pages/reports";
+import Leaderboard from "@/pages/leaderboard";
 import Login from "@/pages/login";
 import CheckIn from "@/pages/check-in";
 import { Loader2 } from "lucide-react";
@@ -32,6 +33,7 @@ function AuthenticatedRouter() {
         <Route path="/schools" component={Schools} />
         <Route path="/users" component={Users} />
         <Route path="/reports" component={Reports} />
+        <Route path="/leaderboard" component={Leaderboard} />
         <Route path="/settings" component={Settings} />
         <Route component={NotFound} />
       </Switch>

@@ -410,6 +410,33 @@ export const starLevelsApi = {
   },
 };
 
+// Leaderboard
+export interface LeaderboardEntry {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  photo: string | null;
+  locationId: string | null;
+  points: number;
+  starLevel: {
+    level: number;
+    color: string;
+    label: string | null;
+  } | null;
+}
+
+export const leaderboardApi = {
+  getAll: async (since?: string): Promise<LeaderboardEntry[]> => {
+    const url = since 
+      ? `${API_BASE}/leaderboard?since=${encodeURIComponent(since)}`
+      : `${API_BASE}/leaderboard`;
+    const res = await fetchWithCredentials(url);
+    if (!res.ok) throw new Error("Failed to fetch leaderboard");
+    return res.json();
+  },
+};
+
 // Programmes
 export interface Programme {
   id: string;

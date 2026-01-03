@@ -650,6 +650,59 @@ export async function registerRoutes(
     }
   });
 
+  // Leaderboard - get all students ranked by points
+  app.get("/api/leaderboard", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const since = req.query.since as string || new Date(0).toISOString();
+      
+      const [allStudents, allAwards, levels] = await Promise.all([
+        storage.getStudents(userId),
+        storage.getAllStudentAwards(userId),
+        storage.getStarLevels(userId),
+      ]);
+      
+      // Calculate points per student
+      const studentPoints = new Map<string, number>();
+      for (const award of allAwards) {
+        if (award.awardedAt >= since) {
+          const current = studentPoints.get(award.studentId) || 0;
+          studentPoints.set(award.studentId, current + award.pointsAwarded);
+        }
+      }
+      
+      // Build leaderboard with star levels
+      const leaderboard = allStudents.map(student => {
+        const points = studentPoints.get(student.id) || 0;
+        const starLevel = levels
+          .filter(l => points >= l.minPoints)
+          .sort((a, b) => b.minPoints - a.minPoints)[0] || null;
+        
+        return {
+          id: student.id,
+          firstName: student.firstName,
+          lastName: student.lastName,
+          email: student.email,
+          photo: student.photo,
+          locationId: student.school,
+          points,
+          starLevel: starLevel ? {
+            level: starLevel.level,
+            color: starLevel.color,
+            label: starLevel.label,
+          } : null,
+        };
+      });
+      
+      // Sort by points descending
+      leaderboard.sort((a, b) => b.points - a.points);
+      
+      res.json(leaderboard);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch leaderboard" });
+    }
+  });
+
   // Student Points Export (CSV)
   app.get("/api/students/points/export", isAuthenticated, async (req, res) => {
     try {

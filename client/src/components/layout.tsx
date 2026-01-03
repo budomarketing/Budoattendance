@@ -10,6 +10,7 @@ import {
   Globe,
   UserCog,
   FileText,
+  Trophy,
   ExternalLink as ExternalLinkIcon
 } from "lucide-react";
 import { useState } from "react";
@@ -44,6 +45,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: "Schools", href: "/schools", icon: Globe },
     { name: "Staff", href: "/users", icon: UserCog },
     { name: "Reports", href: "/reports", icon: FileText },
+    { name: "Star Rankings", href: "/leaderboard", icon: Trophy },
     { name: "Settings", href: "/settings", icon: Settings },
   ];
 
