@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink } from "lucide-react";
-import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, type Programme, type StudentProgramme, type PaymentLink } from "@/lib/api";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -81,6 +81,7 @@ export default function StudentDetails() {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const fileInputRef = useState<HTMLInputElement | null>(null);
   const [totalPoints, setTotalPoints] = useState(0);
+  const [starLevels, setStarLevels] = useState<StarLevel[]>([]);
   
   const [programmes, setProgrammes] = useState<Programme[]>([]);
   const [studentProgrammes, setStudentProgrammes] = useState<StudentProgramme[]>([]);
@@ -95,10 +96,23 @@ export default function StudentDetails() {
         setTotalPoints(data.totalPoints);
       }).catch(() => setTotalPoints(0));
       
+      starLevelsApi.getAll().then(setStarLevels).catch(() => {});
+      
       fetchProgrammeData();
       fetchPaymentLinks();
     }
   }, [studentId]);
+
+  // Get the highest star level achieved based on current points
+  const getCurrentStarLevel = (): StarLevel | null => {
+    if (starLevels.length === 0) return null;
+    const achieved = starLevels
+      .filter(level => totalPoints >= level.minPoints)
+      .sort((a, b) => b.minPoints - a.minPoints);
+    return achieved[0] || null;
+  };
+
+  const currentStarLevel = getCurrentStarLevel();
 
   const fetchProgrammeData = async () => {
     if (!studentId) return;
@@ -464,10 +478,18 @@ export default function StudentDetails() {
                 </div>
                 <div className="text-center p-2 border-l" data-testid="stat-total-points">
                   <p className="text-2xl font-bold flex items-center justify-center gap-1">
-                    <Star className="w-5 h-5 text-yellow-500" />
+                    <Star 
+                      className="w-5 h-5" 
+                      style={{ 
+                        color: currentStarLevel?.color || '#9ca3af', 
+                        fill: currentStarLevel ? currentStarLevel.color : 'none' 
+                      }} 
+                    />
                     {totalPoints}
                   </p>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Points</p>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">
+                    {currentStarLevel?.label || 'Points'}
+                  </p>
                 </div>
               </div>
               
