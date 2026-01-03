@@ -296,6 +296,49 @@ export default function UsersPage() {
     }
   };
 
+  const handleResetPassword = async (user: User) => {
+    if (!confirm(`Are you sure you want to reset the password for ${user.firstName} ${user.lastName}? A new password will be generated and emailed to them.`)) {
+      return;
+    }
+
+    setCreatingAccount(user.id);
+    try {
+      const response = await fetch(`/api/staff/${user.id}/reset-password`, {
+        method: 'POST',
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setCredentialsDialog({
+          open: true,
+          email: data.email,
+          password: data.tempPassword,
+        });
+        toast({
+          title: "Password Reset",
+          description: data.emailSent 
+            ? `New password sent to ${user.email}` 
+            : `Password reset for ${user.firstName} ${user.lastName}. Please share the new credentials.`,
+        });
+      } else {
+        const error = await response.json();
+        toast({
+          title: "Error",
+          description: error.message || "Failed to reset password",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to reset password",
+        variant: "destructive",
+      });
+    } finally {
+      setCreatingAccount(null);
+    }
+  };
+
   const copyToClipboard = async (text: string, type: 'email' | 'password' | 'both') => {
     await navigator.clipboard.writeText(text);
     setCopied(type);
@@ -685,7 +728,18 @@ export default function UsersPage() {
                             ) : (
                               <Key className="w-4 h-4 mr-2" />
                             )}
-                            Send Login Details
+                            Create Account
+                          </DropdownMenuItem>
+                          <DropdownMenuItem 
+                            onClick={() => handleResetPassword(user)}
+                            disabled={creatingAccount === user.id}
+                          >
+                            {creatingAccount === user.id ? (
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            ) : (
+                              <Key className="w-4 h-4 mr-2" />
+                            )}
+                            Reset Password
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-destructive"

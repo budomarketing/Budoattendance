@@ -430,6 +430,58 @@ export async function registerRoutes(
     }
   });
 
+  // Reset password for staff member
+  app.post("/api/staff/:id/reset-password", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const staff = await storage.getStaffMember(userId, req.params.id);
+      if (!staff) {
+        return res.status(404).json({ message: "Staff member not found" });
+      }
+
+      // Check if user account exists
+      const existingUser = await authStorage.getUserByEmail(staff.email);
+      if (!existingUser) {
+        return res.status(400).json({ message: "No account exists for this staff member" });
+      }
+
+      // Generate a new password
+      const generatePassword = () => {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+        let password = '';
+        for (let i = 0; i < 12; i++) {
+          password += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return password;
+      };
+
+      const tempPassword = generatePassword();
+      const hashedPassword = await bcrypt.hash(tempPassword, 10);
+
+      // Update the user's password
+      await authStorage.updateUserPassword(existingUser.id, hashedPassword);
+
+      // Send email with new credentials
+      const loginUrl = `${req.protocol}://${req.get('host')}/`;
+      const emailSent = await sendStaffCredentialsEmail(
+        staff.email,
+        staff.firstName,
+        tempPassword,
+        loginUrl
+      );
+
+      res.json({
+        email: staff.email,
+        tempPassword: tempPassword,
+        message: "Password reset successfully",
+        emailSent: emailSent,
+      });
+    } catch (error) {
+      console.error("Failed to reset password:", error);
+      res.status(500).json({ message: "Failed to reset password" });
+    }
+  });
+
   // School Profile
   app.get("/api/school-profile", isAuthenticated, async (req, res) => {
     try {
