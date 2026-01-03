@@ -245,3 +245,52 @@ export const integrationSettings = pgTable("integration_settings", {
 export const insertIntegrationSettingSchema = createInsertSchema(integrationSettings).omit({ id: true });
 export type InsertIntegrationSetting = z.infer<typeof insertIntegrationSettingSchema>;
 export type IntegrationSetting = typeof integrationSettings.$inferSelect;
+
+// Programmes - fee-based membership/class packages
+export const programmes = pgTable("programmes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  name: text("name").notNull(),
+  description: text("description"),
+  billingType: text("billing_type").notNull().default("monthly"), // monthly, weekly, one_time, annual
+  amount: integer("amount").notNull(), // Amount in cents/pence
+  currency: text("currency").notNull().default("GBP"),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertProgrammeSchema = createInsertSchema(programmes).omit({ id: true, createdAt: true });
+export type InsertProgramme = z.infer<typeof insertProgrammeSchema>;
+export type Programme = typeof programmes.$inferSelect;
+
+// Class-Programme junction - which programmes apply to which classes
+export const classProgrammes = pgTable("class_programmes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  classId: varchar("class_id").notNull(),
+  programmeId: varchar("programme_id").notNull(),
+});
+
+export const insertClassProgrammeSchema = createInsertSchema(classProgrammes).omit({ id: true });
+export type InsertClassProgramme = z.infer<typeof insertClassProgrammeSchema>;
+export type ClassProgramme = typeof classProgrammes.$inferSelect;
+
+// Student-Programme enrollments with payment status
+export const studentProgrammes = pgTable("student_programmes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  studentId: varchar("student_id").notNull(),
+  programmeId: varchar("programme_id").notNull(),
+  status: text("status").notNull().default("pending"), // pending, active, cancelled, paused
+  startDate: text("start_date"),
+  endDate: text("end_date"),
+  goCardlessMandateId: text("gocardless_mandate_id"),
+  goCardlessSubscriptionId: text("gocardless_subscription_id"),
+  goCardlessCustomerId: text("gocardless_customer_id"),
+  paymentStatus: text("payment_status").default("pending"), // pending, active, failed, cancelled
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertStudentProgrammeSchema = createInsertSchema(studentProgrammes).omit({ id: true, createdAt: true });
+export type InsertStudentProgramme = z.infer<typeof insertStudentProgrammeSchema>;
+export type StudentProgramme = typeof studentProgrammes.$inferSelect;

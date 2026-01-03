@@ -16,6 +16,9 @@ import {
   awardSettings,
   qrAttendanceSessions,
   integrationSettings,
+  programmes,
+  classProgrammes,
+  studentProgrammes,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -42,6 +45,12 @@ import {
   type InsertQrAttendanceSession,
   type IntegrationSetting,
   type InsertIntegrationSetting,
+  type Programme,
+  type InsertProgramme,
+  type ClassProgramme,
+  type InsertClassProgramme,
+  type StudentProgramme,
+  type InsertStudentProgramme,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -129,6 +138,19 @@ export interface IStorage {
   saveIntegration(userId: string, data: Omit<InsertIntegrationSetting, 'userId'>): Promise<IntegrationSetting>;
   updateIntegration(userId: string, provider: string, data: Partial<Omit<InsertIntegrationSetting, 'userId'>>): Promise<IntegrationSetting>;
   deleteIntegration(userId: string, provider: string): Promise<void>;
+
+  // Programmes
+  getProgrammes(userId: string): Promise<Programme[]>;
+  getProgramme(userId: string, id: string): Promise<Programme | undefined>;
+  createProgramme(userId: string, data: Omit<InsertProgramme, 'userId'>): Promise<Programme>;
+  updateProgramme(userId: string, id: string, data: Partial<Omit<InsertProgramme, 'userId'>>): Promise<Programme>;
+  deleteProgramme(userId: string, id: string): Promise<void>;
+
+  // Student Programmes
+  getStudentProgrammes(userId: string, studentId: string): Promise<(StudentProgramme & { programme: Programme })[]>;
+  createStudentProgramme(userId: string, data: Omit<InsertStudentProgramme, 'userId'>): Promise<StudentProgramme>;
+  updateStudentProgramme(userId: string, id: string, data: Partial<Omit<InsertStudentProgramme, 'userId'>>): Promise<StudentProgramme>;
+  deleteStudentProgramme(userId: string, id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -711,6 +733,77 @@ export class DatabaseStorage implements IStorage {
   async deleteIntegration(userId: string, provider: string): Promise<void> {
     await db.delete(integrationSettings).where(
       and(eq(integrationSettings.userId, userId), eq(integrationSettings.provider, provider))
+    );
+  }
+
+  // Programmes
+  async getProgrammes(userId: string): Promise<Programme[]> {
+    return db.select().from(programmes).where(eq(programmes.userId, userId));
+  }
+
+  async getProgramme(userId: string, id: string): Promise<Programme | undefined> {
+    const [programme] = await db.select().from(programmes).where(
+      and(eq(programmes.id, id), eq(programmes.userId, userId))
+    );
+    return programme;
+  }
+
+  async createProgramme(userId: string, data: Omit<InsertProgramme, 'userId'>): Promise<Programme> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(programmes).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateProgramme(userId: string, id: string, data: Partial<Omit<InsertProgramme, 'userId'>>): Promise<Programme> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(programmes).set(sanitized).where(
+      and(eq(programmes.id, id), eq(programmes.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteProgramme(userId: string, id: string): Promise<void> {
+    await db.delete(studentProgrammes).where(
+      and(eq(studentProgrammes.programmeId, id), eq(studentProgrammes.userId, userId))
+    );
+    await db.delete(classProgrammes).where(
+      and(eq(classProgrammes.programmeId, id), eq(classProgrammes.userId, userId))
+    );
+    await db.delete(programmes).where(
+      and(eq(programmes.id, id), eq(programmes.userId, userId))
+    );
+  }
+
+  // Student Programmes
+  async getStudentProgrammes(userId: string, studentId: string): Promise<(StudentProgramme & { programme: Programme })[]> {
+    const enrollments = await db.select().from(studentProgrammes).where(
+      and(eq(studentProgrammes.userId, userId), eq(studentProgrammes.studentId, studentId))
+    );
+    const allProgrammes = await this.getProgrammes(userId);
+    
+    return enrollments.map(e => ({
+      ...e,
+      programme: allProgrammes.find(p => p.id === e.programmeId)!,
+    })).filter(e => e.programme);
+  }
+
+  async createStudentProgramme(userId: string, data: Omit<InsertStudentProgramme, 'userId'>): Promise<StudentProgramme> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(studentProgrammes).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateStudentProgramme(userId: string, id: string, data: Partial<Omit<InsertStudentProgramme, 'userId'>>): Promise<StudentProgramme> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(studentProgrammes).set(sanitized).where(
+      and(eq(studentProgrammes.id, id), eq(studentProgrammes.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteStudentProgramme(userId: string, id: string): Promise<void> {
+    await db.delete(studentProgrammes).where(
+      and(eq(studentProgrammes.id, id), eq(studentProgrammes.userId, userId))
     );
   }
 }
