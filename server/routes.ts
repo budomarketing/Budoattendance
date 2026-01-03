@@ -15,8 +15,11 @@ import {
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, isAuthenticated, registerAuthRoutes } from "./replit_integrations/auth";
-import GoCardless from "gocardless-nodejs";
-import { Environments } from "gocardless-nodejs/constants";
+// GoCardless uses CommonJS export, so we need createRequire in ESM
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
+const gocardless = require("gocardless-nodejs");
+const gocardlessConstants = require("gocardless-nodejs/constants");
 
 // Helper to get userId from authenticated request
 function getUserId(req: Request): string {
@@ -1082,9 +1085,9 @@ export async function registerRoutes(
       
       // Initialize GoCardless client
       const useSandbox = gcIntegration.metadata?.includes("sandbox") || process.env.NODE_ENV !== "production";
-      const client = GoCardless(
+      const client = gocardless(
         gcIntegration.apiKey,
-        useSandbox ? Environments.Sandbox : Environments.Live
+        useSandbox ? gocardlessConstants.Environments.Sandbox : gocardlessConstants.Environments.Live
       );
       
       // Create billing request for mandate
@@ -1150,9 +1153,9 @@ export async function registerRoutes(
       for (const integration of allIntegrations) {
         try {
           const useSandbox = integration.metadata?.includes("sandbox") || process.env.NODE_ENV !== "production";
-          const client = GoCardless(
+          const client = gocardless(
             integration.apiKey,
-            useSandbox ? Environments.Sandbox : Environments.Live
+            useSandbox ? gocardlessConstants.Environments.Sandbox : gocardlessConstants.Environments.Live
           );
           
           let billingRequest: any;
