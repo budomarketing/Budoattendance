@@ -144,7 +144,7 @@ export default function StudentDetails() {
   };
 
   const [editingPaymentLink, setEditingPaymentLink] = useState<string | null>(null);
-  const [selectedPaymentLinkId, setSelectedPaymentLinkId] = useState<string>("");
+  const [selectedPaymentLinkId, setSelectedPaymentLinkId] = useState<string>("none");
   const [paymentLinks, setPaymentLinks] = useState<PaymentLink[]>([]);
   const [loadingPaymentLinks, setLoadingPaymentLinks] = useState(true);
 
@@ -166,17 +166,18 @@ export default function StudentDetails() {
   const handleSavePaymentLink = async (spId: string) => {
     setSavingPaymentLinkId(spId);
     try {
-      await studentProgrammesApi.updatePaymentLink(spId, selectedPaymentLinkId || null);
-      const assignedLink = selectedPaymentLinkId ? paymentLinks.find(l => l.id === selectedPaymentLinkId) : null;
+      const linkIdToSave = selectedPaymentLinkId === "none" ? null : selectedPaymentLinkId;
+      await studentProgrammesApi.updatePaymentLink(spId, linkIdToSave);
+      const assignedLink = linkIdToSave ? paymentLinks.find(l => l.id === linkIdToSave) : null;
       setStudentProgrammes(prev => prev.map(sp => 
         sp.id === spId ? { 
           ...sp, 
-          paymentLinkId: selectedPaymentLinkId || null,
+          paymentLinkId: linkIdToSave,
           paymentLink: assignedLink?.url || null 
         } : sp
       ));
       setEditingPaymentLink(null);
-      setSelectedPaymentLinkId("");
+      setSelectedPaymentLinkId("none");
       toast({ title: "Saved", description: "Payment link updated" });
     } catch (error: any) {
       toast({ title: "Error", description: error.message || "Failed to save payment link", variant: "destructive" });
@@ -187,7 +188,7 @@ export default function StudentDetails() {
 
   const startEditingPaymentLink = (sp: StudentProgramme) => {
     setEditingPaymentLink(sp.id);
-    setSelectedPaymentLinkId(sp.paymentLinkId || "");
+    setSelectedPaymentLinkId(sp.paymentLinkId || "none");
   };
 
   const getPaymentLinkById = (linkId: string | null) => {
@@ -1182,7 +1183,7 @@ export default function StudentDetails() {
                                     )}
                                   </SelectTrigger>
                                   <SelectContent>
-                                    <SelectItem value="">No link</SelectItem>
+                                    <SelectItem value="none">No link</SelectItem>
                                     {getAvailablePaymentLinksForProgramme(sp.programmeId).map((link) => (
                                       <SelectItem key={link.id} value={link.id}>
                                         {link.name}
