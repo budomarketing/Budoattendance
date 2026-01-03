@@ -6,8 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star } from "lucide-react";
-import { studentAwardsApi } from "@/lib/api";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2 } from "lucide-react";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, type Programme, type StudentProgramme } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -81,14 +81,80 @@ export default function StudentDetails() {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const fileInputRef = useState<HTMLInputElement | null>(null);
   const [totalPoints, setTotalPoints] = useState(0);
+  
+  const [programmes, setProgrammes] = useState<Programme[]>([]);
+  const [studentProgrammes, setStudentProgrammes] = useState<StudentProgramme[]>([]);
+  const [loadingProgrammes, setLoadingProgrammes] = useState(false);
+  const [isEnrollProgrammeOpen, setIsEnrollProgrammeOpen] = useState(false);
+  const [selectedProgrammeId, setSelectedProgrammeId] = useState("");
+  const [enrollingProgramme, setEnrollingProgramme] = useState(false);
 
   useEffect(() => {
     if (studentId) {
       studentAwardsApi.getPoints(studentId).then(data => {
         setTotalPoints(data.totalPoints);
       }).catch(() => setTotalPoints(0));
+      
+      fetchProgrammeData();
     }
   }, [studentId]);
+
+  const fetchProgrammeData = async () => {
+    if (!studentId) return;
+    setLoadingProgrammes(true);
+    try {
+      const [allProgrammes, enrolled] = await Promise.all([
+        programmesApi.getAll(),
+        studentProgrammesApi.getForStudent(studentId),
+      ]);
+      setProgrammes(allProgrammes);
+      setStudentProgrammes(enrolled);
+    } catch (error) {
+      console.error("Failed to fetch programme data:", error);
+    } finally {
+      setLoadingProgrammes(false);
+    }
+  };
+
+  const handleEnrollProgramme = async () => {
+    if (!studentId || !selectedProgrammeId) return;
+    setEnrollingProgramme(true);
+    try {
+      const enrolled = await studentProgrammesApi.enroll(studentId, selectedProgrammeId);
+      setStudentProgrammes(prev => [...prev, enrolled]);
+      setIsEnrollProgrammeOpen(false);
+      setSelectedProgrammeId("");
+      toast({ title: "Enrolled", description: "Student enrolled in programme" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to enroll in programme", variant: "destructive" });
+    } finally {
+      setEnrollingProgramme(false);
+    }
+  };
+
+  const handleRemoveProgramme = async (id: string) => {
+    try {
+      await studentProgrammesApi.delete(id);
+      setStudentProgrammes(prev => prev.filter(p => p.id !== id));
+      toast({ title: "Removed", description: "Student removed from programme" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to remove from programme", variant: "destructive" });
+    }
+  };
+
+  const formatBillingType = (type: string) => {
+    const types: Record<string, string> = { monthly: "Monthly", weekly: "Weekly", annual: "Annual", one_time: "One-time" };
+    return types[type] || type;
+  };
+
+  const formatAmount = (amount: number, currency: string) => {
+    const symbols: Record<string, string> = { GBP: "£", USD: "$", EUR: "€" };
+    return `${symbols[currency] || currency}${(amount / 100).toFixed(2)}`;
+  };
+
+  const availableProgrammes = programmes.filter(p => 
+    p.isActive === 1 && !studentProgrammes.some(sp => sp.programmeId === p.id)
+  );
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -995,6 +1061,148 @@ export default function StudentDetails() {
                   <p>No attendance records found</p>
                 </div>
               )}
+            </CardContent>
+          </Card>
+
+          {/* Programmes & Payments */}
+          <Card className="md:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard className="w-5 h-5" />
+                Programmes & Payments
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {loadingProgrammes ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : studentProgrammes.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Programme</TableHead>
+                      <TableHead>Billing</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Payment</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {studentProgrammes.map((sp) => {
+                      const programme = sp.programme || programmes.find(p => p.id === sp.programmeId);
+                      return (
+                        <TableRow key={sp.id}>
+                          <TableCell>
+                            <div>
+                              <p className="font-medium">{programme?.name || "Unknown"}</p>
+                              {programme && (
+                                <p className="text-xs text-muted-foreground">{formatAmount(programme.amount, programme.currency)}</p>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {programme && <Badge variant="outline">{formatBillingType(programme.billingType)}</Badge>}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={sp.status === "active" ? "default" : "secondary"}>
+                              {sp.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {sp.goCardlessSubscriptionId ? (
+                              <Badge variant="default" className="bg-green-600">
+                                <CheckCircle2 className="w-3 h-3 mr-1" />
+                                Active
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-amber-600 border-amber-600">
+                                Pending Setup
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveProgramme(sp.id)}
+                              data-testid={`button-remove-programme-${sp.id}`}
+                            >
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                  <CreditCard className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                  <p>Not enrolled in any programmes</p>
+                </div>
+              )}
+              
+              <div className="mt-4 pt-4 border-t">
+                <Dialog open={isEnrollProgrammeOpen} onOpenChange={setIsEnrollProgrammeOpen}>
+                  <DialogTrigger asChild>
+                    <Button disabled={availableProgrammes.length === 0} data-testid="button-enroll-programme">
+                      <PlusCircle className="w-4 h-4 mr-2" />
+                      Enroll in Programme
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Enroll in Programme</DialogTitle>
+                      <DialogDescription>
+                        Add {student?.firstName} to a payment programme for recurring billing.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label>Select Programme</Label>
+                        <Select value={selectedProgrammeId} onValueChange={setSelectedProgrammeId}>
+                          <SelectTrigger data-testid="select-programme">
+                            <SelectValue placeholder="Choose a programme" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {availableProgrammes.map((p) => (
+                              <SelectItem key={p.id} value={p.id}>
+                                {p.name} - {formatAmount(p.amount, p.currency)} ({formatBillingType(p.billingType)})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsEnrollProgrammeOpen(false)}>Cancel</Button>
+                      <Button 
+                        onClick={handleEnrollProgramme} 
+                        disabled={!selectedProgrammeId || enrollingProgramme}
+                        data-testid="button-confirm-enroll"
+                      >
+                        {enrollingProgramme ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Enrolling...
+                          </>
+                        ) : (
+                          "Enroll"
+                        )}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+                {availableProgrammes.length === 0 && programmes.length > 0 && (
+                  <p className="text-xs text-muted-foreground mt-2">Already enrolled in all available programmes</p>
+                )}
+                {programmes.length === 0 && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    No programmes configured. <Link href="/settings" className="text-primary hover:underline">Create one in Settings</Link>
+                  </p>
+                )}
+              </div>
             </CardContent>
           </Card>
         </div>

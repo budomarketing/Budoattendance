@@ -430,6 +430,56 @@ export const programmesApi = {
   },
 };
 
+export interface StudentProgramme {
+  id: string;
+  studentId: string;
+  programmeId: string;
+  status: string;
+  startDate: string | null;
+  endDate: string | null;
+  goCardlessMandateId: string | null;
+  goCardlessSubscriptionId: string | null;
+  goCardlessCustomerId: string | null;
+  paymentStatus: string;
+  createdAt: string | null;
+  programme?: Programme;
+}
+
+export const studentProgrammesApi = {
+  getForStudent: async (studentId: string): Promise<StudentProgramme[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/programmes`);
+    if (!res.ok) throw new Error("Failed to fetch student programmes");
+    return res.json();
+  },
+
+  enroll: async (studentId: string, programmeId: string, startDate?: string): Promise<StudentProgramme> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/programmes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ programmeId, startDate }),
+    });
+    if (!res.ok) throw new Error("Failed to enroll student in programme");
+    return res.json();
+  },
+
+  update: async (id: string, data: Partial<StudentProgramme>): Promise<StudentProgramme> => {
+    const res = await fetchWithCredentials(`${API_BASE}/student-programmes/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update student programme");
+    return res.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/student-programmes/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to remove student from programme");
+  },
+};
+
 export async function uploadImageToObjectStorage(file: File): Promise<string> {
   const res = await fetchWithCredentials(`${API_BASE}/uploads/request-url`, {
     method: "POST",
