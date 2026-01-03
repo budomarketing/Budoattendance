@@ -78,8 +78,28 @@ The `shared/` directory contains code used by both frontend and backend:
 - **Recharts**: Data visualization for dashboard analytics
 
 ### Session Management
-- **connect-pg-simple**: PostgreSQL session store (available but not fully implemented)
+- **connect-pg-simple**: PostgreSQL session store
 - **express-session**: Session middleware support
 
 ### Fonts
 - Google Fonts: Oswald (display) and Inter (body text)
+
+## Role-Based Access Control (RBAC)
+
+### Roles
+- **owner**: Full access to all features including billing and belt rank management
+- **admin**: All access except billing and belt rank management
+- **instructor**: Operational access (dashboard, students view, classes view, attendance, leaderboard, awards)
+- **front_desk**: Check-in focused access (dashboard, students view, classes view, attendance, leaderboard, awards)
+
+### Implementation Files
+- `shared/permissions.ts`: Permission types, role-permission mappings, helper functions
+- `server/middleware/permissions.ts`: Express middleware for route protection (requirePermission, requireAnyPermission)
+- `client/src/hooks/use-permissions.tsx`: React hook for UI permission checks (can, canAny, canAll)
+- `client/src/components/protected-route.tsx`: Route-level access control component
+
+### Security Features
+- Role validation at login rejects users with invalid/missing roles
+- Middleware fails closed (403) when role is undefined
+- No fallback defaults - explicit role required
+- All mutation and export routes are protected with appropriate permission guards
