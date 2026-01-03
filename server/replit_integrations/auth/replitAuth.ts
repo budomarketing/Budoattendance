@@ -5,6 +5,7 @@ import type { Express, RequestHandler } from "express";
 import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
+import { isValidRole } from "@shared/permissions";
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
@@ -49,13 +50,17 @@ export async function setupAuth(app: Express) {
             return done(null, false, { message: "Invalid email or password" });
           }
 
+          if (!isValidRole(user.role)) {
+            return done(null, false, { message: "Account has invalid role configuration" });
+          }
+
           return done(null, {
             claims: { sub: user.id },
             id: user.id,
             email: user.email,
             firstName: user.firstName,
             lastName: user.lastName,
-            role: user.role || 'owner',
+            role: user.role,
           });
         } catch (error) {
           return done(error);
@@ -88,6 +93,10 @@ export async function setupAuth(app: Express) {
         lastName: lastName || null,
       });
 
+      if (!isValidRole(user.role)) {
+        return res.status(500).json({ message: "Account role configuration error" });
+      }
+
       req.login(
         {
           claims: { sub: user.id },
@@ -95,7 +104,7 @@ export async function setupAuth(app: Express) {
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
-          role: user.role || 'owner',
+          role: user.role,
         },
         (err) => {
           if (err) {
@@ -106,7 +115,7 @@ export async function setupAuth(app: Express) {
             email: user.email,
             firstName: user.firstName,
             lastName: user.lastName,
-            role: user.role || 'owner',
+            role: user.role,
           });
         }
       );

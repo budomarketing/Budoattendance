@@ -9,7 +9,11 @@ export function requirePermission(permission: Permission) {
       return res.status(401).json({ message: "Not authenticated" });
     }
 
-    const role: StaffRole = user.role || user.claims?.role || 'front_desk';
+    const role: StaffRole = user.role || user.claims?.role;
+    
+    if (!role) {
+      return res.status(403).json({ message: "No role assigned - permission denied" });
+    }
 
     if (!hasPermission(role, permission)) {
       return res.status(403).json({ message: "Permission denied" });
@@ -27,7 +31,11 @@ export function requireAnyPermission(permissions: Permission[]) {
       return res.status(401).json({ message: "Not authenticated" });
     }
 
-    const role: StaffRole = user.role || user.claims?.role || 'front_desk';
+    const role: StaffRole = user.role || user.claims?.role;
+    
+    if (!role) {
+      return res.status(403).json({ message: "No role assigned - permission denied" });
+    }
 
     const hasAny = permissions.some(p => hasPermission(role, p));
     if (!hasAny) {

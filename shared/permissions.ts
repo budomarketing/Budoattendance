@@ -1,5 +1,11 @@
 export type StaffRole = 'owner' | 'admin' | 'instructor' | 'front_desk';
 
+export const VALID_ROLES: StaffRole[] = ['owner', 'admin', 'instructor', 'front_desk'];
+
+export function isValidRole(role: any): role is StaffRole {
+  return VALID_ROLES.includes(role);
+}
+
 export type Permission =
   | 'dashboard.view'
   | 'students.view'
@@ -19,7 +25,9 @@ export type Permission =
   | 'awards.manage'
   | 'settings.view'
   | 'settings.manage'
-  | 'belt_ranks.manage';
+  | 'belt_ranks.manage'
+  | 'billing.view'
+  | 'billing.manage';
 
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   owner: [
@@ -42,6 +50,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'settings.view',
     'settings.manage',
     'belt_ranks.manage',
+    'billing.view',
+    'billing.manage',
   ],
   admin: [
     'dashboard.view',
@@ -61,6 +71,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'awards.view',
     'awards.manage',
     'settings.view',
+    'settings.manage',
   ],
   instructor: [
     'dashboard.view',
@@ -79,6 +90,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'attendance.view',
     'attendance.mark',
     'leaderboard.view',
+    'awards.view',
+    'awards.manage',
   ],
 };
 
