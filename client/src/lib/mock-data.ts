@@ -65,7 +65,9 @@ export interface Location {
   address?: string;
   country?: string;
   schedule?: LocationSchedule[];
-  logo?: string;
+  logo?: string | null;
+  email?: string | null;
+  phone?: string | null;
 }
 
 export const MOCK_LOCATIONS: Location[] = [
