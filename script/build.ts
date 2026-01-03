@@ -48,6 +48,13 @@ async function buildAll() {
   ];
   const externals = allDeps.filter((dep) => !allowlist.includes(dep));
 
+  // Add packages with dynamic requires to externals to prevent bundling issues
+  const dynamicRequirePackages = [
+    "@google-cloud/storage",
+    "gocardless-nodejs",
+    "google-auth-library",
+  ];
+  
   await esbuild({
     entryPoints: ["server/index.ts"],
     platform: "node",
@@ -57,8 +64,8 @@ async function buildAll() {
     define: {
       "process.env.NODE_ENV": '"production"',
     },
-    minify: true,
-    external: externals,
+    minify: false, // Disabled to prevent breaking dynamic imports
+    external: [...externals, ...dynamicRequirePackages],
     logLevel: "info",
   });
 }
