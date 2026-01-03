@@ -341,10 +341,12 @@ export async function registerRoutes(
       const staff = await storage.createStaffMember(userId, data, locations || []);
       res.status(201).json(staff);
     } catch (error) {
+      console.error("Error creating staff member:", error);
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Invalid staff data", errors: error.errors });
       }
-      res.status(500).json({ message: "Failed to create staff member" });
+      const message = error instanceof Error ? error.message : "Failed to create staff member";
+      res.status(500).json({ message });
     }
   });
 

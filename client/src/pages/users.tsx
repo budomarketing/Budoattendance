@@ -219,12 +219,13 @@ export default function UsersPage() {
           description: `${formData.firstName} ${formData.lastName} has been ${editingUser ? 'updated' : 'added'}.`,
         });
       } else {
-        throw new Error('Failed to save');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Failed to save');
       }
-    } catch (error) {
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: "Failed to save user.",
+        description: error.message || "Failed to save user.",
         variant: "destructive",
       });
     } finally {
