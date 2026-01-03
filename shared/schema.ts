@@ -275,6 +275,22 @@ export const insertClassProgrammeSchema = createInsertSchema(classProgrammes).om
 export type InsertClassProgramme = z.infer<typeof insertClassProgrammeSchema>;
 export type ClassProgramme = typeof classProgrammes.$inferSelect;
 
+// Payment Links - centrally managed payment URLs
+export const paymentLinks = pgTable("payment_links", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  name: text("name").notNull(), // Display name for the link
+  url: text("url").notNull(), // The actual payment URL
+  programmeId: varchar("programme_id"), // Optional: link to specific programme
+  description: text("description"), // Optional notes
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertPaymentLinkSchema = createInsertSchema(paymentLinks).omit({ id: true, createdAt: true });
+export type InsertPaymentLink = z.infer<typeof insertPaymentLinkSchema>;
+export type PaymentLink = typeof paymentLinks.$inferSelect;
+
 // Student-Programme enrollments with payment status
 export const studentProgrammes = pgTable("student_programmes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -284,8 +300,9 @@ export const studentProgrammes = pgTable("student_programmes", {
   status: text("status").notNull().default("pending"), // pending, active, cancelled, paused
   startDate: text("start_date"),
   endDate: text("end_date"),
-  paymentLink: text("payment_link"), // Manual payment link URL (e.g., GoCardless, Stripe)
-  paymentLinkLabel: text("payment_link_label"), // Optional label for the payment link
+  paymentLinkId: varchar("payment_link_id"), // Reference to centralized payment link
+  paymentLink: text("payment_link"), // DEPRECATED: Use paymentLinkId instead
+  paymentLinkLabel: text("payment_link_label"), // DEPRECATED
   goCardlessMandateId: text("gocardless_mandate_id"),
   goCardlessSubscriptionId: text("gocardless_subscription_id"),
   goCardlessCustomerId: text("gocardless_customer_id"),
