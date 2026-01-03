@@ -60,7 +60,7 @@ export default function Classes() {
 
   useEffect(() => {
     if (isAttendanceOpen) {
-      awardTypesApi.getAll().then(types => setAwardTypes(types.filter(t => t.isActive === 1))).catch(() => {});
+      awardTypesApi.getAll().then(types => setAwardTypes(types.filter(t => t.isActive))).catch(() => {});
     }
   }, [isAttendanceOpen]);
 
