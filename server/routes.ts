@@ -13,8 +13,9 @@ import {
   insertAwardSettingsSchema,
 } from "@shared/schema";
 import { z } from "zod";
+import bcrypt from "bcryptjs";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
-import { setupAuth, isAuthenticated, registerAuthRoutes } from "./replit_integrations/auth";
+import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./replit_integrations/auth";
 
 // Helper to get userId from authenticated request
 function getUserId(req: Request): string {
@@ -365,6 +366,52 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete staff member" });
+    }
+  });
+
+  // Create login account for staff member
+  app.post("/api/staff/:id/create-account", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const staff = await storage.getStaffMember(userId, req.params.id);
+      if (!staff) {
+        return res.status(404).json({ message: "Staff member not found" });
+      }
+
+      // Check if user already exists
+      const existingUser = await authStorage.getUserByEmail(staff.email);
+      if (existingUser) {
+        return res.status(400).json({ message: "An account with this email already exists" });
+      }
+
+      // Generate a random password
+      const generatePassword = () => {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+        let password = '';
+        for (let i = 0; i < 12; i++) {
+          password += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return password;
+      };
+
+      const tempPassword = generatePassword();
+      const hashedPassword = await bcrypt.hash(tempPassword, 10);
+
+      await authStorage.createUser({
+        email: staff.email,
+        password: hashedPassword,
+        firstName: staff.firstName,
+        lastName: staff.lastName,
+      });
+
+      res.json({
+        email: staff.email,
+        tempPassword: tempPassword,
+        message: "Account created successfully",
+      });
+    } catch (error) {
+      console.error("Failed to create staff account:", error);
+      res.status(500).json({ message: "Failed to create account" });
     }
   });
 

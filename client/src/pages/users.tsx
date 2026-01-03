@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, Shield, Check, X, RotateCcw } from "lucide-react";
+import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, Shield, Check, X, RotateCcw, Key, Copy, CheckCircle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { useStore } from "@/lib/store";
@@ -72,6 +72,9 @@ export default function UsersPage() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [filterLocation, setFilterLocation] = useState<string>("all");
   const [filterRole, setFilterRole] = useState<string>("all");
+  const [credentialsDialog, setCredentialsDialog] = useState<{ open: boolean; email: string; password: string }>({ open: false, email: '', password: '' });
+  const [creatingAccount, setCreatingAccount] = useState<string | null>(null);
+  const [copied, setCopied] = useState<'email' | 'password' | 'both' | null>(null);
 
   const [formData, setFormData] = useState({
     firstName: "",
@@ -253,6 +256,54 @@ export default function UsersPage() {
         variant: "destructive",
       });
     }
+  };
+
+  const handleCreateAccount = async (user: User) => {
+    setCreatingAccount(user.id);
+    try {
+      const response = await fetch(`/api/staff/${user.id}/create-account`, {
+        method: 'POST',
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setCredentialsDialog({
+          open: true,
+          email: data.email,
+          password: data.tempPassword,
+        });
+        toast({
+          title: "Account Created",
+          description: `Login account created for ${user.firstName} ${user.lastName}`,
+        });
+      } else {
+        const error = await response.json();
+        toast({
+          title: "Error",
+          description: error.message || "Failed to create account",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to create account",
+        variant: "destructive",
+      });
+    } finally {
+      setCreatingAccount(null);
+    }
+  };
+
+  const copyToClipboard = async (text: string, type: 'email' | 'password' | 'both') => {
+    await navigator.clipboard.writeText(text);
+    setCopied(type);
+    setTimeout(() => setCopied(null), 2000);
+  };
+
+  const copyAllCredentials = async () => {
+    const text = `Email: ${credentialsDialog.email}\nPassword: ${credentialsDialog.password}`;
+    await copyToClipboard(text, 'both');
   };
 
   const toggleLocationAssignment = (locationId: string) => {
@@ -624,6 +675,17 @@ export default function UsersPage() {
                             <Pencil className="w-4 h-4 mr-2" />
                             Edit
                           </DropdownMenuItem>
+                          <DropdownMenuItem 
+                            onClick={() => handleCreateAccount(user)}
+                            disabled={creatingAccount === user.id}
+                          >
+                            {creatingAccount === user.id ? (
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            ) : (
+                              <Key className="w-4 h-4 mr-2" />
+                            )}
+                            Send Login Details
+                          </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-destructive"
                             onClick={() => handleDelete(user)}
@@ -642,6 +704,62 @@ export default function UsersPage() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={credentialsDialog.open} onOpenChange={(open) => setCredentialsDialog(prev => ({ ...prev, open }))}>
+        <DialogContent className="sm:max-w-[450px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Key className="w-5 h-5" />
+              Login Credentials Created
+            </DialogTitle>
+            <DialogDescription>
+              Share these login details with your staff member. They can use these to log in to the system.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Email</Label>
+              <div className="flex items-center gap-2">
+                <Input readOnly value={credentialsDialog.email} className="font-mono" data-testid="text-login-email" />
+                <Button 
+                  variant="outline" 
+                  size="icon"
+                  onClick={() => copyToClipboard(credentialsDialog.email, 'email')}
+                  data-testid="button-copy-email"
+                >
+                  {copied === 'email' ? <CheckCircle className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                </Button>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Temporary Password</Label>
+              <div className="flex items-center gap-2">
+                <Input readOnly value={credentialsDialog.password} className="font-mono" data-testid="text-login-password" />
+                <Button 
+                  variant="outline" 
+                  size="icon"
+                  onClick={() => copyToClipboard(credentialsDialog.password, 'password')}
+                  data-testid="button-copy-password"
+                >
+                  {copied === 'password' ? <CheckCircle className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                </Button>
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              The staff member should change their password after first login for security.
+            </p>
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button variant="outline" onClick={copyAllCredentials} data-testid="button-copy-all">
+              {copied === 'both' ? <CheckCircle className="w-4 h-4 mr-2 text-green-500" /> : <Copy className="w-4 h-4 mr-2" />}
+              Copy All
+            </Button>
+            <Button onClick={() => setCredentialsDialog({ open: false, email: '', password: '' })} data-testid="button-close-credentials">
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }
