@@ -683,7 +683,7 @@ export async function registerRoutes(
           firstName: student.firstName,
           lastName: student.lastName,
           email: student.email,
-          photo: student.photo,
+          photoUrl: student.photoUrl,
           locationId: student.school,
           points,
           starLevel: starLevel ? {

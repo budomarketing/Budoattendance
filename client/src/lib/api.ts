@@ -416,7 +416,7 @@ export interface LeaderboardEntry {
   firstName: string;
   lastName: string;
   email: string | null;
-  photo: string | null;
+  photoUrl: string | null;
   locationId: string | null;
   points: number;
   starLevel: {

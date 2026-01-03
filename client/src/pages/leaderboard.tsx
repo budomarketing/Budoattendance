@@ -77,6 +77,7 @@ export default function Leaderboard() {
                       key={entry.id}
                       href={`/students/${entry.id}`}
                       className="block"
+                      data-testid={`link-student-${entry.id}`}
                     >
                       <div
                         className={`flex items-center gap-4 p-4 rounded-lg border transition-colors hover:bg-muted/50 ${getRankBg(rank)}`}
@@ -87,7 +88,7 @@ export default function Leaderboard() {
                         </div>
                         
                         <Avatar className="h-12 w-12">
-                          <AvatarImage src={entry.photo || undefined} alt={`${entry.firstName} ${entry.lastName}`} />
+                          <AvatarImage src={entry.photoUrl || undefined} alt={`${entry.firstName} ${entry.lastName}`} />
                           <AvatarFallback className="bg-primary/10 text-primary font-medium">
                             {entry.firstName?.[0]}{entry.lastName?.[0]}
                           </AvatarFallback>
