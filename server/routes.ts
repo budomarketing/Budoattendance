@@ -1161,6 +1161,60 @@ export async function registerRoutes(
     }
   });
 
+  // Payment Links CRUD
+  app.get("/api/payment-links", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const links = await storage.getPaymentLinks(userId);
+      res.json(links);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch payment links" });
+    }
+  });
+
+  app.post("/api/payment-links", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, url, programmeId, description, isActive } = req.body;
+      
+      if (!name || !url) {
+        return res.status(400).json({ message: "Name and URL are required" });
+      }
+      
+      const link = await storage.createPaymentLink(userId, {
+        name,
+        url,
+        programmeId: programmeId || null,
+        description: description || null,
+        isActive: isActive ?? 1,
+      });
+      
+      res.status(201).json(link);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create payment link" });
+    }
+  });
+
+  app.put("/api/payment-links/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const updated = await storage.updatePaymentLink(userId, req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update payment link" });
+    }
+  });
+
+  app.delete("/api/payment-links/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deletePaymentLink(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete payment link" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 
