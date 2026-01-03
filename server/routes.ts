@@ -621,6 +621,35 @@ export async function registerRoutes(
     }
   });
 
+  // Star Levels
+  app.get("/api/star-levels", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const levels = await storage.getStarLevels(userId);
+      if (levels.length === 0) {
+        const defaults = await storage.initializeDefaultStarLevels(userId);
+        return res.json(defaults);
+      }
+      res.json(levels);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch star levels" });
+    }
+  });
+
+  app.put("/api/star-levels", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      if (!Array.isArray(body.levels)) {
+        return res.status(400).json({ message: "levels must be an array" });
+      }
+      const levels = await storage.updateStarLevels(userId, body.levels);
+      res.json(levels);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update star levels" });
+    }
+  });
+
   // Student Points Export (CSV)
   app.get("/api/students/points/export", isAuthenticated, async (req, res) => {
     try {
