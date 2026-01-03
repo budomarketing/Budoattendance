@@ -228,3 +228,20 @@ export const qrAttendanceSessions = pgTable("qr_attendance_sessions", {
 export const insertQrAttendanceSessionSchema = createInsertSchema(qrAttendanceSessions).omit({ id: true });
 export type InsertQrAttendanceSession = z.infer<typeof insertQrAttendanceSessionSchema>;
 export type QrAttendanceSession = typeof qrAttendanceSessions.$inferSelect;
+
+// Integration Settings - for third-party service configuration
+export const integrationSettings = pgTable("integration_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  provider: text("provider").notNull(), // stripe, gocardless, gohighlevel
+  apiKey: text("api_key"),
+  secretKey: text("secret_key"),
+  metadata: text("metadata"), // JSON string for extra config
+  isEnabled: integer("is_enabled").notNull().default(1),
+  isConfigured: integer("is_configured").notNull().default(0),
+  lastTestedAt: text("last_tested_at"),
+});
+
+export const insertIntegrationSettingSchema = createInsertSchema(integrationSettings).omit({ id: true });
+export type InsertIntegrationSetting = z.infer<typeof insertIntegrationSettingSchema>;
+export type IntegrationSetting = typeof integrationSettings.$inferSelect;

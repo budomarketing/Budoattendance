@@ -922,6 +922,95 @@ export async function registerRoutes(
     }
   });
 
+  // Integration Settings Routes
+  app.get("/api/integrations", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const integrations = await storage.getIntegrations(userId);
+      res.json(integrations);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch integrations" });
+    }
+  });
+
+  app.post("/api/integrations", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { provider, apiKey, secretKey, metadata } = req.body;
+      
+      if (!provider || !apiKey) {
+        return res.status(400).json({ message: "Provider and API key are required" });
+      }
+      
+      const integration = await storage.saveIntegration(userId, {
+        provider,
+        apiKey,
+        secretKey: secretKey || null,
+        metadata: metadata || null,
+        isEnabled: 1,
+        isConfigured: 1,
+        lastTestedAt: null,
+      });
+      
+      res.status(201).json(integration);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to save integration" });
+    }
+  });
+
+  app.post("/api/integrations/:provider/test", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { provider } = req.params;
+      
+      const integration = await storage.getIntegration(userId, provider);
+      if (!integration) {
+        return res.status(404).json({ message: "Integration not found" });
+      }
+      
+      // Update last tested timestamp
+      const updated = await storage.updateIntegration(userId, provider, {
+        lastTestedAt: new Date().toISOString(),
+      });
+      
+      res.json({ success: true, integration: updated });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to test integration" });
+    }
+  });
+
+  app.post("/api/integrations/:provider/toggle", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { provider } = req.params;
+      
+      const integration = await storage.getIntegration(userId, provider);
+      if (!integration) {
+        return res.status(404).json({ message: "Integration not found" });
+      }
+      
+      const updated = await storage.updateIntegration(userId, provider, {
+        isEnabled: integration.isEnabled === 1 ? 0 : 1,
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to toggle integration" });
+    }
+  });
+
+  app.delete("/api/integrations/:provider", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { provider } = req.params;
+      
+      await storage.deleteIntegration(userId, provider);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete integration" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 

@@ -15,6 +15,7 @@ import {
   studentAwards,
   awardSettings,
   qrAttendanceSessions,
+  integrationSettings,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -39,6 +40,8 @@ import {
   type InsertAwardSettings,
   type QrAttendanceSession,
   type InsertQrAttendanceSession,
+  type IntegrationSetting,
+  type InsertIntegrationSetting,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -119,6 +122,13 @@ export interface IStorage {
   // Award Settings
   getAwardSettings(userId: string): Promise<AwardSettings | null>;
   updateAwardSettings(userId: string, data: Omit<InsertAwardSettings, 'userId'>): Promise<AwardSettings>;
+
+  // Integration Settings
+  getIntegrations(userId: string): Promise<IntegrationSetting[]>;
+  getIntegration(userId: string, provider: string): Promise<IntegrationSetting | undefined>;
+  saveIntegration(userId: string, data: Omit<InsertIntegrationSetting, 'userId'>): Promise<IntegrationSetting>;
+  updateIntegration(userId: string, provider: string, data: Partial<Omit<InsertIntegrationSetting, 'userId'>>): Promise<IntegrationSetting>;
+  deleteIntegration(userId: string, provider: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -658,6 +668,50 @@ export class DatabaseStorage implements IStorage {
       )
     );
     return !!record;
+  }
+
+  // Integration Settings
+  async getIntegrations(userId: string): Promise<IntegrationSetting[]> {
+    return db.select().from(integrationSettings).where(eq(integrationSettings.userId, userId));
+  }
+
+  async getIntegration(userId: string, provider: string): Promise<IntegrationSetting | undefined> {
+    const [setting] = await db.select().from(integrationSettings).where(
+      and(eq(integrationSettings.userId, userId), eq(integrationSettings.provider, provider))
+    );
+    return setting;
+  }
+
+  async saveIntegration(userId: string, data: Omit<InsertIntegrationSetting, 'userId'>): Promise<IntegrationSetting> {
+    const existing = await this.getIntegration(userId, data.provider);
+    const sanitized = sanitizeData(data as any);
+    if (existing) {
+      const [updated] = await db.update(integrationSettings)
+        .set({ ...sanitized, isConfigured: 1 })
+        .where(and(eq(integrationSettings.userId, userId), eq(integrationSettings.provider, data.provider)))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(integrationSettings)
+        .values({ ...sanitized, userId, isConfigured: 1 })
+        .returning();
+      return created;
+    }
+  }
+
+  async updateIntegration(userId: string, provider: string, data: Partial<Omit<InsertIntegrationSetting, 'userId'>>): Promise<IntegrationSetting> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(integrationSettings)
+      .set(sanitized)
+      .where(and(eq(integrationSettings.userId, userId), eq(integrationSettings.provider, provider)))
+      .returning();
+    return updated;
+  }
+
+  async deleteIntegration(userId: string, provider: string): Promise<void> {
+    await db.delete(integrationSettings).where(
+      and(eq(integrationSettings.userId, userId), eq(integrationSettings.provider, provider))
+    );
   }
 }
 
