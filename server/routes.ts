@@ -15,28 +15,17 @@ import {
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, isAuthenticated, registerAuthRoutes } from "./replit_integrations/auth";
-// GoCardless client initialization
-// Using eval to prevent esbuild from transforming the require calls
-let gocardlessClient: any = null;
-let gocardlessEnvs: any = null;
-
-function initGoCardless() {
-  if (!gocardlessClient) {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      gocardlessClient = eval('require')('gocardless-nodejs');
-      gocardlessEnvs = eval('require')('gocardless-nodejs/constants').Environments;
-    } catch (e) {
-      console.error('Failed to load gocardless-nodejs:', e);
-      throw new Error('GoCardless module not available');
-    }
-  }
-}
+// GoCardless client - using standard require which esbuild will bundle
+// @ts-ignore - CommonJS module
+import gocardless from "gocardless-nodejs";
+// @ts-ignore - CommonJS module  
+import * as gocardlessConstants from "gocardless-nodejs/constants";
 
 function getGoCardlessClient(apiKey: string, useSandbox: boolean) {
-  initGoCardless();
-  const env = useSandbox ? gocardlessEnvs.Sandbox : gocardlessEnvs.Live;
-  return gocardlessClient(apiKey, env);
+  const env = useSandbox 
+    ? gocardlessConstants.Environments.Sandbox 
+    : gocardlessConstants.Environments.Live;
+  return gocardless(apiKey, env);
 }
 
 // Helper to get userId from authenticated request

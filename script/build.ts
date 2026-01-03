@@ -15,6 +15,7 @@ const allowlist = [
   "express",
   "express-rate-limit",
   "express-session",
+  "gocardless-nodejs",
   "jsonwebtoken",
   "memoizee",
   "memorystore",
@@ -49,9 +50,9 @@ async function buildAll() {
   const externals = allDeps.filter((dep) => !allowlist.includes(dep));
 
   // Add packages with dynamic requires to externals to prevent bundling issues
+  // Note: gocardless-nodejs removed - using lazy loading with Function constructor instead
   const dynamicRequirePackages = [
     "@google-cloud/storage",
-    "gocardless-nodejs",
     "google-auth-library",
   ];
   
