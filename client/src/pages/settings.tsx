@@ -192,7 +192,7 @@ export default function Settings() {
   const [paymentLinkName, setPaymentLinkName] = useState("");
   const [paymentLinkUrl, setPaymentLinkUrl] = useState("");
   const [paymentLinkDescription, setPaymentLinkDescription] = useState("");
-  const [paymentLinkProgrammeId, setPaymentLinkProgrammeId] = useState<string>("");
+  const [paymentLinkProgrammeId, setPaymentLinkProgrammeId] = useState<string>("none");
   const [savingPaymentLink, setSavingPaymentLink] = useState(false);
 
   const saveExternalLink = async () => {
@@ -444,12 +444,13 @@ export default function Settings() {
     }
     setSavingPaymentLink(true);
     try {
+      const programmeIdValue = paymentLinkProgrammeId === "none" || !paymentLinkProgrammeId ? null : paymentLinkProgrammeId;
       if (editingPaymentLink) {
         const updated = await paymentLinksApi.update(editingPaymentLink.id, {
           name: paymentLinkName,
           url: paymentLinkUrl,
           description: paymentLinkDescription || null,
-          programmeId: paymentLinkProgrammeId || null,
+          programmeId: programmeIdValue,
         });
         setPaymentLinksList(prev => prev.map(l => l.id === updated.id ? updated : l));
         toast({ title: "Updated", description: "Payment link updated successfully" });
@@ -458,7 +459,7 @@ export default function Settings() {
           name: paymentLinkName,
           url: paymentLinkUrl,
           description: paymentLinkDescription || null,
-          programmeId: paymentLinkProgrammeId || null,
+          programmeId: programmeIdValue,
           isActive: 1,
         });
         setPaymentLinksList(prev => [...prev, created]);
@@ -487,7 +488,7 @@ export default function Settings() {
     setPaymentLinkName(link.name);
     setPaymentLinkUrl(link.url);
     setPaymentLinkDescription(link.description || "");
-    setPaymentLinkProgrammeId(link.programmeId || "");
+    setPaymentLinkProgrammeId(link.programmeId || "none");
     setIsAddPaymentLinkOpen(true);
   };
 
@@ -496,7 +497,7 @@ export default function Settings() {
     setPaymentLinkName("");
     setPaymentLinkUrl("");
     setPaymentLinkDescription("");
-    setPaymentLinkProgrammeId("");
+    setPaymentLinkProgrammeId("none");
     setIsAddPaymentLinkOpen(false);
   };
 
@@ -1302,7 +1303,7 @@ export default function Settings() {
                           <SelectValue placeholder="Any programme" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="">Any programme</SelectItem>
+                          <SelectItem value="none">Any programme</SelectItem>
                           {programmesList.map((p) => (
                             <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
                           ))}
