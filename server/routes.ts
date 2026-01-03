@@ -15,17 +15,69 @@ import {
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, isAuthenticated, registerAuthRoutes } from "./replit_integrations/auth";
-// GoCardless client - using standard require which esbuild will bundle
-// @ts-ignore - CommonJS module
-import gocardless from "gocardless-nodejs";
-// @ts-ignore - CommonJS module  
-import * as gocardlessConstants from "gocardless-nodejs/constants";
+// GoCardless API - using direct HTTP calls to avoid SDK bundling issues
+const GOCARDLESS_SANDBOX_URL = "https://api-sandbox.gocardless.com";
+const GOCARDLESS_LIVE_URL = "https://api.gocardless.com";
+
+async function gocardlessRequest(
+  apiKey: string, 
+  useSandbox: boolean, 
+  method: string, 
+  endpoint: string, 
+  body?: any
+) {
+  const baseUrl = useSandbox ? GOCARDLESS_SANDBOX_URL : GOCARDLESS_LIVE_URL;
+  const response = await fetch(`${baseUrl}${endpoint}`, {
+    method,
+    headers: {
+      "Authorization": `Bearer ${apiKey}`,
+      "GoCardless-Version": "2015-07-06",
+      "Content-Type": "application/json",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.error?.message || `GoCardless API error: ${response.status}`);
+  }
+  
+  return response.json();
+}
 
 function getGoCardlessClient(apiKey: string, useSandbox: boolean) {
-  const env = useSandbox 
-    ? gocardlessConstants.Environments.Sandbox 
-    : gocardlessConstants.Environments.Live;
-  return gocardless(apiKey, env);
+  return {
+    billingRequests: {
+      create: async (params: any) => {
+        const result = await gocardlessRequest(apiKey, useSandbox, "POST", "/billing_requests", { billing_requests: params });
+        return result.billing_requests;
+      },
+      get: async (id: string) => {
+        const result = await gocardlessRequest(apiKey, useSandbox, "GET", `/billing_requests/${id}`);
+        return result.billing_requests;
+      },
+      fulfil: async (id: string) => {
+        const result = await gocardlessRequest(apiKey, useSandbox, "POST", `/billing_requests/${id}/actions/fulfil`, {});
+        return result.billing_requests;
+      },
+    },
+    billingRequestFlows: {
+      create: async (params: any) => {
+        const result = await gocardlessRequest(apiKey, useSandbox, "POST", "/billing_request_flows", { billing_request_flows: params });
+        return result.billing_request_flows;
+      },
+      get: async (id: string) => {
+        const result = await gocardlessRequest(apiKey, useSandbox, "GET", `/billing_request_flows/${id}`);
+        return result.billing_request_flows;
+      },
+    },
+    subscriptions: {
+      create: async (params: any) => {
+        const result = await gocardlessRequest(apiKey, useSandbox, "POST", "/subscriptions", { subscriptions: params });
+        return result.subscriptions;
+      },
+    },
+  };
 }
 
 // Helper to get userId from authenticated request
