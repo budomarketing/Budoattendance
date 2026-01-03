@@ -15,19 +15,26 @@ import {
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, isAuthenticated, registerAuthRoutes } from "./replit_integrations/auth";
-// GoCardless client - dynamically imported to handle both ESM and CJS contexts
+// GoCardless client initialization
+// Using eval to prevent esbuild from transforming the require calls
 let gocardlessClient: any = null;
 let gocardlessEnvs: any = null;
 
-async function getGoCardlessClient(apiKey: string, useSandbox: boolean) {
+function initGoCardless() {
   if (!gocardlessClient) {
-    // Dynamic import works in both ESM and bundled CJS
-    const gocardlessModule = await import("gocardless-nodejs");
-    // Use .js extension for CommonJS compatibility in production
-    const constantsModule = await import("gocardless-nodejs/constants.js");
-    gocardlessClient = gocardlessModule.default || gocardlessModule;
-    gocardlessEnvs = constantsModule.Environments || constantsModule.default?.Environments;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      gocardlessClient = eval('require')('gocardless-nodejs');
+      gocardlessEnvs = eval('require')('gocardless-nodejs/constants').Environments;
+    } catch (e) {
+      console.error('Failed to load gocardless-nodejs:', e);
+      throw new Error('GoCardless module not available');
+    }
   }
+}
+
+function getGoCardlessClient(apiKey: string, useSandbox: boolean) {
+  initGoCardless();
   const env = useSandbox ? gocardlessEnvs.Sandbox : gocardlessEnvs.Live;
   return gocardlessClient(apiKey, env);
 }
@@ -1096,7 +1103,7 @@ export async function registerRoutes(
       
       // Initialize GoCardless client
       const useSandbox = gcIntegration.metadata?.includes("sandbox") || process.env.NODE_ENV !== "production";
-      const client = await getGoCardlessClient(gcIntegration.apiKey, useSandbox);
+      const client = getGoCardlessClient(gcIntegration.apiKey!, useSandbox);
       
       // Create billing request for mandate
       const billingRequest = await client.billingRequests.create({
@@ -1161,7 +1168,7 @@ export async function registerRoutes(
       for (const integration of allIntegrations) {
         try {
           const useSandbox = integration.metadata?.includes("sandbox") || process.env.NODE_ENV !== "production";
-          const client = await getGoCardlessClient(integration.apiKey, useSandbox);
+          const client = getGoCardlessClient(integration.apiKey!, useSandbox);
           
           let billingRequest: any;
           
