@@ -383,6 +383,53 @@ export const awardSettingsApi = {
   },
 };
 
+// Programmes
+export interface Programme {
+  id: string;
+  name: string;
+  description?: string | null;
+  billingType: string;
+  amount: number;
+  currency: string;
+  isActive: number;
+  createdAt?: string;
+}
+
+export const programmesApi = {
+  getAll: async (): Promise<Programme[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/programmes`);
+    if (!res.ok) throw new Error("Failed to fetch programmes");
+    return res.json();
+  },
+
+  create: async (data: Omit<Programme, "id" | "createdAt">): Promise<Programme> => {
+    const res = await fetchWithCredentials(`${API_BASE}/programmes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create programme");
+    return res.json();
+  },
+
+  update: async (id: string, data: Partial<Programme>): Promise<Programme> => {
+    const res = await fetchWithCredentials(`${API_BASE}/programmes/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update programme");
+    return res.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/programmes/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete programme");
+  },
+};
+
 export async function uploadImageToObjectStorage(file: File): Promise<string> {
   const res = await fetchWithCredentials(`${API_BASE}/uploads/request-url`, {
     method: "POST",

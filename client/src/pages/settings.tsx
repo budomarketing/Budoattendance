@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { MOCK_BELTS, Belt, Location, LocationSchedule } from "@/lib/mock-data";
-import { awardTypesApi, awardSettingsApi, type AwardType, type AwardSettings } from "@/lib/api";
+import { awardTypesApi, awardSettingsApi, programmesApi, type AwardType, type AwardSettings, type Programme } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star } from "lucide-react";
@@ -172,6 +172,18 @@ export default function Settings() {
   const [savingAward, setSavingAward] = useState(false);
   const [savingAwardSettings, setSavingAwardSettings] = useState(false);
 
+  // Programmes State
+  const [programmesList, setProgrammesList] = useState<Programme[]>([]);
+  const [loadingProgrammes, setLoadingProgrammes] = useState(true);
+  const [isAddProgrammeOpen, setIsAddProgrammeOpen] = useState(false);
+  const [editingProgramme, setEditingProgramme] = useState<Programme | null>(null);
+  const [programmeName, setProgrammeName] = useState("");
+  const [programmeDescription, setProgrammeDescription] = useState("");
+  const [programmeBillingType, setProgrammeBillingType] = useState("monthly");
+  const [programmeAmount, setProgrammeAmount] = useState("");
+  const [programmeCurrency, setProgrammeCurrency] = useState("GBP");
+  const [savingProgramme, setSavingProgramme] = useState(false);
+
   const saveExternalLink = async () => {
     if (!linkName || !linkUrl) {
       toast({ title: "Error", description: "Please fill in both name and URL", variant: "destructive" });
@@ -224,6 +236,7 @@ export default function Settings() {
     fetchIntegrations();
     fetchSchoolProfile();
     fetchAwardData();
+    fetchProgrammes();
   }, []);
 
   // Award Functions
@@ -294,6 +307,102 @@ export default function Settings() {
     setAwardName(award.name);
     setAwardPoints(award.pointValue);
     setIsAddAwardOpen(true);
+  };
+
+  // Programme Functions
+  const fetchProgrammes = async () => {
+    setLoadingProgrammes(true);
+    try {
+      const progs = await programmesApi.getAll();
+      setProgrammesList(progs);
+    } catch (error) {
+      console.error("Failed to fetch programmes:", error);
+    } finally {
+      setLoadingProgrammes(false);
+    }
+  };
+
+  const saveProgramme = async () => {
+    if (!programmeName || !programmeAmount) {
+      toast({ title: "Error", description: "Name and amount are required", variant: "destructive" });
+      return;
+    }
+    setSavingProgramme(true);
+    try {
+      const amountInPence = Math.round(parseFloat(programmeAmount) * 100);
+      if (editingProgramme) {
+        const updated = await programmesApi.update(editingProgramme.id, {
+          name: programmeName,
+          description: programmeDescription || null,
+          billingType: programmeBillingType,
+          amount: amountInPence,
+          currency: programmeCurrency,
+        });
+        setProgrammesList(prev => prev.map(p => p.id === updated.id ? updated : p));
+        toast({ title: "Updated", description: "Programme updated successfully" });
+      } else {
+        const created = await programmesApi.create({
+          name: programmeName,
+          description: programmeDescription || null,
+          billingType: programmeBillingType,
+          amount: amountInPence,
+          currency: programmeCurrency,
+          isActive: 1,
+        });
+        setProgrammesList(prev => [...prev, created]);
+        toast({ title: "Created", description: "Programme created successfully" });
+      }
+      resetProgrammeForm();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to save programme", variant: "destructive" });
+    } finally {
+      setSavingProgramme(false);
+    }
+  };
+
+  const deleteProgramme = async (id: string) => {
+    try {
+      await programmesApi.delete(id);
+      setProgrammesList(prev => prev.filter(p => p.id !== id));
+      toast({ title: "Deleted", description: "Programme removed" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete programme", variant: "destructive" });
+    }
+  };
+
+  const openEditProgramme = (programme: Programme) => {
+    setEditingProgramme(programme);
+    setProgrammeName(programme.name);
+    setProgrammeDescription(programme.description || "");
+    setProgrammeBillingType(programme.billingType);
+    setProgrammeAmount((programme.amount / 100).toFixed(2));
+    setProgrammeCurrency(programme.currency);
+    setIsAddProgrammeOpen(true);
+  };
+
+  const resetProgrammeForm = () => {
+    setEditingProgramme(null);
+    setProgrammeName("");
+    setProgrammeDescription("");
+    setProgrammeBillingType("monthly");
+    setProgrammeAmount("");
+    setProgrammeCurrency("GBP");
+    setIsAddProgrammeOpen(false);
+  };
+
+  const formatBillingType = (type: string) => {
+    const types: Record<string, string> = {
+      monthly: "Monthly",
+      weekly: "Weekly",
+      annual: "Annual",
+      one_time: "One-time",
+    };
+    return types[type] || type;
+  };
+
+  const formatAmount = (amount: number, currency: string) => {
+    const symbols: Record<string, string> = { GBP: "£", USD: "$", EUR: "€" };
+    return `${symbols[currency] || currency}${(amount / 100).toFixed(2)}`;
   };
 
   const saveAwardSettings = async () => {
@@ -681,6 +790,7 @@ export default function Settings() {
       <Tabs defaultValue="general" className="w-full max-w-4xl">
         <TabsList className="mb-6 w-full h-auto flex-wrap sm:flex-nowrap overflow-x-auto">
           <TabsTrigger value="general" className="flex-shrink-0">General</TabsTrigger>
+          <TabsTrigger value="programmes" data-testid="tab-programmes" className="flex-shrink-0">Programmes</TabsTrigger>
           <TabsTrigger value="integrations" data-testid="tab-integrations" className="flex-shrink-0">Integrations</TabsTrigger>
           <TabsTrigger value="locations" className="flex-shrink-0">Locations</TabsTrigger>
           <TabsTrigger value="links" className="flex-shrink-0">Links</TabsTrigger>
@@ -771,6 +881,183 @@ export default function Settings() {
                   "Save Changes"
                 )}
               </Button>
+            </CardFooter>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="programmes">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard className="w-5 h-5" />
+                Programmes & Fees
+              </CardTitle>
+              <CardDescription>
+                Create programmes with monthly fees that can be linked to GoCardless for automatic billing.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingProgrammes ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : programmesList.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p>No programmes created yet. Add your first programme to get started.</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Billing</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {programmesList.map((programme) => (
+                      <TableRow key={programme.id}>
+                        <TableCell>
+                          <div>
+                            <p className="font-medium">{programme.name}</p>
+                            {programme.description && (
+                              <p className="text-xs text-muted-foreground">{programme.description}</p>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{formatBillingType(programme.billingType)}</Badge>
+                        </TableCell>
+                        <TableCell className="font-mono">
+                          {formatAmount(programme.amount, programme.currency)}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={programme.isActive === 1 ? "default" : "secondary"}>
+                            {programme.isActive === 1 ? "Active" : "Inactive"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditProgramme(programme)}
+                            data-testid={`button-edit-programme-${programme.id}`}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => deleteProgramme(programme.id)}
+                            data-testid={`button-delete-programme-${programme.id}`}
+                          >
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+            <CardFooter className="border-t bg-muted/50 px-6 py-4">
+              <Dialog open={isAddProgrammeOpen} onOpenChange={(open) => {
+                if (!open) resetProgrammeForm();
+                setIsAddProgrammeOpen(open);
+              }}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-add-programme">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Programme
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>{editingProgramme ? "Edit Programme" : "Add New Programme"}</DialogTitle>
+                    <DialogDescription>
+                      Create a programme with fees that can be automatically billed through GoCardless.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="programme-name">Programme Name</Label>
+                      <Input
+                        id="programme-name"
+                        value={programmeName}
+                        onChange={(e) => setProgrammeName(e.target.value)}
+                        placeholder="e.g., Kids Karate Monthly"
+                        data-testid="input-programme-name"
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="programme-description">Description (optional)</Label>
+                      <Input
+                        id="programme-description"
+                        value={programmeDescription}
+                        onChange={(e) => setProgrammeDescription(e.target.value)}
+                        placeholder="e.g., Includes 2 classes per week"
+                        data-testid="input-programme-description"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="programme-amount">Amount</Label>
+                        <Input
+                          id="programme-amount"
+                          type="number"
+                          step="0.01"
+                          value={programmeAmount}
+                          onChange={(e) => setProgrammeAmount(e.target.value)}
+                          placeholder="50.00"
+                          data-testid="input-programme-amount"
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="programme-currency">Currency</Label>
+                        <Select value={programmeCurrency} onValueChange={setProgrammeCurrency}>
+                          <SelectTrigger id="programme-currency" data-testid="select-programme-currency">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="GBP">GBP (£)</SelectItem>
+                            <SelectItem value="USD">USD ($)</SelectItem>
+                            <SelectItem value="EUR">EUR (€)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="programme-billing">Billing Type</Label>
+                      <Select value={programmeBillingType} onValueChange={setProgrammeBillingType}>
+                        <SelectTrigger id="programme-billing" data-testid="select-programme-billing">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="monthly">Monthly</SelectItem>
+                          <SelectItem value="weekly">Weekly</SelectItem>
+                          <SelectItem value="annual">Annual</SelectItem>
+                          <SelectItem value="one_time">One-time</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={resetProgrammeForm}>Cancel</Button>
+                    <Button onClick={saveProgramme} disabled={savingProgramme} data-testid="button-save-programme">
+                      {savingProgramme ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        editingProgramme ? "Update" : "Create"
+                      )}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </CardFooter>
           </Card>
         </TabsContent>

@@ -922,6 +922,175 @@ export async function registerRoutes(
     }
   });
 
+  // Programmes Routes
+  app.get("/api/programmes", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const allProgrammes = await storage.getProgrammes(userId);
+      res.json(allProgrammes);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch programmes" });
+    }
+  });
+
+  app.get("/api/programmes/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const programme = await storage.getProgramme(userId, req.params.id);
+      if (!programme) {
+        return res.status(404).json({ message: "Programme not found" });
+      }
+      res.json(programme);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch programme" });
+    }
+  });
+
+  app.post("/api/programmes", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, description, billingType, amount, currency, isActive } = req.body;
+      
+      if (!name || amount === undefined) {
+        return res.status(400).json({ message: "Name and amount are required" });
+      }
+      
+      const programme = await storage.createProgramme(userId, {
+        name,
+        description: description || null,
+        billingType: billingType || "monthly",
+        amount: parseInt(amount),
+        currency: currency || "GBP",
+        isActive: isActive !== undefined ? (isActive ? 1 : 0) : 1,
+      });
+      
+      res.status(201).json(programme);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create programme" });
+    }
+  });
+
+  app.put("/api/programmes/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, description, billingType, amount, currency, isActive } = req.body;
+      
+      const updateData: any = {};
+      if (name !== undefined) updateData.name = name;
+      if (description !== undefined) updateData.description = description;
+      if (billingType !== undefined) updateData.billingType = billingType;
+      if (amount !== undefined) updateData.amount = parseInt(amount);
+      if (currency !== undefined) updateData.currency = currency;
+      if (isActive !== undefined) updateData.isActive = isActive ? 1 : 0;
+      
+      const programme = await storage.updateProgramme(userId, req.params.id, updateData);
+      res.json(programme);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update programme" });
+    }
+  });
+
+  app.delete("/api/programmes/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteProgramme(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete programme" });
+    }
+  });
+
+  // Student Programmes Routes
+  app.get("/api/students/:studentId/programmes", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const studentProgrammes = await storage.getStudentProgrammes(userId, req.params.studentId);
+      res.json(studentProgrammes);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch student programmes" });
+    }
+  });
+
+  app.post("/api/students/:studentId/programmes", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { programmeId, startDate } = req.body;
+      
+      if (!programmeId) {
+        return res.status(400).json({ message: "Programme ID is required" });
+      }
+      
+      const studentProgramme = await storage.createStudentProgramme(userId, {
+        studentId: req.params.studentId,
+        programmeId,
+        status: "pending",
+        startDate: startDate || new Date().toISOString().split('T')[0],
+        endDate: null,
+        goCardlessMandateId: null,
+        goCardlessSubscriptionId: null,
+        goCardlessCustomerId: null,
+        paymentStatus: "pending",
+      });
+      
+      res.status(201).json(studentProgramme);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to add programme to student" });
+    }
+  });
+
+  app.put("/api/student-programmes/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const updated = await storage.updateStudentProgramme(userId, req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update student programme" });
+    }
+  });
+
+  app.delete("/api/student-programmes/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteStudentProgramme(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to remove programme from student" });
+    }
+  });
+
+  // GoCardless Payment Setup
+  app.post("/api/gocardless/setup-payment", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentProgrammeId, studentId, programmeId } = req.body;
+      
+      // Get GoCardless integration settings
+      const gcIntegration = await storage.getIntegration(userId, "gocardless");
+      if (!gcIntegration || !gcIntegration.isConfigured || !gcIntegration.isEnabled) {
+        return res.status(400).json({ message: "GoCardless is not configured. Please set it up in Settings first." });
+      }
+      
+      // Get student and programme details
+      const student = await storage.getStudent(userId, studentId);
+      const programme = await storage.getProgramme(userId, programmeId);
+      
+      if (!student || !programme) {
+        return res.status(404).json({ message: "Student or programme not found" });
+      }
+      
+      // For now, return setup instructions - actual GoCardless API integration would go here
+      res.json({
+        success: true,
+        message: "Payment setup initiated",
+        setupUrl: null, // Would be GoCardless redirect flow URL
+        student: { id: student.id, name: `${student.firstName} ${student.lastName}`, email: student.email },
+        programme: { id: programme.id, name: programme.name, amount: programme.amount, billingType: programme.billingType },
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to setup GoCardless payment" });
+    }
+  });
+
   // Integration Settings Routes
   app.get("/api/integrations", isAuthenticated, async (req, res) => {
     try {
