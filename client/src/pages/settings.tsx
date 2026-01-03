@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { MOCK_BELTS, Belt, Location, LocationSchedule } from "@/lib/mock-data";
-import { awardTypesApi, awardSettingsApi, programmesApi, type AwardType, type AwardSettings, type Programme } from "@/lib/api";
+import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, type AwardType, type AwardSettings, type Programme, type PaymentLink } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star } from "lucide-react";
@@ -184,6 +184,17 @@ export default function Settings() {
   const [programmeCurrency, setProgrammeCurrency] = useState("GBP");
   const [savingProgramme, setSavingProgramme] = useState(false);
 
+  // Payment Links State
+  const [paymentLinksList, setPaymentLinksList] = useState<PaymentLink[]>([]);
+  const [loadingPaymentLinks, setLoadingPaymentLinks] = useState(true);
+  const [isAddPaymentLinkOpen, setIsAddPaymentLinkOpen] = useState(false);
+  const [editingPaymentLink, setEditingPaymentLink] = useState<PaymentLink | null>(null);
+  const [paymentLinkName, setPaymentLinkName] = useState("");
+  const [paymentLinkUrl, setPaymentLinkUrl] = useState("");
+  const [paymentLinkDescription, setPaymentLinkDescription] = useState("");
+  const [paymentLinkProgrammeId, setPaymentLinkProgrammeId] = useState<string>("");
+  const [savingPaymentLink, setSavingPaymentLink] = useState(false);
+
   const saveExternalLink = async () => {
     if (!linkName || !linkUrl) {
       toast({ title: "Error", description: "Please fill in both name and URL", variant: "destructive" });
@@ -237,6 +248,7 @@ export default function Settings() {
     fetchSchoolProfile();
     fetchAwardData();
     fetchProgrammes();
+    fetchPaymentLinks();
   }, []);
 
   // Award Functions
@@ -409,6 +421,83 @@ export default function Settings() {
   const formatAmount = (amount: number, currency: string) => {
     const symbols: Record<string, string> = { GBP: "£", USD: "$", EUR: "€" };
     return `${symbols[currency] || currency}${(amount / 100).toFixed(2)}`;
+  };
+
+  // Payment Link Functions
+  const fetchPaymentLinks = async () => {
+    setLoadingPaymentLinks(true);
+    try {
+      const links = await paymentLinksApi.getAll();
+      setPaymentLinksList(links);
+    } catch (error) {
+      console.error("Failed to fetch payment links:", error);
+      toast({ title: "Error", description: "Failed to load payment links", variant: "destructive" });
+    } finally {
+      setLoadingPaymentLinks(false);
+    }
+  };
+
+  const savePaymentLink = async () => {
+    if (!paymentLinkName || !paymentLinkUrl) {
+      toast({ title: "Error", description: "Name and URL are required", variant: "destructive" });
+      return;
+    }
+    setSavingPaymentLink(true);
+    try {
+      if (editingPaymentLink) {
+        const updated = await paymentLinksApi.update(editingPaymentLink.id, {
+          name: paymentLinkName,
+          url: paymentLinkUrl,
+          description: paymentLinkDescription || null,
+          programmeId: paymentLinkProgrammeId || null,
+        });
+        setPaymentLinksList(prev => prev.map(l => l.id === updated.id ? updated : l));
+        toast({ title: "Updated", description: "Payment link updated successfully" });
+      } else {
+        const created = await paymentLinksApi.create({
+          name: paymentLinkName,
+          url: paymentLinkUrl,
+          description: paymentLinkDescription || null,
+          programmeId: paymentLinkProgrammeId || null,
+          isActive: 1,
+        });
+        setPaymentLinksList(prev => [...prev, created]);
+        toast({ title: "Created", description: "Payment link created successfully" });
+      }
+      resetPaymentLinkForm();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to save payment link", variant: "destructive" });
+    } finally {
+      setSavingPaymentLink(false);
+    }
+  };
+
+  const deletePaymentLink = async (id: string) => {
+    try {
+      await paymentLinksApi.delete(id);
+      setPaymentLinksList(prev => prev.filter(l => l.id !== id));
+      toast({ title: "Deleted", description: "Payment link removed" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete payment link", variant: "destructive" });
+    }
+  };
+
+  const openEditPaymentLink = (link: PaymentLink) => {
+    setEditingPaymentLink(link);
+    setPaymentLinkName(link.name);
+    setPaymentLinkUrl(link.url);
+    setPaymentLinkDescription(link.description || "");
+    setPaymentLinkProgrammeId(link.programmeId || "");
+    setIsAddPaymentLinkOpen(true);
+  };
+
+  const resetPaymentLinkForm = () => {
+    setEditingPaymentLink(null);
+    setPaymentLinkName("");
+    setPaymentLinkUrl("");
+    setPaymentLinkDescription("");
+    setPaymentLinkProgrammeId("");
+    setIsAddPaymentLinkOpen(false);
   };
 
   const saveAwardSettings = async () => {
@@ -1059,6 +1148,178 @@ export default function Settings() {
                         </>
                       ) : (
                         editingProgramme ? "Update" : "Create"
+                      )}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </CardFooter>
+          </Card>
+
+          <Card className="mt-6">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ExternalLink className="w-5 h-5" />
+                Payment Links
+              </CardTitle>
+              <CardDescription>
+                Create payment links that can be assigned to students for recurring billing.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingPaymentLinks ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : paymentLinksList.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p>No payment links created yet. Add your first payment link to get started.</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>URL</TableHead>
+                      <TableHead>Programme</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paymentLinksList.map((link) => {
+                      const linkedProgramme = programmesList.find(p => p.id === link.programmeId);
+                      return (
+                        <TableRow key={link.id}>
+                          <TableCell>
+                            <div>
+                              <p className="font-medium">{link.name}</p>
+                              {link.description && (
+                                <p className="text-xs text-muted-foreground">{link.description}</p>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <a 
+                              href={link.url} 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className="text-sm text-blue-600 hover:underline truncate max-w-[200px] block"
+                            >
+                              {link.url.length > 40 ? link.url.substring(0, 40) + "..." : link.url}
+                            </a>
+                          </TableCell>
+                          <TableCell>
+                            {linkedProgramme ? (
+                              <Badge variant="outline">{linkedProgramme.name}</Badge>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">Any programme</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={link.isActive === 1 ? "default" : "secondary"}>
+                              {link.isActive === 1 ? "Active" : "Inactive"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openEditPaymentLink(link)}
+                              data-testid={`button-edit-payment-link-${link.id}`}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => deletePaymentLink(link.id)}
+                              data-testid={`button-delete-payment-link-${link.id}`}
+                            >
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+            <CardFooter className="border-t bg-muted/50 px-6 py-4">
+              <Dialog open={isAddPaymentLinkOpen} onOpenChange={(open) => {
+                if (!open) resetPaymentLinkForm();
+                setIsAddPaymentLinkOpen(open);
+              }}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-add-payment-link">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Payment Link
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>{editingPaymentLink ? "Edit Payment Link" : "Add New Payment Link"}</DialogTitle>
+                    <DialogDescription>
+                      Create a payment link that can be assigned to students for billing.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="payment-link-name">Link Name</Label>
+                      <Input
+                        id="payment-link-name"
+                        value={paymentLinkName}
+                        onChange={(e) => setPaymentLinkName(e.target.value)}
+                        placeholder="e.g., Kids Karate Monthly Payment"
+                        data-testid="input-payment-link-name"
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="payment-link-url">Payment URL</Label>
+                      <Input
+                        id="payment-link-url"
+                        value={paymentLinkUrl}
+                        onChange={(e) => setPaymentLinkUrl(e.target.value)}
+                        placeholder="https://pay.gocardless.com/..."
+                        data-testid="input-payment-link-url"
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="payment-link-description">Description (optional)</Label>
+                      <Input
+                        id="payment-link-description"
+                        value={paymentLinkDescription}
+                        onChange={(e) => setPaymentLinkDescription(e.target.value)}
+                        placeholder="Optional notes about this link"
+                        data-testid="input-payment-link-description"
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="payment-link-programme">Link to Programme (optional)</Label>
+                      <Select value={paymentLinkProgrammeId} onValueChange={setPaymentLinkProgrammeId}>
+                        <SelectTrigger id="payment-link-programme" data-testid="select-payment-link-programme">
+                          <SelectValue placeholder="Any programme" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">Any programme</SelectItem>
+                          {programmesList.map((p) => (
+                            <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={resetPaymentLinkForm}>Cancel</Button>
+                    <Button onClick={savePaymentLink} disabled={savingPaymentLink} data-testid="button-save-payment-link">
+                      {savingPaymentLink ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        editingPaymentLink ? "Update" : "Create"
                       )}
                     </Button>
                   </DialogFooter>

@@ -430,6 +430,16 @@ export const programmesApi = {
   },
 };
 
+export interface PaymentLink {
+  id: string;
+  name: string;
+  url: string;
+  programmeId: string | null;
+  description: string | null;
+  isActive: number;
+  createdAt: string | null;
+}
+
 export interface StudentProgramme {
   id: string;
   studentId: string;
@@ -437,6 +447,8 @@ export interface StudentProgramme {
   status: string;
   startDate: string | null;
   endDate: string | null;
+  paymentLinkId: string | null;
+  paymentLink: string | null; // deprecated
   goCardlessMandateId: string | null;
   goCardlessSubscriptionId: string | null;
   goCardlessCustomerId: string | null;
@@ -479,13 +491,48 @@ export const studentProgrammesApi = {
     if (!res.ok) throw new Error("Failed to remove student from programme");
   },
 
-  updatePaymentLink: async (id: string, paymentLink: string): Promise<void> => {
+  updatePaymentLink: async (id: string, paymentLinkId: string | null): Promise<void> => {
     const res = await fetchWithCredentials(`${API_BASE}/student-programmes/${id}/payment-link`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ paymentLink }),
+      body: JSON.stringify({ paymentLinkId }),
     });
     if (!res.ok) throw new Error("Failed to update payment link");
+  },
+};
+
+export const paymentLinksApi = {
+  getAll: async (): Promise<PaymentLink[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/payment-links`);
+    if (!res.ok) throw new Error("Failed to fetch payment links");
+    return res.json();
+  },
+
+  create: async (data: Omit<PaymentLink, "id" | "createdAt">): Promise<PaymentLink> => {
+    const res = await fetchWithCredentials(`${API_BASE}/payment-links`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create payment link");
+    return res.json();
+  },
+
+  update: async (id: string, data: Partial<PaymentLink>): Promise<PaymentLink> => {
+    const res = await fetchWithCredentials(`${API_BASE}/payment-links/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update payment link");
+    return res.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/payment-links/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete payment link");
   },
 };
 

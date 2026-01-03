@@ -1058,17 +1058,17 @@ export async function registerRoutes(
     }
   });
 
-  // Payment Link Update
+  // Payment Link Assignment (assign student to pre-configured link)
   app.put("/api/student-programmes/:id/payment-link", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { paymentLink } = req.body;
+      const { paymentLinkId } = req.body;
       const updated = await storage.updateStudentProgramme(userId, req.params.id, { 
-        paymentLink: paymentLink || null 
+        paymentLinkId: paymentLinkId || null 
       });
       res.json(updated);
     } catch (error) {
-      res.status(500).json({ message: "Failed to update payment link" });
+      res.status(500).json({ message: "Failed to update payment link assignment" });
     }
   });
 
