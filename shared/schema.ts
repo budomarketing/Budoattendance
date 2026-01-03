@@ -214,6 +214,20 @@ export const insertAwardSettingsSchema = createInsertSchema(awardSettings).omit(
 export type InsertAwardSettings = z.infer<typeof insertAwardSettingsSchema>;
 export type AwardSettings = typeof awardSettings.$inferSelect;
 
+// Star Levels - configurable star system based on accumulated points
+export const starLevels = pgTable("star_levels", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  level: integer("level").notNull(), // 1-10
+  minPoints: integer("min_points").notNull(), // Minimum points needed for this level
+  color: text("color").notNull().default("#FFD700"), // Star color (hex code)
+  label: text("label"), // Optional custom label (e.g., "Bronze Star", "Gold Star")
+});
+
+export const insertStarLevelSchema = createInsertSchema(starLevels).omit({ id: true });
+export type InsertStarLevel = z.infer<typeof insertStarLevelSchema>;
+export type StarLevel = typeof starLevels.$inferSelect;
+
 // QR Attendance Sessions - for QR code-based check-in
 export const qrAttendanceSessions = pgTable("qr_attendance_sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
