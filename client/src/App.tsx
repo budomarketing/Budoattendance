@@ -1,4 +1,4 @@
-import { Switch, Route, Redirect } from "wouter";
+import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -15,6 +15,7 @@ import Settings from "@/pages/settings";
 import Users from "@/pages/users";
 import Reports from "@/pages/reports";
 import Login from "@/pages/login";
+import CheckIn from "@/pages/check-in";
 import { Loader2 } from "lucide-react";
 
 function AuthenticatedRouter() {
@@ -40,6 +41,11 @@ function AuthenticatedRouter() {
 
 function AppContent() {
   const { isLoading, isAuthenticated } = useAuth();
+  const [location] = useLocation();
+
+  if (location.startsWith("/check-in/")) {
+    return <CheckIn />;
+  }
 
   if (isLoading) {
     return (

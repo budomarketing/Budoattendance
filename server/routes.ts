@@ -820,8 +820,16 @@ export async function registerRoutes(
         return res.status(400).json({ message: "classId and date are required" });
       }
       
+      // Validate class belongs to this user (tenant isolation)
+      const cls = await storage.getClass(userId, classId);
+      if (!cls) {
+        return res.status(404).json({ message: "Class not found" });
+      }
+      
+      // Limit expiry to max 30 minutes
+      const safeExpiryMinutes = Math.min(Math.max(1, expiryMinutes), 30);
       const token = crypto.randomUUID();
-      const expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000).toISOString();
+      const expiresAt = new Date(Date.now() + safeExpiryMinutes * 60 * 1000).toISOString();
       
       const session = await storage.createQrSession(userId, {
         classId,
