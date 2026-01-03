@@ -19,6 +19,7 @@ import {
   programmes,
   classProgrammes,
   studentProgrammes,
+  paymentLinks,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -51,6 +52,8 @@ import {
   type InsertClassProgramme,
   type StudentProgramme,
   type InsertStudentProgramme,
+  type PaymentLink,
+  type InsertPaymentLink,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -152,6 +155,13 @@ export interface IStorage {
   createStudentProgramme(userId: string, data: Omit<InsertStudentProgramme, 'userId'>): Promise<StudentProgramme>;
   updateStudentProgramme(userId: string, id: string, data: Partial<Omit<InsertStudentProgramme, 'userId'>>): Promise<StudentProgramme>;
   deleteStudentProgramme(userId: string, id: string): Promise<void>;
+
+  // Payment Links
+  getPaymentLinks(userId: string): Promise<PaymentLink[]>;
+  getPaymentLink(userId: string, id: string): Promise<PaymentLink | undefined>;
+  createPaymentLink(userId: string, data: Omit<InsertPaymentLink, 'userId'>): Promise<PaymentLink>;
+  updatePaymentLink(userId: string, id: string, data: Partial<Omit<InsertPaymentLink, 'userId'>>): Promise<PaymentLink>;
+  deletePaymentLink(userId: string, id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -815,6 +825,38 @@ export class DatabaseStorage implements IStorage {
   async deleteStudentProgramme(userId: string, id: string): Promise<void> {
     await db.delete(studentProgrammes).where(
       and(eq(studentProgrammes.id, id), eq(studentProgrammes.userId, userId))
+    );
+  }
+
+  // Payment Links
+  async getPaymentLinks(userId: string): Promise<PaymentLink[]> {
+    return db.select().from(paymentLinks).where(eq(paymentLinks.userId, userId));
+  }
+
+  async getPaymentLink(userId: string, id: string): Promise<PaymentLink | undefined> {
+    const [link] = await db.select().from(paymentLinks).where(
+      and(eq(paymentLinks.id, id), eq(paymentLinks.userId, userId))
+    );
+    return link;
+  }
+
+  async createPaymentLink(userId: string, data: Omit<InsertPaymentLink, 'userId'>): Promise<PaymentLink> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(paymentLinks).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updatePaymentLink(userId: string, id: string, data: Partial<Omit<InsertPaymentLink, 'userId'>>): Promise<PaymentLink> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(paymentLinks).set(sanitized).where(
+      and(eq(paymentLinks.id, id), eq(paymentLinks.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deletePaymentLink(userId: string, id: string): Promise<void> {
+    await db.delete(paymentLinks).where(
+      and(eq(paymentLinks.id, id), eq(paymentLinks.userId, userId))
     );
   }
 }
