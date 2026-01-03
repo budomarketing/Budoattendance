@@ -376,3 +376,29 @@ export const awardSettingsApi = {
     return res.json();
   },
 };
+
+export async function uploadImageToObjectStorage(file: File): Promise<string> {
+  const res = await fetchWithCredentials(`${API_BASE}/uploads/request-url`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: file.name,
+      size: file.size,
+      contentType: file.type,
+    }),
+  });
+
+  if (!res.ok) throw new Error("Failed to get upload URL");
+
+  const { uploadURL, objectPath } = await res.json();
+
+  const uploadRes = await fetch(uploadURL, {
+    method: "PUT",
+    body: file,
+    headers: { "Content-Type": file.type },
+  });
+
+  if (!uploadRes.ok) throw new Error("Failed to upload file");
+
+  return objectPath;
+}

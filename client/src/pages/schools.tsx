@@ -3,9 +3,10 @@ import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Globe, MapPin, Phone, Mail, Users, Plus, Upload, X, MoreVertical, Pencil, Trash } from "lucide-react";
+import { Globe, MapPin, Phone, Mail, Users, Plus, Upload, X, MoreVertical, Pencil, Trash, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useRef } from "react";
+import { uploadImageToObjectStorage } from "@/lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +33,7 @@ export default function Schools() {
     email: "",
     phone: ""
   });
+  const [isUploading, setIsUploading] = useState(false);
 
   const handleOpenDialog = (school?: any) => {
     if (school) {
@@ -58,15 +60,19 @@ export default function Schools() {
     setIsDialogOpen(true);
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData(prev => ({ ...prev, image: reader.result as string }));
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    
+    setIsUploading(true);
+    try {
+      const imageUrl = await uploadImageToObjectStorage(file);
+      setFormData(prev => ({ ...prev, image: imageUrl }));
+      toast({ title: "Image Uploaded", description: "Logo uploaded successfully." });
+    } catch (error) {
+      toast({ title: "Upload Failed", description: "Could not upload image. Please try again.", variant: "destructive" });
     }
+    setIsUploading(false);
   };
 
   const handleSave = async () => {
@@ -164,7 +170,12 @@ export default function Schools() {
             <div className="flex flex-col gap-3">
               <Label>Location Image</Label>
               <div className="relative h-48 w-full rounded-md overflow-hidden border bg-muted group">
-                {formData.image ? (
+                {isUploading ? (
+                  <div className="h-full w-full flex flex-col items-center justify-center text-muted-foreground">
+                    <Loader2 className="w-8 h-8 mb-2 animate-spin" />
+                    <span>Uploading...</span>
+                  </div>
+                ) : formData.image ? (
                   <>
                     <img src={formData.image} alt="Preview" className="h-full w-full object-cover" />
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -176,7 +187,7 @@ export default function Schools() {
                 ) : (
                   <div className="h-full w-full flex flex-col items-center justify-center text-muted-foreground hover:bg-muted/80 cursor-pointer transition-colors" onClick={() => fileInputRef.current?.click()}>
                     <Upload className="w-8 h-8 mb-2" />
-                    <span>Upload Image</span>
+                    <span>Click to Upload Image</span>
                   </div>
                 )}
                 <input 
