@@ -11,6 +11,7 @@ import {
   UserCog,
   FileText,
   Trophy,
+  Gift,
   ExternalLink as ExternalLinkIcon,
   ShieldCheck
 } from "lucide-react";
@@ -51,6 +52,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: "Staff", href: "/users", icon: UserCog, permission: "staff.view" },
     { name: "Reports", href: "/reports", icon: FileText, permission: "reports.view" },
     { name: "Star Rankings", href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
+    { name: "Pending Rewards", href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
     { name: "Settings", href: "/settings", icon: Settings, permission: "settings.view" },
   ];
 
