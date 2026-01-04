@@ -1,0 +1,676 @@
+import { useState, useEffect } from "react";
+import { Switch, Route, useLocation } from "wouter";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useToast } from "@/hooks/use-toast";
+import { 
+  Loader2, 
+  LogOut, 
+  GraduationCap, 
+  Calendar, 
+  Award, 
+  Megaphone, 
+  User, 
+  CheckCircle, 
+  XCircle,
+  AlertTriangle,
+  AlertCircle,
+  Info,
+  Bell,
+  School
+} from "lucide-react";
+
+interface ParentUser {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  schoolId: string;
+}
+
+interface StudentData {
+  student: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    beltRank: string | null;
+    photoUrl: string | null;
+    status: string | null;
+  };
+  attendance: Array<{
+    id: string;
+    date: string;
+    status: string;
+    className: string | null;
+  }>;
+  awards: Array<{
+    id: string;
+    awardTypeName: string;
+    pointsAwarded: number;
+    awardedAt: string;
+    note: string | null;
+  }>;
+  beltRanks: Array<{
+    id: string;
+    name: string;
+    color: string;
+  }>;
+}
+
+interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  priority: string | null;
+  publishedAt: string | null;
+}
+
+interface SchoolProfile {
+  schoolName: string | null;
+  contactEmail: string | null;
+  phoneNumber: string | null;
+  logoUrl: string | null;
+}
+
+const PRIORITY_CONFIG = {
+  low: { label: 'Low', icon: Info, color: 'text-muted-foreground' },
+  normal: { label: 'Normal', icon: Bell, color: 'text-foreground' },
+  high: { label: 'High', icon: AlertCircle, color: 'text-amber-500' },
+  urgent: { label: 'Urgent', icon: AlertTriangle, color: 'text-destructive' },
+};
+
+function ParentLogin({ onLogin }: { onLogin: (data: any) => void }) {
+  const { toast } = useToast();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [schoolId, setSchoolId] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!email || !password || !schoolId) {
+      toast({
+        title: "Error",
+        description: "Please fill in all fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch('/api/parent-portal/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, schoolId }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        localStorage.setItem('parentToken', data.token);
+        localStorage.setItem('parentUser', JSON.stringify({
+          id: data.parent.id,
+          email: data.parent.email,
+          firstName: data.parent.firstName,
+          lastName: data.parent.lastName,
+          schoolId: data.schoolId,
+        }));
+        onLogin(data);
+      } else {
+        const error = await response.json();
+        throw new Error(error.message || 'Login failed');
+      }
+    } catch (error: any) {
+      toast({
+        title: "Login Failed",
+        description: error.message || "Invalid credentials",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 to-slate-800 p-4">
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center">
+          <div className="flex justify-center mb-4">
+            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
+              <GraduationCap className="w-8 h-8 text-primary" />
+            </div>
+          </div>
+          <CardTitle className="text-2xl font-oswald">Parent Portal</CardTitle>
+          <CardDescription>
+            Sign in to view your child's progress
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="schoolId">School ID</Label>
+              <Input
+                id="schoolId"
+                value={schoolId}
+                onChange={(e) => setSchoolId(e.target.value)}
+                placeholder="Enter your school's ID"
+                data-testid="input-school-id"
+              />
+              <p className="text-xs text-muted-foreground">
+                Your school should have provided this ID when setting up your account
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter your email"
+                data-testid="input-parent-email"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                data-testid="input-parent-password"
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={loading} data-testid="button-login">
+              {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              Sign In
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function ParentDashboard({ 
+  user, 
+  onLogout 
+}: { 
+  user: ParentUser;
+  onLogout: () => void;
+}) {
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [children, setChildren] = useState<StudentData[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [school, setSchool] = useState<SchoolProfile | null>(null);
+  const [selectedChild, setSelectedChild] = useState<string | null>(null);
+
+  const token = localStorage.getItem('parentToken');
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const headers = { 'Authorization': `Bearer ${token}` };
+      
+      const [childrenRes, announcementsRes, schoolRes] = await Promise.all([
+        fetch('/api/parent-portal/children', { headers }),
+        fetch('/api/parent-portal/announcements', { headers }),
+        fetch('/api/parent-portal/school', { headers }),
+      ]);
+
+      if (childrenRes.ok) {
+        const data = await childrenRes.json();
+        setChildren(data);
+        if (data.length > 0) {
+          setSelectedChild(data[0].student.id);
+        }
+      }
+
+      if (announcementsRes.ok) {
+        const data = await announcementsRes.json();
+        setAnnouncements(data);
+      }
+
+      if (schoolRes.ok) {
+        const data = await schoolRes.json();
+        setSchool(data);
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to load data",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const currentChild = children.find(c => c.student.id === selectedChild);
+
+  const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return '-';
+    return new Date(dateStr).toLocaleDateString();
+  };
+
+  const getPriorityConfig = (priority: string | null) => {
+    return PRIORITY_CONFIG[priority as keyof typeof PRIORITY_CONFIG] || PRIORITY_CONFIG.normal;
+  };
+
+  const getAttendanceStats = (attendance: StudentData['attendance']) => {
+    const total = attendance.length;
+    const present = attendance.filter(a => a.status === 'present').length;
+    const absent = attendance.filter(a => a.status === 'absent').length;
+    const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+    return { total, present, absent, rate };
+  };
+
+  const getTotalPoints = (awards: StudentData['awards']) => {
+    return awards.reduce((sum, a) => sum + a.pointsAwarded, 0);
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="border-b bg-card">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {school?.logoUrl ? (
+              <img src={school.logoUrl} alt="School" className="w-10 h-10 rounded-full object-cover" />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                <School className="w-5 h-5 text-primary" />
+              </div>
+            )}
+            <div>
+              <h1 className="font-oswald font-bold text-lg">{school?.schoolName || 'Parent Portal'}</h1>
+              <p className="text-sm text-muted-foreground">
+                Welcome, {user.firstName || user.email}
+              </p>
+            </div>
+          </div>
+          <Button variant="ghost" onClick={onLogout} data-testid="button-logout">
+            <LogOut className="w-4 h-4 mr-2" />
+            Sign Out
+          </Button>
+        </div>
+      </header>
+
+      <main className="container mx-auto px-4 py-6">
+        {children.length === 0 ? (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <User className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+              <h2 className="text-xl font-semibold mb-2">No Students Linked</h2>
+              <p className="text-muted-foreground">
+                Your account is not linked to any students yet. Please contact your school.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            {/* Child Selector */}
+            {children.length > 1 && (
+              <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
+                {children.map((child) => (
+                  <Button
+                    key={child.student.id}
+                    variant={selectedChild === child.student.id ? 'default' : 'outline'}
+                    onClick={() => setSelectedChild(child.student.id)}
+                    className="flex items-center gap-2"
+                    data-testid={`button-child-${child.student.id}`}
+                  >
+                    <Avatar className="w-6 h-6">
+                      <AvatarImage src={child.student.photoUrl || undefined} />
+                      <AvatarFallback className="text-xs">
+                        {child.student.firstName[0]}{child.student.lastName[0]}
+                      </AvatarFallback>
+                    </Avatar>
+                    {child.student.firstName}
+                  </Button>
+                ))}
+              </div>
+            )}
+
+            {currentChild && (
+              <Tabs defaultValue="overview" className="space-y-6">
+                <TabsList>
+                  <TabsTrigger value="overview" data-testid="tab-overview">
+                    <User className="w-4 h-4 mr-2" />
+                    Overview
+                  </TabsTrigger>
+                  <TabsTrigger value="attendance" data-testid="tab-attendance">
+                    <Calendar className="w-4 h-4 mr-2" />
+                    Attendance
+                  </TabsTrigger>
+                  <TabsTrigger value="awards" data-testid="tab-awards">
+                    <Award className="w-4 h-4 mr-2" />
+                    Awards
+                  </TabsTrigger>
+                  <TabsTrigger value="announcements" data-testid="tab-announcements">
+                    <Megaphone className="w-4 h-4 mr-2" />
+                    Announcements
+                    {announcements.length > 0 && (
+                      <Badge variant="secondary" className="ml-2">{announcements.length}</Badge>
+                    )}
+                  </TabsTrigger>
+                </TabsList>
+
+                {/* Overview Tab */}
+                <TabsContent value="overview">
+                  <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    {/* Student Profile Card */}
+                    <Card className="md:col-span-2 lg:col-span-1">
+                      <CardHeader>
+                        <CardTitle>Student Profile</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="flex items-center gap-4">
+                          <Avatar className="w-16 h-16">
+                            <AvatarImage src={currentChild.student.photoUrl || undefined} />
+                            <AvatarFallback className="text-xl">
+                              {currentChild.student.firstName[0]}{currentChild.student.lastName[0]}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <h3 className="text-xl font-semibold">
+                              {currentChild.student.firstName} {currentChild.student.lastName}
+                            </h3>
+                            <p className="text-muted-foreground">
+                              Belt: {currentChild.student.beltRank || 'Not assigned'}
+                            </p>
+                            <Badge variant={currentChild.student.status === 'active' ? 'default' : 'secondary'}>
+                              {currentChild.student.status || 'active'}
+                            </Badge>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* Attendance Summary Card */}
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <Calendar className="w-5 h-5" />
+                          Attendance
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        {(() => {
+                          const stats = getAttendanceStats(currentChild.attendance);
+                          return (
+                            <div className="space-y-4">
+                              <div className="text-4xl font-bold text-primary">{stats.rate}%</div>
+                              <p className="text-muted-foreground">Attendance Rate</p>
+                              <div className="grid grid-cols-2 gap-4 text-sm">
+                                <div>
+                                  <span className="text-green-500 font-medium">{stats.present}</span>
+                                  <span className="text-muted-foreground"> Present</span>
+                                </div>
+                                <div>
+                                  <span className="text-red-500 font-medium">{stats.absent}</span>
+                                  <span className="text-muted-foreground"> Absent</span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })()}
+                      </CardContent>
+                    </Card>
+
+                    {/* Awards Summary Card */}
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <Award className="w-5 h-5" />
+                          Awards
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="text-4xl font-bold text-amber-500">
+                          {getTotalPoints(currentChild.awards)}
+                        </div>
+                        <p className="text-muted-foreground">Total Points Earned</p>
+                        <p className="text-sm text-muted-foreground mt-2">
+                          {currentChild.awards.length} awards received
+                        </p>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  {/* Recent Announcements */}
+                  {announcements.length > 0 && (
+                    <Card className="mt-6">
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <Megaphone className="w-5 h-5" />
+                          Recent Announcements
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-4">
+                          {announcements.slice(0, 3).map((announcement) => {
+                            const priorityConfig = getPriorityConfig(announcement.priority);
+                            const PriorityIcon = priorityConfig.icon;
+                            return (
+                              <div key={announcement.id} className="border-b last:border-0 pb-4 last:pb-0">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <PriorityIcon className={`w-4 h-4 ${priorityConfig.color}`} />
+                                  <h4 className="font-medium">{announcement.title}</h4>
+                                </div>
+                                <p className="text-sm text-muted-foreground line-clamp-2">
+                                  {announcement.content}
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  {formatDate(announcement.publishedAt)}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </TabsContent>
+
+                {/* Attendance Tab */}
+                <TabsContent value="attendance">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Attendance History</CardTitle>
+                      <CardDescription>Recent attendance records for {currentChild.student.firstName}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {currentChild.attendance.length === 0 ? (
+                        <p className="text-center py-8 text-muted-foreground">No attendance records yet</p>
+                      ) : (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Date</TableHead>
+                              <TableHead>Class</TableHead>
+                              <TableHead>Status</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {currentChild.attendance.map((record) => (
+                              <TableRow key={record.id}>
+                                <TableCell>{formatDate(record.date)}</TableCell>
+                                <TableCell>{record.className || '-'}</TableCell>
+                                <TableCell>
+                                  {record.status === 'present' ? (
+                                    <Badge variant="default" className="bg-green-500">
+                                      <CheckCircle className="w-3 h-3 mr-1" />
+                                      Present
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="destructive">
+                                      <XCircle className="w-3 h-3 mr-1" />
+                                      Absent
+                                    </Badge>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                {/* Awards Tab */}
+                <TabsContent value="awards">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Awards & Points</CardTitle>
+                      <CardDescription>Points and awards earned by {currentChild.student.firstName}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {currentChild.awards.length === 0 ? (
+                        <p className="text-center py-8 text-muted-foreground">No awards yet</p>
+                      ) : (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Date</TableHead>
+                              <TableHead>Award</TableHead>
+                              <TableHead>Points</TableHead>
+                              <TableHead>Note</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {currentChild.awards.map((award) => (
+                              <TableRow key={award.id}>
+                                <TableCell>{formatDate(award.awardedAt)}</TableCell>
+                                <TableCell className="font-medium">{award.awardTypeName}</TableCell>
+                                <TableCell>
+                                  <Badge variant="secondary">+{award.pointsAwarded}</Badge>
+                                </TableCell>
+                                <TableCell className="text-muted-foreground">
+                                  {award.note || '-'}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                {/* Announcements Tab */}
+                <TabsContent value="announcements">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>School Announcements</CardTitle>
+                      <CardDescription>Important updates from the school</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {announcements.length === 0 ? (
+                        <p className="text-center py-8 text-muted-foreground">No announcements</p>
+                      ) : (
+                        <div className="space-y-6">
+                          {announcements.map((announcement) => {
+                            const priorityConfig = getPriorityConfig(announcement.priority);
+                            const PriorityIcon = priorityConfig.icon;
+                            return (
+                              <div key={announcement.id} className="border rounded-lg p-4">
+                                <div className="flex items-center gap-2 mb-2">
+                                  <PriorityIcon className={`w-5 h-5 ${priorityConfig.color}`} />
+                                  <h3 className="text-lg font-semibold">{announcement.title}</h3>
+                                  {announcement.priority === 'urgent' && (
+                                    <Badge variant="destructive">Urgent</Badge>
+                                  )}
+                                  {announcement.priority === 'high' && (
+                                    <Badge variant="outline" className="border-amber-500 text-amber-500">
+                                      High Priority
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="text-muted-foreground whitespace-pre-wrap">
+                                  {announcement.content}
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-3">
+                                  Published: {formatDate(announcement.publishedAt)}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default function ParentPortal() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [user, setUser] = useState<ParentUser | null>(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem('parentToken');
+    const storedUser = localStorage.getItem('parentUser');
+    if (token && storedUser) {
+      try {
+        setUser(JSON.parse(storedUser));
+        setIsLoggedIn(true);
+      } catch (e) {
+        localStorage.removeItem('parentToken');
+        localStorage.removeItem('parentUser');
+      }
+    }
+  }, []);
+
+  const handleLogin = (data: any) => {
+    setUser({
+      id: data.parent.id,
+      email: data.parent.email,
+      firstName: data.parent.firstName,
+      lastName: data.parent.lastName,
+      schoolId: data.schoolId,
+    });
+    setIsLoggedIn(true);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('parentToken');
+    localStorage.removeItem('parentUser');
+    setUser(null);
+    setIsLoggedIn(false);
+  };
+
+  if (!isLoggedIn || !user) {
+    return <ParentLogin onLogin={handleLogin} />;
+  }
+
+  return <ParentDashboard user={user} onLogout={handleLogout} />;
+}

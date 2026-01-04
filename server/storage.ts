@@ -21,6 +21,9 @@ import {
   classProgrammes,
   studentProgrammes,
   paymentLinks,
+  parents,
+  parentStudents,
+  announcements,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -64,6 +67,12 @@ import {
   studentRewards,
   type StudentReward,
   type InsertStudentReward,
+  type Parent,
+  type InsertParent,
+  type ParentStudent,
+  type InsertParentStudent,
+  type Announcement,
+  type InsertAnnouncement,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -196,6 +205,29 @@ export interface IStorage {
   getTenantById(id: string): Promise<TenantInfo | undefined>;
   updateTenantStatus(id: string, status: 'active' | 'suspended'): Promise<void>;
   setUserSuperadmin(id: string, isSuperadmin: boolean): Promise<void>;
+
+  // Parents
+  getParents(userId: string): Promise<Parent[]>;
+  getParent(userId: string, id: string): Promise<Parent | undefined>;
+  getParentByEmail(userId: string, email: string): Promise<Parent | undefined>;
+  createParent(userId: string, data: Omit<InsertParent, 'userId'>): Promise<Parent>;
+  updateParent(userId: string, id: string, data: Partial<Omit<InsertParent, 'userId'>>): Promise<Parent>;
+  deleteParent(userId: string, id: string): Promise<void>;
+  updateParentLastLogin(userId: string, id: string): Promise<void>;
+
+  // Parent-Student links
+  getParentStudents(userId: string, parentId: string): Promise<ParentStudent[]>;
+  getStudentParents(userId: string, studentId: string): Promise<ParentStudent[]>;
+  linkParentStudent(userId: string, data: Omit<InsertParentStudent, 'userId'>): Promise<ParentStudent>;
+  unlinkParentStudent(userId: string, parentId: string, studentId: string): Promise<void>;
+
+  // Announcements
+  getAnnouncements(userId: string): Promise<Announcement[]>;
+  getPublishedAnnouncements(userId: string): Promise<Announcement[]>;
+  getAnnouncement(userId: string, id: string): Promise<Announcement | undefined>;
+  createAnnouncement(userId: string, data: Omit<InsertAnnouncement, 'userId'>): Promise<Announcement>;
+  updateAnnouncement(userId: string, id: string, data: Partial<Omit<InsertAnnouncement, 'userId'>>): Promise<Announcement>;
+  deleteAnnouncement(userId: string, id: string): Promise<void>;
 }
 
 // Tenant info for master dashboard
@@ -1128,6 +1160,121 @@ export class DatabaseStorage implements IStorage {
 
   async setUserSuperadmin(id: string, isSuperadmin: boolean): Promise<void> {
     await db.update(users).set({ isSuperadmin }).where(eq(users.id, id));
+  }
+
+  // Parents
+  async getParents(userId: string): Promise<Parent[]> {
+    return db.select().from(parents).where(eq(parents.userId, userId));
+  }
+
+  async getParent(userId: string, id: string): Promise<Parent | undefined> {
+    const [parent] = await db.select().from(parents).where(
+      and(eq(parents.id, id), eq(parents.userId, userId))
+    );
+    return parent;
+  }
+
+  async getParentByEmail(userId: string, email: string): Promise<Parent | undefined> {
+    const [parent] = await db.select().from(parents).where(
+      and(eq(parents.email, email), eq(parents.userId, userId))
+    );
+    return parent;
+  }
+
+  async createParent(userId: string, data: Omit<InsertParent, 'userId'>): Promise<Parent> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(parents).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateParent(userId: string, id: string, data: Partial<Omit<InsertParent, 'userId'>>): Promise<Parent> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(parents).set(sanitized).where(
+      and(eq(parents.id, id), eq(parents.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteParent(userId: string, id: string): Promise<void> {
+    await db.delete(parentStudents).where(
+      and(eq(parentStudents.parentId, id), eq(parentStudents.userId, userId))
+    );
+    await db.delete(parents).where(
+      and(eq(parents.id, id), eq(parents.userId, userId))
+    );
+  }
+
+  async updateParentLastLogin(userId: string, id: string): Promise<void> {
+    await db.update(parents).set({ lastLogin: new Date().toISOString() }).where(
+      and(eq(parents.id, id), eq(parents.userId, userId))
+    );
+  }
+
+  // Parent-Student links
+  async getParentStudents(userId: string, parentId: string): Promise<ParentStudent[]> {
+    return db.select().from(parentStudents).where(
+      and(eq(parentStudents.parentId, parentId), eq(parentStudents.userId, userId))
+    );
+  }
+
+  async getStudentParents(userId: string, studentId: string): Promise<ParentStudent[]> {
+    return db.select().from(parentStudents).where(
+      and(eq(parentStudents.studentId, studentId), eq(parentStudents.userId, userId))
+    );
+  }
+
+  async linkParentStudent(userId: string, data: Omit<InsertParentStudent, 'userId'>): Promise<ParentStudent> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(parentStudents).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async unlinkParentStudent(userId: string, parentId: string, studentId: string): Promise<void> {
+    await db.delete(parentStudents).where(
+      and(
+        eq(parentStudents.parentId, parentId),
+        eq(parentStudents.studentId, studentId),
+        eq(parentStudents.userId, userId)
+      )
+    );
+  }
+
+  // Announcements
+  async getAnnouncements(userId: string): Promise<Announcement[]> {
+    return db.select().from(announcements).where(eq(announcements.userId, userId));
+  }
+
+  async getPublishedAnnouncements(userId: string): Promise<Announcement[]> {
+    return db.select().from(announcements).where(
+      and(eq(announcements.userId, userId), eq(announcements.isPublished, 1))
+    );
+  }
+
+  async getAnnouncement(userId: string, id: string): Promise<Announcement | undefined> {
+    const [announcement] = await db.select().from(announcements).where(
+      and(eq(announcements.id, id), eq(announcements.userId, userId))
+    );
+    return announcement;
+  }
+
+  async createAnnouncement(userId: string, data: Omit<InsertAnnouncement, 'userId'>): Promise<Announcement> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(announcements).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateAnnouncement(userId: string, id: string, data: Partial<Omit<InsertAnnouncement, 'userId'>>): Promise<Announcement> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(announcements).set({ ...sanitized, updatedAt: new Date().toISOString() }).where(
+      and(eq(announcements.id, id), eq(announcements.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteAnnouncement(userId: string, id: string): Promise<void> {
+    await db.delete(announcements).where(
+      and(eq(announcements.id, id), eq(announcements.userId, userId))
+    );
   }
 }
 

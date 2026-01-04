@@ -13,7 +13,9 @@ import {
   Trophy,
   Gift,
   ExternalLink as ExternalLinkIcon,
-  ShieldCheck
+  ShieldCheck,
+  UserPlus,
+  Megaphone
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -50,6 +52,8 @@ export default function Layout({ children }: LayoutProps) {
     { name: "Classes", href: "/classes", icon: Calendar, permission: "classes.view" },
     { name: "Schools", href: "/schools", icon: Globe, permission: "schools.view" },
     { name: "Staff", href: "/users", icon: UserCog, permission: "staff.view" },
+    { name: "Parents", href: "/parents", icon: UserPlus, permission: "students.view" },
+    { name: "Announcements", href: "/announcements", icon: Megaphone, permission: "settings.view" },
     { name: "Reports", href: "/reports", icon: FileText, permission: "reports.view" },
     { name: "Star Rankings", href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
     { name: "Pending Rewards", href: "/pending-rewards", icon: Gift, permission: "awards.manage" },

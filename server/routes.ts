@@ -13,6 +13,8 @@ import {
   insertAwardTypeSchema,
   insertStudentAwardSchema,
   insertAwardSettingsSchema,
+  insertParentSchema,
+  insertAnnouncementSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -1623,6 +1625,347 @@ export async function registerRoutes(
       res.json({ success: true, isSuperadmin });
     } catch (error) {
       res.status(500).json({ message: "Failed to update superadmin status" });
+    }
+  });
+
+  // ===== Parent Portal Routes =====
+  
+  // Parents CRUD (for school owners/staff)
+  app.get("/api/parents", isAuthenticated, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const parents = await storage.getParents(userId);
+      // Don't send passwords to client
+      const safeParents = parents.map(({ password, ...rest }) => rest);
+      res.json(safeParents);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch parents" });
+    }
+  });
+
+  app.get("/api/parents/:id", isAuthenticated, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const parent = await storage.getParent(userId, req.params.id);
+      if (!parent) {
+        return res.status(404).json({ message: "Parent not found" });
+      }
+      const { password, ...safeParent } = parent;
+      res.json(safeParent);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch parent" });
+    }
+  });
+
+  app.post("/api/parents", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      
+      // Check if parent with this email already exists
+      const existing = await storage.getParentByEmail(userId, body.email);
+      if (existing) {
+        return res.status(400).json({ message: "A parent with this email already exists" });
+      }
+      
+      // Hash the password
+      const hashedPassword = await bcrypt.hash(body.password, 10);
+      const data = insertParentSchema.omit({ userId: true }).parse({ ...body, password: hashedPassword });
+      
+      const parent = await storage.createParent(userId, data);
+      const { password, ...safeParent } = parent;
+      res.status(201).json(safeParent);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid parent data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create parent" });
+    }
+  });
+
+  app.patch("/api/parents/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      
+      // If password is being updated, hash it
+      if (body.password) {
+        body.password = await bcrypt.hash(body.password, 10);
+      }
+      
+      const parent = await storage.updateParent(userId, req.params.id, body);
+      const { password, ...safeParent } = parent;
+      res.json(safeParent);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update parent" });
+    }
+  });
+
+  app.delete("/api/parents/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteParent(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete parent" });
+    }
+  });
+
+  // Parent-Student linking
+  app.get("/api/parents/:id/students", isAuthenticated, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const links = await storage.getParentStudents(userId, req.params.id);
+      res.json(links);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch parent's students" });
+    }
+  });
+
+  app.post("/api/parents/:id/students", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentId, relationship } = req.body;
+      
+      if (!studentId) {
+        return res.status(400).json({ message: "studentId is required" });
+      }
+      
+      const link = await storage.linkParentStudent(userId, {
+        parentId: req.params.id,
+        studentId,
+        relationship: relationship || 'parent'
+      });
+      res.status(201).json(link);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to link student to parent" });
+    }
+  });
+
+  app.delete("/api/parents/:parentId/students/:studentId", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.unlinkParentStudent(userId, req.params.parentId, req.params.studentId);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to unlink student from parent" });
+    }
+  });
+
+  // Get parents linked to a specific student
+  app.get("/api/students/:id/parents", isAuthenticated, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const links = await storage.getStudentParents(userId, req.params.id);
+      res.json(links);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch student's parents" });
+    }
+  });
+
+  // ===== Announcements Routes =====
+  
+  app.get("/api/announcements", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const announcements = await storage.getAnnouncements(userId);
+      res.json(announcements);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch announcements" });
+    }
+  });
+
+  app.get("/api/announcements/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const announcement = await storage.getAnnouncement(userId, req.params.id);
+      if (!announcement) {
+        return res.status(404).json({ message: "Announcement not found" });
+      }
+      res.json(announcement);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch announcement" });
+    }
+  });
+
+  app.post("/api/announcements", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAnnouncementSchema.omit({ userId: true }).parse(body);
+      const announcement = await storage.createAnnouncement(userId, data);
+      res.status(201).json(announcement);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid announcement data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create announcement" });
+    }
+  });
+
+  app.patch("/api/announcements/:id", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const announcement = await storage.updateAnnouncement(userId, req.params.id, body);
+      res.json(announcement);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update announcement" });
+    }
+  });
+
+  app.delete("/api/announcements/:id", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteAnnouncement(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete announcement" });
+    }
+  });
+
+  // ===== Parent Portal Authentication =====
+  // Separate login endpoint for parents (different from staff/owner login)
+  app.post("/api/parent-portal/login", async (req, res) => {
+    try {
+      const { email, schoolId } = req.body;
+      
+      if (!email || !schoolId) {
+        return res.status(400).json({ message: "Email and schoolId are required" });
+      }
+      
+      // Find parent by email and schoolId (userId)
+      const parent = await storage.getParentByEmail(schoolId, email);
+      
+      if (!parent) {
+        return res.status(401).json({ message: "Invalid email or school" });
+      }
+      
+      const isValidPassword = await bcrypt.compare(req.body.password, parent.password);
+      
+      if (!isValidPassword) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+      
+      if (parent.status === 'inactive') {
+        return res.status(403).json({ message: "Account is inactive" });
+      }
+      
+      // Update last login
+      await storage.updateParentLastLogin(schoolId, parent.id);
+      
+      // Get linked students
+      const studentLinks = await storage.getParentStudents(schoolId, parent.id);
+      const studentIds = studentLinks.map(link => link.studentId);
+      
+      // Return parent info and session token
+      const { password, ...safeParent } = parent;
+      res.json({
+        parent: safeParent,
+        studentIds,
+        schoolId,
+        token: Buffer.from(JSON.stringify({ parentId: parent.id, schoolId })).toString('base64')
+      });
+    } catch (error) {
+      console.error("Parent login error:", error);
+      res.status(500).json({ message: "Login failed" });
+    }
+  });
+
+  // Parent portal middleware to verify parent token
+  const verifyParentToken = async (req: any, res: any, next: any) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith('Bearer ')) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    
+    try {
+      const token = authHeader.split(' ')[1];
+      const decoded = JSON.parse(Buffer.from(token, 'base64').toString());
+      
+      if (!decoded.parentId || !decoded.schoolId) {
+        return res.status(401).json({ message: "Invalid token" });
+      }
+      
+      const parent = await storage.getParent(decoded.schoolId, decoded.parentId);
+      if (!parent || parent.status === 'inactive') {
+        return res.status(401).json({ message: "Invalid or inactive account" });
+      }
+      
+      req.parentUser = { ...parent, schoolId: decoded.schoolId };
+      next();
+    } catch (error) {
+      return res.status(401).json({ message: "Invalid token" });
+    }
+  };
+
+  // Parent portal - get my children's info
+  app.get("/api/parent-portal/children", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      
+      // Get linked students
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const studentIds = links.map(l => l.studentId);
+      
+      // Fetch each student's data
+      const studentData = await Promise.all(
+        studentIds.map(async (studentId) => {
+          const student = await storage.getStudent(schoolId, studentId);
+          if (!student) return null;
+          
+          // Get attendance records
+          const attendance = await storage.getAttendanceByStudent(schoolId, studentId);
+          
+          // Get student awards
+          const awards = await storage.getStudentAwards(schoolId, studentId);
+          
+          // Get belt ranks for context
+          const beltRanks = await storage.getBeltRanks(schoolId);
+          
+          return {
+            student,
+            attendance: attendance.slice(0, 50), // Last 50 attendance records
+            awards: awards.slice(0, 20), // Last 20 awards
+            beltRanks
+          };
+        })
+      );
+      
+      res.json(studentData.filter(Boolean));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch children data" });
+    }
+  });
+
+  // Parent portal - get announcements
+  app.get("/api/parent-portal/announcements", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.parentUser;
+      const announcements = await storage.getPublishedAnnouncements(schoolId);
+      
+      // Filter by expiry date
+      const now = new Date().toISOString();
+      const activeAnnouncements = announcements.filter(a => {
+        if (a.expiresAt && a.expiresAt < now) return false;
+        if (a.publishedAt && a.publishedAt > now) return false;
+        return true;
+      });
+      
+      res.json(activeAnnouncements);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch announcements" });
+    }
+  });
+
+  // Parent portal - get school profile
+  app.get("/api/parent-portal/school", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.parentUser;
+      const profile = await storage.getSchoolProfile(schoolId);
+      res.json(profile);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch school info" });
     }
   });
 

@@ -1,0 +1,504 @@
+import Layout from "@/components/layout";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
+import { useToast } from "@/hooks/use-toast";
+import { useState, useEffect } from "react";
+import { Plus, MoreVertical, Pencil, Trash, Megaphone, Calendar, Loader2, Eye, EyeOff, AlertTriangle, AlertCircle, Info, Bell } from "lucide-react";
+import { usePermissions } from "@/hooks/use-permissions";
+
+interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  priority: string | null;
+  targetAudience: string | null;
+  publishedAt: string | null;
+  expiresAt: string | null;
+  isPublished: number | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+const PRIORITY_CONFIG = {
+  low: { label: 'Low', icon: Info, color: 'text-muted-foreground', badge: 'secondary' },
+  normal: { label: 'Normal', icon: Bell, color: 'text-foreground', badge: 'secondary' },
+  high: { label: 'High', icon: AlertCircle, color: 'text-amber-500', badge: 'outline' },
+  urgent: { label: 'Urgent', icon: AlertTriangle, color: 'text-destructive', badge: 'destructive' },
+};
+
+export default function AnnouncementsPage() {
+  const { toast } = useToast();
+  const { can } = usePermissions();
+  
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
+  const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
+  const [previewAnnouncement, setPreviewAnnouncement] = useState<Announcement | null>(null);
+
+  const [formData, setFormData] = useState({
+    title: "",
+    content: "",
+    priority: "normal",
+    targetAudience: "all",
+    publishedAt: "",
+    expiresAt: "",
+    isPublished: false,
+  });
+
+  useEffect(() => {
+    fetchAnnouncements();
+  }, []);
+
+  const fetchAnnouncements = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/announcements');
+      if (response.ok) {
+        const data = await response.json();
+        setAnnouncements(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch announcements:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load announcements",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOpenDialog = (announcement?: Announcement) => {
+    if (announcement) {
+      setEditingAnnouncement(announcement);
+      setFormData({
+        title: announcement.title,
+        content: announcement.content,
+        priority: announcement.priority || "normal",
+        targetAudience: announcement.targetAudience || "all",
+        publishedAt: announcement.publishedAt || "",
+        expiresAt: announcement.expiresAt || "",
+        isPublished: announcement.isPublished === 1,
+      });
+    } else {
+      setEditingAnnouncement(null);
+      setFormData({
+        title: "",
+        content: "",
+        priority: "normal",
+        targetAudience: "all",
+        publishedAt: "",
+        expiresAt: "",
+        isPublished: false,
+      });
+    }
+    setIsDialogOpen(true);
+  };
+
+  const handleSave = async () => {
+    if (!formData.title || !formData.content) {
+      toast({
+        title: "Error",
+        description: "Title and content are required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = {
+        title: formData.title,
+        content: formData.content,
+        priority: formData.priority,
+        targetAudience: formData.targetAudience,
+        publishedAt: formData.publishedAt || null,
+        expiresAt: formData.expiresAt || null,
+        isPublished: formData.isPublished ? 1 : 0,
+      };
+
+      const url = editingAnnouncement ? `/api/announcements/${editingAnnouncement.id}` : '/api/announcements';
+      const method = editingAnnouncement ? 'PATCH' : 'POST';
+      
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (response.ok) {
+        toast({
+          title: editingAnnouncement ? "Announcement Updated" : "Announcement Created",
+          description: `"${formData.title}" has been ${editingAnnouncement ? 'updated' : 'created'}.`,
+        });
+        setIsDialogOpen(false);
+        fetchAnnouncements();
+      } else {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to save announcement');
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to save announcement",
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (announcement: Announcement) => {
+    if (!confirm(`Are you sure you want to delete "${announcement.title}"?`)) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/announcements/${announcement.id}`, { method: 'DELETE' });
+      if (response.ok) {
+        toast({
+          title: "Announcement Deleted",
+          description: `"${announcement.title}" has been removed.`,
+        });
+        fetchAnnouncements();
+      } else {
+        throw new Error('Failed to delete announcement');
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete announcement",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleTogglePublish = async (announcement: Announcement) => {
+    try {
+      const response = await fetch(`/api/announcements/${announcement.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isPublished: announcement.isPublished === 1 ? 0 : 1 }),
+      });
+
+      if (response.ok) {
+        toast({
+          title: announcement.isPublished === 1 ? "Unpublished" : "Published",
+          description: `"${announcement.title}" is now ${announcement.isPublished === 1 ? 'hidden from' : 'visible to'} parents.`,
+        });
+        fetchAnnouncements();
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update announcement",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const getPriorityConfig = (priority: string | null) => {
+    return PRIORITY_CONFIG[priority as keyof typeof PRIORITY_CONFIG] || PRIORITY_CONFIG.normal;
+  };
+
+  const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return '-';
+    return new Date(dateStr).toLocaleDateString();
+  };
+
+  const isExpired = (announcement: Announcement) => {
+    if (!announcement.expiresAt) return false;
+    return new Date(announcement.expiresAt) < new Date();
+  };
+
+  return (
+    <Layout>
+      <div className="p-6">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Announcements</h1>
+            <p className="text-muted-foreground mt-1">Create and manage announcements for parents</p>
+          </div>
+          {can("settings.manage") && (
+            <Button onClick={() => handleOpenDialog()} data-testid="button-add-announcement">
+              <Plus className="w-4 h-4 mr-2" />
+              New Announcement
+            </Button>
+          )}
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Megaphone className="w-5 h-5" />
+              All Announcements ({announcements.length})
+            </CardTitle>
+            <CardDescription>Announcements are visible to parents in the parent portal</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : announcements.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                No announcements yet. Create your first announcement to get started.
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Published</TableHead>
+                    <TableHead>Expires</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {announcements.map((announcement) => {
+                    const priorityConfig = getPriorityConfig(announcement.priority);
+                    const PriorityIcon = priorityConfig.icon;
+                    const expired = isExpired(announcement);
+                    
+                    return (
+                      <TableRow key={announcement.id} data-testid={`row-announcement-${announcement.id}`}>
+                        <TableCell>
+                          <div className="font-medium">{announcement.title}</div>
+                          <div className="text-sm text-muted-foreground line-clamp-1">
+                            {announcement.content.substring(0, 60)}...
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <PriorityIcon className={`w-4 h-4 ${priorityConfig.color}`} />
+                            <span className={priorityConfig.color}>{priorityConfig.label}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {expired ? (
+                            <Badge variant="secondary">Expired</Badge>
+                          ) : announcement.isPublished === 1 ? (
+                            <Badge variant="default">Published</Badge>
+                          ) : (
+                            <Badge variant="outline">Draft</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {formatDate(announcement.publishedAt)}
+                        </TableCell>
+                        <TableCell className={expired ? 'text-destructive' : 'text-muted-foreground'}>
+                          {formatDate(announcement.expiresAt)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" data-testid={`button-actions-${announcement.id}`}>
+                                <MoreVertical className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => {
+                                setPreviewAnnouncement(announcement);
+                                setPreviewDialogOpen(true);
+                              }}>
+                                <Eye className="w-4 h-4 mr-2" />
+                                Preview
+                              </DropdownMenuItem>
+                              {can("settings.manage") && (
+                                <>
+                                  <DropdownMenuItem onClick={() => handleTogglePublish(announcement)}>
+                                    {announcement.isPublished === 1 ? (
+                                      <>
+                                        <EyeOff className="w-4 h-4 mr-2" />
+                                        Unpublish
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Eye className="w-4 h-4 mr-2" />
+                                        Publish
+                                      </>
+                                    )}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleOpenDialog(announcement)}>
+                                    <Pencil className="w-4 h-4 mr-2" />
+                                    Edit
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem 
+                                    onClick={() => handleDelete(announcement)}
+                                    className="text-destructive"
+                                  >
+                                    <Trash className="w-4 h-4 mr-2" />
+                                    Delete
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Add/Edit Announcement Dialog */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editingAnnouncement ? 'Edit Announcement' : 'New Announcement'}</DialogTitle>
+            <DialogDescription>
+              {editingAnnouncement 
+                ? 'Update the announcement details.'
+                : 'Create a new announcement for parents.'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="title">Title *</Label>
+              <Input
+                id="title"
+                value={formData.title}
+                onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+                placeholder="Enter announcement title"
+                data-testid="input-announcement-title"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="content">Content *</Label>
+              <Textarea
+                id="content"
+                value={formData.content}
+                onChange={(e) => setFormData(prev => ({ ...prev, content: e.target.value }))}
+                placeholder="Write your announcement..."
+                rows={5}
+                data-testid="input-announcement-content"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="priority">Priority</Label>
+                <Select
+                  value={formData.priority}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, priority: value }))}
+                >
+                  <SelectTrigger data-testid="select-priority">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="low">Low</SelectItem>
+                    <SelectItem value="normal">Normal</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                    <SelectItem value="urgent">Urgent</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="targetAudience">Target Audience</Label>
+                <Select
+                  value={formData.targetAudience}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, targetAudience: value }))}
+                >
+                  <SelectTrigger data-testid="select-audience">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Parents</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="publishedAt">Publish Date (optional)</Label>
+                <Input
+                  id="publishedAt"
+                  type="datetime-local"
+                  value={formData.publishedAt}
+                  onChange={(e) => setFormData(prev => ({ ...prev, publishedAt: e.target.value }))}
+                  data-testid="input-published-at"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="expiresAt">Expiry Date (optional)</Label>
+                <Input
+                  id="expiresAt"
+                  type="datetime-local"
+                  value={formData.expiresAt}
+                  onChange={(e) => setFormData(prev => ({ ...prev, expiresAt: e.target.value }))}
+                  data-testid="input-expires-at"
+                />
+              </div>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="isPublished"
+                checked={formData.isPublished}
+                onCheckedChange={(checked) => setFormData(prev => ({ ...prev, isPublished: checked }))}
+                data-testid="switch-is-published"
+              />
+              <Label htmlFor="isPublished">Publish immediately</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={saving} data-testid="button-save-announcement">
+              {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              {editingAnnouncement ? 'Save Changes' : 'Create Announcement'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Preview Dialog */}
+      <Dialog open={previewDialogOpen} onOpenChange={setPreviewDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Announcement Preview</DialogTitle>
+          </DialogHeader>
+          {previewAnnouncement && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-lg font-semibold">{previewAnnouncement.title}</h3>
+                {previewAnnouncement.priority === 'urgent' && (
+                  <Badge variant="destructive" className="mt-1">Urgent</Badge>
+                )}
+                {previewAnnouncement.priority === 'high' && (
+                  <Badge variant="outline" className="mt-1 border-amber-500 text-amber-500">High Priority</Badge>
+                )}
+              </div>
+              <div className="text-muted-foreground text-sm">
+                {previewAnnouncement.publishedAt && (
+                  <span>Published: {formatDate(previewAnnouncement.publishedAt)}</span>
+                )}
+              </div>
+              <div className="prose prose-sm max-w-none">
+                <p className="whitespace-pre-wrap">{previewAnnouncement.content}</p>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </Layout>
+  );
+}

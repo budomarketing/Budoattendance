@@ -20,6 +20,9 @@ import PendingRewards from "@/pages/pending-rewards";
 import Login from "@/pages/login";
 import CheckIn from "@/pages/check-in";
 import MasterDashboard from "@/pages/master-dashboard";
+import Parents from "@/pages/parents";
+import Announcements from "@/pages/announcements";
+import ParentPortal from "@/pages/parent-portal";
 import { Loader2 } from "lucide-react";
 
 function AuthenticatedRouter() {
@@ -84,6 +87,16 @@ function AuthenticatedRouter() {
             <MasterDashboard />
           </SuperadminRoute>
         </Route>
+        <Route path="/parents">
+          <ProtectedRoute permission="students.view">
+            <Parents />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/announcements">
+          <ProtectedRoute permission="settings.view">
+            <Announcements />
+          </ProtectedRoute>
+        </Route>
         <Route component={NotFound} />
       </Switch>
     </StoreProvider>
@@ -96,6 +109,10 @@ function AppContent() {
 
   if (location.startsWith("/check-in/")) {
     return <CheckIn />;
+  }
+
+  if (location.startsWith("/parent-portal")) {
+    return <ParentPortal />;
   }
 
   if (isLoading) {
