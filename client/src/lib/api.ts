@@ -694,3 +694,213 @@ export async function uploadImageToObjectStorage(file: File): Promise<string> {
 
   return objectPath;
 }
+
+export interface BeltRank {
+  id: string;
+  name: string;
+  color: string;
+  secondaryColor?: string | null;
+  stripe?: string | null;
+  stripeCount?: number | null;
+  sortOrder: number;
+}
+
+export const beltRanksApi = {
+  getAll: async (): Promise<BeltRank[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-ranks`);
+    if (!res.ok) throw new Error("Failed to fetch belt ranks");
+    return res.json();
+  },
+};
+
+export interface BeltRequirement {
+  id: string;
+  beltRankId: string;
+  requiredAttendanceCount: number;
+  requiredWorkshopCount: number;
+  attendanceWindowDays: number;
+  workshopWindowDays: number;
+  nearlyReadyThreshold: number;
+}
+
+export interface BeltHistory {
+  id: string;
+  studentId: string;
+  beltRankId: string;
+  beltName: string;
+  datePassed: string;
+  notes?: string | null;
+  lastModifiedBy?: string | null;
+  lastModifiedAt?: string | null;
+}
+
+export interface WorkshopRecord {
+  id: string;
+  studentId: string;
+  workshopName: string;
+  date: string;
+  notes?: string | null;
+}
+
+export interface TestingCandidate {
+  id: string;
+  firstName: string;
+  lastName: string;
+  rank: string;
+  beltColor: string;
+  school: string;
+  eligibilityOverride?: number;
+  overrideReason?: string | null;
+  nextBelt: {
+    id: string;
+    name: string;
+    color: string;
+  } | null;
+  eligibilityStatus: 'ready' | 'nearly_ready' | 'not_ready' | 'override' | 'highest_rank';
+  attendanceCount: number;
+  requiredAttendance: number;
+  workshopCount: number;
+  requiredWorkshops: number;
+  attendancePercentage: number;
+  workshopPercentage: number;
+}
+
+export const beltRequirementsApi = {
+  getAll: async (): Promise<BeltRequirement[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-requirements`);
+    if (!res.ok) throw new Error("Failed to fetch belt requirements");
+    return res.json();
+  },
+
+  create: async (data: Omit<BeltRequirement, "id">): Promise<BeltRequirement> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-requirements`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create belt requirement");
+    return res.json();
+  },
+
+  update: async (id: string, data: Partial<BeltRequirement>): Promise<BeltRequirement> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-requirements/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update belt requirement");
+    return res.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-requirements/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete belt requirement");
+  },
+};
+
+export const beltHistoryApi = {
+  getForStudent: async (studentId: string): Promise<BeltHistory[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/belt-history`);
+    if (!res.ok) throw new Error("Failed to fetch belt history");
+    return res.json();
+  },
+
+  create: async (studentId: string, data: Omit<BeltHistory, "id" | "studentId">): Promise<BeltHistory> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/belt-history`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create belt history");
+    return res.json();
+  },
+
+  update: async (id: string, data: Partial<BeltHistory>): Promise<BeltHistory> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-history/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update belt history");
+    return res.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-history/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete belt history");
+  },
+};
+
+export const workshopRecordsApi = {
+  getAll: async (): Promise<WorkshopRecord[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/workshop-records`);
+    if (!res.ok) throw new Error("Failed to fetch workshop records");
+    return res.json();
+  },
+
+  getForStudent: async (studentId: string): Promise<WorkshopRecord[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/workshop-records`);
+    if (!res.ok) throw new Error("Failed to fetch workshop records");
+    return res.json();
+  },
+
+  create: async (data: Omit<WorkshopRecord, "id">): Promise<WorkshopRecord> => {
+    const res = await fetchWithCredentials(`${API_BASE}/workshop-records`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create workshop record");
+    return res.json();
+  },
+
+  update: async (id: string, data: Partial<WorkshopRecord>): Promise<WorkshopRecord> => {
+    const res = await fetchWithCredentials(`${API_BASE}/workshop-records/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update workshop record");
+    return res.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/workshop-records/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete workshop record");
+  },
+};
+
+export const eligibilityApi = {
+  updateOverride: async (studentId: string, data: { eligibilityOverride: boolean; overrideReason?: string }): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/eligibility-override`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update eligibility override");
+  },
+
+  markBeltPassed: async (studentId: string, data: { beltRankId: string; beltName: string; beltColor: string; datePassed?: string; notes?: string }): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/mark-belt-passed`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to mark belt passed");
+  },
+
+  getTestingCandidates: async (filters?: { beltFilter?: string; locationFilter?: string }): Promise<TestingCandidate[]> => {
+    const params = new URLSearchParams();
+    if (filters?.beltFilter) params.append('beltFilter', filters.beltFilter);
+    if (filters?.locationFilter) params.append('locationFilter', filters.locationFilter);
+    const res = await fetchWithCredentials(`${API_BASE}/testing-candidates?${params.toString()}`);
+    if (!res.ok) throw new Error("Failed to fetch testing candidates");
+    return res.json();
+  },
+};

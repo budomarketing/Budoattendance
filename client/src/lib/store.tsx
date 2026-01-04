@@ -4,10 +4,12 @@ import {
   ClassSession,
   Location,
   AttendanceRecord,
+  BeltRank,
   studentsApi,
   classesApi,
   locationsApi,
-  attendanceApi
+  attendanceApi,
+  beltRanksApi
 } from "@/lib/api";
 
 export interface SchoolProfile {
@@ -30,6 +32,7 @@ interface StoreContextType {
   classes: ClassSession[];
   locations: Location[];
   attendance: AttendanceRecord[];
+  beltRanks: BeltRank[];
   schoolProfile: SchoolProfile;
   externalLinks: ExternalLink[];
   loading: boolean;
@@ -65,6 +68,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [classes, setClasses] = useState<ClassSession[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [beltRanks, setBeltRanks] = useState<BeltRank[]>([]);
   const [schoolProfile, setSchoolProfile] = useState<SchoolProfile>({ schoolName: "", contactEmail: "", currency: "USD" });
   const [externalLinks, setExternalLinks] = useState<ExternalLink[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,11 +78,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const loadData = async () => {
       try {
         setLoading(true);
-        const [studentsData, classesData, locationsData, attendanceData, profileData, linksData] = await Promise.all([
+        const [studentsData, classesData, locationsData, attendanceData, beltRanksData, profileData, linksData] = await Promise.all([
           studentsApi.getAll(),
           classesApi.getAll(),
           locationsApi.getAll(),
           attendanceApi.getAll(),
+          beltRanksApi.getAll().catch(() => []),
           fetch('/api/school-profile').then(r => r.json()).catch(() => ({ schoolName: "", contactEmail: "", currency: "USD" })),
           fetch('/api/external-links').then(r => r.json()).catch(() => []),
         ]);
@@ -87,6 +92,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setClasses(classesData);
         setLocations(locationsData);
         setAttendance(attendanceData);
+        setBeltRanks(beltRanksData);
         setSchoolProfile(profileData);
         setExternalLinks(linksData);
       } catch (error) {
@@ -285,6 +291,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     classes,
     locations,
     attendance,
+    beltRanks,
     schoolProfile,
     externalLinks,
     loading,

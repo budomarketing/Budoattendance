@@ -38,6 +38,10 @@ export const students = pgTable("students", {
   medicalNotes: text("medical_notes"),
   physicianName: text("physician_name"),
   physicianPhone: text("physician_phone"),
+  eligibilityOverride: integer("eligibility_override").default(0),
+  overrideReason: text("override_reason"),
+  overrideBy: text("override_by"),
+  overrideDate: text("override_date"),
 });
 
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true });
@@ -173,6 +177,53 @@ export const beltRanks = pgTable("belt_ranks", {
 export const insertBeltRankSchema = createInsertSchema(beltRanks).omit({ id: true });
 export type InsertBeltRank = z.infer<typeof insertBeltRankSchema>;
 export type BeltRank = typeof beltRanks.$inferSelect;
+
+// Belt Requirements - configurable requirements per belt for eligibility
+export const beltRequirements = pgTable("belt_requirements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  beltRankId: varchar("belt_rank_id").notNull(),
+  requiredAttendanceCount: integer("required_attendance_count").notNull().default(20),
+  requiredWorkshopCount: integer("required_workshop_count").notNull().default(2),
+  attendanceWindowDays: integer("attendance_window_days").notNull().default(90),
+  workshopWindowDays: integer("workshop_window_days").notNull().default(180),
+  nearlyReadyThreshold: integer("nearly_ready_threshold").notNull().default(80),
+});
+
+export const insertBeltRequirementSchema = createInsertSchema(beltRequirements).omit({ id: true });
+export type InsertBeltRequirement = z.infer<typeof insertBeltRequirementSchema>;
+export type BeltRequirement = typeof beltRequirements.$inferSelect;
+
+// Belt History - tracks when students pass each belt
+export const beltHistory = pgTable("belt_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  beltRankId: varchar("belt_rank_id").notNull(),
+  beltName: text("belt_name").notNull(),
+  datePassed: text("date_passed").notNull(),
+  notes: text("notes"),
+  lastModifiedBy: text("last_modified_by"),
+  lastModifiedAt: text("last_modified_at"),
+});
+
+export const insertBeltHistorySchema = createInsertSchema(beltHistory).omit({ id: true });
+export type InsertBeltHistory = z.infer<typeof insertBeltHistorySchema>;
+export type BeltHistory = typeof beltHistory.$inferSelect;
+
+// Workshop Records - tracks workshop attendance for students
+export const workshopRecords = pgTable("workshop_records", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  workshopName: text("workshop_name").notNull(),
+  date: text("date").notNull(),
+  notes: text("notes"),
+});
+
+export const insertWorkshopRecordSchema = createInsertSchema(workshopRecords).omit({ id: true });
+export type InsertWorkshopRecord = z.infer<typeof insertWorkshopRecordSchema>;
+export type WorkshopRecord = typeof workshopRecords.$inferSelect;
 
 // Award Types - configurable award options with point values
 export const awardTypes = pgTable("award_types", {

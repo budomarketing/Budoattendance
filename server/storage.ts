@@ -12,6 +12,9 @@ import {
   schoolProfile,
   externalLinks,
   beltRanks,
+  beltRequirements,
+  beltHistory,
+  workshopRecords,
   awardTypes,
   studentAwards,
   awardSettings,
@@ -40,6 +43,12 @@ import {
   type InsertExternalLink,
   type BeltRank,
   type InsertBeltRank,
+  type BeltRequirement,
+  type InsertBeltRequirement,
+  type BeltHistory,
+  type InsertBeltHistory,
+  type WorkshopRecord,
+  type InsertWorkshopRecord,
   type AwardType,
   type InsertAwardType,
   type StudentAward,
@@ -137,6 +146,26 @@ export interface IStorage {
   createBeltRank(userId: string, data: Omit<InsertBeltRank, 'userId'>): Promise<BeltRank>;
   updateBeltRank(userId: string, id: string, data: Partial<Omit<InsertBeltRank, 'userId'>>): Promise<BeltRank>;
   deleteBeltRank(userId: string, id: string): Promise<void>;
+
+  // Belt Requirements
+  getBeltRequirements(userId: string): Promise<BeltRequirement[]>;
+  getBeltRequirement(userId: string, beltRankId: string): Promise<BeltRequirement | undefined>;
+  createBeltRequirement(userId: string, data: Omit<InsertBeltRequirement, 'userId'>): Promise<BeltRequirement>;
+  updateBeltRequirement(userId: string, id: string, data: Partial<Omit<InsertBeltRequirement, 'userId'>>): Promise<BeltRequirement>;
+  deleteBeltRequirement(userId: string, id: string): Promise<void>;
+
+  // Belt History
+  getBeltHistory(userId: string, studentId: string): Promise<BeltHistory[]>;
+  createBeltHistory(userId: string, data: Omit<InsertBeltHistory, 'userId'>): Promise<BeltHistory>;
+  updateBeltHistory(userId: string, id: string, data: Partial<Omit<InsertBeltHistory, 'userId'>>): Promise<BeltHistory>;
+  deleteBeltHistory(userId: string, id: string): Promise<void>;
+
+  // Workshop Records
+  getWorkshopRecords(userId: string): Promise<WorkshopRecord[]>;
+  getWorkshopRecordsByStudent(userId: string, studentId: string): Promise<WorkshopRecord[]>;
+  createWorkshopRecord(userId: string, data: Omit<InsertWorkshopRecord, 'userId'>): Promise<WorkshopRecord>;
+  updateWorkshopRecord(userId: string, id: string, data: Partial<Omit<InsertWorkshopRecord, 'userId'>>): Promise<WorkshopRecord>;
+  deleteWorkshopRecord(userId: string, id: string): Promise<void>;
 
   // Award Types
   getAwardTypes(userId: string): Promise<AwardType[]>;
@@ -681,6 +710,96 @@ export class DatabaseStorage implements IStorage {
   async deleteBeltRank(userId: string, id: string): Promise<void> {
     await db.delete(beltRanks).where(
       and(eq(beltRanks.id, id), eq(beltRanks.userId, userId))
+    );
+  }
+
+  // Belt Requirements
+  async getBeltRequirements(userId: string): Promise<BeltRequirement[]> {
+    return db.select().from(beltRequirements).where(eq(beltRequirements.userId, userId));
+  }
+
+  async getBeltRequirement(userId: string, beltRankId: string): Promise<BeltRequirement | undefined> {
+    const [requirement] = await db.select().from(beltRequirements).where(
+      and(eq(beltRequirements.userId, userId), eq(beltRequirements.beltRankId, beltRankId))
+    );
+    return requirement;
+  }
+
+  async createBeltRequirement(userId: string, data: Omit<InsertBeltRequirement, 'userId'>): Promise<BeltRequirement> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(beltRequirements).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateBeltRequirement(userId: string, id: string, data: Partial<Omit<InsertBeltRequirement, 'userId'>>): Promise<BeltRequirement> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(beltRequirements).set(sanitized).where(
+      and(eq(beltRequirements.id, id), eq(beltRequirements.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteBeltRequirement(userId: string, id: string): Promise<void> {
+    await db.delete(beltRequirements).where(
+      and(eq(beltRequirements.id, id), eq(beltRequirements.userId, userId))
+    );
+  }
+
+  // Belt History
+  async getBeltHistory(userId: string, studentId: string): Promise<BeltHistory[]> {
+    return db.select().from(beltHistory).where(
+      and(eq(beltHistory.userId, userId), eq(beltHistory.studentId, studentId))
+    );
+  }
+
+  async createBeltHistory(userId: string, data: Omit<InsertBeltHistory, 'userId'>): Promise<BeltHistory> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(beltHistory).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateBeltHistory(userId: string, id: string, data: Partial<Omit<InsertBeltHistory, 'userId'>>): Promise<BeltHistory> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(beltHistory).set(sanitized).where(
+      and(eq(beltHistory.id, id), eq(beltHistory.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteBeltHistory(userId: string, id: string): Promise<void> {
+    await db.delete(beltHistory).where(
+      and(eq(beltHistory.id, id), eq(beltHistory.userId, userId))
+    );
+  }
+
+  // Workshop Records
+  async getWorkshopRecords(userId: string): Promise<WorkshopRecord[]> {
+    return db.select().from(workshopRecords).where(eq(workshopRecords.userId, userId));
+  }
+
+  async getWorkshopRecordsByStudent(userId: string, studentId: string): Promise<WorkshopRecord[]> {
+    return db.select().from(workshopRecords).where(
+      and(eq(workshopRecords.userId, userId), eq(workshopRecords.studentId, studentId))
+    );
+  }
+
+  async createWorkshopRecord(userId: string, data: Omit<InsertWorkshopRecord, 'userId'>): Promise<WorkshopRecord> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(workshopRecords).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateWorkshopRecord(userId: string, id: string, data: Partial<Omit<InsertWorkshopRecord, 'userId'>>): Promise<WorkshopRecord> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(workshopRecords).set(sanitized).where(
+      and(eq(workshopRecords.id, id), eq(workshopRecords.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteWorkshopRecord(userId: string, id: string): Promise<void> {
+    await db.delete(workshopRecords).where(
+      and(eq(workshopRecords.id, id), eq(workshopRecords.userId, userId))
     );
   }
 

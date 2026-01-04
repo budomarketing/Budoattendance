@@ -6,8 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink } from "lucide-react";
-import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel } from "@/lib/api";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap } from "lucide-react";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -28,6 +28,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
@@ -70,7 +72,7 @@ type StudentFormValues = z.infer<typeof studentSchema>;
 export default function StudentDetails() {
   const [match, params] = useRoute("/students/:id");
   const studentId = params?.id;
-  const { students, attendance, classes, updateStudent, enrollStudent } = useStore();
+  const { students, attendance, classes, updateStudent, enrollStudent, beltRanks } = useStore();
   const { toast } = useToast();
   const [isEnrollOpen, setIsEnrollOpen] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
@@ -90,6 +92,23 @@ export default function StudentDetails() {
   const [selectedProgrammeId, setSelectedProgrammeId] = useState("");
   const [enrollingProgramme, setEnrollingProgramme] = useState(false);
 
+  const [beltHistory, setBeltHistory] = useState<BeltHistory[]>([]);
+  const [workshopRecords, setWorkshopRecords] = useState<WorkshopRecord[]>([]);
+  const [beltRequirements, setBeltRequirements] = useState<BeltRequirement[]>([]);
+  const [loadingEligibility, setLoadingEligibility] = useState(false);
+  const [eligibilityOverride, setEligibilityOverride] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
+  const [isAddWorkshopOpen, setIsAddWorkshopOpen] = useState(false);
+  const [isAddBeltHistoryOpen, setIsAddBeltHistoryOpen] = useState(false);
+  const [newWorkshopName, setNewWorkshopName] = useState("");
+  const [newWorkshopDate, setNewWorkshopDate] = useState("");
+  const [newBeltHistoryBeltId, setNewBeltHistoryBeltId] = useState("");
+  const [newBeltHistoryDate, setNewBeltHistoryDate] = useState("");
+  const [newBeltHistoryNotes, setNewBeltHistoryNotes] = useState("");
+  const [savingOverride, setSavingOverride] = useState(false);
+  const [savingWorkshop, setSavingWorkshop] = useState(false);
+  const [savingBeltHistory, setSavingBeltHistory] = useState(false);
+
   useEffect(() => {
     if (studentId) {
       studentAwardsApi.getPoints(studentId).then(data => {
@@ -100,8 +119,154 @@ export default function StudentDetails() {
       
       fetchProgrammeData();
       fetchPaymentLinks();
+      fetchEligibilityData();
     }
   }, [studentId]);
+
+  const fetchEligibilityData = async () => {
+    if (!studentId) return;
+    setLoadingEligibility(true);
+    try {
+      const [history, workshops, requirements] = await Promise.all([
+        beltHistoryApi.getForStudent(studentId),
+        workshopRecordsApi.getForStudent(studentId),
+        beltRequirementsApi.getAll(),
+      ]);
+      setBeltHistory(history);
+      setWorkshopRecords(workshops);
+      setBeltRequirements(requirements);
+      if (student) {
+        setEligibilityOverride(student.eligibilityOverride === 1);
+        setOverrideReason(student.overrideReason || "");
+      }
+    } catch (error) {
+      console.error("Failed to fetch eligibility data:", error);
+    } finally {
+      setLoadingEligibility(false);
+    }
+  };
+
+  const handleSaveOverride = async () => {
+    if (!studentId) return;
+    setSavingOverride(true);
+    try {
+      await eligibilityApi.updateOverride(studentId, {
+        eligibilityOverride: eligibilityOverride,
+        overrideReason: eligibilityOverride ? overrideReason : undefined,
+      });
+      toast({ title: "Saved", description: "Eligibility override updated" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to update override", variant: "destructive" });
+    } finally {
+      setSavingOverride(false);
+    }
+  };
+
+  const handleAddWorkshop = async () => {
+    if (!studentId || !newWorkshopName || !newWorkshopDate) return;
+    setSavingWorkshop(true);
+    try {
+      const record = await workshopRecordsApi.create({
+        studentId,
+        workshopName: newWorkshopName,
+        date: newWorkshopDate,
+      });
+      setWorkshopRecords(prev => [...prev, record]);
+      setIsAddWorkshopOpen(false);
+      setNewWorkshopName("");
+      setNewWorkshopDate("");
+      toast({ title: "Added", description: "Workshop record added" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to add workshop", variant: "destructive" });
+    } finally {
+      setSavingWorkshop(false);
+    }
+  };
+
+  const handleDeleteWorkshop = async (id: string) => {
+    try {
+      await workshopRecordsApi.delete(id);
+      setWorkshopRecords(prev => prev.filter(w => w.id !== id));
+      toast({ title: "Deleted", description: "Workshop record removed" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete workshop", variant: "destructive" });
+    }
+  };
+
+  const handleAddBeltHistory = async () => {
+    if (!studentId || !newBeltHistoryBeltId || !newBeltHistoryDate) return;
+    setSavingBeltHistory(true);
+    try {
+      const belt = beltRanks.find(b => b.id === newBeltHistoryBeltId);
+      if (!belt) return;
+      const record = await beltHistoryApi.create(studentId, {
+        beltRankId: newBeltHistoryBeltId,
+        beltName: belt.name,
+        datePassed: newBeltHistoryDate,
+        notes: newBeltHistoryNotes || undefined,
+      });
+      setBeltHistory(prev => [...prev, record]);
+      setIsAddBeltHistoryOpen(false);
+      setNewBeltHistoryBeltId("");
+      setNewBeltHistoryDate("");
+      setNewBeltHistoryNotes("");
+      toast({ title: "Added", description: "Belt history record added" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to add belt history", variant: "destructive" });
+    } finally {
+      setSavingBeltHistory(false);
+    }
+  };
+
+  const handleDeleteBeltHistory = async (id: string) => {
+    try {
+      await beltHistoryApi.delete(id);
+      setBeltHistory(prev => prev.filter(h => h.id !== id));
+      toast({ title: "Deleted", description: "Belt history record removed" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete belt history", variant: "destructive" });
+    }
+  };
+
+  const getNextBelt = () => {
+    if (!student) return null;
+    const currentBelt = beltRanks.find(b => b.name === student.rank);
+    if (!currentBelt) return null;
+    const nextBelt = beltRanks.find(b => b.sortOrder === currentBelt.sortOrder + 1);
+    return nextBelt || null;
+  };
+
+  const getEligibilityProgress = () => {
+    const nextBelt = getNextBelt();
+    if (!nextBelt) return { attendanceCount: 0, requiredAttendance: 0, workshopCount: 0, requiredWorkshops: 0 };
+    const requirement = beltRequirements.find(r => r.beltRankId === nextBelt.id);
+    const requiredAttendance = requirement?.requiredAttendanceCount || 0;
+    const requiredWorkshops = requirement?.requiredWorkshopCount || 0;
+    const attendanceWindowDays = requirement?.attendanceWindowDays || 0;
+    const workshopWindowDays = requirement?.workshopWindowDays || 0;
+    
+    const now = new Date();
+    let attendanceCount = 0;
+    if (attendanceWindowDays === 0) {
+      attendanceCount = attendance.filter(a => a.studentId === studentId).length;
+    } else {
+      const cutoff = new Date(now.getTime() - attendanceWindowDays * 24 * 60 * 60 * 1000);
+      attendanceCount = attendance.filter(a => a.studentId === studentId && new Date(a.date) >= cutoff).length;
+    }
+    
+    let workshopCount = 0;
+    if (workshopWindowDays === 0) {
+      workshopCount = workshopRecords.length;
+    } else {
+      const cutoff = new Date(now.getTime() - workshopWindowDays * 24 * 60 * 60 * 1000);
+      workshopCount = workshopRecords.filter(w => new Date(w.date) >= cutoff).length;
+    }
+    
+    return { attendanceCount, requiredAttendance, workshopCount, requiredWorkshops };
+  };
+
+  const eligibilityProgress = getEligibilityProgress();
+  const nextBelt = getNextBelt();
 
   // Get the highest star level achieved based on current points
   const getCurrentStarLevel = (): StarLevel | null => {
@@ -1139,6 +1304,341 @@ export default function StudentDetails() {
                 <div className="text-center py-12 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
                   <Calendar className="w-10 h-10 mx-auto mb-3 opacity-20" />
                   <p>No attendance records found</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Belt Eligibility */}
+          <Card className="md:col-span-2" data-testid="card-belt-eligibility">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <GraduationCap className="w-5 h-5" />
+                Belt Eligibility
+              </CardTitle>
+              <CardDescription>
+                Progress toward next belt promotion
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingEligibility ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {nextBelt ? (
+                    <>
+                      <div className="flex flex-col md:flex-row md:items-center gap-4 p-4 bg-muted/30 rounded-lg">
+                        <div className="flex-1">
+                          <p className="text-sm text-muted-foreground mb-1">Current Belt</p>
+                          <div className="flex items-center gap-2">
+                            <BeltBadge color={student?.beltColor || '#808080'} className="w-10 h-4" />
+                            <span className="font-medium">{student?.rank}</span>
+                          </div>
+                        </div>
+                        <div className="text-2xl text-muted-foreground">→</div>
+                        <div className="flex-1">
+                          <p className="text-sm text-muted-foreground mb-1">Next Belt</p>
+                          <div className="flex items-center gap-2">
+                            <BeltBadge color={nextBelt.color} className="w-10 h-4" />
+                            <span className="font-medium">{nextBelt.name}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm font-medium">Attendance Progress</span>
+                            <span className="text-sm text-muted-foreground">
+                              {eligibilityProgress.attendanceCount}/{eligibilityProgress.requiredAttendance}
+                            </span>
+                          </div>
+                          <div className="w-full bg-secondary h-2.5 rounded-full">
+                            <div 
+                              className={`h-2.5 rounded-full transition-all ${
+                                eligibilityProgress.requiredAttendance > 0 && eligibilityProgress.attendanceCount >= eligibilityProgress.requiredAttendance
+                                  ? 'bg-green-500' 
+                                  : eligibilityProgress.requiredAttendance > 0 && (eligibilityProgress.attendanceCount / eligibilityProgress.requiredAttendance) >= 0.8
+                                    ? 'bg-amber-500'
+                                    : 'bg-red-500'
+                              }`}
+                              style={{ width: `${Math.min(100, eligibilityProgress.requiredAttendance > 0 ? (eligibilityProgress.attendanceCount / eligibilityProgress.requiredAttendance) * 100 : 0)}%` }}
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm font-medium">Workshop Progress</span>
+                            <span className="text-sm text-muted-foreground">
+                              {eligibilityProgress.workshopCount}/{eligibilityProgress.requiredWorkshops}
+                            </span>
+                          </div>
+                          <div className="w-full bg-secondary h-2.5 rounded-full">
+                            <div 
+                              className={`h-2.5 rounded-full transition-all ${
+                                eligibilityProgress.requiredWorkshops > 0 && eligibilityProgress.workshopCount >= eligibilityProgress.requiredWorkshops
+                                  ? 'bg-green-500' 
+                                  : eligibilityProgress.requiredWorkshops > 0 && (eligibilityProgress.workshopCount / eligibilityProgress.requiredWorkshops) >= 0.8
+                                    ? 'bg-amber-500'
+                                    : 'bg-red-500'
+                              }`}
+                              style={{ width: `${Math.min(100, eligibilityProgress.requiredWorkshops > 0 ? (eligibilityProgress.workshopCount / eligibilityProgress.requiredWorkshops) * 100 : 0)}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <Separator />
+
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <Label className="flex items-center gap-2">
+                              <Shield className="w-4 h-4 text-purple-500" />
+                              Instructor Override
+                            </Label>
+                            <p className="text-xs text-muted-foreground">
+                              Override eligibility requirements for this student
+                            </p>
+                          </div>
+                          <Switch
+                            checked={eligibilityOverride}
+                            onCheckedChange={setEligibilityOverride}
+                            data-testid="switch-eligibility-override"
+                          />
+                        </div>
+                        {eligibilityOverride && (
+                          <div className="space-y-2">
+                            <Label>Override Reason</Label>
+                            <Textarea
+                              placeholder="Enter reason for override..."
+                              value={overrideReason}
+                              onChange={(e) => setOverrideReason(e.target.value)}
+                              data-testid="input-override-reason"
+                            />
+                          </div>
+                        )}
+                        <Button 
+                          onClick={handleSaveOverride} 
+                          disabled={savingOverride}
+                          variant="outline"
+                          data-testid="button-save-override"
+                        >
+                          {savingOverride && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                          Save Override Settings
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                      <Award className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                      <p>Student has reached the highest rank</p>
+                    </div>
+                  )}
+
+                  <Separator />
+
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium">Workshop Records</h4>
+                      <Dialog open={isAddWorkshopOpen} onOpenChange={setIsAddWorkshopOpen}>
+                        <DialogTrigger asChild>
+                          <Button size="sm" variant="outline" data-testid="button-add-workshop">
+                            <PlusCircle className="w-4 h-4 mr-2" />
+                            Add Workshop
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>Add Workshop Record</DialogTitle>
+                            <DialogDescription>Record a workshop attendance for this student</DialogDescription>
+                          </DialogHeader>
+                          <div className="grid gap-4 py-4">
+                            <div className="grid gap-2">
+                              <Label>Workshop Name</Label>
+                              <Input
+                                placeholder="Enter workshop name"
+                                value={newWorkshopName}
+                                onChange={(e) => setNewWorkshopName(e.target.value)}
+                                data-testid="input-workshop-name"
+                              />
+                            </div>
+                            <div className="grid gap-2">
+                              <Label>Date</Label>
+                              <Input
+                                type="date"
+                                value={newWorkshopDate}
+                                onChange={(e) => setNewWorkshopDate(e.target.value)}
+                                data-testid="input-workshop-date"
+                              />
+                            </div>
+                          </div>
+                          <DialogFooter>
+                            <Button variant="outline" onClick={() => setIsAddWorkshopOpen(false)}>Cancel</Button>
+                            <Button 
+                              onClick={handleAddWorkshop}
+                              disabled={!newWorkshopName || !newWorkshopDate || savingWorkshop}
+                              data-testid="button-confirm-add-workshop"
+                            >
+                              {savingWorkshop && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                              Add Workshop
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
+                    {workshopRecords.length > 0 ? (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Workshop</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {workshopRecords.map((record) => (
+                            <TableRow key={record.id}>
+                              <TableCell className="font-medium">{record.workshopName}</TableCell>
+                              <TableCell>{record.date}</TableCell>
+                              <TableCell className="text-right">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleDeleteWorkshop(record.id)}
+                                  data-testid={`button-delete-workshop-${record.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4 text-destructive" />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    ) : (
+                      <div className="text-center py-4 text-muted-foreground text-sm">
+                        No workshop records yet
+                      </div>
+                    )}
+                  </div>
+
+                  <Separator />
+
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium">Belt History</h4>
+                      <Dialog open={isAddBeltHistoryOpen} onOpenChange={setIsAddBeltHistoryOpen}>
+                        <DialogTrigger asChild>
+                          <Button size="sm" variant="outline" data-testid="button-add-belt-history">
+                            <PlusCircle className="w-4 h-4 mr-2" />
+                            Add Belt Record
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>Add Belt History Record</DialogTitle>
+                            <DialogDescription>Record a belt passed for this student</DialogDescription>
+                          </DialogHeader>
+                          <div className="grid gap-4 py-4">
+                            <div className="grid gap-2">
+                              <Label>Belt</Label>
+                              <Select value={newBeltHistoryBeltId} onValueChange={setNewBeltHistoryBeltId}>
+                                <SelectTrigger data-testid="select-belt-history-belt">
+                                  <SelectValue placeholder="Select belt" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {beltRanks.map(belt => (
+                                    <SelectItem key={belt.id} value={belt.id}>
+                                      <div className="flex items-center gap-2">
+                                        <BeltBadge color={belt.color} className="w-6 h-2" />
+                                        {belt.name}
+                                      </div>
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="grid gap-2">
+                              <Label>Date Passed</Label>
+                              <Input
+                                type="date"
+                                value={newBeltHistoryDate}
+                                onChange={(e) => setNewBeltHistoryDate(e.target.value)}
+                                data-testid="input-belt-history-date"
+                              />
+                            </div>
+                            <div className="grid gap-2">
+                              <Label>Notes (Optional)</Label>
+                              <Textarea
+                                placeholder="Any notes about this belt test..."
+                                value={newBeltHistoryNotes}
+                                onChange={(e) => setNewBeltHistoryNotes(e.target.value)}
+                                data-testid="input-belt-history-notes"
+                              />
+                            </div>
+                          </div>
+                          <DialogFooter>
+                            <Button variant="outline" onClick={() => setIsAddBeltHistoryOpen(false)}>Cancel</Button>
+                            <Button 
+                              onClick={handleAddBeltHistory}
+                              disabled={!newBeltHistoryBeltId || !newBeltHistoryDate || savingBeltHistory}
+                              data-testid="button-confirm-add-belt-history"
+                            >
+                              {savingBeltHistory && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                              Add Record
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
+                    {beltHistory.length > 0 ? (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Belt</TableHead>
+                            <TableHead>Date Passed</TableHead>
+                            <TableHead>Notes</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {beltHistory.map((record) => {
+                            const belt = beltRanks.find(b => b.id === record.beltRankId);
+                            return (
+                              <TableRow key={record.id}>
+                                <TableCell>
+                                  <div className="flex items-center gap-2">
+                                    {belt && <BeltBadge color={belt.color} className="w-6 h-2" />}
+                                    <span className="font-medium">{record.beltName}</span>
+                                  </div>
+                                </TableCell>
+                                <TableCell>{record.datePassed}</TableCell>
+                                <TableCell className="text-muted-foreground text-sm max-w-32 truncate">
+                                  {record.notes || "-"}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleDeleteBeltHistory(record.id)}
+                                    data-testid={`button-delete-belt-history-${record.id}`}
+                                  >
+                                    <Trash2 className="w-4 h-4 text-destructive" />
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    ) : (
+                      <div className="text-center py-4 text-muted-foreground text-sm">
+                        No belt history records yet
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </CardContent>

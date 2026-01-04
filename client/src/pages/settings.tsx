@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { MOCK_BELTS, Belt, Location, LocationSchedule } from "@/lib/mock-data";
-import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward } from "@/lib/api";
+import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star } from "lucide-react";
@@ -79,9 +79,21 @@ function SortableBeltRow({ belt, onEdit, onDelete }: { belt: Belt; onEdit: (belt
 
 export default function Settings() {
   const { toast } = useToast();
-  const { locations, addLocation: storeAddLocation, updateLocation: storeUpdateLocation, deleteLocation: storeDeleteLocation, refreshSchoolProfile, externalLinks, refreshExternalLinks } = useStore();
+  const { locations, addLocation: storeAddLocation, updateLocation: storeUpdateLocation, deleteLocation: storeDeleteLocation, refreshSchoolProfile, externalLinks, refreshExternalLinks, beltRanks } = useStore();
   const [belts, setBelts] = useState<Belt[]>(MOCK_BELTS);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
+
+  const [beltRequirements, setBeltRequirements] = useState<BeltRequirement[]>([]);
+  const [loadingBeltRequirements, setLoadingBeltRequirements] = useState(false);
+  const [isAddRequirementOpen, setIsAddRequirementOpen] = useState(false);
+  const [editingRequirement, setEditingRequirement] = useState<BeltRequirement | null>(null);
+  const [reqBeltRankId, setReqBeltRankId] = useState("");
+  const [reqAttendanceCount, setReqAttendanceCount] = useState(0);
+  const [reqWorkshopCount, setReqWorkshopCount] = useState(0);
+  const [reqAttendanceWindow, setReqAttendanceWindow] = useState(0);
+  const [reqWorkshopWindow, setReqWorkshopWindow] = useState(0);
+  const [reqThreshold, setReqThreshold] = useState(80);
+  const [savingRequirement, setSavingRequirement] = useState(false);
 
   // Drag and drop sensors for belt reordering
   const sensors = useSensors(
@@ -216,6 +228,93 @@ export default function Settings() {
   const [attendanceAlerts, setAttendanceAlerts] = useState(false);
   const [savingNotifications, setSavingNotifications] = useState(false);
   const [loadingNotifications, setLoadingNotifications] = useState(true);
+
+  const fetchBeltRequirements = async () => {
+    setLoadingBeltRequirements(true);
+    try {
+      const data = await beltRequirementsApi.getAll();
+      setBeltRequirements(data);
+    } catch (error) {
+      console.error('Failed to fetch belt requirements:', error);
+    } finally {
+      setLoadingBeltRequirements(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchBeltRequirements();
+  }, []);
+
+  const resetRequirementForm = () => {
+    setReqBeltRankId("");
+    setReqAttendanceCount(0);
+    setReqWorkshopCount(0);
+    setReqAttendanceWindow(0);
+    setReqWorkshopWindow(0);
+    setReqThreshold(80);
+    setEditingRequirement(null);
+  };
+
+  const openAddRequirement = () => {
+    resetRequirementForm();
+    setIsAddRequirementOpen(true);
+  };
+
+  const openEditRequirement = (req: BeltRequirement) => {
+    setEditingRequirement(req);
+    setReqBeltRankId(req.beltRankId);
+    setReqAttendanceCount(req.requiredAttendanceCount);
+    setReqWorkshopCount(req.requiredWorkshopCount);
+    setReqAttendanceWindow(req.attendanceWindowDays);
+    setReqWorkshopWindow(req.workshopWindowDays);
+    setReqThreshold(req.nearlyReadyThreshold);
+    setIsAddRequirementOpen(true);
+  };
+
+  const saveRequirement = async () => {
+    if (!reqBeltRankId) return;
+    setSavingRequirement(true);
+    try {
+      if (editingRequirement) {
+        const updated = await beltRequirementsApi.update(editingRequirement.id, {
+          requiredAttendanceCount: reqAttendanceCount,
+          requiredWorkshopCount: reqWorkshopCount,
+          attendanceWindowDays: reqAttendanceWindow,
+          workshopWindowDays: reqWorkshopWindow,
+          nearlyReadyThreshold: reqThreshold,
+        });
+        setBeltRequirements(prev => prev.map(r => r.id === updated.id ? updated : r));
+        toast({ title: "Updated", description: "Belt requirement updated" });
+      } else {
+        const created = await beltRequirementsApi.create({
+          beltRankId: reqBeltRankId,
+          requiredAttendanceCount: reqAttendanceCount,
+          requiredWorkshopCount: reqWorkshopCount,
+          attendanceWindowDays: reqAttendanceWindow,
+          workshopWindowDays: reqWorkshopWindow,
+          nearlyReadyThreshold: reqThreshold,
+        });
+        setBeltRequirements(prev => [...prev, created]);
+        toast({ title: "Created", description: "Belt requirement created" });
+      }
+      setIsAddRequirementOpen(false);
+      resetRequirementForm();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to save belt requirement", variant: "destructive" });
+    } finally {
+      setSavingRequirement(false);
+    }
+  };
+
+  const deleteRequirement = async (id: string) => {
+    try {
+      await beltRequirementsApi.delete(id);
+      setBeltRequirements(prev => prev.filter(r => r.id !== id));
+      toast({ title: "Deleted", description: "Belt requirement deleted" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete requirement", variant: "destructive" });
+    }
+  };
 
   // Load notification settings
   useEffect(() => {
@@ -2648,6 +2747,201 @@ export default function Settings() {
                   </TableBody>
                 </Table>
               </DndContext>
+            </CardContent>
+          </Card>
+
+          <Card className="mt-6">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>Belt Eligibility Requirements</CardTitle>
+                <CardDescription>Configure attendance and workshop requirements for each belt level.</CardDescription>
+              </div>
+              <Dialog open={isAddRequirementOpen} onOpenChange={(open) => {
+                setIsAddRequirementOpen(open);
+                if (!open) resetRequirementForm();
+              }}>
+                <DialogTrigger asChild>
+                  <Button size="sm" onClick={openAddRequirement} data-testid="button-add-requirement">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Requirement
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>{editingRequirement ? "Edit Belt Requirement" : "Add Belt Requirement"}</DialogTitle>
+                    <DialogDescription>
+                      Configure the requirements for a student to be eligible to test for a belt.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label>Target Belt</Label>
+                      <Select 
+                        value={reqBeltRankId} 
+                        onValueChange={setReqBeltRankId}
+                        disabled={!!editingRequirement}
+                      >
+                        <SelectTrigger data-testid="select-requirement-belt">
+                          <SelectValue placeholder="Select belt" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {beltRanks.filter(b => !beltRequirements.some(r => r.beltRankId === b.id) || editingRequirement?.beltRankId === b.id).map(belt => (
+                            <SelectItem key={belt.id} value={belt.id}>
+                              <div className="flex items-center gap-2">
+                                <BeltBadge color={belt.color} className="w-6 h-2" />
+                                {belt.name}
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="grid gap-2">
+                        <Label>Required Attendance</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          value={reqAttendanceCount}
+                          onChange={(e) => setReqAttendanceCount(parseInt(e.target.value) || 0)}
+                          data-testid="input-required-attendance"
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Attendance Window (days)</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          value={reqAttendanceWindow}
+                          onChange={(e) => setReqAttendanceWindow(parseInt(e.target.value) || 0)}
+                          data-testid="input-attendance-window"
+                        />
+                        <p className="text-xs text-muted-foreground">0 = all time</p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="grid gap-2">
+                        <Label>Required Workshops</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          value={reqWorkshopCount}
+                          onChange={(e) => setReqWorkshopCount(parseInt(e.target.value) || 0)}
+                          data-testid="input-required-workshops"
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Workshop Window (days)</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          value={reqWorkshopWindow}
+                          onChange={(e) => setReqWorkshopWindow(parseInt(e.target.value) || 0)}
+                          data-testid="input-workshop-window"
+                        />
+                        <p className="text-xs text-muted-foreground">0 = all time</p>
+                      </div>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label>Nearly Ready Threshold (%)</Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={reqThreshold}
+                        onChange={(e) => setReqThreshold(parseInt(e.target.value) || 80)}
+                        data-testid="input-threshold"
+                      />
+                      <p className="text-xs text-muted-foreground">Students are "nearly ready" when they reach this percentage of requirements</p>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsAddRequirementOpen(false)}>Cancel</Button>
+                    <Button 
+                      onClick={saveRequirement} 
+                      disabled={!reqBeltRankId || savingRequirement}
+                      data-testid="button-save-requirement"
+                    >
+                      {savingRequirement && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                      {editingRequirement ? "Update" : "Create"} Requirement
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </CardHeader>
+            <CardContent>
+              {loadingBeltRequirements ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : beltRequirements.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Belt</TableHead>
+                      <TableHead>Required Attendance</TableHead>
+                      <TableHead>Required Workshops</TableHead>
+                      <TableHead>Threshold</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {beltRequirements.map((req) => {
+                      const belt = beltRanks.find(b => b.id === req.beltRankId);
+                      return (
+                        <TableRow key={req.id} data-testid={`row-requirement-${req.id}`}>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              {belt && <BeltBadge color={belt.color} className="w-8 h-3" />}
+                              <span className="font-medium">{belt?.name || "Unknown"}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {req.requiredAttendanceCount} classes
+                            {req.attendanceWindowDays > 0 && (
+                              <span className="text-muted-foreground text-xs ml-1">
+                                (last {req.attendanceWindowDays} days)
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {req.requiredWorkshopCount} workshops
+                            {req.workshopWindowDays > 0 && (
+                              <span className="text-muted-foreground text-xs ml-1">
+                                (last {req.workshopWindowDays} days)
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell>{req.nearlyReadyThreshold}%</TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openEditRequirement(req)}
+                              data-testid={`button-edit-requirement-${req.id}`}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => deleteRequirement(req.id)}
+                              data-testid={`button-delete-requirement-${req.id}`}
+                            >
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                  <p>No belt requirements configured yet.</p>
+                  <p className="text-sm mt-1">Add requirements to track student eligibility for belt testing.</p>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

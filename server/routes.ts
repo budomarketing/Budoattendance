@@ -608,6 +608,331 @@ export async function registerRoutes(
     }
   });
 
+  // Belt Requirements
+  app.get("/api/belt-requirements", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const requirements = await storage.getBeltRequirements(userId);
+      res.json(requirements);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch belt requirements" });
+    }
+  });
+
+  app.post("/api/belt-requirements", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const requirement = await storage.createBeltRequirement(userId, body);
+      res.status(201).json(requirement);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create belt requirement" });
+    }
+  });
+
+  app.patch("/api/belt-requirements/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const requirement = await storage.updateBeltRequirement(userId, req.params.id, body);
+      res.json(requirement);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update belt requirement" });
+    }
+  });
+
+  app.delete("/api/belt-requirements/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteBeltRequirement(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete belt requirement" });
+    }
+  });
+
+  // Belt History
+  app.get("/api/students/:studentId/belt-history", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const history = await storage.getBeltHistory(userId, req.params.studentId);
+      res.json(history);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch belt history" });
+    }
+  });
+
+  app.post("/api/students/:studentId/belt-history", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const history = await storage.createBeltHistory(userId, {
+        ...body,
+        studentId: req.params.studentId,
+        lastModifiedAt: new Date().toISOString(),
+      });
+      res.status(201).json(history);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create belt history" });
+    }
+  });
+
+  app.patch("/api/belt-history/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const history = await storage.updateBeltHistory(userId, req.params.id, {
+        ...body,
+        lastModifiedAt: new Date().toISOString(),
+      });
+      res.json(history);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update belt history" });
+    }
+  });
+
+  app.delete("/api/belt-history/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteBeltHistory(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete belt history" });
+    }
+  });
+
+  // Workshop Records
+  app.get("/api/workshop-records", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const records = await storage.getWorkshopRecords(userId);
+      res.json(records);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch workshop records" });
+    }
+  });
+
+  app.get("/api/students/:studentId/workshop-records", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const records = await storage.getWorkshopRecordsByStudent(userId, req.params.studentId);
+      res.json(records);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch workshop records" });
+    }
+  });
+
+  app.post("/api/workshop-records", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const record = await storage.createWorkshopRecord(userId, body);
+      res.status(201).json(record);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create workshop record" });
+    }
+  });
+
+  app.patch("/api/workshop-records/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const record = await storage.updateWorkshopRecord(userId, req.params.id, body);
+      res.json(record);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update workshop record" });
+    }
+  });
+
+  app.delete("/api/workshop-records/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteWorkshopRecord(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete workshop record" });
+    }
+  });
+
+  // Student Eligibility Override
+  app.patch("/api/students/:id/eligibility-override", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { eligibilityOverride, overrideReason } = req.body;
+      const user = req.user as any;
+      const overrideBy = user?.claims?.sub || "Unknown";
+      
+      const student = await storage.updateStudent(userId, req.params.id, {
+        eligibilityOverride: eligibilityOverride ? 1 : 0,
+        overrideReason: eligibilityOverride ? overrideReason : null,
+        overrideBy: eligibilityOverride ? overrideBy : null,
+        overrideDate: eligibilityOverride ? new Date().toISOString() : null,
+      });
+      res.json(student);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update eligibility override" });
+    }
+  });
+
+  // Mark Belt Passed (creates history, updates student belt, clears override)
+  app.post("/api/students/:id/mark-belt-passed", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { beltRankId, beltName, beltColor, datePassed, notes } = req.body;
+      const user = req.user as any;
+      const modifiedBy = user?.claims?.sub || "Unknown";
+      
+      // Create belt history entry
+      await storage.createBeltHistory(userId, {
+        studentId: req.params.id,
+        beltRankId,
+        beltName,
+        datePassed: datePassed || new Date().toISOString().split('T')[0],
+        notes: notes || null,
+        lastModifiedBy: modifiedBy,
+        lastModifiedAt: new Date().toISOString(),
+      });
+      
+      // Update student's current belt and clear override
+      const student = await storage.updateStudent(userId, req.params.id, {
+        rank: beltName,
+        beltColor: beltColor,
+        eligibilityOverride: 0,
+        overrideReason: null,
+        overrideBy: null,
+        overrideDate: null,
+      });
+      
+      res.json(student);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to mark belt passed" });
+    }
+  });
+
+  // Testing Candidates - students with their eligibility status
+  app.get("/api/testing-candidates", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { beltFilter, locationFilter } = req.query;
+      
+      // Get all required data
+      const [allStudents, beltRanks, beltRequirements, attendanceRecords, workshopRecords] = await Promise.all([
+        storage.getStudents(userId),
+        storage.getBeltRanks(userId),
+        storage.getBeltRequirements(userId),
+        storage.getAttendanceRecords(userId),
+        storage.getWorkshopRecords(userId),
+      ]);
+      
+      // Filter students if needed
+      let students = allStudents.filter(s => s.status === 'active');
+      if (beltFilter && beltFilter !== 'all') {
+        students = students.filter(s => s.rank === beltFilter);
+      }
+      if (locationFilter && locationFilter !== 'all') {
+        students = students.filter(s => s.school === locationFilter);
+      }
+      
+      // Calculate eligibility for each student
+      const candidates = students.map(student => {
+        // Find current belt and next belt
+        const currentBeltIndex = beltRanks.findIndex(b => b.name === student.rank);
+        const nextBelt = currentBeltIndex >= 0 && currentBeltIndex < beltRanks.length - 1 
+          ? beltRanks[currentBeltIndex + 1] 
+          : null;
+        
+        if (!nextBelt) {
+          return {
+            ...student,
+            nextBelt: null,
+            eligibilityStatus: 'highest_rank',
+            attendanceCount: 0,
+            requiredAttendance: 0,
+            workshopCount: 0,
+            requiredWorkshops: 0,
+            attendancePercentage: 100,
+            workshopPercentage: 100,
+          };
+        }
+        
+        // Get requirements for next belt
+        const requirement = beltRequirements.find(r => r.beltRankId === nextBelt.id);
+        const requiredAttendance = requirement?.requiredAttendanceCount || 20;
+        const requiredWorkshops = requirement?.requiredWorkshopCount || 2;
+        const attendanceWindowDays = requirement?.attendanceWindowDays || 90;
+        const workshopWindowDays = requirement?.workshopWindowDays || 180;
+        const nearlyReadyThreshold = requirement?.nearlyReadyThreshold || 80;
+        
+        // Calculate attendance count within window
+        const now = new Date();
+        const attendanceWindow = attendanceWindowDays === 0 
+          ? new Date(0) 
+          : new Date(now.getTime() - attendanceWindowDays * 24 * 60 * 60 * 1000);
+        const workshopWindow = workshopWindowDays === 0
+          ? new Date(0)
+          : new Date(now.getTime() - workshopWindowDays * 24 * 60 * 60 * 1000);
+        
+        const studentAttendance = attendanceRecords.filter(a => 
+          a.studentId === student.id && 
+          a.status === 'Present' &&
+          new Date(a.date) >= attendanceWindow
+        );
+        
+        const studentWorkshops = workshopRecords.filter(w => 
+          w.studentId === student.id &&
+          new Date(w.date) >= workshopWindow
+        );
+        
+        const attendanceCount = studentAttendance.length;
+        const workshopCount = studentWorkshops.length;
+        
+        const attendancePercentage = requiredAttendance > 0 
+          ? Math.min(100, Math.round((attendanceCount / requiredAttendance) * 100))
+          : 100;
+        const workshopPercentage = requiredWorkshops > 0
+          ? Math.min(100, Math.round((workshopCount / requiredWorkshops) * 100))
+          : 100;
+        
+        // Determine status
+        let eligibilityStatus: string;
+        if (student.eligibilityOverride === 1) {
+          eligibilityStatus = 'override';
+        } else if (attendancePercentage >= 100 && workshopPercentage >= 100) {
+          eligibilityStatus = 'ready';
+        } else if (attendancePercentage >= nearlyReadyThreshold && workshopPercentage >= nearlyReadyThreshold) {
+          eligibilityStatus = 'nearly_ready';
+        } else {
+          eligibilityStatus = 'not_ready';
+        }
+        
+        return {
+          ...student,
+          nextBelt: {
+            id: nextBelt.id,
+            name: nextBelt.name,
+            color: nextBelt.color,
+          },
+          eligibilityStatus,
+          attendanceCount,
+          requiredAttendance,
+          workshopCount,
+          requiredWorkshops,
+          attendancePercentage,
+          workshopPercentage,
+        };
+      });
+      
+      // Sort: override/ready first, then nearly_ready, then not_ready
+      const statusOrder = { 'override': 0, 'ready': 1, 'nearly_ready': 2, 'not_ready': 3, 'highest_rank': 4 };
+      candidates.sort((a, b) => (statusOrder[a.eligibilityStatus as keyof typeof statusOrder] || 4) - (statusOrder[b.eligibilityStatus as keyof typeof statusOrder] || 4));
+      
+      res.json(candidates);
+    } catch (error) {
+      console.error('Error fetching testing candidates:', error);
+      res.status(500).json({ message: "Failed to fetch testing candidates" });
+    }
+  });
+
   // Award Types
   app.get("/api/award-types", isAuthenticated, async (req, res) => {
     try {

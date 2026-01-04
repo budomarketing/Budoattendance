@@ -15,7 +15,8 @@ import {
   ExternalLink as ExternalLinkIcon,
   ShieldCheck,
   UserPlus,
-  Megaphone
+  Megaphone,
+  ClipboardCheck
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -56,6 +57,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: "Announcements", href: "/announcements", icon: Megaphone, permission: "settings.view" },
     { name: "Reports", href: "/reports", icon: FileText, permission: "reports.view" },
     { name: "Star Rankings", href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
+    { name: "Testing Candidates", href: "/testing-candidates", icon: ClipboardCheck, permission: "students.view" },
     { name: "Pending Rewards", href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
     { name: "Settings", href: "/settings", icon: Settings, permission: "settings.view" },
   ];

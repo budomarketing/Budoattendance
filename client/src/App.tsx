@@ -17,6 +17,7 @@ import Users from "@/pages/users";
 import Reports from "@/pages/reports";
 import Leaderboard from "@/pages/leaderboard";
 import PendingRewards from "@/pages/pending-rewards";
+import TestingCandidates from "@/pages/testing-candidates";
 import Login from "@/pages/login";
 import CheckIn from "@/pages/check-in";
 import MasterDashboard from "@/pages/master-dashboard";
@@ -75,6 +76,11 @@ function AuthenticatedRouter() {
         <Route path="/pending-rewards">
           <ProtectedRoute permission="awards.manage">
             <PendingRewards />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/testing-candidates">
+          <ProtectedRoute permission="students.view">
+            <TestingCandidates />
           </ProtectedRoute>
         </Route>
         <Route path="/settings">
