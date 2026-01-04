@@ -84,8 +84,8 @@ export default function Login() {
 
       <div className="relative z-20 w-full max-w-md px-4 animate-in slide-in-from-bottom-8 duration-700 fade-in">
         <div className="flex justify-center mb-8">
-          <div className="p-4 bg-primary rounded-full shadow-2xl ring-4 ring-primary/20">
-            <Swords className="w-10 h-10 text-white" />
+          <div className="p-4 bg-zinc-800 rounded-full shadow-2xl ring-4 ring-primary/20">
+            <img src="/assets/logo.png" alt="Budo Attendance Logo" className="w-12 h-12 object-contain" />
           </div>
         </div>
         
