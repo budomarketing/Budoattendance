@@ -38,3 +38,30 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     console.error("Error ensuring school_profile table:", error);
   }
 }
+
+export async function ensureUserOwnerIdColumn(): Promise<void> {
+  try {
+    // Add owner_id column if it doesn't exist
+    await pool.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS owner_id VARCHAR
+    `);
+    console.log("Users owner_id column ensured");
+    
+    // Backfill owner_id for existing staff accounts from staff_members table
+    const result = await pool.query(`
+      UPDATE users u 
+      SET owner_id = sm.user_id 
+      FROM staff_members sm 
+      WHERE sm.email = u.email 
+        AND u.role != 'owner' 
+        AND sm.user_id IS NOT NULL 
+        AND (u.owner_id IS NULL OR u.owner_id != sm.user_id)
+    `);
+    
+    if (result.rowCount && result.rowCount > 0) {
+      console.log(`Backfilled owner_id for ${result.rowCount} staff accounts`);
+    }
+  } catch (error) {
+    console.error("Error ensuring users owner_id column:", error);
+  }
+}
