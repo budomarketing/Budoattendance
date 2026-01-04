@@ -58,6 +58,12 @@ import {
   starLevels,
   type StarLevel,
   type InsertStarLevel,
+  starRewards,
+  type StarReward,
+  type InsertStarReward,
+  studentRewards,
+  type StudentReward,
+  type InsertStudentReward,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -172,6 +178,19 @@ export interface IStorage {
   updatePaymentLink(userId: string, id: string, data: Partial<Omit<InsertPaymentLink, 'userId'>>): Promise<PaymentLink>;
   deletePaymentLink(userId: string, id: string): Promise<void>;
 
+  // Star Rewards (physical rewards at star levels)
+  getStarRewards(userId: string): Promise<StarReward[]>;
+  getStarRewardsByLevel(userId: string, starLevelId: string): Promise<StarReward[]>;
+  createStarReward(userId: string, data: Omit<InsertStarReward, 'userId'>): Promise<StarReward>;
+  updateStarReward(userId: string, id: string, data: Partial<Omit<InsertStarReward, 'userId'>>): Promise<StarReward>;
+  deleteStarReward(userId: string, id: string): Promise<void>;
+
+  // Student Rewards (tracking issued physical rewards)
+  getStudentRewards(userId: string, studentId: string): Promise<StudentRewardWithDetails[]>;
+  getPendingRewards(userId: string): Promise<PendingReward[]>;
+  issueStudentReward(userId: string, data: Omit<InsertStudentReward, 'userId'>): Promise<StudentReward>;
+  deleteStudentReward(userId: string, id: string): Promise<void>;
+
   // Master Dashboard (Superadmin only)
   getAllTenants(): Promise<TenantInfo[]>;
   getTenantById(id: string): Promise<TenantInfo | undefined>;
@@ -191,6 +210,25 @@ export interface TenantInfo {
   staffCount: number;
   locationCount: number;
   schoolName: string | null;
+}
+
+// Student reward with additional details
+export interface StudentRewardWithDetails extends StudentReward {
+  starLevelLabel?: string;
+  starLevelColor?: string;
+}
+
+// Pending reward info (student eligible but not yet issued)
+export interface PendingReward {
+  studentId: string;
+  studentName: string;
+  studentPhotoUrl: string | null;
+  starLevelId: string;
+  starLevelLabel: string | null;
+  starLevelColor: string;
+  starLevelMinPoints: number;
+  studentPoints: number;
+  reward: StarReward;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -922,6 +960,108 @@ export class DatabaseStorage implements IStorage {
   async deletePaymentLink(userId: string, id: string): Promise<void> {
     await db.delete(paymentLinks).where(
       and(eq(paymentLinks.id, id), eq(paymentLinks.userId, userId))
+    );
+  }
+
+  // Star Rewards (physical rewards at star levels)
+  async getStarRewards(userId: string): Promise<StarReward[]> {
+    return db.select().from(starRewards).where(eq(starRewards.userId, userId));
+  }
+
+  async getStarRewardsByLevel(userId: string, starLevelId: string): Promise<StarReward[]> {
+    return db.select().from(starRewards).where(
+      and(eq(starRewards.userId, userId), eq(starRewards.starLevelId, starLevelId))
+    );
+  }
+
+  async createStarReward(userId: string, data: Omit<InsertStarReward, 'userId'>): Promise<StarReward> {
+    const [created] = await db.insert(starRewards).values({ ...data, userId }).returning();
+    return created;
+  }
+
+  async updateStarReward(userId: string, id: string, data: Partial<Omit<InsertStarReward, 'userId'>>): Promise<StarReward> {
+    const [updated] = await db.update(starRewards).set(data).where(
+      and(eq(starRewards.id, id), eq(starRewards.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteStarReward(userId: string, id: string): Promise<void> {
+    await db.delete(starRewards).where(
+      and(eq(starRewards.id, id), eq(starRewards.userId, userId))
+    );
+  }
+
+  // Student Rewards (tracking issued physical rewards)
+  async getStudentRewards(userId: string, studentId: string): Promise<StudentRewardWithDetails[]> {
+    const rewards = await db.select().from(studentRewards).where(
+      and(eq(studentRewards.userId, userId), eq(studentRewards.studentId, studentId))
+    );
+    
+    const levels = await db.select().from(starLevels).where(eq(starLevels.userId, userId));
+    
+    return rewards.map(r => {
+      const level = levels.find(l => l.id === r.starLevelId);
+      return {
+        ...r,
+        starLevelLabel: level?.label || undefined,
+        starLevelColor: level?.color || undefined,
+      };
+    });
+  }
+
+  async getPendingRewards(userId: string): Promise<PendingReward[]> {
+    const allStudents = await db.select().from(students).where(eq(students.userId, userId));
+    const allLevels = await db.select().from(starLevels).where(eq(starLevels.userId, userId));
+    const allRewards = await db.select().from(starRewards).where(eq(starRewards.userId, userId));
+    const allIssuedRewards = await db.select().from(studentRewards).where(eq(studentRewards.userId, userId));
+    const allAwards = await db.select().from(studentAwards).where(eq(studentAwards.userId, userId));
+    
+    const pending: PendingReward[] = [];
+    
+    for (const student of allStudents) {
+      const studentPoints = allAwards
+        .filter(a => a.studentId === student.id)
+        .reduce((sum, a) => sum + a.pointsAwarded, 0);
+      
+      for (const level of allLevels) {
+        if (studentPoints >= level.minPoints) {
+          const rewardsForLevel = allRewards.filter(r => r.starLevelId === level.id);
+          
+          for (const reward of rewardsForLevel) {
+            const alreadyIssued = allIssuedRewards.some(
+              ir => ir.studentId === student.id && ir.starRewardId === reward.id
+            );
+            
+            if (!alreadyIssued) {
+              pending.push({
+                studentId: student.id,
+                studentName: `${student.firstName} ${student.lastName}`,
+                studentPhotoUrl: student.photoUrl,
+                starLevelId: level.id,
+                starLevelLabel: level.label,
+                starLevelColor: level.color,
+                starLevelMinPoints: level.minPoints,
+                studentPoints,
+                reward,
+              });
+            }
+          }
+        }
+      }
+    }
+    
+    return pending.sort((a, b) => b.studentPoints - a.studentPoints);
+  }
+
+  async issueStudentReward(userId: string, data: Omit<InsertStudentReward, 'userId'>): Promise<StudentReward> {
+    const [created] = await db.insert(studentRewards).values({ ...data, userId }).returning();
+    return created;
+  }
+
+  async deleteStudentReward(userId: string, id: string): Promise<void> {
+    await db.delete(studentRewards).where(
+      and(eq(studentRewards.id, id), eq(studentRewards.userId, userId))
     );
   }
 
