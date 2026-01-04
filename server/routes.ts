@@ -1508,6 +1508,7 @@ export async function registerRoutes(
         starRewardId,
         starLevelId,
         rewardName,
+        issuedAt: new Date().toISOString(),
         notes: notes || null,
         issuedBy: user?.firstName && user?.lastName ? `${user.firstName} ${user.lastName}` : user?.email || 'Unknown',
       });

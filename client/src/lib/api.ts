@@ -410,6 +410,85 @@ export const starLevelsApi = {
   },
 };
 
+// Star Rewards (physical rewards at star levels)
+export interface StarReward {
+  id: string;
+  starLevelId: string;
+  name: string;
+  description: string | null;
+}
+
+export const starRewardsApi = {
+  getAll: async (): Promise<StarReward[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/star-rewards`);
+    if (!res.ok) throw new Error("Failed to fetch star rewards");
+    return res.json();
+  },
+
+  create: async (data: Omit<StarReward, "id">): Promise<StarReward> => {
+    const res = await fetchWithCredentials(`${API_BASE}/star-rewards`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create star reward");
+    return res.json();
+  },
+
+  update: async (id: string, data: Partial<StarReward>): Promise<StarReward> => {
+    const res = await fetchWithCredentials(`${API_BASE}/star-rewards/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update star reward");
+    return res.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/star-rewards/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete star reward");
+  },
+};
+
+// Pending Rewards (students eligible for rewards)
+export interface PendingReward {
+  studentId: string;
+  studentName: string;
+  studentPhotoUrl: string | null;
+  starLevelId: string;
+  starLevelLabel: string | null;
+  starLevelColor: string;
+  starLevelMinPoints: number;
+  studentPoints: number;
+  reward: StarReward;
+}
+
+export const pendingRewardsApi = {
+  getAll: async (): Promise<PendingReward[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/pending-rewards`);
+    if (!res.ok) throw new Error("Failed to fetch pending rewards");
+    return res.json();
+  },
+
+  issue: async (data: {
+    studentId: string;
+    starRewardId: string;
+    starLevelId: string;
+    rewardName: string;
+    notes?: string;
+  }): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/student-rewards`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to issue reward");
+  },
+};
+
 // Leaderboard
 export interface LeaderboardEntry {
   id: string;

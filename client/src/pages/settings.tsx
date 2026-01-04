@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { MOCK_BELTS, Belt, Location, LocationSchedule } from "@/lib/mock-data";
-import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel } from "@/lib/api";
+import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star } from "lucide-react";
@@ -201,6 +201,16 @@ export default function Settings() {
   const [loadingStarLevels, setLoadingStarLevels] = useState(true);
   const [savingStarLevels, setSavingStarLevels] = useState(false);
 
+  // Star Rewards State (physical rewards at star levels)
+  const [starRewards, setStarRewards] = useState<StarReward[]>([]);
+  const [loadingStarRewards, setLoadingStarRewards] = useState(true);
+  const [isAddStarRewardOpen, setIsAddStarRewardOpen] = useState(false);
+  const [editingStarReward, setEditingStarReward] = useState<StarReward | null>(null);
+  const [starRewardName, setStarRewardName] = useState("");
+  const [starRewardDescription, setStarRewardDescription] = useState("");
+  const [starRewardLevelId, setStarRewardLevelId] = useState("");
+  const [savingStarReward, setSavingStarReward] = useState(false);
+
   const saveExternalLink = async () => {
     if (!linkName || !linkUrl) {
       toast({ title: "Error", description: "Please fill in both name and URL", variant: "destructive" });
@@ -256,6 +266,7 @@ export default function Settings() {
     fetchProgrammes();
     fetchPaymentLinks();
     fetchStarLevels();
+    fetchStarRewards();
   }, []);
 
   // Award Functions
@@ -556,6 +567,71 @@ export default function Settings() {
       toast({ title: "Error", description: "Failed to save star levels", variant: "destructive" });
     } finally {
       setSavingStarLevels(false);
+    }
+  };
+
+  // Star Rewards Functions
+  const fetchStarRewards = async () => {
+    setLoadingStarRewards(true);
+    try {
+      const rewards = await starRewardsApi.getAll();
+      setStarRewards(rewards);
+    } catch (error) {
+      console.error('Failed to fetch star rewards:', error);
+    } finally {
+      setLoadingStarRewards(false);
+    }
+  };
+
+  const openEditStarReward = (reward: StarReward) => {
+    setEditingStarReward(reward);
+    setStarRewardName(reward.name);
+    setStarRewardDescription(reward.description || "");
+    setStarRewardLevelId(reward.starLevelId);
+    setIsAddStarRewardOpen(true);
+  };
+
+  const saveStarReward = async () => {
+    if (!starRewardName || !starRewardLevelId) {
+      toast({ title: "Error", description: "Please provide a name and select a star level", variant: "destructive" });
+      return;
+    }
+    setSavingStarReward(true);
+    try {
+      if (editingStarReward) {
+        await starRewardsApi.update(editingStarReward.id, {
+          name: starRewardName,
+          description: starRewardDescription || null,
+          starLevelId: starRewardLevelId,
+        });
+      } else {
+        await starRewardsApi.create({
+          name: starRewardName,
+          description: starRewardDescription || null,
+          starLevelId: starRewardLevelId,
+        });
+      }
+      await fetchStarRewards();
+      setIsAddStarRewardOpen(false);
+      setEditingStarReward(null);
+      setStarRewardName("");
+      setStarRewardDescription("");
+      setStarRewardLevelId("");
+      toast({ title: "Success", description: editingStarReward ? "Reward updated" : "Reward created" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to save reward", variant: "destructive" });
+    } finally {
+      setSavingStarReward(false);
+    }
+  };
+
+  const deleteStarReward = async (id: string) => {
+    try {
+      await starRewardsApi.delete(id);
+      await fetchStarRewards();
+      toast({ title: "Deleted", description: "Reward removed" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete reward", variant: "destructive" });
     }
   };
 
@@ -2747,6 +2823,147 @@ export default function Settings() {
                   Save Star Levels
                 </Button>
               </CardFooter>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Award className="w-5 h-5" />
+                    Physical Rewards
+                  </CardTitle>
+                  <CardDescription>Define physical rewards (certificates, medals, badges) that students receive when they reach star levels.</CardDescription>
+                </div>
+                <Dialog open={isAddStarRewardOpen} onOpenChange={(open) => {
+                  setIsAddStarRewardOpen(open);
+                  if (!open) {
+                    setEditingStarReward(null);
+                    setStarRewardName("");
+                    setStarRewardDescription("");
+                    setStarRewardLevelId("");
+                  }
+                }}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" data-testid="button-add-star-reward">
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Reward
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{editingStarReward ? "Edit Reward" : "Add Physical Reward"}</DialogTitle>
+                      <DialogDescription>Define a reward that students receive when they reach a star level.</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="reward-level">Star Level</Label>
+                        <Select value={starRewardLevelId} onValueChange={setStarRewardLevelId}>
+                          <SelectTrigger data-testid="select-star-reward-level">
+                            <SelectValue placeholder="Select a star level" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {starLevels.map((level) => (
+                              <SelectItem key={level.id} value={level.id}>
+                                <div className="flex items-center gap-2">
+                                  <Star className="w-4 h-4" style={{ color: level.color, fill: level.color }} />
+                                  <span>Level {level.level}{level.label ? ` - ${level.label}` : ""}</span>
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="reward-name">Reward Name</Label>
+                        <Input
+                          id="reward-name"
+                          data-testid="input-star-reward-name"
+                          placeholder="e.g., Bronze Medal, Achievement Certificate"
+                          value={starRewardName}
+                          onChange={(e) => setStarRewardName(e.target.value)}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="reward-description">Description (optional)</Label>
+                        <Input
+                          id="reward-description"
+                          data-testid="input-star-reward-description"
+                          placeholder="Optional description"
+                          value={starRewardDescription}
+                          onChange={(e) => setStarRewardDescription(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsAddStarRewardOpen(false)}>Cancel</Button>
+                      <Button onClick={saveStarReward} disabled={savingStarReward} data-testid="button-save-star-reward">
+                        {savingStarReward ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                        {editingStarReward ? "Update" : "Add"} Reward
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                {loadingStarRewards ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin" />
+                  </div>
+                ) : starRewards.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Award className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                    <p>No physical rewards configured yet.</p>
+                    <p className="text-sm">Add rewards that students can earn at each star level.</p>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Star Level</TableHead>
+                        <TableHead>Reward</TableHead>
+                        <TableHead>Description</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {starRewards.map((reward) => {
+                        const level = starLevels.find(l => l.id === reward.starLevelId);
+                        return (
+                          <TableRow key={reward.id} data-testid={`row-star-reward-${reward.id}`}>
+                            <TableCell>
+                              <div className="flex items-center gap-2">
+                                <Star className="w-4 h-4" style={{ color: level?.color, fill: level?.color }} />
+                                <span>Level {level?.level || "?"}{level?.label ? ` - ${level.label}` : ""}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="font-medium">{reward.name}</TableCell>
+                            <TableCell className="text-muted-foreground">{reward.description || "-"}</TableCell>
+                            <TableCell className="text-right">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openEditStarReward(reward)}
+                                data-testid={`button-edit-star-reward-${reward.id}`}
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-destructive"
+                                onClick={() => deleteStarReward(reward.id)}
+                                data-testid={`button-delete-star-reward-${reward.id}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
             </Card>
           </div>
         </TabsContent>
