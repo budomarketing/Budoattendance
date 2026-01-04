@@ -27,7 +27,9 @@ export type Permission =
   | 'settings.manage'
   | 'belt_ranks.manage'
   | 'billing.view'
-  | 'billing.manage';
+  | 'billing.manage'
+  | 'master_dashboard.view'
+  | 'master_dashboard.manage';
 
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   owner: [
@@ -123,4 +125,19 @@ export function hasPermission(role: StaffRole, permission: Permission): boolean 
 export function hasAnyPermission(role: StaffRole, permissions: Permission[]): boolean {
   const rolePerms = getRolePermissions(role);
   return permissions.some(p => rolePerms.includes(p));
+}
+
+// Superadmin has all permissions including master dashboard
+export function getSuperadminPermissions(): Permission[] {
+  return [
+    ...ROLE_PERMISSIONS.owner,
+    'master_dashboard.view',
+    'master_dashboard.manage',
+  ];
+}
+
+export function hasSuperadminPermission(isSuperadmin: boolean, permission: Permission): boolean {
+  if (!isSuperadmin) return false;
+  const permissions = getSuperadminPermissions();
+  return permissions.includes(permission);
 }
