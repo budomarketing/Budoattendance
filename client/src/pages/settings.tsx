@@ -2856,7 +2856,7 @@ export default function Settings() {
                           <SelectValue placeholder="Select belt" />
                         </SelectTrigger>
                         <SelectContent>
-                          {beltRanks.filter(b => !beltRequirements.some(r => r.beltRankId === b.id) || editingRequirement?.beltRankId === b.id).map(belt => (
+                          {belts.filter(b => !beltRequirements.some(r => r.beltRankId === b.id) || editingRequirement?.beltRankId === b.id).map(belt => (
                             <SelectItem key={belt.id} value={belt.id}>
                               <div className="flex items-center gap-2">
                                 <BeltBadge color={belt.color} className="w-6 h-2" />
@@ -2958,7 +2958,7 @@ export default function Settings() {
                   </TableHeader>
                   <TableBody>
                     {beltRequirements.map((req) => {
-                      const belt = beltRanks.find(b => b.id === req.beltRankId);
+                      const belt = belts.find(b => b.id === req.beltRankId);
                       return (
                         <TableRow key={req.id} data-testid={`row-requirement-${req.id}`}>
                           <TableCell>
