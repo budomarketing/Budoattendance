@@ -359,3 +359,54 @@ export const studentProgrammes = pgTable("student_programmes", {
 export const insertStudentProgrammeSchema = createInsertSchema(studentProgrammes).omit({ id: true, createdAt: true });
 export type InsertStudentProgramme = z.infer<typeof insertStudentProgrammeSchema>;
 export type StudentProgramme = typeof studentProgrammes.$inferSelect;
+
+// Parents - linked to students for parent portal access
+export const parents = pgTable("parents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  email: varchar("email").notNull(),
+  password: varchar("password").notNull(), // Hashed password for parent login
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  phone: varchar("phone"),
+  status: varchar("status").default("active"), // active, inactive
+  lastLogin: text("last_login"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertParentSchema = createInsertSchema(parents).omit({ id: true, createdAt: true, lastLogin: true });
+export type InsertParent = z.infer<typeof insertParentSchema>;
+export type Parent = typeof parents.$inferSelect;
+
+// Parent-Student links (many-to-many - a parent can have multiple children)
+export const parentStudents = pgTable("parent_students", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  parentId: varchar("parent_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  relationship: varchar("relationship").default("parent"), // parent, guardian, etc.
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertParentStudentSchema = createInsertSchema(parentStudents).omit({ id: true, createdAt: true });
+export type InsertParentStudent = z.infer<typeof insertParentStudentSchema>;
+export type ParentStudent = typeof parentStudents.$inferSelect;
+
+// Announcements - school-wide or targeted announcements for parents
+export const announcements = pgTable("announcements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  priority: varchar("priority").default("normal"), // low, normal, high, urgent
+  targetAudience: varchar("target_audience").default("all"), // all, specific_classes, specific_locations
+  publishedAt: text("published_at"),
+  expiresAt: text("expires_at"),
+  isPublished: integer("is_published").default(0),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertAnnouncementSchema = createInsertSchema(announcements).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAnnouncement = z.infer<typeof insertAnnouncementSchema>;
+export type Announcement = typeof announcements.$inferSelect;
