@@ -93,6 +93,8 @@ export async function setupAuth(app: Express) {
     }
   });
 
+  // Registration endpoint - only for new school owners
+  // Staff accounts must be created through the staff management workflow
   app.post("/api/register", async (req, res) => {
     try {
       const { email, password, firstName, lastName } = req.body;
@@ -107,11 +109,13 @@ export async function setupAuth(app: Express) {
       }
 
       const hashedPassword = await bcrypt.hash(password, 10);
+      // New registrations are always owners (school owners creating their account)
       const user = await authStorage.createUser({
         email,
         password: hashedPassword,
         firstName: firstName || null,
         lastName: lastName || null,
+        role: 'owner', // Force owner role for self-registration
       });
 
       if (!isValidRole(user.role)) {

@@ -61,6 +61,31 @@ export async function ensureUserOwnerIdColumn(): Promise<void> {
     if (result.rowCount && result.rowCount > 0) {
       console.log(`Backfilled owner_id for ${result.rowCount} staff accounts`);
     }
+    
+    // Auto-create missing staff_members records for non-owner users
+    // This ensures users created via legacy paths are properly linked
+    const staffBackfill = await pool.query(`
+      INSERT INTO staff_members (id, user_id, first_name, last_name, email, role, status, created_at)
+      SELECT gen_random_uuid(), u.owner_id, u.first_name, u.last_name, u.email, u.role, 'active', u.created_at
+      FROM users u
+      WHERE u.role != 'owner' 
+        AND u.owner_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM staff_members sm WHERE sm.email = u.email)
+    `);
+    
+    if (staffBackfill.rowCount && staffBackfill.rowCount > 0) {
+      console.log(`Auto-created ${staffBackfill.rowCount} missing staff_members records`);
+      
+      // Also link them to their owner's first location
+      await pool.query(`
+        INSERT INTO staff_locations (staff_member_id, location_id, user_id)
+        SELECT sm.id, l.id, sm.user_id
+        FROM staff_members sm
+        JOIN locations l ON l.user_id = sm.user_id
+        WHERE NOT EXISTS (SELECT 1 FROM staff_locations sl WHERE sl.staff_member_id = sm.id)
+        AND l.id = (SELECT id FROM locations WHERE user_id = sm.user_id ORDER BY created_at LIMIT 1)
+      `);
+    }
   } catch (error) {
     console.error("Error ensuring users owner_id column:", error);
   }

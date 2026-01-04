@@ -366,6 +366,7 @@ export async function registerRoutes(
       const staff = await storage.updateStaffMember(userId, req.params.id, staffData, locations);
       res.json(staff);
     } catch (error) {
+      console.error("Error updating staff member:", error);
       res.status(500).json({ message: "Failed to update staff member" });
     }
   });
