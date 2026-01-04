@@ -1,6 +1,6 @@
-export type StaffRole = 'owner' | 'admin' | 'instructor' | 'front_desk';
+export type StaffRole = 'owner' | 'admin' | 'instructor' | 'front_desk' | 'assistant' | 'staff';
 
-export const VALID_ROLES: StaffRole[] = ['owner', 'admin', 'instructor', 'front_desk'];
+export const VALID_ROLES: StaffRole[] = ['owner', 'admin', 'instructor', 'front_desk', 'assistant', 'staff'];
 
 export function isValidRole(role: any): role is StaffRole {
   return VALID_ROLES.includes(role);
@@ -92,6 +92,22 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'leaderboard.view',
     'awards.view',
     'awards.manage',
+  ],
+  assistant: [
+    'dashboard.view',
+    'students.view',
+    'classes.view',
+    'attendance.view',
+    'attendance.mark',
+    'leaderboard.view',
+    'awards.view',
+  ],
+  staff: [
+    'dashboard.view',
+    'students.view',
+    'classes.view',
+    'attendance.view',
+    'leaderboard.view',
   ],
 };
 
