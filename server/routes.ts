@@ -1420,6 +1420,114 @@ export async function registerRoutes(
     }
   });
 
+  // Star Rewards (physical rewards at star levels)
+  app.get("/api/star-rewards", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const rewards = await storage.getStarRewards(userId);
+      res.json(rewards);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch star rewards" });
+    }
+  });
+
+  app.post("/api/star-rewards", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { starLevelId, name, description } = req.body;
+      
+      if (!starLevelId || !name) {
+        return res.status(400).json({ message: "Star level ID and name are required" });
+      }
+      
+      const reward = await storage.createStarReward(userId, {
+        starLevelId,
+        name,
+        description: description || null,
+      });
+      
+      res.status(201).json(reward);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create star reward" });
+    }
+  });
+
+  app.put("/api/star-rewards/:id", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const updated = await storage.updateStarReward(userId, req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update star reward" });
+    }
+  });
+
+  app.delete("/api/star-rewards/:id", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteStarReward(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete star reward" });
+    }
+  });
+
+  // Student Rewards (tracking issued physical rewards)
+  app.get("/api/students/:studentId/rewards", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const rewards = await storage.getStudentRewards(userId, req.params.studentId);
+      res.json(rewards);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch student rewards" });
+    }
+  });
+
+  app.get("/api/pending-rewards", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const pending = await storage.getPendingRewards(userId);
+      res.json(pending);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch pending rewards" });
+    }
+  });
+
+  app.post("/api/student-rewards", isAuthenticated, requirePermission("awards.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const { studentId, starRewardId, starLevelId, rewardName, notes } = req.body;
+      
+      if (!studentId || !starRewardId || !starLevelId || !rewardName) {
+        return res.status(400).json({ message: "Student ID, reward ID, star level ID, and reward name are required" });
+      }
+      
+      const reward = await storage.issueStudentReward(userId, {
+        studentId,
+        starRewardId,
+        starLevelId,
+        rewardName,
+        notes: notes || null,
+        issuedBy: user?.firstName && user?.lastName ? `${user.firstName} ${user.lastName}` : user?.email || 'Unknown',
+      });
+      
+      res.status(201).json(reward);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to issue student reward" });
+    }
+  });
+
+  app.delete("/api/student-rewards/:id", isAuthenticated, requirePermission("awards.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteStudentReward(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete student reward" });
+    }
+  });
+
   // Master Dashboard Routes (Superadmin only)
   // Middleware to check superadmin status
   const requireSuperadmin = (req: any, res: any, next: any) => {
