@@ -1947,8 +1947,11 @@ export async function registerRoutes(
     try {
       const { schoolId, id: parentId } = req.parentUser;
       
+      console.log("Parent portal children request:", { schoolId, parentId });
+      
       // Get linked students
       const links = await storage.getParentStudents(schoolId, parentId);
+      console.log("Found parent-student links:", links.length, JSON.stringify(links));
       const studentIds = links.map(l => l.studentId);
       
       // Fetch each student's data
@@ -1977,6 +1980,7 @@ export async function registerRoutes(
       
       res.json(studentData.filter(Boolean));
     } catch (error) {
+      console.error("Error fetching children data:", error);
       res.status(500).json({ message: "Failed to fetch children data" });
     }
   });
