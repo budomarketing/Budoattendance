@@ -58,9 +58,11 @@ export default function Layout({ children }: LayoutProps) {
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-sidebar text-sidebar-foreground border-r border-sidebar-border">
       <div className="p-6 flex items-center gap-3">
-        <div className="p-2 bg-sidebar-primary rounded-md">
-          <Swords className="w-6 h-6 text-sidebar-primary-foreground" />
-        </div>
+        <img 
+          src="/assets/logo.png" 
+          alt="Budo Attendance Logo" 
+          className="w-10 h-10 object-contain"
+        />
         <div>
           <h1 className="text-xl font-display font-bold tracking-wider uppercase">Budo Attendance</h1>
           <p className="text-xs text-sidebar-foreground/60">{schoolProfile.schoolName || "Global Management"}</p>
