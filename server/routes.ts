@@ -1420,6 +1420,59 @@ export async function registerRoutes(
     }
   });
 
+  // Master Dashboard Routes (Superadmin only)
+  // Middleware to check superadmin status
+  const requireSuperadmin = (req: any, res: any, next: any) => {
+    const user = req.user as any;
+    if (!user?.isSuperadmin) {
+      return res.status(403).json({ message: "Superadmin access required" });
+    }
+    next();
+  };
+
+  // Get all tenants (schools)
+  app.get("/api/admin/tenants", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const tenants = await storage.getAllTenants();
+      res.json(tenants);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch tenants" });
+    }
+  });
+
+  // Get single tenant by ID
+  app.get("/api/admin/tenants/:id", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const tenant = await storage.getTenantById(req.params.id);
+      if (!tenant) {
+        return res.status(404).json({ message: "Tenant not found" });
+      }
+      res.json(tenant);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch tenant" });
+    }
+  });
+
+  // Update tenant status (suspend/reactivate)
+  app.patch("/api/admin/tenants/:id/status", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const { status } = req.body;
+      if (status !== 'active' && status !== 'suspended') {
+        return res.status(400).json({ message: "Status must be 'active' or 'suspended'" });
+      }
+      await storage.updateTenantStatus(req.params.id, status);
+      res.json({ success: true, status });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update tenant status" });
+    }
+  });
+
+  // Check if current user is superadmin
+  app.get("/api/admin/check-superadmin", isAuthenticated, async (req, res) => {
+    const user = req.user as any;
+    res.json({ isSuperadmin: !!user?.isSuperadmin });
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 
