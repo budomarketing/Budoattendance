@@ -1,6 +1,3 @@
-
-import { Users, Calendar, Trophy, Globe, Activity } from "lucide-react";
-
 export interface Student {
   id: string;
   firstName: string;
@@ -260,9 +257,3 @@ export const MOCK_ATTENDANCE: AttendanceRecord[] = [
   { id: "107", studentId: "5", classId: "3", className: "Sparring Session", date: "2025-12-29", status: "present", instructor: "Sensei Mike" },
 ];
 
-export const RECENT_ACTIVITY = [
-  { id: 1, text: "Kai Tanaka achieved 1st Dan Black Belt", time: "2 hours ago", icon: Trophy },
-  { id: 2, text: "New branch opened in Berlin, Germany", time: "5 hours ago", icon: Globe },
-  { id: 3, text: "Beginners Basics class reached capacity", time: "1 day ago", icon: Users },
-  { id: 4, text: "Monthly attendance report generated", time: "1 day ago", icon: Activity },
-];
