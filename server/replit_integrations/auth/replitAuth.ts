@@ -55,6 +55,19 @@ export async function setupAuth(app: Express) {
             return done(null, false, { message: "Account has invalid role configuration" });
           }
 
+          // Check if user (or their owner) is suspended
+          if (user.status === 'suspended') {
+            return done(null, false, { message: "Your account has been suspended. Please contact support." });
+          }
+
+          // For staff, check if their owner is suspended
+          if (user.ownerId) {
+            const owner = await authStorage.getUser(user.ownerId);
+            if (owner?.status === 'suspended') {
+              return done(null, false, { message: "This school's account has been suspended. Please contact support." });
+            }
+          }
+
           return done(null, {
             claims: { sub: user.id },
             id: user.id,
@@ -63,6 +76,7 @@ export async function setupAuth(app: Express) {
             lastName: user.lastName,
             role: user.role,
             ownerId: user.ownerId, // For staff, this links to the owner whose data they can access
+            isSuperadmin: user.isSuperadmin,
           });
         } catch (error) {
           return done(error);
@@ -79,6 +93,20 @@ export async function setupAuth(app: Express) {
       if (!user) {
         return cb(null, false);
       }
+      
+      // Check if user is suspended (force logout)
+      if (user.status === 'suspended') {
+        return cb(null, false);
+      }
+      
+      // Check if owner is suspended (for staff)
+      if (user.ownerId) {
+        const owner = await authStorage.getUser(user.ownerId);
+        if (owner?.status === 'suspended') {
+          return cb(null, false);
+        }
+      }
+      
       cb(null, {
         claims: { sub: user.id },
         id: user.id,
@@ -87,6 +115,7 @@ export async function setupAuth(app: Express) {
         lastName: user.lastName,
         role: user.role,
         ownerId: user.ownerId,
+        isSuperadmin: user.isSuperadmin,
       });
     } catch (error) {
       cb(error);
