@@ -25,7 +25,9 @@ import {
   Bell,
   School,
   ExternalLink as ExternalLinkIcon,
-  Link as LinkIcon
+  Link as LinkIcon,
+  Download,
+  Smartphone
 } from "lucide-react";
 
 interface ParentUser {
@@ -223,8 +225,49 @@ function ParentDashboard({
   const [school, setSchool] = useState<SchoolProfile | null>(null);
   const [externalLinks, setExternalLinks] = useState<ExternalLink[]>([]);
   const [selectedChild, setSelectedChild] = useState<string | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [showInstallBanner, setShowInstallBanner] = useState(false);
 
   const token = localStorage.getItem('parentToken');
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      const dismissed = localStorage.getItem('pwa-install-dismissed');
+      if (!dismissed) {
+        setShowInstallBanner(true);
+      }
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (!deferredPrompt) return;
+    
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    
+    if (outcome === 'accepted') {
+      toast({
+        title: "App Installed",
+        description: "The Parent Portal has been added to your device",
+      });
+    }
+    
+    setDeferredPrompt(null);
+    setShowInstallBanner(false);
+  };
+
+  const dismissInstallBanner = () => {
+    setShowInstallBanner(false);
+    localStorage.setItem('pwa-install-dismissed', 'true');
+  };
 
   useEffect(() => {
     fetchData();
@@ -332,6 +375,39 @@ function ParentDashboard({
           </Button>
         </div>
       </header>
+
+      {showInstallBanner && (
+        <div className="bg-primary text-primary-foreground">
+          <div className="container mx-auto px-4 py-3 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Smartphone className="w-5 h-5 flex-shrink-0" />
+              <p className="text-sm">
+                Install the Parent Portal app for quick access from your home screen
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={handleInstallClick}
+                data-testid="button-install-app"
+              >
+                <Download className="w-4 h-4 mr-1" />
+                Install
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={dismissInstallBanner}
+                className="text-primary-foreground hover:text-primary-foreground/80"
+                data-testid="button-dismiss-install"
+              >
+                Later
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="container mx-auto px-4 py-6">
         {children.length === 0 ? (
