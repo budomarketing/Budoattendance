@@ -20,8 +20,15 @@ import { requirePermission } from "./middleware/permissions";
 import { sendStaffCredentialsEmail } from "./email";
 
 // Helper to get userId from authenticated request
+// For staff members, returns the ownerId (the owner whose data they should access)
+// For owners, returns their own id
 function getUserId(req: Request): string {
-  return (req.user as any)?.claims?.sub;
+  const user = req.user as any;
+  // If user has an ownerId, they are staff - use the owner's id for data access
+  if (user?.ownerId) {
+    return user.ownerId;
+  }
+  return user?.claims?.sub;
 }
 
 // Helper to strip userId from request body (to prevent tampering)
@@ -407,6 +414,7 @@ export async function registerRoutes(
         firstName: staff.firstName,
         lastName: staff.lastName,
         role: staff.role || 'instructor',
+        ownerId: userId, // Link staff to the owner who created them
       });
 
       // Send email with credentials

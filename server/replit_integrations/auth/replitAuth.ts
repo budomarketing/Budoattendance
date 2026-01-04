@@ -62,6 +62,7 @@ export async function setupAuth(app: Express) {
             firstName: user.firstName,
             lastName: user.lastName,
             role: user.role,
+            ownerId: user.ownerId, // For staff, this links to the owner whose data they can access
           });
         } catch (error) {
           return done(error);
