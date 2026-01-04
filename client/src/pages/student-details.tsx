@@ -50,6 +50,7 @@ const studentSchema = z.object({
   rank: z.string().min(1, "Rank is required"),
   beltStripe: z.string().nullable().optional(),
   stripeCount: z.number().min(0).max(10).default(0),
+  dateOfBirth: z.string().optional().nullable(),
   country: z.string().min(1, "Country is required"),
   school: z.string().min(1, "School is required"),
   status: z.enum(["active", "inactive", "suspended"]),
@@ -471,6 +472,7 @@ export default function StudentDetails() {
         rank: student.rank,
         beltStripe: student.beltStripe || null,
         stripeCount: student.stripeCount || 0,
+        dateOfBirth: student.dateOfBirth || "",
         country: student.country,
         school: student.school,
         status: student.status as "active" | "inactive" | "suspended",
@@ -778,19 +780,34 @@ export default function StudentDetails() {
                           />
                         </div>
 
-                        <FormField
-                          control={form.control}
-                          name="phone"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Phone Number</FormLabel>
-                              <FormControl>
-                                <Input {...field} value={field.value || ""} placeholder="+1 234 567 8900" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="phone"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Phone Number</FormLabel>
+                                <FormControl>
+                                  <Input {...field} value={field.value || ""} placeholder="+1 234 567 8900" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="dateOfBirth"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Date of Birth</FormLabel>
+                                <FormControl>
+                                  <Input {...field} type="date" value={field.value || ""} data-testid="input-date-of-birth" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <FormField
@@ -1148,6 +1165,27 @@ export default function StudentDetails() {
               </div>
 
               <div className="pt-2 text-xs text-muted-foreground space-y-1">
+                {student.dateOfBirth && (
+                  <>
+                    <div className="flex justify-between">
+                      <span>Date of Birth:</span>
+                      <span>{student.dateOfBirth}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Age:</span>
+                      <span>{(() => {
+                        const today = new Date();
+                        const birthDate = new Date(student.dateOfBirth!);
+                        let age = today.getFullYear() - birthDate.getFullYear();
+                        const monthDiff = today.getMonth() - birthDate.getMonth();
+                        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+                          age--;
+                        }
+                        return `${age} years`;
+                      })()}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between">
                   <span>Joined:</span>
                   <span>{student.joinDate}</span>

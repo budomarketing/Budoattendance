@@ -21,6 +21,7 @@ export const students = pgTable("students", {
   stripeCount: integer("stripe_count").default(0),
   status: text("status").notNull().default("active"),
   joinDate: text("join_date").notNull(),
+  dateOfBirth: text("date_of_birth"),
   country: text("country").notNull(),
   school: text("school").notNull(),
   attendanceRate: integer("attendance_rate").notNull().default(0),

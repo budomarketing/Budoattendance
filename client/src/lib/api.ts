@@ -12,6 +12,7 @@ export interface Student {
   stripeCount?: number;
   status: string;
   joinDate: string;
+  dateOfBirth?: string | null;
   email: string;
   country: string;
   school: string;
@@ -31,6 +32,10 @@ export interface Student {
   medicalNotes?: string | null;
   physicianName?: string | null;
   physicianPhone?: string | null;
+  eligibilityOverride?: number | null;
+  overrideReason?: string | null;
+  overrideBy?: string | null;
+  overrideDate?: string | null;
 }
 
 export interface ClassSession {
