@@ -71,8 +71,27 @@ export async function setupAuth(app: Express) {
     )
   );
 
-  passport.serializeUser((user: any, cb) => cb(null, user));
-  passport.deserializeUser((user: any, cb) => cb(null, user));
+  passport.serializeUser((user: any, cb) => cb(null, { id: user.id }));
+  passport.deserializeUser(async (session: any, cb) => {
+    try {
+      // Always fetch fresh user data to ensure ownerId is current
+      const user = await authStorage.getUser(session.id);
+      if (!user) {
+        return cb(null, false);
+      }
+      cb(null, {
+        claims: { sub: user.id },
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+        ownerId: user.ownerId,
+      });
+    } catch (error) {
+      cb(error);
+    }
+  });
 
   app.post("/api/register", async (req, res) => {
     try {
