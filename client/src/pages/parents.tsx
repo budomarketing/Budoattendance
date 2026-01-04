@@ -10,10 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, UserPlus, Link2, Unlink, Search, Eye } from "lucide-react";
+import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, UserPlus, Link2, Unlink, Search, Eye, Copy, ExternalLink, Info } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useStore } from "@/lib/store";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useAuth } from "@/hooks/use-auth";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 interface Parent {
   id: string;
@@ -43,6 +45,7 @@ export default function ParentsPage() {
   const { toast } = useToast();
   const { can } = usePermissions();
   const { students } = useStore();
+  const { user } = useAuth();
   
   const [parents, setParents] = useState<Parent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -309,6 +312,54 @@ export default function ParentsPage() {
             </Button>
           )}
         </div>
+
+        <Alert className="mb-6 bg-primary/5 border-primary/20">
+          <Info className="h-4 w-4" />
+          <AlertTitle className="font-semibold">Parent Portal Access Information</AlertTitle>
+          <AlertDescription className="mt-2 space-y-2">
+            <p>Parents can access the portal using the following details:</p>
+            <div className="flex flex-wrap gap-4 mt-3">
+              <div className="flex items-center gap-2 bg-background rounded-md px-3 py-2 border">
+                <span className="text-muted-foreground text-sm">Portal URL:</span>
+                <code className="font-mono text-sm font-medium">{window.location.origin}/parent-portal</code>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 p-0"
+                  onClick={() => {
+                    navigator.clipboard.writeText(`${window.location.origin}/parent-portal`);
+                    toast({ title: "Copied!", description: "Portal URL copied to clipboard" });
+                  }}
+                  data-testid="button-copy-portal-url"
+                >
+                  <Copy className="w-3 h-3" />
+                </Button>
+              </div>
+              <div className="flex items-center gap-2 bg-background rounded-md px-3 py-2 border">
+                <span className="text-muted-foreground text-sm">School ID:</span>
+                <code className="font-mono text-sm font-medium">{user?.ownerId || user?.id || 'Loading...'}</code>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 p-0"
+                  onClick={() => {
+                    const schoolId = user?.ownerId || user?.id;
+                    if (schoolId) {
+                      navigator.clipboard.writeText(schoolId);
+                      toast({ title: "Copied!", description: "School ID copied to clipboard" });
+                    }
+                  }}
+                  data-testid="button-copy-school-id"
+                >
+                  <Copy className="w-3 h-3" />
+                </Button>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground mt-2">
+              Share these details with parents when you create their accounts. They will also need their email and password to log in.
+            </p>
+          </AlertDescription>
+        </Alert>
 
         <Card>
           <CardHeader>
