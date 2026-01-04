@@ -410,3 +410,20 @@ export const announcements = pgTable("announcements", {
 export const insertAnnouncementSchema = createInsertSchema(announcements).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertAnnouncement = z.infer<typeof insertAnnouncementSchema>;
 export type Announcement = typeof announcements.$inferSelect;
+
+// Parent Portal External Links - custom links shown in parent portal
+export const parentExternalLinks = pgTable("parent_external_links", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  description: text("description"),
+  icon: varchar("icon").default("link"), // lucide icon name
+  sortOrder: integer("sort_order").default(0),
+  isActive: integer("is_active").default(1),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertParentExternalLinkSchema = createInsertSchema(parentExternalLinks).omit({ id: true, createdAt: true });
+export type InsertParentExternalLink = z.infer<typeof insertParentExternalLinkSchema>;
+export type ParentExternalLink = typeof parentExternalLinks.$inferSelect;

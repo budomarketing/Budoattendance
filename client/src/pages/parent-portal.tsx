@@ -23,7 +23,9 @@ import {
   AlertCircle,
   Info,
   Bell,
-  School
+  School,
+  ExternalLink as ExternalLinkIcon,
+  Link as LinkIcon
 } from "lucide-react";
 
 interface ParentUser {
@@ -76,6 +78,13 @@ interface SchoolProfile {
   contactEmail: string | null;
   phoneNumber: string | null;
   logoUrl: string | null;
+}
+
+interface ExternalLink {
+  id: string;
+  name: string;
+  url: string;
+  description: string | null;
 }
 
 const PRIORITY_CONFIG = {
@@ -212,6 +221,7 @@ function ParentDashboard({
   const [children, setChildren] = useState<StudentData[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [school, setSchool] = useState<SchoolProfile | null>(null);
+  const [externalLinks, setExternalLinks] = useState<ExternalLink[]>([]);
   const [selectedChild, setSelectedChild] = useState<string | null>(null);
 
   const token = localStorage.getItem('parentToken');
@@ -225,10 +235,11 @@ function ParentDashboard({
     try {
       const headers = { 'Authorization': `Bearer ${token}` };
       
-      const [childrenRes, announcementsRes, schoolRes] = await Promise.all([
+      const [childrenRes, announcementsRes, schoolRes, linksRes] = await Promise.all([
         fetch('/api/parent-portal/children', { headers }),
         fetch('/api/parent-portal/announcements', { headers }),
         fetch('/api/parent-portal/school', { headers }),
+        fetch('/api/parent-portal/links', { headers }),
       ]);
 
       if (childrenRes.ok) {
@@ -247,6 +258,11 @@ function ParentDashboard({
       if (schoolRes.ok) {
         const data = await schoolRes.json();
         setSchool(data);
+      }
+
+      if (linksRes.ok) {
+        const data = await linksRes.json();
+        setExternalLinks(data);
       }
     } catch (error) {
       toast({
@@ -488,6 +504,44 @@ function ParentDashboard({
                               </div>
                             );
                           })}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* External Links */}
+                  {externalLinks.length > 0 && (
+                    <Card className="mt-6">
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <LinkIcon className="w-5 h-5" />
+                          Useful Links
+                        </CardTitle>
+                        <CardDescription>Quick links provided by your school</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {externalLinks.map((link) => (
+                            <a
+                              key={link.id}
+                              href={link.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center gap-3 p-3 rounded-lg border hover:bg-accent/50 transition-colors"
+                              data-testid={`link-external-${link.id}`}
+                            >
+                              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                                <ExternalLinkIcon className="w-5 h-5 text-primary" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="font-medium text-sm truncate">{link.name}</div>
+                                {link.description && (
+                                  <div className="text-xs text-muted-foreground truncate">{link.description}</div>
+                                )}
+                              </div>
+                              <ExternalLinkIcon className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                            </a>
+                          ))}
                         </div>
                       </CardContent>
                     </Card>

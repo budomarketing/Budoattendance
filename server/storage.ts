@@ -73,6 +73,9 @@ import {
   type InsertParentStudent,
   type Announcement,
   type InsertAnnouncement,
+  parentExternalLinks,
+  type ParentExternalLink,
+  type InsertParentExternalLink,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -228,6 +231,13 @@ export interface IStorage {
   createAnnouncement(userId: string, data: Omit<InsertAnnouncement, 'userId'>): Promise<Announcement>;
   updateAnnouncement(userId: string, id: string, data: Partial<Omit<InsertAnnouncement, 'userId'>>): Promise<Announcement>;
   deleteAnnouncement(userId: string, id: string): Promise<void>;
+
+  // Parent External Links
+  getParentExternalLinks(userId: string): Promise<ParentExternalLink[]>;
+  getActiveParentExternalLinks(userId: string): Promise<ParentExternalLink[]>;
+  createParentExternalLink(userId: string, data: Omit<InsertParentExternalLink, 'userId'>): Promise<ParentExternalLink>;
+  updateParentExternalLink(userId: string, id: string, data: Partial<Omit<InsertParentExternalLink, 'userId'>>): Promise<ParentExternalLink>;
+  deleteParentExternalLink(userId: string, id: string): Promise<void>;
 }
 
 // Tenant info for master dashboard
@@ -1274,6 +1284,37 @@ export class DatabaseStorage implements IStorage {
   async deleteAnnouncement(userId: string, id: string): Promise<void> {
     await db.delete(announcements).where(
       and(eq(announcements.id, id), eq(announcements.userId, userId))
+    );
+  }
+
+  // Parent External Links
+  async getParentExternalLinks(userId: string): Promise<ParentExternalLink[]> {
+    return db.select().from(parentExternalLinks).where(eq(parentExternalLinks.userId, userId)).orderBy(asc(parentExternalLinks.sortOrder));
+  }
+
+  async getActiveParentExternalLinks(userId: string): Promise<ParentExternalLink[]> {
+    return db.select().from(parentExternalLinks).where(
+      and(eq(parentExternalLinks.userId, userId), eq(parentExternalLinks.isActive, 1))
+    ).orderBy(asc(parentExternalLinks.sortOrder));
+  }
+
+  async createParentExternalLink(userId: string, data: Omit<InsertParentExternalLink, 'userId'>): Promise<ParentExternalLink> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(parentExternalLinks).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateParentExternalLink(userId: string, id: string, data: Partial<Omit<InsertParentExternalLink, 'userId'>>): Promise<ParentExternalLink> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(parentExternalLinks).set(sanitized).where(
+      and(eq(parentExternalLinks.id, id), eq(parentExternalLinks.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteParentExternalLink(userId: string, id: string): Promise<void> {
+    await db.delete(parentExternalLinks).where(
+      and(eq(parentExternalLinks.id, id), eq(parentExternalLinks.userId, userId))
     );
   }
 }

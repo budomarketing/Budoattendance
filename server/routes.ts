@@ -1824,6 +1824,49 @@ export async function registerRoutes(
     }
   });
 
+  // ===== Parent External Links =====
+  app.get("/api/parent-external-links", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const links = await storage.getParentExternalLinks(userId);
+      res.json(links);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch parent external links" });
+    }
+  });
+
+  app.post("/api/parent-external-links", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const link = await storage.createParentExternalLink(userId, body);
+      res.status(201).json(link);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create parent external link" });
+    }
+  });
+
+  app.patch("/api/parent-external-links/:id", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const link = await storage.updateParentExternalLink(userId, req.params.id, body);
+      res.json(link);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update parent external link" });
+    }
+  });
+
+  app.delete("/api/parent-external-links/:id", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteParentExternalLink(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete parent external link" });
+    }
+  });
+
   // ===== Parent Portal Authentication =====
   // Separate login endpoint for parents (different from staff/owner login)
   app.post("/api/parent-portal/login", async (req, res) => {
@@ -1966,6 +2009,17 @@ export async function registerRoutes(
       res.json(profile);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch school info" });
+    }
+  });
+
+  // Parent portal - get external links
+  app.get("/api/parent-portal/links", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.parentUser;
+      const links = await storage.getActiveParentExternalLinks(schoolId);
+      res.json(links);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch external links" });
     }
   });
 

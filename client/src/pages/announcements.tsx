@@ -12,8 +12,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { Plus, MoreVertical, Pencil, Trash, Megaphone, Calendar, Loader2, Eye, EyeOff, AlertTriangle, AlertCircle, Info, Bell } from "lucide-react";
+import { Plus, MoreVertical, Pencil, Trash, Megaphone, Calendar, Loader2, Eye, EyeOff, AlertTriangle, AlertCircle, Info, Bell, Link, ExternalLink } from "lucide-react";
 import { usePermissions } from "@/hooks/use-permissions";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface Announcement {
   id: string;
@@ -26,6 +27,16 @@ interface Announcement {
   isPublished: number | null;
   createdAt: string | null;
   updatedAt: string | null;
+}
+
+interface ParentExternalLink {
+  id: string;
+  name: string;
+  url: string;
+  description: string | null;
+  icon: string | null;
+  sortOrder: number | null;
+  isActive: number | null;
 }
 
 const PRIORITY_CONFIG = {
@@ -57,8 +68,22 @@ export default function AnnouncementsPage() {
     isPublished: false,
   });
 
+  // External links state
+  const [externalLinks, setExternalLinks] = useState<ParentExternalLink[]>([]);
+  const [linksLoading, setLinksLoading] = useState(true);
+  const [linksSaving, setLinksSaving] = useState(false);
+  const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
+  const [editingLink, setEditingLink] = useState<ParentExternalLink | null>(null);
+  const [linkFormData, setLinkFormData] = useState({
+    name: "",
+    url: "",
+    description: "",
+    isActive: true,
+  });
+
   useEffect(() => {
     fetchAnnouncements();
+    fetchExternalLinks();
   }, []);
 
   const fetchAnnouncements = async () => {
@@ -224,30 +249,178 @@ export default function AnnouncementsPage() {
     return new Date(announcement.expiresAt) < new Date();
   };
 
+  // External Links Functions
+  const fetchExternalLinks = async () => {
+    setLinksLoading(true);
+    try {
+      const response = await fetch('/api/parent-external-links');
+      if (response.ok) {
+        const data = await response.json();
+        setExternalLinks(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch external links:', error);
+    } finally {
+      setLinksLoading(false);
+    }
+  };
+
+  const handleOpenLinkDialog = (link?: ParentExternalLink) => {
+    if (link) {
+      setEditingLink(link);
+      setLinkFormData({
+        name: link.name,
+        url: link.url,
+        description: link.description || "",
+        isActive: link.isActive === 1,
+      });
+    } else {
+      setEditingLink(null);
+      setLinkFormData({
+        name: "",
+        url: "",
+        description: "",
+        isActive: true,
+      });
+    }
+    setIsLinkDialogOpen(true);
+  };
+
+  const handleSaveLink = async () => {
+    if (!linkFormData.name || !linkFormData.url) {
+      toast({
+        title: "Error",
+        description: "Name and URL are required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLinksSaving(true);
+    try {
+      const payload = {
+        name: linkFormData.name,
+        url: linkFormData.url,
+        description: linkFormData.description || null,
+        isActive: linkFormData.isActive ? 1 : 0,
+      };
+
+      const url = editingLink ? `/api/parent-external-links/${editingLink.id}` : '/api/parent-external-links';
+      const method = editingLink ? 'PATCH' : 'POST';
+      
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (response.ok) {
+        toast({
+          title: editingLink ? "Link Updated" : "Link Created",
+          description: `"${linkFormData.name}" has been ${editingLink ? 'updated' : 'added'}.`,
+        });
+        setIsLinkDialogOpen(false);
+        fetchExternalLinks();
+      } else {
+        throw new Error('Failed to save link');
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save link",
+        variant: "destructive",
+      });
+    } finally {
+      setLinksSaving(false);
+    }
+  };
+
+  const handleDeleteLink = async (link: ParentExternalLink) => {
+    if (!confirm(`Are you sure you want to delete "${link.name}"?`)) return;
+
+    try {
+      const response = await fetch(`/api/parent-external-links/${link.id}`, { method: 'DELETE' });
+      if (response.ok) {
+        toast({
+          title: "Link Deleted",
+          description: `"${link.name}" has been removed.`,
+        });
+        fetchExternalLinks();
+      } else {
+        throw new Error('Failed to delete link');
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete link",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleToggleLinkActive = async (link: ParentExternalLink) => {
+    try {
+      const response = await fetch(`/api/parent-external-links/${link.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: link.isActive === 1 ? 0 : 1 }),
+      });
+
+      if (response.ok) {
+        toast({
+          title: link.isActive === 1 ? "Link Disabled" : "Link Enabled",
+          description: `"${link.name}" is now ${link.isActive === 1 ? 'hidden from' : 'visible to'} parents.`,
+        });
+        fetchExternalLinks();
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update link",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <Layout>
       <div className="p-6">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Announcements</h1>
-            <p className="text-muted-foreground mt-1">Create and manage announcements for parents</p>
+            <h1 className="text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Parent Portal Content</h1>
+            <p className="text-muted-foreground mt-1">Manage announcements and external links for the parent portal</p>
           </div>
-          {can("settings.manage") && (
-            <Button onClick={() => handleOpenDialog()} data-testid="button-add-announcement">
-              <Plus className="w-4 h-4 mr-2" />
-              New Announcement
-            </Button>
-          )}
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Megaphone className="w-5 h-5" />
-              All Announcements ({announcements.length})
-            </CardTitle>
-            <CardDescription>Announcements are visible to parents in the parent portal</CardDescription>
-          </CardHeader>
+        <Tabs defaultValue="announcements" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="announcements" className="flex items-center gap-2">
+              <Megaphone className="w-4 h-4" />
+              Announcements
+            </TabsTrigger>
+            <TabsTrigger value="links" className="flex items-center gap-2">
+              <Link className="w-4 h-4" />
+              External Links
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="announcements">
+            <div className="flex justify-end mb-4">
+              {can("settings.manage") && (
+                <Button onClick={() => handleOpenDialog()} data-testid="button-add-announcement">
+                  <Plus className="w-4 h-4 mr-2" />
+                  New Announcement
+                </Button>
+              )}
+            </div>
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Megaphone className="w-5 h-5" />
+                  All Announcements ({announcements.length})
+                </CardTitle>
+                <CardDescription>Announcements are visible to parents in the parent portal</CardDescription>
+              </CardHeader>
           <CardContent>
             {loading ? (
               <div className="flex items-center justify-center py-8">
@@ -357,8 +530,185 @@ export default function AnnouncementsPage() {
               </Table>
             )}
           </CardContent>
-        </Card>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="links">
+            <div className="flex justify-end mb-4">
+              {can("settings.manage") && (
+                <Button onClick={() => handleOpenLinkDialog()} data-testid="button-add-link">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Link
+                </Button>
+              )}
+            </div>
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Link className="w-5 h-5" />
+                  External Links ({externalLinks.length})
+                </CardTitle>
+                <CardDescription>Links shown to parents in the parent portal sidebar</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {linksLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : externalLinks.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No external links yet. Add a link to display it in the parent portal.
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>URL</TableHead>
+                        <TableHead>Description</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {externalLinks.map((link) => (
+                        <TableRow key={link.id} data-testid={`row-link-${link.id}`}>
+                          <TableCell className="font-medium">{link.name}</TableCell>
+                          <TableCell>
+                            <a 
+                              href={link.url} 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className="flex items-center gap-1 text-primary hover:underline"
+                            >
+                              {link.url.length > 40 ? link.url.substring(0, 40) + '...' : link.url}
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {link.description || '-'}
+                          </TableCell>
+                          <TableCell>
+                            {link.isActive === 1 ? (
+                              <Badge variant="default">Active</Badge>
+                            ) : (
+                              <Badge variant="outline">Inactive</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" data-testid={`button-link-actions-${link.id}`}>
+                                  <MoreVertical className="w-4 h-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                {can("settings.manage") && (
+                                  <>
+                                    <DropdownMenuItem onClick={() => handleToggleLinkActive(link)}>
+                                      {link.isActive === 1 ? (
+                                        <>
+                                          <EyeOff className="w-4 h-4 mr-2" />
+                                          Disable
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Eye className="w-4 h-4 mr-2" />
+                                          Enable
+                                        </>
+                                      )}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handleOpenLinkDialog(link)}>
+                                      <Pencil className="w-4 h-4 mr-2" />
+                                      Edit
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem 
+                                      onClick={() => handleDeleteLink(link)}
+                                      className="text-destructive"
+                                    >
+                                      <Trash className="w-4 h-4 mr-2" />
+                                      Delete
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
+
+      {/* Add/Edit Link Dialog */}
+      <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingLink ? 'Edit Link' : 'Add External Link'}</DialogTitle>
+            <DialogDescription>
+              {editingLink 
+                ? 'Update the link details.'
+                : 'Add a new external link for parents.'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="linkName">Name *</Label>
+              <Input
+                id="linkName"
+                value={linkFormData.name}
+                onChange={(e) => setLinkFormData(prev => ({ ...prev, name: e.target.value }))}
+                placeholder="e.g., Payment Portal"
+                data-testid="input-link-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="linkUrl">URL *</Label>
+              <Input
+                id="linkUrl"
+                type="url"
+                value={linkFormData.url}
+                onChange={(e) => setLinkFormData(prev => ({ ...prev, url: e.target.value }))}
+                placeholder="https://..."
+                data-testid="input-link-url"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="linkDescription">Description (optional)</Label>
+              <Input
+                id="linkDescription"
+                value={linkFormData.description}
+                onChange={(e) => setLinkFormData(prev => ({ ...prev, description: e.target.value }))}
+                placeholder="Brief description of the link"
+                data-testid="input-link-description"
+              />
+            </div>
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="linkActive"
+                checked={linkFormData.isActive}
+                onCheckedChange={(checked) => setLinkFormData(prev => ({ ...prev, isActive: checked }))}
+                data-testid="switch-link-active"
+              />
+              <Label htmlFor="linkActive">Active (visible to parents)</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsLinkDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveLink} disabled={linksSaving} data-testid="button-save-link">
+              {linksSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              {editingLink ? 'Save Changes' : 'Add Link'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Add/Edit Announcement Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
