@@ -1,5 +1,6 @@
 import { eq, and, asc } from "drizzle-orm";
 import { db } from "./db";
+import { users } from "@shared/models/auth";
 import {
   students,
   classes,
@@ -469,6 +470,11 @@ export class DatabaseStorage implements IStorage {
     const [updated] = await db.update(staffMembers).set(sanitized).where(
       and(eq(staffMembers.id, id), eq(staffMembers.userId, userId))
     ).returning();
+    
+    // If role was updated, sync it to the user's login account
+    if (data.role && updated.email) {
+      await db.update(users).set({ role: data.role }).where(eq(users.email, updated.email));
+    }
     
     if (locationIds !== undefined) {
       await db.delete(staffLocations).where(
