@@ -9,8 +9,8 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { MOCK_BELTS, Belt, Location, LocationSchedule } from "@/lib/mock-data";
-import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement } from "@/lib/api";
+import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
+import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star } from "lucide-react";
@@ -80,7 +80,22 @@ function SortableBeltRow({ belt, onEdit, onDelete }: { belt: Belt; onEdit: (belt
 export default function Settings() {
   const { toast } = useToast();
   const { locations, addLocation: storeAddLocation, updateLocation: storeUpdateLocation, deleteLocation: storeDeleteLocation, refreshSchoolProfile, externalLinks, refreshExternalLinks, beltRanks } = useStore();
-  const [belts, setBelts] = useState<Belt[]>(MOCK_BELTS);
+  const [belts, setBelts] = useState<Belt[]>([]);
+  const [loadingBelts, setLoadingBelts] = useState(false);
+  
+  // Sync belts from store
+  useEffect(() => {
+    if (beltRanks && beltRanks.length > 0) {
+      setBelts(beltRanks.map(br => ({
+        id: br.id,
+        name: br.name,
+        color: br.color,
+        secondaryColor: br.secondaryColor || undefined,
+        stripe: br.stripe || undefined,
+        stripeCount: br.stripeCount || 0,
+      })));
+    }
+  }, [beltRanks]);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
 
   const [beltRequirements, setBeltRequirements] = useState<BeltRequirement[]>([]);
@@ -103,18 +118,27 @@ export default function Settings() {
     })
   );
 
-  const handleBeltDragEnd = (event: DragEndEvent) => {
+  const handleBeltDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
     if (over && active.id !== over.id) {
-      setBelts((items) => {
-        const oldIndex = items.findIndex((item) => item.id === active.id);
-        const newIndex = items.findIndex((item) => item.id === over.id);
-        return arrayMove(items, oldIndex, newIndex);
-      });
-      toast({
-        title: "Belt Order Updated",
-        description: "The belt ranking order has been saved.",
-      });
+      const oldIndex = belts.findIndex((item) => item.id === active.id);
+      const newIndex = belts.findIndex((item) => item.id === over.id);
+      const reordered = arrayMove(belts, oldIndex, newIndex);
+      setBelts(reordered);
+      
+      try {
+        await beltRanksApi.reorder(reordered.map(b => b.id));
+        toast({
+          title: "Belt Order Updated",
+          description: "The belt ranking order has been saved.",
+        });
+      } catch (error) {
+        toast({
+          title: "Error",
+          description: "Failed to save belt order.",
+          variant: "destructive",
+        });
+      }
     }
   };
   
@@ -979,35 +1003,65 @@ export default function Settings() {
     });
   };
 
-  const addBelt = () => {
+  const addBelt = async () => {
     if (!newBeltName) return;
-    const newBelt: Belt = {
-      id: Math.random().toString(36).substr(2, 9),
-      name: newBeltName,
-      color: newBeltColor,
-      secondaryColor: newBeltSecondaryColor !== "none" ? newBeltSecondaryColor : undefined,
-      stripe: newBeltStripe !== "none" ? newBeltStripe : undefined,
-      stripeCount: newBeltStripeCount
-    };
-    setBelts([...belts, newBelt]);
-    setNewBeltName("");
-    setNewBeltColor("white");
-    setNewBeltSecondaryColor("none");
-    setNewBeltStripe("none");
-    setNewBeltStripeCount(0);
-    setIsAddBeltOpen(false);
-    toast({
-      title: "Belt Added",
-      description: `${newBelt.name} has been added to the belt system.`,
-    });
+    setLoadingBelts(true);
+    try {
+      const created = await beltRanksApi.create({
+        name: newBeltName,
+        color: newBeltColor,
+        secondaryColor: newBeltSecondaryColor !== "none" ? newBeltSecondaryColor : null,
+        stripe: newBeltStripe !== "none" ? newBeltStripe : null,
+        stripeCount: newBeltStripeCount,
+        sortOrder: belts.length,
+      });
+      setBelts([...belts, {
+        id: created.id,
+        name: created.name,
+        color: created.color,
+        secondaryColor: created.secondaryColor || undefined,
+        stripe: created.stripe || undefined,
+        stripeCount: created.stripeCount || 0,
+      }]);
+      setNewBeltName("");
+      setNewBeltColor("white");
+      setNewBeltSecondaryColor("none");
+      setNewBeltStripe("none");
+      setNewBeltStripeCount(0);
+      setIsAddBeltOpen(false);
+      toast({
+        title: "Belt Added",
+        description: `${newBeltName} has been added to the belt system.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to add belt rank.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingBelts(false);
+    }
   };
 
-  const deleteBelt = (id: string) => {
-    setBelts(belts.filter(b => b.id !== id));
-    toast({
-      title: "Belt Removed",
-      description: "The belt rank has been removed from the system.",
-    });
+  const deleteBelt = async (id: string) => {
+    setLoadingBelts(true);
+    try {
+      await beltRanksApi.delete(id);
+      setBelts(belts.filter(b => b.id !== id));
+      toast({
+        title: "Belt Removed",
+        description: "The belt rank has been removed from the system.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete belt rank.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingBelts(false);
+    }
   };
 
   const openEditBelt = (belt: Belt) => {
@@ -1020,32 +1074,49 @@ export default function Settings() {
     setIsEditBeltOpen(true);
   };
 
-  const updateBelt = () => {
+  const updateBelt = async () => {
     if (!editingBelt || !newBeltName.trim()) return;
-    const updatedBelts = belts.map(b => 
-      b.id === editingBelt.id 
-        ? { 
-            ...b, 
-            name: newBeltName, 
-            color: newBeltColor, 
-            secondaryColor: newBeltSecondaryColor !== "none" ? newBeltSecondaryColor : undefined,
-            stripe: newBeltStripe !== "none" ? newBeltStripe : undefined,
-            stripeCount: newBeltStripeCount
-          } 
-        : b
-    );
-    setBelts(updatedBelts);
-    setIsEditBeltOpen(false);
-    setEditingBelt(null);
-    setNewBeltName("");
-    setNewBeltColor("white");
-    setNewBeltSecondaryColor("none");
-    setNewBeltStripe("none");
-    setNewBeltStripeCount(0);
-    toast({
-      title: "Belt Updated",
-      description: `${newBeltName} has been updated.`,
-    });
+    setLoadingBelts(true);
+    try {
+      const updated = await beltRanksApi.update(editingBelt.id, {
+        name: newBeltName,
+        color: newBeltColor,
+        secondaryColor: newBeltSecondaryColor !== "none" ? newBeltSecondaryColor : null,
+        stripe: newBeltStripe !== "none" ? newBeltStripe : null,
+        stripeCount: newBeltStripeCount,
+      });
+      setBelts(belts.map(b => 
+        b.id === editingBelt.id 
+          ? { 
+              id: updated.id,
+              name: updated.name, 
+              color: updated.color, 
+              secondaryColor: updated.secondaryColor || undefined,
+              stripe: updated.stripe || undefined,
+              stripeCount: updated.stripeCount || 0
+            } 
+          : b
+      ));
+      setIsEditBeltOpen(false);
+      setEditingBelt(null);
+      setNewBeltName("");
+      setNewBeltColor("white");
+      setNewBeltSecondaryColor("none");
+      setNewBeltStripe("none");
+      setNewBeltStripeCount(0);
+      toast({
+        title: "Belt Updated",
+        description: `${newBeltName} has been updated.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update belt rank.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingBelts(false);
+    }
   };
 
   const addLocation = async () => {

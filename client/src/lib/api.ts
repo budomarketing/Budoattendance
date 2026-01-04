@@ -711,6 +711,38 @@ export const beltRanksApi = {
     if (!res.ok) throw new Error("Failed to fetch belt ranks");
     return res.json();
   },
+  create: async (data: Omit<BeltRank, 'id'>): Promise<BeltRank> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-ranks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create belt rank");
+    return res.json();
+  },
+  update: async (id: string, data: Partial<Omit<BeltRank, 'id'>>): Promise<BeltRank> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-ranks/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update belt rank");
+    return res.json();
+  },
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-ranks/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete belt rank");
+  },
+  reorder: async (orderedIds: string[]): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-ranks/reorder`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderedIds }),
+    });
+    if (!res.ok) throw new Error("Failed to reorder belt ranks");
+  },
 };
 
 export interface BeltRequirement {
