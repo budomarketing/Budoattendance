@@ -1370,6 +1370,48 @@ export async function registerRoutes(
     }
   });
 
+  // Notification Settings Routes (uses integrations table with provider="notifications")
+  app.get("/api/integration-settings/notifications", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const integration = await storage.getIntegration(userId, "notifications");
+      res.json(integration || { metadata: null });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch notification settings" });
+    }
+  });
+
+  app.put("/api/integration-settings/notifications", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { metadata, isEnabled, isConfigured } = req.body;
+      
+      const existing = await storage.getIntegration(userId, "notifications");
+      
+      if (existing) {
+        const updated = await storage.updateIntegration(userId, "notifications", {
+          metadata,
+          isEnabled: isEnabled ?? 1,
+          isConfigured: isConfigured ?? 1,
+        });
+        res.json(updated);
+      } else {
+        const created = await storage.saveIntegration(userId, {
+          provider: "notifications",
+          apiKey: null,
+          secretKey: null,
+          metadata,
+          isEnabled: isEnabled ?? 1,
+          isConfigured: isConfigured ?? 1,
+          lastTestedAt: null,
+        });
+        res.status(201).json(created);
+      }
+    } catch (error) {
+      res.status(500).json({ message: "Failed to save notification settings" });
+    }
+  });
+
   // Payment Links CRUD
   app.get("/api/payment-links", isAuthenticated, async (req, res) => {
     try {

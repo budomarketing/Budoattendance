@@ -211,6 +211,69 @@ export default function Settings() {
   const [starRewardLevelId, setStarRewardLevelId] = useState("");
   const [savingStarReward, setSavingStarReward] = useState(false);
 
+  // Notification Settings State
+  const [newStudentNotification, setNewStudentNotification] = useState(true);
+  const [attendanceAlerts, setAttendanceAlerts] = useState(false);
+  const [savingNotifications, setSavingNotifications] = useState(false);
+  const [loadingNotifications, setLoadingNotifications] = useState(true);
+
+  // Load notification settings
+  useEffect(() => {
+    const loadNotificationSettings = async () => {
+      try {
+        const response = await fetch('/api/integration-settings/notifications');
+        if (response.ok) {
+          const data = await response.json();
+          if (data && data.metadata) {
+            const settings = JSON.parse(data.metadata);
+            setNewStudentNotification(settings.newStudentNotification ?? true);
+            setAttendanceAlerts(settings.attendanceAlerts ?? false);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to load notification settings:', error);
+      } finally {
+        setLoadingNotifications(false);
+      }
+    };
+    loadNotificationSettings();
+  }, []);
+
+  const saveNotificationSettings = async () => {
+    setSavingNotifications(true);
+    try {
+      const response = await fetch('/api/integration-settings/notifications', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: 'notifications',
+          metadata: JSON.stringify({
+            newStudentNotification,
+            attendanceAlerts,
+          }),
+          isEnabled: 1,
+          isConfigured: 1,
+        }),
+      });
+      if (response.ok) {
+        toast({
+          title: "Settings Saved",
+          description: "Notification preferences have been updated.",
+        });
+      } else {
+        throw new Error('Failed to save');
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save notification settings.",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingNotifications(false);
+    }
+  };
+
   const saveExternalLink = async () => {
     if (!linkName || !linkUrl) {
       toast({ title: "Error", description: "Please fill in both name and URL", variant: "destructive" });
@@ -2975,24 +3038,49 @@ export default function Settings() {
               <CardDescription>Manage how you receive alerts.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between space-x-2">
-                <Label htmlFor="new-student" className="flex flex-col space-y-1">
-                  <span>New Student Registration</span>
-                  <span className="font-normal text-xs text-muted-foreground">Receive an email when a new student signs up.</span>
-                </Label>
-                <Switch id="new-student" defaultChecked />
-              </div>
-              <Separator />
-              <div className="flex items-center justify-between space-x-2">
-                <Label htmlFor="attendance" className="flex flex-col space-y-1">
-                  <span>Attendance Alerts</span>
-                  <span className="font-normal text-xs text-muted-foreground">Notify when student has low attendance after missing 2 classes</span>
-                </Label>
-                <Switch id="attendance" />
-              </div>
+              {loadingNotifications ? (
+                <div className="flex items-center justify-center py-4">
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between space-x-2">
+                    <Label htmlFor="new-student" className="flex flex-col space-y-1">
+                      <span>New Student Registration</span>
+                      <span className="font-normal text-xs text-muted-foreground">Receive an email when a new student signs up.</span>
+                    </Label>
+                    <Switch 
+                      id="new-student" 
+                      checked={newStudentNotification}
+                      onCheckedChange={setNewStudentNotification}
+                      data-testid="switch-new-student-notification"
+                    />
+                  </div>
+                  <Separator />
+                  <div className="flex items-center justify-between space-x-2">
+                    <Label htmlFor="attendance" className="flex flex-col space-y-1">
+                      <span>Attendance Alerts</span>
+                      <span className="font-normal text-xs text-muted-foreground">Notify when student has low attendance after missing 2 classes</span>
+                    </Label>
+                    <Switch 
+                      id="attendance" 
+                      checked={attendanceAlerts}
+                      onCheckedChange={setAttendanceAlerts}
+                      data-testid="switch-attendance-alerts"
+                    />
+                  </div>
+                </>
+              )}
             </CardContent>
             <CardFooter className="border-t bg-muted/50 px-6 py-4">
-              <Button onClick={() => handleSave("Notification")}>Save Preferences</Button>
+              <Button 
+                onClick={saveNotificationSettings} 
+                disabled={savingNotifications || loadingNotifications}
+                data-testid="button-save-notifications"
+              >
+                {savingNotifications && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Save Preferences
+              </Button>
             </CardFooter>
           </Card>
         </TabsContent>
