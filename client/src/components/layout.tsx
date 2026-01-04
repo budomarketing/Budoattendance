@@ -11,7 +11,8 @@ import {
   UserCog,
   FileText,
   Trophy,
-  ExternalLink as ExternalLinkIcon
+  ExternalLink as ExternalLinkIcon,
+  ShieldCheck
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -70,6 +71,21 @@ export default function Layout({ children }: LayoutProps) {
       </div>
 
       <nav className="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
+        {user?.isSuperadmin && (
+          <Link href="/admin">
+            <div
+              className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                location === "/admin"
+                  ? "bg-orange-500/20 text-orange-400 shadow-sm border-l-4 border-orange-500"
+                  : "hover:bg-orange-500/10 hover:text-orange-400 text-sidebar-foreground/80"
+              }`}
+            >
+              <ShieldCheck className={`w-5 h-5 ${location === "/admin" ? "text-orange-500" : "group-hover:text-orange-500 transition-colors"}`} />
+              Master Dashboard
+            </div>
+          </Link>
+        )}
+        
         {filteredNavigation.map((item) => {
           const isActive = location === item.href;
           return (

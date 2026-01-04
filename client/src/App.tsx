@@ -5,7 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { StoreProvider } from "@/lib/store";
 import { useAuth } from "@/hooks/use-auth";
-import { ProtectedRoute } from "@/components/protected-route";
+import { ProtectedRoute, SuperadminRoute } from "@/components/protected-route";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Students from "@/pages/students";
@@ -18,6 +18,7 @@ import Reports from "@/pages/reports";
 import Leaderboard from "@/pages/leaderboard";
 import Login from "@/pages/login";
 import CheckIn from "@/pages/check-in";
+import MasterDashboard from "@/pages/master-dashboard";
 import { Loader2 } from "lucide-react";
 
 function AuthenticatedRouter() {
@@ -71,6 +72,11 @@ function AuthenticatedRouter() {
           <ProtectedRoute permission="settings.view">
             <Settings />
           </ProtectedRoute>
+        </Route>
+        <Route path="/admin">
+          <SuperadminRoute>
+            <MasterDashboard />
+          </SuperadminRoute>
         </Route>
         <Route component={NotFound} />
       </Switch>
