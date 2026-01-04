@@ -53,7 +53,7 @@ function SortableBeltRow({ belt, onEdit, onDelete }: { belt: Belt; onEdit: (belt
       </TableCell>
       <TableCell className="font-medium">{belt.name}</TableCell>
       <TableCell>
-        <BeltBadge color={belt.color} stripe={belt.stripe} stripeCount={belt.stripeCount || 0} className="px-6 py-2" />
+        <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} stripe={belt.stripe} stripeCount={belt.stripeCount || 0} className="px-6 py-2" />
       </TableCell>
       <TableCell className="text-right">
         <Button 
@@ -112,6 +112,7 @@ export default function Settings() {
   const [editingBelt, setEditingBelt] = useState<Belt | null>(null);
   const [newBeltName, setNewBeltName] = useState("");
   const [newBeltColor, setNewBeltColor] = useState("white");
+  const [newBeltSecondaryColor, setNewBeltSecondaryColor] = useState("none");
   const [newBeltStripe, setNewBeltStripe] = useState("none");
   const [newBeltStripeCount, setNewBeltStripeCount] = useState(0);
 
@@ -746,12 +747,14 @@ export default function Settings() {
       id: Math.random().toString(36).substr(2, 9),
       name: newBeltName,
       color: newBeltColor,
+      secondaryColor: newBeltSecondaryColor !== "none" ? newBeltSecondaryColor : undefined,
       stripe: newBeltStripe !== "none" ? newBeltStripe : undefined,
       stripeCount: newBeltStripeCount
     };
     setBelts([...belts, newBelt]);
     setNewBeltName("");
     setNewBeltColor("white");
+    setNewBeltSecondaryColor("none");
     setNewBeltStripe("none");
     setNewBeltStripeCount(0);
     setIsAddBeltOpen(false);
@@ -773,6 +776,7 @@ export default function Settings() {
     setEditingBelt(belt);
     setNewBeltName(belt.name);
     setNewBeltColor(belt.color);
+    setNewBeltSecondaryColor(belt.secondaryColor || "none");
     setNewBeltStripe(belt.stripe || "none");
     setNewBeltStripeCount(belt.stripeCount || 0);
     setIsEditBeltOpen(true);
@@ -786,6 +790,7 @@ export default function Settings() {
             ...b, 
             name: newBeltName, 
             color: newBeltColor, 
+            secondaryColor: newBeltSecondaryColor !== "none" ? newBeltSecondaryColor : undefined,
             stripe: newBeltStripe !== "none" ? newBeltStripe : undefined,
             stripeCount: newBeltStripeCount
           } 
@@ -796,6 +801,7 @@ export default function Settings() {
     setEditingBelt(null);
     setNewBeltName("");
     setNewBeltColor("white");
+    setNewBeltSecondaryColor("none");
     setNewBeltStripe("none");
     setNewBeltStripeCount(0);
     toast({
@@ -2286,7 +2292,7 @@ export default function Settings() {
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="grid gap-2">
-                        <Label htmlFor="belt-color">Main Color</Label>
+                        <Label htmlFor="belt-color">Main Color (Top)</Label>
                         <Select value={newBeltColor} onValueChange={setNewBeltColor}>
                           <SelectTrigger>
                             <SelectValue placeholder="Select color" />
@@ -2305,6 +2311,28 @@ export default function Settings() {
                         </Select>
                       </div>
                       <div className="grid gap-2">
+                        <Label htmlFor="belt-secondary-color">Secondary Color (Bottom)</Label>
+                        <Select value={newBeltSecondaryColor} onValueChange={setNewBeltSecondaryColor}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select color" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">None (Solid Belt)</SelectItem>
+                            <SelectItem value="white">White</SelectItem>
+                            <SelectItem value="yellow">Yellow</SelectItem>
+                            <SelectItem value="orange">Orange</SelectItem>
+                            <SelectItem value="green">Green</SelectItem>
+                            <SelectItem value="blue">Blue</SelectItem>
+                            <SelectItem value="purple">Purple</SelectItem>
+                            <SelectItem value="brown">Brown</SelectItem>
+                            <SelectItem value="red">Red</SelectItem>
+                            <SelectItem value="black">Black</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="grid gap-2">
                         <Label htmlFor="belt-stripe">Center Stripe</Label>
                         <Select value={newBeltStripe} onValueChange={setNewBeltStripe}>
                           <SelectTrigger>
@@ -2321,27 +2349,27 @@ export default function Settings() {
                           </SelectContent>
                         </Select>
                       </div>
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="belt-stripe-count">End Stripes</Label>
-                      <Select value={newBeltStripeCount.toString()} onValueChange={(val) => setNewBeltStripeCount(parseInt(val))}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select stripes" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="0">No Stripes</SelectItem>
-                          <SelectItem value="1">1 Stripe</SelectItem>
-                          <SelectItem value="2">2 Stripes</SelectItem>
-                          <SelectItem value="3">3 Stripes</SelectItem>
-                          <SelectItem value="4">4 Stripes</SelectItem>
-                          <SelectItem value="5">5 Stripes</SelectItem>
-                          <SelectItem value="6">6 Stripes</SelectItem>
-                          <SelectItem value="7">7 Stripes</SelectItem>
-                          <SelectItem value="8">8 Stripes</SelectItem>
-                          <SelectItem value="9">9 Stripes</SelectItem>
-                          <SelectItem value="10">10 Stripes</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <div className="grid gap-2">
+                        <Label htmlFor="belt-stripe-count">End Stripes</Label>
+                        <Select value={newBeltStripeCount.toString()} onValueChange={(val) => setNewBeltStripeCount(parseInt(val))}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select stripes" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="0">No Stripes</SelectItem>
+                            <SelectItem value="1">1 Stripe</SelectItem>
+                            <SelectItem value="2">2 Stripes</SelectItem>
+                            <SelectItem value="3">3 Stripes</SelectItem>
+                            <SelectItem value="4">4 Stripes</SelectItem>
+                            <SelectItem value="5">5 Stripes</SelectItem>
+                            <SelectItem value="6">6 Stripes</SelectItem>
+                            <SelectItem value="7">7 Stripes</SelectItem>
+                            <SelectItem value="8">8 Stripes</SelectItem>
+                            <SelectItem value="9">9 Stripes</SelectItem>
+                            <SelectItem value="10">10 Stripes</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
                   </div>
                   <DialogFooter>
@@ -2369,7 +2397,7 @@ export default function Settings() {
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="grid gap-2">
-                        <Label htmlFor="edit-belt-color">Main Color</Label>
+                        <Label htmlFor="edit-belt-color">Main Color (Top)</Label>
                         <Select value={newBeltColor} onValueChange={setNewBeltColor}>
                           <SelectTrigger>
                             <SelectValue placeholder="Select color" />
@@ -2388,6 +2416,28 @@ export default function Settings() {
                         </Select>
                       </div>
                       <div className="grid gap-2">
+                        <Label htmlFor="edit-belt-secondary-color">Secondary Color (Bottom)</Label>
+                        <Select value={newBeltSecondaryColor} onValueChange={setNewBeltSecondaryColor}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select color" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">None (Solid Belt)</SelectItem>
+                            <SelectItem value="white">White</SelectItem>
+                            <SelectItem value="yellow">Yellow</SelectItem>
+                            <SelectItem value="orange">Orange</SelectItem>
+                            <SelectItem value="green">Green</SelectItem>
+                            <SelectItem value="blue">Blue</SelectItem>
+                            <SelectItem value="purple">Purple</SelectItem>
+                            <SelectItem value="brown">Brown</SelectItem>
+                            <SelectItem value="red">Red</SelectItem>
+                            <SelectItem value="black">Black</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="grid gap-2">
                         <Label htmlFor="edit-belt-stripe">Center Stripe</Label>
                         <Select value={newBeltStripe} onValueChange={setNewBeltStripe}>
                           <SelectTrigger>
@@ -2404,27 +2454,27 @@ export default function Settings() {
                           </SelectContent>
                         </Select>
                       </div>
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="edit-belt-stripe-count">End Stripes</Label>
-                      <Select value={newBeltStripeCount.toString()} onValueChange={(val) => setNewBeltStripeCount(parseInt(val))}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select stripes" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="0">No Stripes</SelectItem>
-                          <SelectItem value="1">1 Stripe</SelectItem>
-                          <SelectItem value="2">2 Stripes</SelectItem>
-                          <SelectItem value="3">3 Stripes</SelectItem>
-                          <SelectItem value="4">4 Stripes</SelectItem>
-                          <SelectItem value="5">5 Stripes</SelectItem>
-                          <SelectItem value="6">6 Stripes</SelectItem>
-                          <SelectItem value="7">7 Stripes</SelectItem>
-                          <SelectItem value="8">8 Stripes</SelectItem>
-                          <SelectItem value="9">9 Stripes</SelectItem>
-                          <SelectItem value="10">10 Stripes</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <div className="grid gap-2">
+                        <Label htmlFor="edit-belt-stripe-count">End Stripes</Label>
+                        <Select value={newBeltStripeCount.toString()} onValueChange={(val) => setNewBeltStripeCount(parseInt(val))}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select stripes" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="0">No Stripes</SelectItem>
+                            <SelectItem value="1">1 Stripe</SelectItem>
+                            <SelectItem value="2">2 Stripes</SelectItem>
+                            <SelectItem value="3">3 Stripes</SelectItem>
+                            <SelectItem value="4">4 Stripes</SelectItem>
+                            <SelectItem value="5">5 Stripes</SelectItem>
+                            <SelectItem value="6">6 Stripes</SelectItem>
+                            <SelectItem value="7">7 Stripes</SelectItem>
+                            <SelectItem value="8">8 Stripes</SelectItem>
+                            <SelectItem value="9">9 Stripes</SelectItem>
+                            <SelectItem value="10">10 Stripes</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
                   </div>
                   <DialogFooter>

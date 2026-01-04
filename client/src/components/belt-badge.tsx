@@ -3,13 +3,14 @@ import { Badge } from "@/components/ui/badge";
 
 interface BeltBadgeProps {
   color: string;
+  secondaryColor?: string | null; // For split belts (bottom half)
   stripe?: string | null;
   stripeCount?: number;
   className?: string;
   children?: React.ReactNode;
 }
 
-export function BeltBadge({ color, stripe, stripeCount = 0, className = "", children }: BeltBadgeProps) {
+export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, className = "", children }: BeltBadgeProps) {
   const getBeltColorClass = (c: string) => {
     switch(c.toLowerCase()) {
       case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
@@ -22,6 +23,21 @@ export function BeltBadge({ color, stripe, stripeCount = 0, className = "", chil
       case 'purple': return 'bg-purple-600 border-purple-500 text-white';
       case 'red': return 'bg-red-600 border-red-500 text-white';
       default: return 'bg-zinc-100 text-zinc-900';
+    }
+  };
+
+  const getColorBg = (c: string) => {
+    switch(c.toLowerCase()) {
+      case 'black': return 'bg-zinc-900';
+      case 'brown': return 'bg-amber-900';
+      case 'blue': return 'bg-blue-600';
+      case 'green': return 'bg-green-600';
+      case 'orange': return 'bg-orange-500';
+      case 'yellow': return 'bg-yellow-400';
+      case 'white': return 'bg-white';
+      case 'purple': return 'bg-purple-600';
+      case 'red': return 'bg-red-600';
+      default: return 'bg-zinc-400';
     }
   };
 
@@ -41,20 +57,35 @@ export function BeltBadge({ color, stripe, stripeCount = 0, className = "", chil
   };
 
   const stripes = stripeCount > 0 ? Array.from({ length: Math.min(stripeCount, 10) }) : [];
+  const isSplitBelt = secondaryColor && secondaryColor !== color;
+
+  // For split belt, use neutral border
+  const beltClass = isSplitBelt 
+    ? 'border-zinc-400' 
+    : getBeltColorClass(color);
 
   return (
     <Badge 
       variant="outline" 
-      className={`relative overflow-hidden px-3 py-1 border shadow-sm ${getBeltColorClass(color)} ${className}`}
+      className={`relative overflow-hidden px-3 py-1 border shadow-sm ${beltClass} ${className}`}
     >
+      {isSplitBelt && (
+        <div className="absolute inset-0 flex flex-col pointer-events-none">
+          <div className={`flex-1 ${getColorBg(color)}`} />
+          <div className={`flex-1 ${getColorBg(secondaryColor)}`} />
+        </div>
+      )}
+      {!isSplitBelt && (
+        <div className={`absolute inset-0 ${getColorBg(color)} pointer-events-none`} />
+      )}
       <span className="relative z-10">{children}</span>
       {stripe && (
-        <div className="absolute inset-0 flex items-center pointer-events-none">
+        <div className="absolute inset-0 flex items-center pointer-events-none z-[5]">
           <div className={`w-full h-1.5 ${getStripeColorClass(stripe)} opacity-90`} />
         </div>
       )}
       {stripes.length > 0 && (
-        <div className="absolute right-1 inset-y-0 flex items-center gap-0.5 pointer-events-none">
+        <div className="absolute right-1 inset-y-0 flex items-center gap-0.5 pointer-events-none z-[5]">
           {stripes.map((_, i) => (
             <div 
               key={i} 

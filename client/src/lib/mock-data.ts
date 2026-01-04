@@ -49,6 +49,7 @@ export interface Belt {
   id: string;
   name: string;
   color: string;
+  secondaryColor?: string; // For split belts (bottom half)
   stripe?: string;
   stripeCount?: number;
 }

@@ -164,7 +164,9 @@ export const beltRanks = pgTable("belt_ranks", {
   userId: varchar("user_id").notNull(), // Owner (tenant)
   name: text("name").notNull(),
   color: text("color").notNull(),
+  secondaryColor: text("secondary_color"), // For split belts (bottom half)
   stripe: text("stripe"),
+  stripeCount: integer("stripe_count").default(0),
   sortOrder: integer("sort_order").default(0),
 });
 
