@@ -1,6 +1,8 @@
 import type { Express, Request } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
+import { db } from "./db";
+import { users } from "@shared/models/auth";
 import {
   insertStudentSchema,
   insertClassSchema,
@@ -1580,6 +1582,48 @@ export async function registerRoutes(
   app.get("/api/admin/check-superadmin", isAuthenticated, async (req, res) => {
     const user = req.user as any;
     res.json({ isSuperadmin: !!user?.isSuperadmin });
+  });
+
+  // Get all users (for superadmin management)
+  app.get("/api/admin/users", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const allUsers = await db.select({
+        id: users.id,
+        email: users.email,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        role: users.role,
+        isSuperadmin: users.isSuperadmin,
+        status: users.status,
+        createdAt: users.createdAt,
+      }).from(users);
+      res.json(allUsers);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  // Set/unset superadmin status for a user
+  app.patch("/api/admin/users/:id/superadmin", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const currentUser = req.user as any;
+      const targetUserId = req.params.id;
+      const { isSuperadmin } = req.body;
+      
+      // Prevent removing your own superadmin status
+      if (targetUserId === currentUser.id && isSuperadmin === false) {
+        return res.status(400).json({ message: "You cannot remove your own superadmin status" });
+      }
+      
+      if (typeof isSuperadmin !== 'boolean') {
+        return res.status(400).json({ message: "isSuperadmin must be a boolean" });
+      }
+      
+      await storage.setUserSuperadmin(targetUserId, isSuperadmin);
+      res.json({ success: true, isSuperadmin });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update superadmin status" });
+    }
   });
 
   // Register object storage routes for file uploads
