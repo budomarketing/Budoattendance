@@ -41,6 +41,7 @@ interface StoreContextType {
   refreshClasses: () => Promise<void>;
   refreshLocations: () => Promise<void>;
   refreshAttendance: () => Promise<void>;
+  refreshBeltRanks: () => Promise<void>;
   refreshSchoolProfile: () => Promise<void>;
   refreshExternalLinks: () => Promise<void>;
   
@@ -139,6 +140,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setAttendance(data);
     } catch (error) {
       console.error("Error refreshing attendance:", error);
+    }
+  };
+
+  const refreshBeltRanks = async () => {
+    try {
+      const data = await beltRanksApi.getAll();
+      setBeltRanks(data);
+    } catch (error) {
+      console.error("Error refreshing belt ranks:", error);
     }
   };
 
@@ -299,6 +309,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     refreshClasses,
     refreshLocations,
     refreshAttendance,
+    refreshBeltRanks,
     refreshSchoolProfile,
     refreshExternalLinks,
     addStudent,

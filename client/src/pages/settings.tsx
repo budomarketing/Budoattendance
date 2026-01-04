@@ -79,7 +79,7 @@ function SortableBeltRow({ belt, onEdit, onDelete }: { belt: Belt; onEdit: (belt
 
 export default function Settings() {
   const { toast } = useToast();
-  const { locations, addLocation: storeAddLocation, updateLocation: storeUpdateLocation, deleteLocation: storeDeleteLocation, refreshSchoolProfile, externalLinks, refreshExternalLinks, beltRanks } = useStore();
+  const { locations, addLocation: storeAddLocation, updateLocation: storeUpdateLocation, deleteLocation: storeDeleteLocation, refreshSchoolProfile, externalLinks, refreshExternalLinks, beltRanks, refreshBeltRanks } = useStore();
   const [belts, setBelts] = useState<Belt[]>([]);
   const [loadingBelts, setLoadingBelts] = useState(false);
   
@@ -1029,6 +1029,7 @@ export default function Settings() {
       setNewBeltStripe("none");
       setNewBeltStripeCount(0);
       setIsAddBeltOpen(false);
+      await refreshBeltRanks();
       toast({
         title: "Belt Added",
         description: `${newBeltName} has been added to the belt system.`,
@@ -1049,6 +1050,7 @@ export default function Settings() {
     try {
       await beltRanksApi.delete(id);
       setBelts(belts.filter(b => b.id !== id));
+      await refreshBeltRanks();
       toast({
         title: "Belt Removed",
         description: "The belt rank has been removed from the system.",
@@ -1104,6 +1106,7 @@ export default function Settings() {
       setNewBeltSecondaryColor("none");
       setNewBeltStripe("none");
       setNewBeltStripeCount(0);
+      await refreshBeltRanks();
       toast({
         title: "Belt Updated",
         description: `${newBeltName} has been updated.`,
