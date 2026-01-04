@@ -171,6 +171,26 @@ export interface IStorage {
   createPaymentLink(userId: string, data: Omit<InsertPaymentLink, 'userId'>): Promise<PaymentLink>;
   updatePaymentLink(userId: string, id: string, data: Partial<Omit<InsertPaymentLink, 'userId'>>): Promise<PaymentLink>;
   deletePaymentLink(userId: string, id: string): Promise<void>;
+
+  // Master Dashboard (Superadmin only)
+  getAllTenants(): Promise<TenantInfo[]>;
+  getTenantById(id: string): Promise<TenantInfo | undefined>;
+  updateTenantStatus(id: string, status: 'active' | 'suspended'): Promise<void>;
+  setUserSuperadmin(id: string, isSuperadmin: boolean): Promise<void>;
+}
+
+// Tenant info for master dashboard
+export interface TenantInfo {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  status: string | null;
+  createdAt: Date | null;
+  studentCount: number;
+  staffCount: number;
+  locationCount: number;
+  schoolName: string | null;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -903,6 +923,71 @@ export class DatabaseStorage implements IStorage {
     await db.delete(paymentLinks).where(
       and(eq(paymentLinks.id, id), eq(paymentLinks.userId, userId))
     );
+  }
+
+  // Master Dashboard (Superadmin only)
+  async getAllTenants(): Promise<TenantInfo[]> {
+    // Get all owner users (tenants)
+    const owners = await db.select().from(users).where(eq(users.role, 'owner'));
+    
+    // Get counts for each tenant
+    const tenantInfos: TenantInfo[] = await Promise.all(
+      owners.map(async (owner) => {
+        const studentList = await db.select().from(students).where(eq(students.userId, owner.id));
+        const staffList = await db.select().from(staffMembers).where(eq(staffMembers.userId, owner.id));
+        const locationList = await db.select().from(locations).where(eq(locations.userId, owner.id));
+        const profile = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, owner.id));
+        
+        return {
+          id: owner.id,
+          email: owner.email,
+          firstName: owner.firstName,
+          lastName: owner.lastName,
+          status: owner.status,
+          createdAt: owner.createdAt,
+          studentCount: studentList.length,
+          staffCount: staffList.length,
+          locationCount: locationList.length,
+          schoolName: profile[0]?.schoolName || null,
+        };
+      })
+    );
+    
+    return tenantInfos;
+  }
+
+  async getTenantById(id: string): Promise<TenantInfo | undefined> {
+    const [owner] = await db.select().from(users).where(
+      and(eq(users.id, id), eq(users.role, 'owner'))
+    );
+    
+    if (!owner) return undefined;
+    
+    const studentList = await db.select().from(students).where(eq(students.userId, owner.id));
+    const staffList = await db.select().from(staffMembers).where(eq(staffMembers.userId, owner.id));
+    const locationList = await db.select().from(locations).where(eq(locations.userId, owner.id));
+    const profile = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, owner.id));
+    
+    return {
+      id: owner.id,
+      email: owner.email,
+      firstName: owner.firstName,
+      lastName: owner.lastName,
+      status: owner.status,
+      createdAt: owner.createdAt,
+      studentCount: studentList.length,
+      staffCount: staffList.length,
+      locationCount: locationList.length,
+      schoolName: profile[0]?.schoolName || null,
+    };
+  }
+
+  async updateTenantStatus(id: string, status: 'active' | 'suspended'): Promise<void> {
+    await db.update(users).set({ status }).where(eq(users.id, id));
+  }
+
+  async setUserSuperadmin(id: string, isSuperadmin: boolean): Promise<void> {
+    await db.update(users).set({ isSuperadmin }).where(eq(users.id, id));
   }
 }
 
