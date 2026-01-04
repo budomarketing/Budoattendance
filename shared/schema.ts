@@ -230,6 +230,36 @@ export const insertStarLevelSchema = createInsertSchema(starLevels).omit({ id: t
 export type InsertStarLevel = z.infer<typeof insertStarLevelSchema>;
 export type StarLevel = typeof starLevels.$inferSelect;
 
+// Star Rewards - physical rewards given at certain star levels
+export const starRewards = pgTable("star_rewards", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  starLevelId: varchar("star_level_id").notNull(), // Links to star_levels
+  name: text("name").notNull(), // e.g., "Bronze Medal", "Certificate"
+  description: text("description"), // Optional description
+});
+
+export const insertStarRewardSchema = createInsertSchema(starRewards).omit({ id: true });
+export type InsertStarReward = z.infer<typeof insertStarRewardSchema>;
+export type StarReward = typeof starRewards.$inferSelect;
+
+// Student Rewards - tracks which physical rewards have been issued to students
+export const studentRewards = pgTable("student_rewards", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  studentId: varchar("student_id").notNull(),
+  starRewardId: varchar("star_reward_id").notNull(), // Links to star_rewards
+  starLevelId: varchar("star_level_id").notNull(), // Links to star_levels (denormalized)
+  rewardName: text("reward_name").notNull(), // Denormalized for history
+  issuedAt: text("issued_at").notNull(), // ISO date string when reward was given
+  issuedBy: varchar("issued_by"), // Staff member who issued it
+  notes: text("notes"),
+});
+
+export const insertStudentRewardSchema = createInsertSchema(studentRewards).omit({ id: true });
+export type InsertStudentReward = z.infer<typeof insertStudentRewardSchema>;
+export type StudentReward = typeof studentRewards.$inferSelect;
+
 // QR Attendance Sessions - for QR code-based check-in
 export const qrAttendanceSessions = pgTable("qr_attendance_sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
