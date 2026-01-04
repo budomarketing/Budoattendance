@@ -50,7 +50,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
     { name: "Students", href: "/students", icon: Users, permission: "students.view" },
     { name: "Classes", href: "/classes", icon: Calendar, permission: "classes.view" },
-    { name: "Schools", href: "/schools", icon: Globe, permission: "schools.view" },
+    { name: "Locations", href: "/schools", icon: Globe, permission: "schools.view" },
     { name: "Staff", href: "/users", icon: UserCog, permission: "staff.view" },
     { name: "Parents", href: "/parents", icon: UserPlus, permission: "students.view" },
     { name: "Announcements", href: "/announcements", icon: Megaphone, permission: "settings.view" },
