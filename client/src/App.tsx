@@ -27,6 +27,7 @@ import ParentPortal from "@/pages/parent-portal";
 import OwnerFocus from "@/pages/owner-focus";
 import OwnerScorecard from "@/pages/owner-scorecard";
 import OwnerPlaybooks from "@/pages/owner-playbooks";
+import PlanRestricted from "@/pages/plan-restricted";
 import { Loader2 } from "lucide-react";
 
 function AuthenticatedRouter() {
@@ -114,6 +115,9 @@ function AuthenticatedRouter() {
         </Route>
         <Route path="/owner-playbooks">
           <OwnerPlaybooks />
+        </Route>
+        <Route path="/plan-restricted">
+          <PlanRestricted />
         </Route>
         <Route component={NotFound} />
       </Switch>
