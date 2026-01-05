@@ -16,7 +16,11 @@ import {
   ShieldCheck,
   UserPlus,
   Megaphone,
-  ClipboardCheck
+  ClipboardCheck,
+  Brain,
+  Target,
+  BarChart3,
+  BookOpen
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -26,6 +30,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useStore } from "@/lib/store";
 import { useAuth } from "@/hooks/use-auth";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import type { Permission } from "@shared/permissions";
 
 interface LayoutProps {
@@ -46,6 +52,30 @@ export default function Layout({ children }: LayoutProps) {
     : user?.email || "User";
 
   const { can, role } = usePermissions();
+
+  const { data: oosSettings } = useQuery({
+    queryKey: ["/api/oos/settings"],
+    queryFn: async () => {
+      try {
+        const res = await apiRequest("GET", "/api/oos/settings");
+        if (!res.ok) return null;
+        return res.json();
+      } catch {
+        return null;
+      }
+    },
+    enabled: role === 'owner',
+    retry: false,
+  });
+
+  const oosEnabled = oosSettings?.oosEnabled === 1;
+  const oosLevel = oosSettings?.oosLevel || 'lite';
+
+  const oosNavigation = [
+    { name: "Owner Focus", href: "/owner-focus", icon: Target },
+    { name: "Weekly Scorecard", href: "/owner-scorecard", icon: BarChart3 },
+    ...(oosLevel === 'full' ? [{ name: "Playbooks", href: "/owner-playbooks", icon: BookOpen }] : []),
+  ];
 
   const navigation: { name: string; href: string; icon: any; permission: Permission }[] = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
@@ -92,6 +122,35 @@ export default function Layout({ children }: LayoutProps) {
               Master Dashboard
             </div>
           </Link>
+        )}
+
+        {oosEnabled && role === 'owner' && (
+          <>
+            <div className="pt-4 pb-2">
+              <p className="px-4 text-xs font-semibold uppercase text-sidebar-foreground/50 tracking-wider flex items-center gap-2">
+                <Brain className="w-3 h-3" />
+                Owner Focus
+              </p>
+            </div>
+            {oosNavigation.map((item) => {
+              const isActive = location === item.href;
+              return (
+                <Link key={item.name} href={item.href}>
+                  <div
+                    className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                      isActive
+                        ? "bg-purple-500/20 text-purple-400 shadow-sm border-l-4 border-purple-500"
+                        : "hover:bg-purple-500/10 hover:text-purple-400 text-sidebar-foreground/80"
+                    }`}
+                  >
+                    <item.icon className={`w-5 h-5 ${isActive ? "text-purple-500" : "group-hover:text-purple-500 transition-colors"}`} />
+                    {item.name}
+                  </div>
+                </Link>
+              );
+            })}
+            <div className="pb-2" />
+          </>
         )}
         
         {filteredNavigation.map((item) => {

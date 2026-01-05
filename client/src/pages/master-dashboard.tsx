@@ -113,7 +113,7 @@ export default function MasterDashboard() {
   });
 
   const updateOosSettingsMutation = useMutation({
-    mutationFn: async ({ id, settings }: { id: string; settings: Partial<OosSettings> }) => {
+    mutationFn: async ({ id, settings }: { id: string; settings: Record<string, unknown> }) => {
       const res = await apiRequest("PATCH", `/api/admin/oos/tenants/${id}`, settings);
       return res.json();
     },
