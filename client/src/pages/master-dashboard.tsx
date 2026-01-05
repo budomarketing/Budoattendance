@@ -69,12 +69,21 @@ interface UserInfo {
 
 interface OosSettings {
   userId: string;
+  plan: 'starter' | 'pro' | 'elite';
   oosEnabled: number;
   oosLevel: 'lite' | 'full';
   oosThresholdProfile: 'small' | 'standard' | 'advanced';
   oosDailyDigestEnabled: number;
   oosEnabledAt: string | null;
 }
+
+type PlanName = 'starter' | 'pro' | 'elite';
+
+const PLAN_LABELS: Record<PlanName, { label: string; color: string }> = {
+  starter: { label: 'Starter', color: 'bg-gray-500' },
+  pro: { label: 'Pro', color: 'bg-blue-500' },
+  elite: { label: 'Elite', color: 'bg-purple-500' },
+};
 
 interface AppSettings {
   id: string;
@@ -215,6 +224,31 @@ export default function MasterDashboard() {
       toast({
         title: "Update Failed",
         description: "Could not update the school status. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateTenantPlanMutation = useMutation({
+    mutationFn: async ({ id, plan }: { id: string; plan: PlanName }) => {
+      const res = await apiRequest("PATCH", `/api/admin/tenants/${id}/plan`, { plan });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to update plan");
+      }
+      return res.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/oos/tenants"] });
+      toast({
+        title: "Plan Updated",
+        description: `School plan has been changed to ${PLAN_LABELS[variables.plan].label}.`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Update Failed",
+        description: error?.message || "Could not update the school plan. Please try again.",
         variant: "destructive",
       });
     },
@@ -424,7 +458,40 @@ export default function MasterDashboard() {
                             )}
                           </div>
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex items-center gap-3">
+                          <Select
+                            value={oosTenantsData.find(t => t.id === tenant.id)?.oosSettings?.plan || 'elite'}
+                            onValueChange={(value) => {
+                              updateTenantPlanMutation.mutate({ id: tenant.id, plan: value as PlanName });
+                            }}
+                          >
+                            <SelectTrigger 
+                              className="w-[140px]" 
+                              data-testid={`select-plan-${tenant.id}`}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem 
+                                value="starter" 
+                                disabled={appSettings?.starterPlanEnabled !== 1}
+                              >
+                                Starter
+                              </SelectItem>
+                              <SelectItem 
+                                value="pro" 
+                                disabled={appSettings?.proPlanEnabled !== 1}
+                              >
+                                Pro
+                              </SelectItem>
+                              <SelectItem 
+                                value="elite" 
+                                disabled={appSettings?.elitePlanEnabled !== 1}
+                              >
+                                Elite
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
                           {tenant.status === 'active' ? (
                             <Button
                               variant="outline"

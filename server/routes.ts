@@ -1972,6 +1972,46 @@ export async function registerRoutes(
     }
   });
 
+  // Update tenant's subscription plan
+  app.patch("/api/admin/tenants/:id/plan", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const { plan } = req.body;
+      if (!['starter', 'pro', 'elite'].includes(plan)) {
+        return res.status(400).json({ message: "Plan must be 'starter', 'pro', or 'elite'" });
+      }
+      
+      // Check if the plan is enabled globally
+      const appSettings = await storage.getAppSettings();
+      const { isPlanEnabled } = await import("@shared/planPermissions");
+      
+      if (!isPlanEnabled(appSettings, plan)) {
+        return res.status(400).json({ 
+          message: `The ${plan} plan is currently disabled globally. Enable it in the Plans tab first.` 
+        });
+      }
+      
+      // Update or create tenant settings with the new plan
+      const targetUserId = req.params.id;
+      let settings = await storage.getTenantSettings(targetUserId);
+      
+      if (settings) {
+        await storage.updateTenantOosSettings(targetUserId, {} as any);
+        // Use raw SQL to update plan since it's not in OOS settings
+        const { db } = await import("./db");
+        const { tenantSettings } = await import("@shared/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(tenantSettings).set({ plan }).where(eq(tenantSettings.userId, targetUserId));
+      } else {
+        await storage.createOrUpdateTenantSettings(targetUserId, { plan } as any);
+      }
+      
+      res.json({ success: true, plan });
+    } catch (error) {
+      console.error("Failed to update tenant plan:", error);
+      res.status(500).json({ message: "Failed to update tenant plan" });
+    }
+  });
+
   // Check if current user is superadmin
   app.get("/api/admin/check-superadmin", isAuthenticated, async (req, res) => {
     const user = req.user as any;
