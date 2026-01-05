@@ -2,15 +2,104 @@
 import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Users, Calendar, Trophy, Activity, ArrowUpRight, ArrowDownRight, AlertTriangle, Download, Smartphone } from "lucide-react";
+import { Users, Calendar, Trophy, Activity, ArrowUpRight, ArrowDownRight, AlertTriangle, Download, Smartphone, Share } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useStore } from "@/lib/store";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { format, subMonths, differenceInDays, parseISO } from "date-fns";
 import { Link } from "wouter";
 import { BeltBadge } from "@/components/belt-badge";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+
+function InstallAppButton({ isInstallable, onInstall }: { isInstallable: boolean; onInstall: () => void }) {
+  const [open, setOpen] = useState(false);
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const isAndroid = /Android/.test(navigator.userAgent);
+  const isMac = /Macintosh/.test(navigator.userAgent);
+  const isWindows = /Windows/.test(navigator.userAgent);
+
+  if (isInstallable) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={onInstall}
+        className="flex items-center gap-2"
+        data-testid="button-install-app"
+      >
+        <Smartphone className="w-4 h-4" />
+        Install App
+      </Button>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex items-center gap-2"
+          data-testid="button-install-app"
+        >
+          <Download className="w-4 h-4" />
+          Install App
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Install Budo Attendance</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <p className="text-sm text-muted-foreground">
+            Add this app to your device for quick access:
+          </p>
+          
+          {isIOS && (
+            <div className="space-y-2 p-3 bg-muted rounded-lg">
+              <p className="font-medium flex items-center gap-2">
+                <Share className="w-4 h-4" /> iPhone / iPad
+              </p>
+              <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
+                <li>Tap the Share button in Safari</li>
+                <li>Scroll down and tap "Add to Home Screen"</li>
+                <li>Tap "Add" to confirm</li>
+              </ol>
+            </div>
+          )}
+
+          {isAndroid && (
+            <div className="space-y-2 p-3 bg-muted rounded-lg">
+              <p className="font-medium flex items-center gap-2">
+                <Smartphone className="w-4 h-4" /> Android
+              </p>
+              <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
+                <li>Tap the menu (3 dots) in Chrome</li>
+                <li>Tap "Add to Home Screen" or "Install App"</li>
+                <li>Tap "Add" to confirm</li>
+              </ol>
+            </div>
+          )}
+
+          {(isMac || isWindows || (!isIOS && !isAndroid)) && (
+            <div className="space-y-2 p-3 bg-muted rounded-lg">
+              <p className="font-medium flex items-center gap-2">
+                <Download className="w-4 h-4" /> Desktop (Chrome/Edge)
+              </p>
+              <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
+                <li>Click the install icon in the address bar</li>
+                <li>Or click menu → "Install Budo Attendance"</li>
+                <li>Click "Install" to confirm</li>
+              </ol>
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: "$",
@@ -79,18 +168,7 @@ export default function Dashboard() {
           <p className="text-muted-foreground">Overview of your schools and performance</p>
         </div>
         <div className="flex items-center gap-3">
-          {isInstallable && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={install}
-              className="flex items-center gap-2"
-              data-testid="button-install-app"
-            >
-              <Smartphone className="w-4 h-4" />
-              Install App
-            </Button>
-          )}
+          <InstallAppButton isInstallable={isInstallable} onInstall={install} />
           <div className="flex items-center gap-2 text-sm text-muted-foreground bg-secondary/50 px-3 py-1 rounded-full border border-border">
             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
             All Systems Operational
