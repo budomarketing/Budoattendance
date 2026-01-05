@@ -35,7 +35,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Student } from "@/lib/mock-data";
+import { Student, MOCK_BELTS } from "@/lib/mock-data";
 import { Search, Plus, Filter, MoreHorizontal, UserPlus, X, Upload, FileSpreadsheet, Loader2, Download, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { studentAwardsApi } from "@/lib/api";
@@ -73,6 +73,10 @@ type StudentFormValues = z.infer<typeof studentSchema>;
 
 export default function Students() {
   const { students, addStudent, deleteStudent, beltRanks } = useStore();
+  
+  // Use saved belt ranks if available, otherwise fall back to defaults
+  const availableBelts = beltRanks.length > 0 ? beltRanks : MOCK_BELTS;
+  
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
@@ -281,8 +285,8 @@ export default function Students() {
 
   const onSubmit = async (data: StudentFormValues) => {
     try {
-      // Find belt color based on rank name from saved belt ranks
-      const selectedBelt = beltRanks.find(b => b.name === data.rank);
+      // Find belt color based on rank name from available belt ranks
+      const selectedBelt = availableBelts.find(b => b.name === data.rank);
       
       const newStudent = {
         ...data,
@@ -504,7 +508,7 @@ export default function Students() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {beltRanks.map((belt) => (
+                            {availableBelts.map((belt) => (
                               <SelectItem key={belt.id} value={belt.name}>{belt.name}</SelectItem>
                             ))}
                           </SelectContent>
@@ -754,7 +758,7 @@ export default function Students() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Ranks</SelectItem>
-                    {beltRanks.map((belt) => (
+                    {availableBelts.map((belt) => (
                       <SelectItem key={belt.id} value={belt.name}>{belt.name}</SelectItem>
                     ))}
                   </SelectContent>
