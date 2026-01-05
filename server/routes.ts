@@ -2022,7 +2022,17 @@ export async function registerRoutes(
 
   // ===== Global App Settings Routes =====
   
-  // Get current app settings (for plan availability)
+  // Get plan settings for all authenticated users (for UI feature gating)
+  app.get("/api/plan-settings", isAuthenticated, async (req, res) => {
+    try {
+      const settings = await storage.getAppSettings();
+      res.json(settings || { starterPlanEnabled: 1, proPlanEnabled: 1, elitePlanEnabled: 1 });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch plan settings" });
+    }
+  });
+
+  // Get current app settings (for plan availability) - admin only
   app.get("/api/admin/app-settings", isAuthenticated, requireSuperadmin, async (req, res) => {
     try {
       const settings = await storage.getAppSettings();
