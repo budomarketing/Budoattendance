@@ -2025,8 +2025,24 @@ export async function registerRoutes(
   // Get plan settings for all authenticated users (for UI feature gating)
   app.get("/api/plan-settings", isAuthenticated, async (req, res) => {
     try {
-      const settings = await storage.getAppSettings();
-      res.json(settings || { starterPlanEnabled: 1, proPlanEnabled: 1, elitePlanEnabled: 1 });
+      const appSettings = await storage.getAppSettings();
+      const userId = getUserId(req);
+      const tenantSettings = await storage.getTenantSettings(userId);
+      
+      // Get user's assigned plan (default to elite)
+      const userPlan = (tenantSettings?.plan as "starter" | "pro" | "elite") || "elite";
+      
+      // Import plan helpers
+      const { getEffectivePlan, isPlanEnabled } = await import("@shared/planPermissions");
+      
+      // Calculate effective plan based on global settings
+      const effectivePlan = getEffectivePlan(appSettings, userPlan);
+      
+      res.json({
+        ...(appSettings || { starterPlanEnabled: 1, proPlanEnabled: 1, elitePlanEnabled: 1 }),
+        userPlan,
+        effectivePlan,
+      });
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch plan settings" });
     }

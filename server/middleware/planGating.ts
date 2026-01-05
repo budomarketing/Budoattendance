@@ -11,8 +11,11 @@ async function getUserPlan(req: Request): Promise<PlanName> {
   }
   
   const tenantSettings = await storage.getTenantSettings(user.id);
-  // For now, assume all users are on elite - this can be extended later
-  // when per-tenant plan assignments are implemented
+  if (tenantSettings?.plan) {
+    return tenantSettings.plan as PlanName;
+  }
+  
+  // Default to elite if no tenant settings exist
   return "elite";
 }
 

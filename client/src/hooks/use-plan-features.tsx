@@ -21,13 +21,15 @@ type FeatureName =
   | "exports.advanced"
   | "oos.full";
 
-interface AppSettings {
-  id: string;
+interface PlanSettingsResponse {
+  id?: string;
   starterPlanEnabled: number;
   proPlanEnabled: number;
   elitePlanEnabled: number;
-  updatedAt: string | null;
-  updatedBy: string | null;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+  userPlan: PlanName;
+  effectivePlan: PlanName;
 }
 
 // Feature to plan mapping
@@ -73,7 +75,7 @@ const PLAN_FEATURES: Record<PlanName, FeatureName[]> = {
 
 const PLAN_HIERARCHY: PlanName[] = ["starter", "pro", "elite"];
 
-function isPlanEnabled(settings: AppSettings | null, planName: PlanName): boolean {
+function isPlanEnabledFromSettings(settings: PlanSettingsResponse | null, planName: PlanName): boolean {
   if (!settings) return true;
   
   switch (planName) {
@@ -88,24 +90,8 @@ function isPlanEnabled(settings: AppSettings | null, planName: PlanName): boolea
   }
 }
 
-function getEffectivePlan(settings: AppSettings | null, userPlan: PlanName): PlanName {
-  if (isPlanEnabled(settings, userPlan)) {
-    return userPlan;
-  }
-  
-  const userPlanIndex = PLAN_HIERARCHY.indexOf(userPlan);
-  for (let i = userPlanIndex - 1; i >= 0; i--) {
-    const plan = PLAN_HIERARCHY[i];
-    if (isPlanEnabled(settings, plan)) {
-      return plan;
-    }
-  }
-  
-  return "starter";
-}
-
 export function usePlanFeatures() {
-  const { data: appSettings, isLoading } = useQuery<AppSettings>({
+  const { data: planSettings, isLoading } = useQuery<PlanSettingsResponse>({
     queryKey: ["/api/plan-settings"],
     queryFn: async () => {
       const res = await apiRequest("GET", "/api/plan-settings");
@@ -114,9 +100,9 @@ export function usePlanFeatures() {
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
   });
   
-  // For now, assume all users are on elite - can be extended later
-  const userPlan: PlanName = "elite";
-  const effectivePlan = getEffectivePlan(appSettings || null, userPlan);
+  // Use server-provided plan info
+  const userPlan: PlanName = planSettings?.userPlan || "elite";
+  const effectivePlan: PlanName = planSettings?.effectivePlan || "elite";
   
   const hasFeature = (feature: FeatureName): boolean => {
     const features = PLAN_FEATURES[effectivePlan];
@@ -129,16 +115,16 @@ export function usePlanFeatures() {
     return effectiveIndex >= planIndex;
   };
   
-  const isDowngraded = !isPlanEnabled(appSettings || null, userPlan);
+  const isDowngraded = !isPlanEnabledFromSettings(planSettings || null, userPlan);
   
   return {
-    appSettings,
+    appSettings: planSettings,
     isLoading,
     userPlan,
     effectivePlan,
     hasFeature,
     hasPlan,
     isDowngraded,
-    isPlanEnabled: (plan: PlanName) => isPlanEnabled(appSettings || null, plan),
+    isPlanEnabled: (plan: PlanName) => isPlanEnabledFromSettings(planSettings || null, plan),
   };
 }
