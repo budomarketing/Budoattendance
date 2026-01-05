@@ -2020,6 +2020,36 @@ export async function registerRoutes(
     }
   });
 
+  // ===== Global App Settings Routes =====
+  
+  // Get current app settings (for plan availability)
+  app.get("/api/admin/app-settings", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const settings = await storage.getAppSettings();
+      res.json(settings || { starterPlanEnabled: 1, proPlanEnabled: 1, elitePlanEnabled: 1 });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch app settings" });
+    }
+  });
+
+  // Update app settings (for plan availability)
+  app.patch("/api/admin/app-settings", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const currentUser = req.user as any;
+      const { starterPlanEnabled, proPlanEnabled, elitePlanEnabled } = req.body;
+      
+      const updateData: any = {};
+      if (starterPlanEnabled !== undefined) updateData.starterPlanEnabled = starterPlanEnabled ? 1 : 0;
+      if (proPlanEnabled !== undefined) updateData.proPlanEnabled = proPlanEnabled ? 1 : 0;
+      if (elitePlanEnabled !== undefined) updateData.elitePlanEnabled = elitePlanEnabled ? 1 : 0;
+      
+      const updated = await storage.updateAppSettings(currentUser.id, updateData);
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update app settings" });
+    }
+  });
+
   // ===== Owner Operating System (OOS) Routes =====
   
   // Middleware to check if OOS is enabled for the tenant
