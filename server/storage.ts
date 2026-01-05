@@ -85,6 +85,21 @@ import {
   parentExternalLinks,
   type ParentExternalLink,
   type InsertParentExternalLink,
+  tenantSettings,
+  type TenantSettings,
+  type InsertTenantSettings,
+  oosInsights,
+  type OosInsight,
+  type InsertOosInsight,
+  oosPlaybooks,
+  type OosPlaybook,
+  type InsertOosPlaybook,
+  oosTasks,
+  type OosTask,
+  type InsertOosTask,
+  oosWeeklyScorecards,
+  type OosWeeklyScorecard,
+  type InsertOosWeeklyScorecard,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -267,6 +282,43 @@ export interface IStorage {
   createParentExternalLink(userId: string, data: Omit<InsertParentExternalLink, 'userId'>): Promise<ParentExternalLink>;
   updateParentExternalLink(userId: string, id: string, data: Partial<Omit<InsertParentExternalLink, 'userId'>>): Promise<ParentExternalLink>;
   deleteParentExternalLink(userId: string, id: string): Promise<void>;
+
+  // OOS - Tenant Settings (feature flags)
+  getTenantSettings(userId: string): Promise<TenantSettings | undefined>;
+  createOrUpdateTenantSettings(userId: string, data: Partial<Omit<InsertTenantSettings, 'userId'>>): Promise<TenantSettings>;
+  getAllTenantSettings(): Promise<TenantSettings[]>;
+  updateTenantOosSettings(userId: string, data: Partial<Pick<TenantSettings, 'oosEnabled' | 'oosLevel' | 'oosThresholdProfile' | 'oosDailyDigestEnabled' | 'oosEnabledAt' | 'oosEnabledBy'>>): Promise<TenantSettings>;
+
+  // OOS - Insights
+  getOosInsights(userId: string, status?: string): Promise<OosInsight[]>;
+  getOosInsight(userId: string, id: string): Promise<OosInsight | undefined>;
+  createOosInsight(userId: string, data: Omit<InsertOosInsight, 'userId'>): Promise<OosInsight>;
+  updateOosInsight(userId: string, id: string, data: Partial<Omit<InsertOosInsight, 'userId'>>): Promise<OosInsight>;
+  deleteOosInsight(userId: string, id: string): Promise<void>;
+  snoozeOosInsight(userId: string, id: string, snoozedUntil: string): Promise<OosInsight>;
+  resolveOosInsight(userId: string, id: string, notes?: string): Promise<OosInsight>;
+  clearOosInsights(userId: string): Promise<void>;
+
+  // OOS - Playbooks
+  getOosPlaybooks(userId: string): Promise<OosPlaybook[]>;
+  getSystemPlaybooks(): Promise<OosPlaybook[]>;
+  getOosPlaybook(id: string): Promise<OosPlaybook | undefined>;
+  createOosPlaybook(userId: string | null, data: Omit<InsertOosPlaybook, 'userId'>): Promise<OosPlaybook>;
+  updateOosPlaybook(id: string, data: Partial<Omit<InsertOosPlaybook, 'userId'>>): Promise<OosPlaybook>;
+  deleteOosPlaybook(id: string): Promise<void>;
+
+  // OOS - Tasks
+  getOosTasks(userId: string, status?: string): Promise<OosTask[]>;
+  getOosTask(userId: string, id: string): Promise<OosTask | undefined>;
+  createOosTask(userId: string, data: Omit<InsertOosTask, 'userId'>): Promise<OosTask>;
+  updateOosTask(userId: string, id: string, data: Partial<Omit<InsertOosTask, 'userId'>>): Promise<OosTask>;
+  deleteOosTask(userId: string, id: string): Promise<void>;
+  completeOosTask(userId: string, id: string, notes?: string): Promise<OosTask>;
+
+  // OOS - Weekly Scorecards
+  getOosWeeklyScorecards(userId: string, limit?: number): Promise<OosWeeklyScorecard[]>;
+  getLatestOosWeeklyScorecard(userId: string): Promise<OosWeeklyScorecard | undefined>;
+  createOosWeeklyScorecard(userId: string, data: Omit<InsertOosWeeklyScorecard, 'userId'>): Promise<OosWeeklyScorecard>;
 }
 
 // Tenant info for master dashboard
@@ -1435,6 +1487,183 @@ export class DatabaseStorage implements IStorage {
     await db.delete(parentExternalLinks).where(
       and(eq(parentExternalLinks.id, id), eq(parentExternalLinks.userId, userId))
     );
+  }
+
+  // OOS - Tenant Settings
+  async getTenantSettings(userId: string): Promise<TenantSettings | undefined> {
+    const [settings] = await db.select().from(tenantSettings).where(eq(tenantSettings.userId, userId));
+    return settings;
+  }
+
+  async createOrUpdateTenantSettings(userId: string, data: Partial<Omit<InsertTenantSettings, 'userId'>>): Promise<TenantSettings> {
+    const existing = await this.getTenantSettings(userId);
+    if (existing) {
+      const [updated] = await db.update(tenantSettings).set(data).where(eq(tenantSettings.userId, userId)).returning();
+      return updated;
+    }
+    const [created] = await db.insert(tenantSettings).values({ ...data, userId }).returning();
+    return created;
+  }
+
+  async getAllTenantSettings(): Promise<TenantSettings[]> {
+    return db.select().from(tenantSettings);
+  }
+
+  async updateTenantOosSettings(userId: string, data: Partial<Pick<TenantSettings, 'oosEnabled' | 'oosLevel' | 'oosThresholdProfile' | 'oosDailyDigestEnabled' | 'oosEnabledAt' | 'oosEnabledBy'>>): Promise<TenantSettings> {
+    return this.createOrUpdateTenantSettings(userId, data);
+  }
+
+  // OOS - Insights
+  async getOosInsights(userId: string, status?: string): Promise<OosInsight[]> {
+    if (status) {
+      return db.select().from(oosInsights).where(
+        and(eq(oosInsights.userId, userId), eq(oosInsights.status, status))
+      );
+    }
+    return db.select().from(oosInsights).where(eq(oosInsights.userId, userId));
+  }
+
+  async getOosInsight(userId: string, id: string): Promise<OosInsight | undefined> {
+    const [insight] = await db.select().from(oosInsights).where(
+      and(eq(oosInsights.id, id), eq(oosInsights.userId, userId))
+    );
+    return insight;
+  }
+
+  async createOosInsight(userId: string, data: Omit<InsertOosInsight, 'userId'>): Promise<OosInsight> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(oosInsights).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateOosInsight(userId: string, id: string, data: Partial<Omit<InsertOosInsight, 'userId'>>): Promise<OosInsight> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(oosInsights).set({ ...sanitized, updatedAt: new Date().toISOString() }).where(
+      and(eq(oosInsights.id, id), eq(oosInsights.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteOosInsight(userId: string, id: string): Promise<void> {
+    await db.delete(oosInsights).where(
+      and(eq(oosInsights.id, id), eq(oosInsights.userId, userId))
+    );
+  }
+
+  async snoozeOosInsight(userId: string, id: string, snoozedUntil: string): Promise<OosInsight> {
+    return this.updateOosInsight(userId, id, { status: 'snoozed', snoozedUntil });
+  }
+
+  async resolveOosInsight(userId: string, id: string, notes?: string): Promise<OosInsight> {
+    return this.updateOosInsight(userId, id, { 
+      status: 'resolved', 
+      resolvedAt: new Date().toISOString(),
+      resolutionNotes: notes 
+    });
+  }
+
+  async clearOosInsights(userId: string): Promise<void> {
+    await db.delete(oosInsights).where(eq(oosInsights.userId, userId));
+  }
+
+  // OOS - Playbooks
+  async getOosPlaybooks(userId: string): Promise<OosPlaybook[]> {
+    const systemPlaybooks = await db.select().from(oosPlaybooks).where(eq(oosPlaybooks.isSystemPlaybook, 1));
+    const userPlaybooks = await db.select().from(oosPlaybooks).where(eq(oosPlaybooks.userId, userId));
+    return [...systemPlaybooks, ...userPlaybooks];
+  }
+
+  async getSystemPlaybooks(): Promise<OosPlaybook[]> {
+    return db.select().from(oosPlaybooks).where(eq(oosPlaybooks.isSystemPlaybook, 1));
+  }
+
+  async getOosPlaybook(id: string): Promise<OosPlaybook | undefined> {
+    const [playbook] = await db.select().from(oosPlaybooks).where(eq(oosPlaybooks.id, id));
+    return playbook;
+  }
+
+  async createOosPlaybook(userId: string | null, data: Omit<InsertOosPlaybook, 'userId'>): Promise<OosPlaybook> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(oosPlaybooks).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateOosPlaybook(id: string, data: Partial<Omit<InsertOosPlaybook, 'userId'>>): Promise<OosPlaybook> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(oosPlaybooks).set(sanitized).where(eq(oosPlaybooks.id, id)).returning();
+    return updated;
+  }
+
+  async deleteOosPlaybook(id: string): Promise<void> {
+    await db.delete(oosPlaybooks).where(eq(oosPlaybooks.id, id));
+  }
+
+  // OOS - Tasks
+  async getOosTasks(userId: string, status?: string): Promise<OosTask[]> {
+    if (status) {
+      return db.select().from(oosTasks).where(
+        and(eq(oosTasks.userId, userId), eq(oosTasks.status, status))
+      );
+    }
+    return db.select().from(oosTasks).where(eq(oosTasks.userId, userId));
+  }
+
+  async getOosTask(userId: string, id: string): Promise<OosTask | undefined> {
+    const [task] = await db.select().from(oosTasks).where(
+      and(eq(oosTasks.id, id), eq(oosTasks.userId, userId))
+    );
+    return task;
+  }
+
+  async createOosTask(userId: string, data: Omit<InsertOosTask, 'userId'>): Promise<OosTask> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(oosTasks).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateOosTask(userId: string, id: string, data: Partial<Omit<InsertOosTask, 'userId'>>): Promise<OosTask> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(oosTasks).set({ ...sanitized, updatedAt: new Date().toISOString() }).where(
+      and(eq(oosTasks.id, id), eq(oosTasks.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteOosTask(userId: string, id: string): Promise<void> {
+    await db.delete(oosTasks).where(
+      and(eq(oosTasks.id, id), eq(oosTasks.userId, userId))
+    );
+  }
+
+  async completeOosTask(userId: string, id: string, notes?: string): Promise<OosTask> {
+    return this.updateOosTask(userId, id, { 
+      status: 'completed', 
+      completedAt: new Date().toISOString(),
+      completedNotes: notes 
+    });
+  }
+
+  // OOS - Weekly Scorecards
+  async getOosWeeklyScorecards(userId: string, limit?: number): Promise<OosWeeklyScorecard[]> {
+    const query = db.select().from(oosWeeklyScorecards).where(eq(oosWeeklyScorecards.userId, userId));
+    if (limit) {
+      return query.limit(limit);
+    }
+    return query;
+  }
+
+  async getLatestOosWeeklyScorecard(userId: string): Promise<OosWeeklyScorecard | undefined> {
+    const [scorecard] = await db.select().from(oosWeeklyScorecards)
+      .where(eq(oosWeeklyScorecards.userId, userId))
+      .orderBy(asc(oosWeeklyScorecards.weekStartDate))
+      .limit(1);
+    return scorecard;
+  }
+
+  async createOosWeeklyScorecard(userId: string, data: Omit<InsertOosWeeklyScorecard, 'userId'>): Promise<OosWeeklyScorecard> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(oosWeeklyScorecards).values({ ...sanitized, userId }).returning();
+    return created;
   }
 }
 
