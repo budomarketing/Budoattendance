@@ -3,6 +3,7 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { ensureUserOwnerIdColumn } from "./db";
+import { seedSystemPlaybooks } from "./oos/playbooks-seed";
 
 const app = express();
 const httpServer = createServer(app);
@@ -63,6 +64,13 @@ app.use((req, res, next) => {
 (async () => {
   // Ensure database migrations are run
   await ensureUserOwnerIdColumn();
+  
+  // Seed system playbooks if not already present
+  try {
+    await seedSystemPlaybooks();
+  } catch (error) {
+    console.log("Note: Could not seed playbooks (table may not exist yet)");
+  }
   
   await registerRoutes(httpServer, app);
 
