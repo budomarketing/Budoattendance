@@ -103,3 +103,29 @@ The `shared/` directory contains code used by both frontend and backend:
 - Middleware fails closed (403) when role is undefined
 - No fallback defaults - explicit role required
 - All mutation and export routes are protected with appropriate permission guards
+
+## Plan Control System
+
+### Subscription Tiers
+- **Starter (Attendance Only)**: Basic attendance logging, belt history, and dashboard
+- **Pro (Progress & Grading)**: Belt requirements, workshop tracking, grading-ready flags, eligibility reports, progress bars
+- **Elite (Retention & Insights)**: Missed class alerts, attendance trends, monthly reports, coaching flags, multi-programme tracking, OOS
+
+### Implementation Files
+- `shared/schema.ts`: app_settings table (global plan toggles) and tenant_settings.plan field
+- `shared/planPermissions.ts`: Feature-to-plan mapping, plan helpers (isPlanEnabled, getEffectivePlan, hasFeature)
+- `server/middleware/planGating.ts`: Express middleware (requirePlanFeature, requirePlan, attachPlanInfo)
+- `client/src/hooks/use-plan-features.tsx`: React hook for checking plan features
+- `client/src/components/feature-gate.tsx`: Component for UI feature gating
+- `client/src/pages/plan-restricted.tsx`: Page shown when feature is locked
+
+### Key Concepts
+- **Global Plan Toggles**: Superadmins can enable/disable entire plan tiers from Master Dashboard → Plans tab
+- **Per-Tenant Plans**: Each tenant has a plan field (defaults to elite) in tenant_settings
+- **Effective Plan**: When a user's plan is disabled globally, they're downgraded to the highest available plan
+- **Feature Gating**: Backend middleware and frontend components check effective plan before showing features
+
+### API Routes
+- `GET /api/plan-settings`: Returns global settings + user's effective plan (authenticated users)
+- `GET /api/admin/app-settings`: Returns global plan settings (superadmin only)
+- `PATCH /api/admin/app-settings`: Update global plan toggles (superadmin only)
