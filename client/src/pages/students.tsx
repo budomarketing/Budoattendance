@@ -35,7 +35,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { MOCK_BELTS, Student } from "@/lib/mock-data";
+import { Student } from "@/lib/mock-data";
 import { Search, Plus, Filter, MoreHorizontal, UserPlus, X, Upload, FileSpreadsheet, Loader2, Download, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { studentAwardsApi } from "@/lib/api";
@@ -72,7 +72,7 @@ const studentSchema = z.object({
 type StudentFormValues = z.infer<typeof studentSchema>;
 
 export default function Students() {
-  const { students, addStudent, deleteStudent } = useStore();
+  const { students, addStudent, deleteStudent, beltRanks } = useStore();
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
@@ -281,14 +281,14 @@ export default function Students() {
 
   const onSubmit = async (data: StudentFormValues) => {
     try {
-      // Find belt color based on rank name
-      const selectedBelt = MOCK_BELTS.find(b => b.name === data.rank);
+      // Find belt color based on rank name from saved belt ranks
+      const selectedBelt = beltRanks.find(b => b.name === data.rank);
       
       const newStudent = {
         ...data,
         joinDate: new Date().toISOString().split('T')[0],
         beltColor: selectedBelt ? selectedBelt.color : "white",
-        beltStripe: selectedBelt?.stripe,
+        beltStripe: selectedBelt?.stripe || undefined,
         attendanceRate: 0,
         lastAttendance: "Never",
       };
@@ -504,7 +504,7 @@ export default function Students() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {MOCK_BELTS.map((belt) => (
+                            {beltRanks.map((belt) => (
                               <SelectItem key={belt.id} value={belt.name}>{belt.name}</SelectItem>
                             ))}
                           </SelectContent>
@@ -754,7 +754,7 @@ export default function Students() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Ranks</SelectItem>
-                    {MOCK_BELTS.map((belt) => (
+                    {beltRanks.map((belt) => (
                       <SelectItem key={belt.id} value={belt.name}>{belt.name}</SelectItem>
                     ))}
                   </SelectContent>
