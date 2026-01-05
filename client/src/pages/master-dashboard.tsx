@@ -76,6 +76,15 @@ interface OosSettings {
   oosEnabledAt: string | null;
 }
 
+interface AppSettings {
+  id: string;
+  starterPlanEnabled: number;
+  proPlanEnabled: number;
+  elitePlanEnabled: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
 interface TenantWithOos extends TenantInfo {
   oosSettings: OosSettings | null;
 }
@@ -109,6 +118,35 @@ export default function MasterDashboard() {
     queryFn: async () => {
       const res = await apiRequest("GET", "/api/admin/oos/tenants");
       return res.json();
+    },
+  });
+
+  const { data: appSettings, isLoading: isLoadingAppSettings } = useQuery<AppSettings>({
+    queryKey: ["/api/admin/app-settings"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/admin/app-settings");
+      return res.json();
+    },
+  });
+
+  const updateAppSettingsMutation = useMutation({
+    mutationFn: async (settings: Partial<Pick<AppSettings, 'starterPlanEnabled' | 'proPlanEnabled' | 'elitePlanEnabled'>>) => {
+      const res = await apiRequest("PATCH", "/api/admin/app-settings", settings);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/app-settings"] });
+      toast({
+        title: "Plan Settings Updated",
+        description: "The plan availability settings have been updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update Failed",
+        description: "Could not update plan settings. Please try again.",
+        variant: "destructive",
+      });
     },
   });
 
@@ -295,7 +333,7 @@ export default function MasterDashboard() {
         </div>
 
         <Tabs defaultValue="schools" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 max-w-xl">
+          <TabsList className="grid w-full grid-cols-4 max-w-2xl">
             <TabsTrigger value="schools" data-testid="tab-schools">
               <Building2 className="h-4 w-4 mr-2" />
               Schools
@@ -303,6 +341,10 @@ export default function MasterDashboard() {
             <TabsTrigger value="oos" data-testid="tab-oos">
               <Brain className="h-4 w-4 mr-2" />
               OOS
+            </TabsTrigger>
+            <TabsTrigger value="plans" data-testid="tab-plans">
+              <Settings2 className="h-4 w-4 mr-2" />
+              Plans
             </TabsTrigger>
             <TabsTrigger value="superadmins" data-testid="tab-superadmins">
               <Crown className="h-4 w-4 mr-2" />
@@ -544,6 +586,92 @@ export default function MasterDashboard() {
                         </div>
                       );
                     })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="plans" className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Settings2 className="h-5 w-5" />
+                  Plan Availability
+                </CardTitle>
+                <CardDescription>
+                  Control which subscription plans are available across the platform. Disabling a plan will hide its features from all tenants.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isLoadingAppSettings ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between p-4 border rounded-lg">
+                      <div className="space-y-1">
+                        <h3 className="font-semibold flex items-center gap-2">
+                          Starter Plan
+                          <Badge variant="secondary">Attendance Only</Badge>
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                          Basic attendance tracking, student management, and class scheduling.
+                        </p>
+                      </div>
+                      <Switch
+                        data-testid="switch-starter-plan"
+                        checked={appSettings?.starterPlanEnabled === 1}
+                        onCheckedChange={(checked) => {
+                          updateAppSettingsMutation.mutate({ starterPlanEnabled: checked ? 1 : 0 });
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 border rounded-lg">
+                      <div className="space-y-1">
+                        <h3 className="font-semibold flex items-center gap-2">
+                          Pro Plan
+                          <Badge variant="default" className="bg-blue-500">Progress & Grading</Badge>
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                          Belt progress tracking, grading readiness, requirements management, and workshops.
+                        </p>
+                      </div>
+                      <Switch
+                        data-testid="switch-pro-plan"
+                        checked={appSettings?.proPlanEnabled === 1}
+                        onCheckedChange={(checked) => {
+                          updateAppSettingsMutation.mutate({ proPlanEnabled: checked ? 1 : 0 });
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 border rounded-lg">
+                      <div className="space-y-1">
+                        <h3 className="font-semibold flex items-center gap-2">
+                          Elite Plan
+                          <Badge variant="default" className="bg-purple-500">Retention & Insights</Badge>
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                          Owner Operating System (OOS), advanced analytics, retention insights, and automated playbooks.
+                        </p>
+                      </div>
+                      <Switch
+                        data-testid="switch-elite-plan"
+                        checked={appSettings?.elitePlanEnabled === 1}
+                        onCheckedChange={(checked) => {
+                          updateAppSettingsMutation.mutate({ elitePlanEnabled: checked ? 1 : 0 });
+                        }}
+                      />
+                    </div>
+
+                    {appSettings?.updatedAt && (
+                      <p className="text-xs text-muted-foreground">
+                        Last updated: {format(new Date(appSettings.updatedAt), 'MMM d, yyyy h:mm a')}
+                      </p>
+                    )}
                   </div>
                 )}
               </CardContent>
