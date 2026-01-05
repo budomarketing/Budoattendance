@@ -19,8 +19,18 @@ import {
   Loader2,
   AlertTriangle,
   Crown,
-  UserCog
+  UserCog,
+  Gauge,
+  Settings2,
+  Brain
 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -57,6 +67,19 @@ interface UserInfo {
   createdAt: string | null;
 }
 
+interface OosSettings {
+  userId: string;
+  oosEnabled: number;
+  oosLevel: 'lite' | 'full';
+  oosThresholdProfile: 'small' | 'standard' | 'advanced';
+  oosDailyDigestEnabled: number;
+  oosEnabledAt: string | null;
+}
+
+interface TenantWithOos extends TenantInfo {
+  oosSettings: OosSettings | null;
+}
+
 export default function MasterDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -78,6 +101,35 @@ export default function MasterDashboard() {
     queryFn: async () => {
       const res = await apiRequest("GET", "/api/admin/users");
       return res.json();
+    },
+  });
+
+  const { data: oosTenantsData = [], isLoading: isLoadingOos } = useQuery<TenantWithOos[]>({
+    queryKey: ["/api/admin/oos/tenants"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/admin/oos/tenants");
+      return res.json();
+    },
+  });
+
+  const updateOosSettingsMutation = useMutation({
+    mutationFn: async ({ id, settings }: { id: string; settings: Partial<OosSettings> }) => {
+      const res = await apiRequest("PATCH", `/api/admin/oos/tenants/${id}`, settings);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/oos/tenants"] });
+      toast({
+        title: "OOS Settings Updated",
+        description: "The Owner Operating System settings have been updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update Failed",
+        description: "Could not update OOS settings. Please try again.",
+        variant: "destructive",
+      });
     },
   });
 
@@ -153,6 +205,7 @@ export default function MasterDashboard() {
   const totalStudents = tenants.reduce((sum, t) => sum + t.studentCount, 0);
   const totalStaff = tenants.reduce((sum, t) => sum + t.staffCount, 0);
   const totalSuperadmins = allUsers.filter((u) => u.isSuperadmin).length;
+  const oosEnabledCount = oosTenantsData.filter((t) => t.oosSettings?.oosEnabled === 1).length;
 
   if (error) {
     return (
@@ -242,10 +295,14 @@ export default function MasterDashboard() {
         </div>
 
         <Tabs defaultValue="schools" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 max-w-md">
+          <TabsList className="grid w-full grid-cols-3 max-w-xl">
             <TabsTrigger value="schools" data-testid="tab-schools">
               <Building2 className="h-4 w-4 mr-2" />
               Schools
+            </TabsTrigger>
+            <TabsTrigger value="oos" data-testid="tab-oos">
+              <Brain className="h-4 w-4 mr-2" />
+              OOS
             </TabsTrigger>
             <TabsTrigger value="superadmins" data-testid="tab-superadmins">
               <Crown className="h-4 w-4 mr-2" />
@@ -352,6 +409,141 @@ export default function MasterDashboard() {
                         </div>
                       </div>
                     ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="oos" className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Brain className="h-5 w-5" />
+                  Owner Operating System
+                </CardTitle>
+                <CardDescription>
+                  Enable and configure the Owner Operating System for schools. OOS provides insights, playbooks, and weekly scorecards to help owners manage their schools more effectively.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="mb-4 p-4 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Gauge className="h-4 w-4" />
+                    <span className="font-medium">{oosEnabledCount}</span>
+                    <span className="text-muted-foreground">schools with OOS enabled</span>
+                  </div>
+                </div>
+
+                {isLoadingOos ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : oosTenantsData.length === 0 ? (
+                  <div className="text-center py-12 text-muted-foreground">
+                    <Building2 className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p>No schools found</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {oosTenantsData.map((tenant) => {
+                      const isOosEnabled = tenant.oosSettings?.oosEnabled === 1;
+                      const oosLevel = tenant.oosSettings?.oosLevel || 'lite';
+                      const thresholdProfile = tenant.oosSettings?.oosThresholdProfile || 'small';
+                      
+                      return (
+                        <div
+                          key={tenant.id}
+                          data-testid={`row-oos-${tenant.id}`}
+                          className="p-4 border rounded-lg space-y-4"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <h3 className="font-semibold">
+                                  {tenant.schoolName || tenant.name || 'Unnamed School'}
+                                </h3>
+                                {isOosEnabled && (
+                                  <Badge variant="default" className="bg-green-600 hover:bg-green-700">
+                                    <Brain className="h-3 w-3 mr-1" />
+                                    OOS Active
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-sm text-muted-foreground">{tenant.email}</p>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <span className="text-sm text-muted-foreground">
+                                {isOosEnabled ? 'Enabled' : 'Disabled'}
+                              </span>
+                              <Switch
+                                data-testid={`switch-oos-${tenant.id}`}
+                                checked={isOosEnabled}
+                                onCheckedChange={(checked) => {
+                                  updateOosSettingsMutation.mutate({
+                                    id: tenant.id,
+                                    settings: { oosEnabled: checked },
+                                  });
+                                }}
+                              />
+                            </div>
+                          </div>
+                          
+                          {isOosEnabled && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t">
+                              <div className="space-y-2">
+                                <label className="text-sm font-medium flex items-center gap-2">
+                                  <Settings2 className="h-4 w-4" />
+                                  OOS Level
+                                </label>
+                                <Select
+                                  value={oosLevel}
+                                  onValueChange={(value) => {
+                                    updateOosSettingsMutation.mutate({
+                                      id: tenant.id,
+                                      settings: { oosLevel: value },
+                                    });
+                                  }}
+                                >
+                                  <SelectTrigger data-testid={`select-level-${tenant.id}`}>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="lite">Lite - Focus + Scorecard only</SelectItem>
+                                    <SelectItem value="full">Full - All features + Playbooks</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              
+                              <div className="space-y-2">
+                                <label className="text-sm font-medium flex items-center gap-2">
+                                  <Gauge className="h-4 w-4" />
+                                  Alert Sensitivity
+                                </label>
+                                <Select
+                                  value={thresholdProfile}
+                                  onValueChange={(value) => {
+                                    updateOosSettingsMutation.mutate({
+                                      id: tenant.id,
+                                      settings: { oosThresholdProfile: value },
+                                    });
+                                  }}
+                                >
+                                  <SelectTrigger data-testid={`select-profile-${tenant.id}`}>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="small">Small School (fewer alerts)</SelectItem>
+                                    <SelectItem value="standard">Standard School</SelectItem>
+                                    <SelectItem value="advanced">Advanced (more alerts)</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
