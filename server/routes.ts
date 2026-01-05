@@ -1992,18 +1992,7 @@ export async function registerRoutes(
       
       // Update or create tenant settings with the new plan
       const targetUserId = req.params.id;
-      let settings = await storage.getTenantSettings(targetUserId);
-      
-      if (settings) {
-        await storage.updateTenantOosSettings(targetUserId, {} as any);
-        // Use raw SQL to update plan since it's not in OOS settings
-        const { db } = await import("./db");
-        const { tenantSettings } = await import("@shared/schema");
-        const { eq } = await import("drizzle-orm");
-        await db.update(tenantSettings).set({ plan }).where(eq(tenantSettings.userId, targetUserId));
-      } else {
-        await storage.createOrUpdateTenantSettings(targetUserId, { plan } as any);
-      }
+      await storage.createOrUpdateTenantSettings(targetUserId, { plan });
       
       res.json({ success: true, plan });
     } catch (error) {
