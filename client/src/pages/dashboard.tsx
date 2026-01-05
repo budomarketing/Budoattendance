@@ -1,7 +1,8 @@
 
 import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Calendar, Trophy, Activity, ArrowUpRight, ArrowDownRight, AlertTriangle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Users, Calendar, Trophy, Activity, ArrowUpRight, ArrowDownRight, AlertTriangle, Download, Smartphone } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useStore } from "@/lib/store";
@@ -9,6 +10,7 @@ import { useMemo } from "react";
 import { format, subMonths, differenceInDays, parseISO } from "date-fns";
 import { Link } from "wouter";
 import { BeltBadge } from "@/components/belt-badge";
+import { usePwaInstall } from "@/hooks/use-pwa-install";
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: "$",
@@ -22,6 +24,7 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 export default function Dashboard() {
   const { students, classes, attendance, schoolProfile } = useStore();
   const currencySymbol = CURRENCY_SYMBOLS[schoolProfile.currency] || schoolProfile.currency;
+  const { isInstallable, install } = usePwaInstall();
 
   // Calculate stats dynamically
   const totalStudents = students.length;
@@ -75,9 +78,23 @@ export default function Dashboard() {
           <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Dashboard</h1>
           <p className="text-muted-foreground">Overview of your schools and performance</p>
         </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground bg-secondary/50 px-3 py-1 rounded-full border border-border">
-          <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-          All Systems Operational
+        <div className="flex items-center gap-3">
+          {isInstallable && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={install}
+              className="flex items-center gap-2"
+              data-testid="button-install-app"
+            >
+              <Smartphone className="w-4 h-4" />
+              Install App
+            </Button>
+          )}
+          <div className="flex items-center gap-2 text-sm text-muted-foreground bg-secondary/50 px-3 py-1 rounded-full border border-border">
+            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+            All Systems Operational
+          </div>
         </div>
       </div>
 
