@@ -1224,6 +1224,8 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const locationId = req.query.locationId as string | undefined;
+      const startDate = req.query.startDate as string | undefined;
+      const endDate = req.query.endDate as string | undefined;
       
       const [students, classes, attendanceRecords, locations] = await Promise.all([
         storage.getStudents(userId),
@@ -1243,6 +1245,12 @@ export async function registerRoutes(
         const locationName = location?.name || locationId;
         const locationClassIds = new Set(classes.filter(c => c.location === locationName).map(c => c.id));
         records = records.filter(a => locationClassIds.has(a.classId));
+      }
+      if (startDate) {
+        records = records.filter(a => a.date && a.date >= startDate);
+      }
+      if (endDate) {
+        records = records.filter(a => a.date && a.date <= endDate);
       }
       
       const csvRows = ['Student Name,Class Name,Date,Status'];
@@ -1269,6 +1277,8 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const locationId = req.query.locationId as string | undefined;
+      const startDate = req.query.startDate as string | undefined;
+      const endDate = req.query.endDate as string | undefined;
       
       const [students, classes, attendanceRecords, locations] = await Promise.all([
         storage.getStudents(userId),
@@ -1288,6 +1298,12 @@ export async function registerRoutes(
         const locationName = location?.name || locationId;
         const locationClassIds = new Set(classes.filter(c => c.location === locationName).map(c => c.id));
         records = records.filter(a => locationClassIds.has(a.classId));
+      }
+      if (startDate) {
+        records = records.filter(a => a.date && a.date >= startDate);
+      }
+      if (endDate) {
+        records = records.filter(a => a.date && a.date <= endDate);
       }
       
       const csvRows = ['Student Name,Class Name,Date'];
@@ -1313,6 +1329,8 @@ export async function registerRoutes(
   app.get("/api/reports/points", isAuthenticated, requirePermission("reports.view"), async (req, res) => {
     try {
       const userId = getUserId(req);
+      const startDate = req.query.startDate as string | undefined;
+      const endDate = req.query.endDate as string | undefined;
       
       const [students, allAwards] = await Promise.all([
         storage.getStudents(userId),
@@ -1321,9 +1339,16 @@ export async function registerRoutes(
       
       const studentIds = new Set(students.map(s => s.id));
       
+      let filteredAwards = allAwards.filter(a => studentIds.has(a.studentId));
+      if (startDate) {
+        filteredAwards = filteredAwards.filter(a => a.awardedAt && a.awardedAt >= startDate);
+      }
+      if (endDate) {
+        filteredAwards = filteredAwards.filter(a => a.awardedAt && a.awardedAt <= endDate);
+      }
+      
       const csvRows = ['Student Name,Email,Award Type,Points,Date,Note'];
-      for (const award of allAwards) {
-        if (!studentIds.has(award.studentId)) continue;
+      for (const award of filteredAwards) {
         const student = students.find(s => s.id === award.studentId);
         if (!student) continue;
         

@@ -2,11 +2,14 @@ import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Download, FileSpreadsheet, Users, Calendar, Star, UserX, Loader2 } from "lucide-react";
+import { Download, FileSpreadsheet, Users, Calendar, Star, UserX, Loader2, CalendarIcon } from "lucide-react";
 import { useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { useStore } from "@/lib/store";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar as CalendarComponent } from "@/components/ui/calendar";
+import { format } from "date-fns";
 
 interface ReportCard {
   id: string;
@@ -57,13 +60,24 @@ export default function Reports() {
   const { locations } = useStore();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<string>("all");
+  const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+  const [endDate, setEndDate] = useState<Date | undefined>(undefined);
 
   const handleDownload = async (report: ReportCard) => {
     setDownloadingId(report.id);
     try {
-      const url = selectedLocation === "all" 
-        ? report.endpoint 
-        : `${report.endpoint}?locationId=${selectedLocation}`;
+      const params = new URLSearchParams();
+      if (selectedLocation !== "all") {
+        params.set("locationId", selectedLocation);
+      }
+      if (startDate) {
+        params.set("startDate", format(startDate, "yyyy-MM-dd"));
+      }
+      if (endDate) {
+        params.set("endDate", format(endDate, "yyyy-MM-dd"));
+      }
+      const queryString = params.toString();
+      const url = queryString ? `${report.endpoint}?${queryString}` : report.endpoint;
       
       const response = await fetch(url, { credentials: "include" });
       
@@ -102,7 +116,7 @@ export default function Reports() {
           <CardTitle className="text-lg">Filter Options</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-col sm:flex-row gap-4">
+          <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
             <div className="space-y-2 min-w-[200px]">
               <Label>Location</Label>
               <Select value={selectedLocation} onValueChange={setSelectedLocation}>
@@ -119,6 +133,64 @@ export default function Reports() {
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-2">
+              <Label>Start Date</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="w-[200px] justify-start text-left font-normal"
+                    data-testid="button-start-date"
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {startDate ? format(startDate, "PPP") : "Pick a date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <CalendarComponent
+                    mode="single"
+                    selected={startDate}
+                    onSelect={setStartDate}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+            <div className="space-y-2">
+              <Label>End Date</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="w-[200px] justify-start text-left font-normal"
+                    data-testid="button-end-date"
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {endDate ? format(endDate, "PPP") : "Pick a date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <CalendarComponent
+                    mode="single"
+                    selected={endDate}
+                    onSelect={setEndDate}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+            {(startDate || endDate) && (
+              <div className="space-y-2">
+                <Label className="invisible">Clear</Label>
+                <Button
+                  variant="ghost"
+                  onClick={() => { setStartDate(undefined); setEndDate(undefined); }}
+                  data-testid="button-clear-dates"
+                >
+                  Clear Dates
+                </Button>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
