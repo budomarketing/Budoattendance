@@ -479,3 +479,110 @@ export const parentExternalLinks = pgTable("parent_external_links", {
 export const insertParentExternalLinkSchema = createInsertSchema(parentExternalLinks).omit({ id: true, createdAt: true });
 export type InsertParentExternalLink = z.infer<typeof insertParentExternalLinkSchema>;
 export type ParentExternalLink = typeof parentExternalLinks.$inferSelect;
+
+// ============================================
+// OWNER OPERATING SYSTEM (OOS) TABLES
+// ============================================
+
+// Tenant Settings - OOS feature flags and configuration per tenant (one row per owner)
+export const tenantSettings = pgTable("tenant_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(), // Owner (tenant) - one row per owner
+  oosEnabled: integer("oos_enabled").notNull().default(0), // 0=disabled, 1=enabled
+  oosLevel: text("oos_level").notNull().default("lite"), // "lite" | "full"
+  oosThresholdProfile: text("oos_threshold_profile").notNull().default("small"), // "small" | "standard" | "advanced"
+  oosDailyDigestEnabled: integer("oos_daily_digest_enabled").notNull().default(0),
+  oosEnabledAt: text("oos_enabled_at"), // ISO timestamp when OOS was enabled
+  oosEnabledBy: varchar("oos_enabled_by"), // Superadmin user id who enabled it
+});
+
+export const insertTenantSettingsSchema = createInsertSchema(tenantSettings).omit({ id: true });
+export type InsertTenantSettings = z.infer<typeof insertTenantSettingsSchema>;
+export type TenantSettings = typeof tenantSettings.$inferSelect;
+
+// OOS Insights - generated insights from the decision engine
+export const oosInsights = pgTable("oos_insights", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  category: text("category").notNull(), // "critical" | "important" | "growth" | "wins"
+  type: text("type").notNull(), // slug like "churn_risk", "overdue_belt", "capacity_alert"
+  severity: integer("severity").notNull().default(3), // 1-5 (5 is most severe)
+  confidence: integer("confidence").notNull().default(80), // 0-100
+  title: text("title").notNull(),
+  summary: text("summary").notNull(), // Why it matters (1 sentence)
+  recommendedAction: text("recommended_action").notNull(), // What to do
+  recommendedPlaybookId: varchar("recommended_playbook_id"), // Optional link to playbook
+  relatedStudentIds: text("related_student_ids").array().default([]), // Array of student IDs
+  relatedClassIds: text("related_class_ids").array().default([]), // Array of class IDs
+  status: text("status").notNull().default("open"), // "open" | "snoozed" | "resolved"
+  assignedToUserId: varchar("assigned_to_user_id"), // Staff member assigned
+  snoozedUntil: text("snoozed_until"), // ISO date for snooze expiry
+  resolvedAt: text("resolved_at"), // ISO timestamp when resolved
+  resolutionNotes: text("resolution_notes"), // What action was taken
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertOosInsightSchema = createInsertSchema(oosInsights).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertOosInsight = z.infer<typeof insertOosInsightSchema>;
+export type OosInsight = typeof oosInsights.$inferSelect;
+
+// OOS Playbooks - library of owner scripts and SOPs
+export const oosPlaybooks = pgTable("oos_playbooks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id"), // null = system-wide playbooks, set = tenant-specific
+  title: text("title").notNull(),
+  category: text("category").notNull(), // "retention" | "progression" | "conversion" | "instructor"
+  description: text("description"),
+  steps: text("steps").notNull(), // JSON array of step objects
+  suggestedMessages: text("suggested_messages"), // JSON array of message templates
+  isSystemPlaybook: integer("is_system_playbook").notNull().default(0), // 1=built-in, 0=custom
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertOosPlaybookSchema = createInsertSchema(oosPlaybooks).omit({ id: true, createdAt: true });
+export type InsertOosPlaybook = z.infer<typeof insertOosPlaybookSchema>;
+export type OosPlaybook = typeof oosPlaybooks.$inferSelect;
+
+// OOS Tasks - action items created from insights
+export const oosTasks = pgTable("oos_tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  insightId: varchar("insight_id"), // Optional link to originating insight
+  title: text("title").notNull(),
+  description: text("description"),
+  assignedToUserId: varchar("assigned_to_user_id"), // Staff member assigned
+  dueDate: text("due_date"), // ISO date
+  priority: text("priority").notNull().default("medium"), // "low" | "medium" | "high" | "critical"
+  status: text("status").notNull().default("pending"), // "pending" | "in_progress" | "completed" | "cancelled"
+  completedAt: text("completed_at"),
+  completedNotes: text("completed_notes"),
+  relatedStudentIds: text("related_student_ids").array().default([]),
+  relatedClassIds: text("related_class_ids").array().default([]),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertOosTaskSchema = createInsertSchema(oosTasks).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertOosTask = z.infer<typeof insertOosTaskSchema>;
+export type OosTask = typeof oosTasks.$inferSelect;
+
+// OOS Weekly Scorecard - cached weekly health snapshots
+export const oosWeeklyScorecards = pgTable("oos_weekly_scorecards", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  weekStartDate: text("week_start_date").notNull(), // ISO date (Monday of the week)
+  retentionHealth: text("retention_health").notNull().default("green"), // "green" | "amber" | "red"
+  progressionFlow: text("progression_flow").notNull().default("green"),
+  capacityEfficiency: integer("capacity_efficiency").notNull().default(0), // percentage 0-100
+  instructorStability: text("instructor_stability").notNull().default("green"),
+  riskExposure: text("risk_exposure").notNull().default("low"), // "low" | "medium" | "high"
+  nextWeekPrediction: text("next_week_prediction"), // AI-generated prediction text
+  rawMetrics: text("raw_metrics"), // JSON with underlying data for drill-down
+  generatedAt: text("generated_at").default(sql`now()`),
+});
+
+export const insertOosWeeklyScorecardSchema = createInsertSchema(oosWeeklyScorecards).omit({ id: true, generatedAt: true });
+export type InsertOosWeeklyScorecard = z.infer<typeof insertOosWeeklyScorecardSchema>;
+export type OosWeeklyScorecard = typeof oosWeeklyScorecards.$inferSelect;
