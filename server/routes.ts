@@ -1995,6 +1995,245 @@ export async function registerRoutes(
     }
   });
 
+  // ===== Owner Operating System (OOS) Routes =====
+  
+  // Middleware to check if OOS is enabled for the tenant
+  const requireOosEnabled = async (req: any, res: any, next: any) => {
+    const userId = getUserId(req);
+    const settings = await storage.getTenantSettings(userId);
+    if (!settings || settings.oosEnabled !== 1) {
+      return res.status(403).json({ message: "OOS is not enabled for this account" });
+    }
+    (req as any).oosSettings = settings;
+    next();
+  };
+
+  // Get tenant OOS settings (for current user)
+  app.get("/api/oos/settings", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      let settings = await storage.getTenantSettings(userId);
+      if (!settings) {
+        settings = await storage.createOrUpdateTenantSettings(userId, {});
+      }
+      res.json(settings);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch OOS settings" });
+    }
+  });
+
+  // Admin: Get all tenant settings with OOS info
+  app.get("/api/admin/oos/tenants", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const tenants = await storage.getAllTenants();
+      const allSettings = await storage.getAllTenantSettings();
+      
+      const settingsMap = new Map(allSettings.map(s => [s.userId, s]));
+      
+      const tenantsWithOos = tenants.map(tenant => ({
+        ...tenant,
+        oosSettings: settingsMap.get(tenant.id) || null,
+      }));
+      
+      res.json(tenantsWithOos);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch tenant OOS settings" });
+    }
+  });
+
+  // Admin: Update tenant OOS settings
+  app.patch("/api/admin/oos/tenants/:id", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const targetUserId = req.params.id;
+      const currentUser = req.user as any;
+      const { oosEnabled, oosLevel, oosThresholdProfile, oosDailyDigestEnabled } = req.body;
+      
+      const updateData: any = {};
+      
+      if (oosEnabled !== undefined) {
+        updateData.oosEnabled = oosEnabled ? 1 : 0;
+        if (oosEnabled) {
+          updateData.oosEnabledAt = new Date().toISOString();
+          updateData.oosEnabledBy = currentUser.id;
+        }
+      }
+      if (oosLevel !== undefined) updateData.oosLevel = oosLevel;
+      if (oosThresholdProfile !== undefined) updateData.oosThresholdProfile = oosThresholdProfile;
+      if (oosDailyDigestEnabled !== undefined) updateData.oosDailyDigestEnabled = oosDailyDigestEnabled ? 1 : 0;
+      
+      const settings = await storage.updateTenantOosSettings(targetUserId, updateData);
+      res.json(settings);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update tenant OOS settings" });
+    }
+  });
+
+  // OOS Insights
+  app.get("/api/oos/insights", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const status = req.query.status as string | undefined;
+      const insights = await storage.getOosInsights(userId, status);
+      res.json(insights);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch insights" });
+    }
+  });
+
+  app.post("/api/oos/insights/generate", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const settings = (req as any).oosSettings;
+      const { generateAndSaveInsights } = await import("./oos/decision-engine");
+      const insights = await generateAndSaveInsights(userId, settings.oosThresholdProfile || 'small');
+      res.json(insights);
+    } catch (error) {
+      console.error("Failed to generate insights:", error);
+      res.status(500).json({ message: "Failed to generate insights" });
+    }
+  });
+
+  app.patch("/api/oos/insights/:id/snooze", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { snoozedUntil } = req.body;
+      const defaultSnooze = new Date();
+      defaultSnooze.setDate(defaultSnooze.getDate() + 7);
+      const insight = await storage.snoozeOosInsight(
+        userId, 
+        req.params.id, 
+        snoozedUntil || defaultSnooze.toISOString()
+      );
+      res.json(insight);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to snooze insight" });
+    }
+  });
+
+  app.patch("/api/oos/insights/:id/resolve", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { notes } = req.body;
+      const insight = await storage.resolveOosInsight(userId, req.params.id, notes);
+      res.json(insight);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to resolve insight" });
+    }
+  });
+
+  // OOS Tasks
+  app.get("/api/oos/tasks", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const status = req.query.status as string | undefined;
+      const tasks = await storage.getOosTasks(userId, status);
+      res.json(tasks);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
+  app.post("/api/oos/tasks", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      
+      const defaultDueDate = new Date();
+      defaultDueDate.setDate(defaultDueDate.getDate() + 2);
+      
+      const task = await storage.createOosTask(userId, {
+        ...body,
+        dueDate: body.dueDate || defaultDueDate.toISOString().split('T')[0],
+      });
+      res.status(201).json(task);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create task" });
+    }
+  });
+
+  app.patch("/api/oos/tasks/:id", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const task = await storage.updateOosTask(userId, req.params.id, body);
+      res.json(task);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update task" });
+    }
+  });
+
+  app.patch("/api/oos/tasks/:id/complete", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { notes } = req.body;
+      const task = await storage.completeOosTask(userId, req.params.id, notes);
+      res.json(task);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to complete task" });
+    }
+  });
+
+  app.delete("/api/oos/tasks/:id", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteOosTask(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete task" });
+    }
+  });
+
+  // OOS Playbooks
+  app.get("/api/oos/playbooks", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const playbooks = await storage.getOosPlaybooks(userId);
+      res.json(playbooks);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch playbooks" });
+    }
+  });
+
+  app.get("/api/oos/playbooks/:id", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const playbook = await storage.getOosPlaybook(req.params.id);
+      if (!playbook) {
+        return res.status(404).json({ message: "Playbook not found" });
+      }
+      res.json(playbook);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch playbook" });
+    }
+  });
+
+  // OOS Weekly Scorecard
+  app.get("/api/oos/scorecard", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      let scorecard = await storage.getLatestOosWeeklyScorecard(userId);
+      
+      if (!scorecard) {
+        const { generateWeeklyScorecard } = await import("./oos/decision-engine");
+        scorecard = await generateWeeklyScorecard(userId);
+      }
+      
+      res.json(scorecard);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch scorecard" });
+    }
+  });
+
+  app.post("/api/oos/scorecard/generate", isAuthenticated, requireOosEnabled, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { generateWeeklyScorecard } = await import("./oos/decision-engine");
+      const scorecard = await generateWeeklyScorecard(userId);
+      res.json(scorecard);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate scorecard" });
+    }
+  });
+
   // ===== Parent Portal Routes =====
   
   // Parents CRUD (for school owners/staff)
