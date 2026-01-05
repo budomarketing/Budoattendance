@@ -1,0 +1,85 @@
+You are my senior full-stack engineer.
+
+Goal:
+Add a “Plan / Feature Level Control” system to my attendance app so that from a Master Admin Dashboard I can switch on/off the plan levels (Starter, Pro, Elite). When a plan is toggled off, the app should:
+1) Hide that plan from all UI plan selection screens
+2) Prevent users already on that plan from accessing locked features (graceful downgrade behaviour)
+3) Gate features everywhere consistently (frontend + backend)
+
+Non-negotiables:
+- Must work from ONE place (Master Dashboard) using toggles.
+- Must be role based: Master Admin can change plan availability; normal admins/instructors cannot.
+- Must not break existing user data, belt history, attendance, workshop tracking.
+- Must be reversible (turn a plan back on and everything works again).
+- UK English labels.
+
+Step 1: Identify the stack
+First, inspect the codebase and tell me what it uses (React/Next/Vue? Express? Flask? Supabase? Firebase? SQLite/Postgres? etc). Then implement accordingly.
+
+Step 2: Data model changes
+Create a persistent settings store for plan availability.
+Add a table/collection called “app_settings” (or equivalent) that contains:
+- plans: {
+  starter: { enabled: true },
+  pro: { enabled: true },
+  elite: { enabled: true }
+}
+Also add an “updatedAt” and “updatedBy”.
+
+If the app already has a settings table, extend it instead of creating a new one.
+
+Step 3: Master Dashboard UI
+Create a “Master Dashboard” page accessible only to Master Admins:
+- Section title: “Plan Availability”
+- Three toggle switches:
+  - Starter (Attendance Only)
+  - Pro (Progress & Grading Readiness)
+  - Elite (Retention & Insights)
+- Under each toggle show a short description and “Status: Enabled/Disabled”
+- Add a “Save changes” button
+- Show a toast notification for success/failure
+- Use confirmation modal when turning OFF a plan:
+  “Turning this off will hide the plan and restrict access to its features. Continue?”
+
+Step 4: Feature gating rules
+Implement a single source of truth for plan permissions:
+Create a file/module like `planPermissions` that maps:
+- starter features: attendance logging, belt history (editable), basic dashboard colour status
+- pro features: belt requirements per belt, workshop tracking, grading-ready flag, instructor override with notes, eligibility report, progress bars
+- elite features: missed class alerts, attendance trend warnings, monthly readiness/risk report, coaching flags, multi-programme tracking, exports
+
+Add helper functions:
+- `isPlanEnabled(planName)`
+- `hasFeature(user, featureName)`
+- `getEffectivePlan(userPlan)`:
+    If user is on a plan that is disabled, downgrade them to the highest enabled plan below it (elite->pro->starter).
+    If even starter disabled (should not happen), default to starter enabled or force enable starter.
+
+Step 5: Enforce gating in backend
+All protected endpoints must check `hasFeature()` before performing actions.
+Return:
+- 403 with message “Your current plan does not include this feature.”
+- If the plan is disabled and the user is downgraded, include message:
+  “Your plan is currently unavailable. You’ve been placed on {effectivePlan} until it’s re-enabled.”
+
+Step 6: Enforce gating in frontend
+- Hide menu items, buttons, and pages for features not included.
+- If a user navigates directly to a locked route, redirect them to a “Plan Restricted” page that explains what’s unavailable.
+- Update any plan selection / pricing screens to only show enabled plans.
+
+Step 7: Migration / defaults
+If no settings exist yet, create default settings with all plans enabled.
+Add a safe migration script if needed.
+
+Step 8: Tests / sanity checks
+Add basic tests or at least a manual test checklist and run through:
+- Toggle Elite off -> Elite users lose Elite-only features but still can use Pro features
+- Toggle Pro off -> Pro users drop to Starter features
+- Toggle Pro back on -> Pro features return immediately
+- Ensure no data loss for workshop logs, eligibility records, belt history
+
+Deliverables:
+1) Code changes implemented
+2) Where the settings are stored and how it’s secured
+3) The feature-permission map
+4) A short admin user guide: “How to enable/disable plans”

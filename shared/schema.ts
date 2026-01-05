@@ -586,3 +586,49 @@ export const oosWeeklyScorecards = pgTable("oos_weekly_scorecards", {
 export const insertOosWeeklyScorecardSchema = createInsertSchema(oosWeeklyScorecards).omit({ id: true, generatedAt: true });
 export type InsertOosWeeklyScorecard = z.infer<typeof insertOosWeeklyScorecardSchema>;
 export type OosWeeklyScorecard = typeof oosWeeklyScorecards.$inferSelect;
+
+// ============================================
+// GLOBAL APP SETTINGS (Plan Control)
+// ============================================
+
+// App Settings - global settings controlled by superadmins (single row)
+export const appSettings = pgTable("app_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  // Plan availability toggles
+  starterPlanEnabled: integer("starter_plan_enabled").notNull().default(1), // 1=enabled, 0=disabled
+  proPlanEnabled: integer("pro_plan_enabled").notNull().default(1),
+  elitePlanEnabled: integer("elite_plan_enabled").notNull().default(1),
+  // Audit fields
+  updatedAt: text("updated_at").default(sql`now()`),
+  updatedBy: varchar("updated_by"), // Superadmin user id who last updated
+});
+
+export const insertAppSettingsSchema = createInsertSchema(appSettings).omit({ id: true });
+export type InsertAppSettings = z.infer<typeof insertAppSettingsSchema>;
+export type AppSettings = typeof appSettings.$inferSelect;
+
+// Plan types
+export type PlanName = "starter" | "pro" | "elite";
+
+// Feature names mapped to plans
+export type FeatureName = 
+  // Starter features
+  | "attendance.log"
+  | "belt_history.view"
+  | "belt_history.edit"
+  | "dashboard.basic"
+  // Pro features
+  | "belt_requirements"
+  | "workshops.tracking"
+  | "grading_ready.flag"
+  | "instructor_override"
+  | "eligibility_report"
+  | "progress_bars"
+  // Elite features
+  | "missed_class_alerts"
+  | "attendance_trend_warnings"
+  | "monthly_readiness_report"
+  | "coaching_flags"
+  | "multi_programme_tracking"
+  | "exports.advanced"
+  | "oos.full";

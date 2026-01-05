@@ -100,6 +100,8 @@ import {
   oosWeeklyScorecards,
   type OosWeeklyScorecard,
   type InsertOosWeeklyScorecard,
+  appSettings,
+  type AppSettings,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -319,6 +321,10 @@ export interface IStorage {
   getOosWeeklyScorecards(userId: string, limit?: number): Promise<OosWeeklyScorecard[]>;
   getLatestOosWeeklyScorecard(userId: string): Promise<OosWeeklyScorecard | undefined>;
   createOosWeeklyScorecard(userId: string, data: Omit<InsertOosWeeklyScorecard, 'userId'>): Promise<OosWeeklyScorecard>;
+
+  // App Settings (global plan control)
+  getAppSettings(): Promise<AppSettings | null>;
+  updateAppSettings(updatedBy: string, data: Partial<Pick<AppSettings, 'starterPlanEnabled' | 'proPlanEnabled' | 'elitePlanEnabled'>>): Promise<AppSettings>;
 }
 
 // Tenant info for master dashboard
@@ -1664,6 +1670,32 @@ export class DatabaseStorage implements IStorage {
     const sanitized = sanitizeData(data as any);
     const [created] = await db.insert(oosWeeklyScorecards).values({ ...sanitized, userId }).returning();
     return created;
+  }
+
+  // App Settings (global plan control)
+  async getAppSettings(): Promise<AppSettings | null> {
+    const [settings] = await db.select().from(appSettings).limit(1);
+    return settings || null;
+  }
+
+  async updateAppSettings(updatedBy: string, data: Partial<Pick<AppSettings, 'starterPlanEnabled' | 'proPlanEnabled' | 'elitePlanEnabled'>>): Promise<AppSettings> {
+    const existingSettings = await this.getAppSettings();
+    
+    if (!existingSettings) {
+      const [created] = await db.insert(appSettings).values({
+        ...data,
+        updatedAt: new Date().toISOString(),
+        updatedBy,
+      }).returning();
+      return created;
+    }
+
+    const [updated] = await db.update(appSettings).set({
+      ...data,
+      updatedAt: new Date().toISOString(),
+      updatedBy,
+    }).where(eq(appSettings.id, existingSettings.id)).returning();
+    return updated;
   }
 }
 
