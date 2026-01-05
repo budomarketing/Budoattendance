@@ -74,6 +74,9 @@ export default function StudentDetails() {
   const [match, params] = useRoute("/students/:id");
   const studentId = params?.id;
   const { students, attendance, classes, updateStudent, enrollStudent, beltRanks } = useStore();
+  
+  // Use saved belt ranks if available, otherwise fall back to defaults
+  const availableBelts = beltRanks.length > 0 ? beltRanks : MOCK_BELTS;
   const { toast } = useToast();
   const [isEnrollOpen, setIsEnrollOpen] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
@@ -198,7 +201,7 @@ export default function StudentDetails() {
     if (!studentId || !newBeltHistoryBeltId || !newBeltHistoryDate) return;
     setSavingBeltHistory(true);
     try {
-      const belt = beltRanks.find(b => b.id === newBeltHistoryBeltId);
+      const belt = availableBelts.find(b => b.id === newBeltHistoryBeltId);
       if (!belt) return;
       const record = await beltHistoryApi.create(studentId, {
         beltRankId: newBeltHistoryBeltId,
@@ -231,10 +234,18 @@ export default function StudentDetails() {
 
   const getNextBelt = () => {
     if (!student) return null;
-    const currentBelt = beltRanks.find(b => b.name === student.rank);
+    const currentBelt = availableBelts.find(b => b.name === student.rank);
     if (!currentBelt) return null;
-    const nextBelt = beltRanks.find(b => b.sortOrder === currentBelt.sortOrder + 1);
-    return nextBelt || null;
+    // Check if sortOrder exists (database belt ranks have it, mock belts don't)
+    if ('sortOrder' in currentBelt && typeof currentBelt.sortOrder === 'number') {
+      const nextBelt = availableBelts.find(b => 'sortOrder' in b && b.sortOrder === currentBelt.sortOrder + 1);
+      return nextBelt || null;
+    }
+    // For mock belts, find next by index
+    const currentIndex = availableBelts.findIndex(b => b.name === student.rank);
+    return currentIndex >= 0 && currentIndex < availableBelts.length - 1 
+      ? availableBelts[currentIndex + 1] 
+      : null;
   };
 
   const getEligibilityProgress = () => {
@@ -526,8 +537,8 @@ export default function StudentDetails() {
   };
 
   const onUpdateProfile = async (data: StudentFormValues) => {
-    // Find belt color based on rank name
-    const selectedBelt = MOCK_BELTS.find(b => b.name === data.rank);
+    // Find belt color based on rank name from available belts
+    const selectedBelt = availableBelts.find(b => b.name === data.rank);
     
     try {
       await updateStudent({
@@ -823,7 +834,7 @@ export default function StudentDetails() {
                                     </SelectTrigger>
                                   </FormControl>
                                   <SelectContent>
-                                    {MOCK_BELTS.map((belt) => (
+                                    {availableBelts.map((belt) => (
                                       <SelectItem key={belt.id} value={belt.name}>{belt.name}</SelectItem>
                                     ))}
                                   </SelectContent>
@@ -1587,7 +1598,7 @@ export default function StudentDetails() {
                                   <SelectValue placeholder="Select belt" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {beltRanks.map(belt => (
+                                  {availableBelts.map(belt => (
                                     <SelectItem key={belt.id} value={belt.id}>
                                       <div className="flex items-center gap-2">
                                         <BeltBadge color={belt.color} className="w-6 h-2" />
@@ -1643,7 +1654,7 @@ export default function StudentDetails() {
                         </TableHeader>
                         <TableBody>
                           {beltHistory.map((record) => {
-                            const belt = beltRanks.find(b => b.id === record.beltRankId);
+                            const belt = availableBelts.find(b => b.id === record.beltRankId);
                             return (
                               <TableRow key={record.id}>
                                 <TableCell>
