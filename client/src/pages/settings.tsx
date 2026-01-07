@@ -129,6 +129,16 @@ export default function Settings() {
   const [beltSystemName, setBeltSystemName] = useState("");
   const [savingBeltSystem, setSavingBeltSystem] = useState(false);
 
+  const [selectedBeltSystemForBelts, setSelectedBeltSystemForBelts] = useState<BeltSystem | null>(null);
+  const [beltRanksForSystem, setBeltRanksForSystem] = useState<BeltRank[]>([]);
+  const [loadingBeltRanksForSystem, setLoadingBeltRanksForSystem] = useState(false);
+  const [isAddBeltRankOpen, setIsAddBeltRankOpen] = useState(false);
+  const [editingBeltRank, setEditingBeltRank] = useState<BeltRank | null>(null);
+  const [beltRankName, setBeltRankName] = useState("");
+  const [beltRankColor, setBeltRankColor] = useState("#FFFFFF");
+  const [beltRankSecondaryColor, setBeltRankSecondaryColor] = useState<string | null>(null);
+  const [savingBeltRank, setSavingBeltRank] = useState(false);
+
   // Drag and drop sensors for belt reordering
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -322,6 +332,8 @@ export default function Settings() {
   useEffect(() => {
     if (selectedStyleId) {
       fetchBeltSystems(selectedStyleId);
+      setSelectedBeltSystemForBelts(null);
+      setBeltRanksForSystem([]);
     }
   }, [selectedStyleId]);
 
@@ -420,6 +432,93 @@ export default function Settings() {
       await fetchBeltSystems(selectedStyleId);
     } catch (error: any) {
       toast({ title: "Error", description: error.message || "Failed to set default belt system", variant: "destructive" });
+    }
+  };
+
+  const fetchBeltRanksForSystem = async (beltSystemId: string) => {
+    setLoadingBeltRanksForSystem(true);
+    try {
+      const data = await beltSystemsApi.getBeltRanks(beltSystemId);
+      setBeltRanksForSystem(data);
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to fetch belt ranks", variant: "destructive" });
+      setBeltRanksForSystem([]);
+    } finally {
+      setLoadingBeltRanksForSystem(false);
+    }
+  };
+
+  const handleManageBelts = (system: BeltSystem) => {
+    setSelectedBeltSystemForBelts(system);
+    fetchBeltRanksForSystem(system.id);
+  };
+
+  const handleSaveBeltRank = async () => {
+    if (!beltRankName.trim() || !selectedBeltSystemForBelts) {
+      toast({ title: "Error", description: "Please enter a belt name", variant: "destructive" });
+      return;
+    }
+    setSavingBeltRank(true);
+    try {
+      if (editingBeltRank) {
+        await beltSystemsApi.updateBeltRank(selectedBeltSystemForBelts.id, editingBeltRank.id, {
+          name: beltRankName,
+          color: beltRankColor,
+          secondaryColor: beltRankSecondaryColor,
+        });
+        toast({ title: "Belt Updated", description: "The belt has been updated successfully." });
+      } else {
+        await beltSystemsApi.createBeltRank(selectedBeltSystemForBelts.id, {
+          name: beltRankName,
+          color: beltRankColor,
+          secondaryColor: beltRankSecondaryColor,
+          sortOrder: beltRanksForSystem.length,
+          stripe: null,
+          stripeCount: 0,
+        } as any);
+        toast({ title: "Belt Added", description: "The new belt has been added successfully." });
+      }
+      setIsAddBeltRankOpen(false);
+      setEditingBeltRank(null);
+      setBeltRankName("");
+      setBeltRankColor("#FFFFFF");
+      setBeltRankSecondaryColor(null);
+      await fetchBeltRanksForSystem(selectedBeltSystemForBelts.id);
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to save belt", variant: "destructive" });
+    } finally {
+      setSavingBeltRank(false);
+    }
+  };
+
+  const handleDeleteBeltRank = async (id: string) => {
+    if (!selectedBeltSystemForBelts) return;
+    try {
+      await beltSystemsApi.deleteBeltRank(selectedBeltSystemForBelts.id, id);
+      toast({ title: "Belt Deleted", description: "The belt has been deleted successfully." });
+      await fetchBeltRanksForSystem(selectedBeltSystemForBelts.id);
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to delete belt", variant: "destructive" });
+    }
+  };
+
+  const handleBeltRankDragEnd = async (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id || !selectedBeltSystemForBelts) return;
+
+    const oldIndex = beltRanksForSystem.findIndex(b => b.id === active.id);
+    const newIndex = beltRanksForSystem.findIndex(b => b.id === over.id);
+
+    const newOrder = [...beltRanksForSystem];
+    const [removed] = newOrder.splice(oldIndex, 1);
+    newOrder.splice(newIndex, 0, removed);
+    setBeltRanksForSystem(newOrder);
+
+    try {
+      await beltSystemsApi.reorderBeltRanks(selectedBeltSystemForBelts.id, newOrder.map(b => b.id));
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to reorder belts", variant: "destructive" });
+      fetchBeltRanksForSystem(selectedBeltSystemForBelts.id);
     }
   };
 
@@ -3445,6 +3544,15 @@ export default function Settings() {
                             {system.isActive === 0 && <Badge variant="secondary">Archived</Badge>}
                           </TableCell>
                           <TableCell className="text-right">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleManageBelts(system)}
+                              className={selectedBeltSystemForBelts?.id === system.id ? "bg-primary text-primary-foreground" : ""}
+                              data-testid={`button-manage-belts-${system.id}`}
+                            >
+                              Manage Belts
+                            </Button>
                             {system.isDefaultForStyle !== 1 && (
                               <Button
                                 variant="ghost"
@@ -3488,6 +3596,169 @@ export default function Settings() {
                 )}
               </CardContent>
             </Card>
+
+            {selectedBeltSystemForBelts && (
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      Belts in "{selectedBeltSystemForBelts.name}"
+                    </CardTitle>
+                    <CardDescription>Manage the belt ranks in this belt system. Drag to reorder.</CardDescription>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setSelectedBeltSystemForBelts(null)} data-testid="button-close-belt-management">
+                      Close
+                    </Button>
+                    <Dialog open={isAddBeltRankOpen} onOpenChange={(open) => {
+                      setIsAddBeltRankOpen(open);
+                      if (!open) {
+                        setEditingBeltRank(null);
+                        setBeltRankName("");
+                        setBeltRankColor("#FFFFFF");
+                        setBeltRankSecondaryColor(null);
+                      }
+                    }}>
+                      <DialogTrigger asChild>
+                        <Button size="sm" data-testid="button-add-belt-rank">
+                          <Plus className="w-4 h-4 mr-2" />
+                          Add Belt
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>{editingBeltRank ? "Edit Belt" : "Add Belt"}</DialogTitle>
+                          <DialogDescription>Define a belt for the {selectedBeltSystemForBelts.name} system.</DialogDescription>
+                        </DialogHeader>
+                        <div className="grid gap-4 py-4">
+                          <div className="grid gap-2">
+                            <Label htmlFor="belt-rank-name">Belt Name</Label>
+                            <Input
+                              id="belt-rank-name"
+                              data-testid="input-belt-rank-name"
+                              placeholder="e.g., White Belt, Yellow Belt"
+                              value={beltRankName}
+                              onChange={(e) => setBeltRankName(e.target.value)}
+                            />
+                          </div>
+                          <div className="grid gap-2">
+                            <Label htmlFor="belt-rank-color">Belt Color</Label>
+                            <div className="flex gap-2 items-center">
+                              <input
+                                type="color"
+                                id="belt-rank-color"
+                                data-testid="input-belt-rank-color"
+                                value={beltRankColor}
+                                onChange={(e) => setBeltRankColor(e.target.value)}
+                                className="w-12 h-10 rounded border cursor-pointer"
+                              />
+                              <Input
+                                value={beltRankColor}
+                                onChange={(e) => setBeltRankColor(e.target.value)}
+                                className="flex-1"
+                                placeholder="#FFFFFF"
+                              />
+                            </div>
+                          </div>
+                          <div className="grid gap-2">
+                            <Label htmlFor="belt-rank-secondary-color">Secondary Color (optional, for split belts)</Label>
+                            <div className="flex gap-2 items-center">
+                              <input
+                                type="color"
+                                id="belt-rank-secondary-color"
+                                data-testid="input-belt-rank-secondary-color"
+                                value={beltRankSecondaryColor || "#FFFFFF"}
+                                onChange={(e) => setBeltRankSecondaryColor(e.target.value)}
+                                className="w-12 h-10 rounded border cursor-pointer"
+                              />
+                              <Input
+                                value={beltRankSecondaryColor || ""}
+                                onChange={(e) => setBeltRankSecondaryColor(e.target.value || null)}
+                                className="flex-1"
+                                placeholder="Leave empty for solid color"
+                              />
+                              {beltRankSecondaryColor && (
+                                <Button variant="ghost" size="sm" onClick={() => setBeltRankSecondaryColor(null)}>
+                                  Clear
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
+                            <span className="text-sm text-muted-foreground">Preview:</span>
+                            <div
+                              className="w-24 h-6 rounded border"
+                              style={{
+                                background: beltRankSecondaryColor
+                                  ? `linear-gradient(to bottom, ${beltRankColor} 50%, ${beltRankSecondaryColor} 50%)`
+                                  : beltRankColor
+                              }}
+                            />
+                            <span className="text-sm font-medium">{beltRankName || "Belt Name"}</span>
+                          </div>
+                        </div>
+                        <DialogFooter>
+                          <Button onClick={handleSaveBeltRank} disabled={savingBeltRank} data-testid="button-save-belt-rank">
+                            {savingBeltRank ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                            {editingBeltRank ? "Update" : "Add"} Belt
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {loadingBeltRanksForSystem ? (
+                    <div className="flex justify-center py-8">
+                      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : beltRanksForSystem.length > 0 ? (
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleBeltRankDragEnd}>
+                      <SortableContext items={beltRanksForSystem.map(b => b.id)} strategy={verticalListSortingStrategy}>
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="w-8"></TableHead>
+                              <TableHead>Belt</TableHead>
+                              <TableHead>Name</TableHead>
+                              <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {beltRanksForSystem.map((belt) => (
+                              <SortableBeltRow
+                                key={belt.id}
+                                belt={{
+                                  id: belt.id,
+                                  name: belt.name,
+                                  color: belt.color,
+                                  secondaryColor: belt.secondaryColor || undefined,
+                                  stripe: belt.stripe || undefined,
+                                  stripeCount: belt.stripeCount || 0,
+                                }}
+                                onEdit={() => {
+                                  setEditingBeltRank(belt);
+                                  setBeltRankName(belt.name);
+                                  setBeltRankColor(belt.color);
+                                  setBeltRankSecondaryColor(belt.secondaryColor || null);
+                                  setIsAddBeltRankOpen(true);
+                                }}
+                                onDelete={() => handleDeleteBeltRank(belt.id)}
+                              />
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </SortableContext>
+                    </DndContext>
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                      <p>No belts configured for this belt system yet.</p>
+                      <p className="text-sm mt-1">Add belts to define the ranking progression.</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
           </div>
         </TabsContent>
 
