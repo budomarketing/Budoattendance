@@ -138,14 +138,17 @@ The `shared/` directory contains code used by both frontend and backend:
 The Owner Operating System (OOS) provides school owners and managers with a centralised command centre for managing their martial arts school operations.
 
 ### Features
-- **Owner Dashboard**: Centralised view with tabs for Today, Staffing, Student Ops, Business Health, and Settings
+- **Unified Owner Dashboard**: Single page with 8 tabs consolidating all owner functionality
 - **Role Labels**: Per-tenant customisation of role display names (e.g., "Coach" instead of "Instructor")
+- **OOS Insights**: AI-generated priorities categorised as critical/important/growth/wins
+- **Weekly Scorecard**: Health metrics for retention, progression, capacity, and risk
+- **Playbooks**: Step-by-step guides for common management situations (full OOS mode only)
 
 ### Implementation Files
 - `shared/schema.ts`: role_labels table for storing custom role display names per tenant
 - `server/storage.ts`: getRoleLabels, upsertRoleLabel, seedRoleLabels methods
 - `client/src/hooks/use-role-labels.tsx`: React hook for fetching and updating role labels with fallback to defaults
-- `client/src/pages/owner-dashboard.tsx`: Owner Dashboard page with tabs and role label settings
+- `client/src/pages/owner-dashboard.tsx`: Unified Owner Dashboard with all tabs merged
 
 ### Key Entities
 - **Role Labels**: Store custom display names for staff roles per school
@@ -156,11 +159,18 @@ The Owner Operating System (OOS) provides school owners and managers with a cent
 ### API Routes
 - `GET /api/schools/me/role-labels`: Returns all role labels for the current tenant (seeds defaults on first access)
 - `PUT /api/schools/me/role-labels`: Bulk updates role labels (requires roles.rename permission, validates max 30 chars)
+- `GET /api/oos/settings`: Returns OOS enabled status and level (lite/full)
+- `GET /api/oos/insights`: Returns AI-generated insights for the school
+- `GET /api/oos/scorecard`: Returns weekly scorecard with health metrics
+- `GET /api/oos/playbooks`: Returns available playbooks (full OOS only)
 
-### Dashboard Sections
-The Owner Dashboard provides these operational views:
+### Dashboard Tabs
+The unified Owner Dashboard provides these tabs:
 - **Today**: Today's classes, staff off, pending leave requests, students ready to grade, coverage alerts
-- **Staffing Ops**: Staff overview, schedule/leave management links, coverage alerts for unassigned classes
-- **Student Ops**: Active/inactive student counts, grading candidates, links to belt promotions and reports
-- **Business Health**: Active students, monthly attendance rate, new joins, leavers/cancellations, retention metrics
+- **Focus**: AI-generated insights with snooze/resolve actions (OOS enabled)
+- **Scorecard**: Weekly health metrics for retention, progression, capacity, risk (OOS enabled)
+- **Staffing**: Staff overview, team directory, coverage alerts for unassigned classes
+- **Students**: Active/inactive counts, grading candidates, links to belt promotions and reports
+- **Health**: Business metrics - active students, attendance rate, new joins, leavers, retention
+- **Playbooks**: Step-by-step guides with suggested messages (full OOS only)
 - **Settings**: Role label customisation with character counter and preview
