@@ -21,7 +21,8 @@ import {
   Target,
   BarChart3,
   BookOpen,
-  ArrowUpCircle
+  ArrowUpCircle,
+  Crown
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -82,6 +83,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const navigation: { name: string; href: string; icon: any; permission: Permission }[] = [
     { name: t('nav.dashboard'), href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
+    { name: t('nav.ownerDashboard', 'Owner Dashboard'), href: "/owner-dashboard", icon: Crown, permission: "owner_dashboard.view" },
     { name: t('nav.students'), href: "/students", icon: Users, permission: "students.view" },
     { name: t('nav.classes'), href: "/classes", icon: Calendar, permission: "classes.view" },
     { name: t('nav.locations'), href: "/schools", icon: Globe, permission: "schools.view" },
