@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
+import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -103,33 +104,36 @@ export default function OwnerDashboard() {
 
   if (!can("owner_dashboard.view")) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-center text-muted-foreground">
-              You do not have permission to access the Owner Dashboard.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <Layout>
+        <div className="container mx-auto px-4 py-8">
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-center text-muted-foreground">
+                You do not have permission to access the Owner Dashboard.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </Layout>
     );
   }
 
   return (
-    <div className="container mx-auto px-4 py-6 space-y-6">
-      <div className="flex items-center gap-3">
-        <Crown className="h-8 w-8 text-yellow-500" />
-        <div>
-          <h1 className="text-3xl font-bold" data-testid="heading-owner-dashboard">
-            Owner Operating System
-          </h1>
-          <p className="text-muted-foreground">
-            Centralised command centre for your martial arts school
-          </p>
+    <Layout>
+      <div className="space-y-6">
+        <div className="flex items-center gap-3">
+          <Crown className="h-8 w-8 text-yellow-500" />
+          <div>
+            <h1 className="text-3xl font-bold" data-testid="heading-owner-dashboard">
+              Owner Operating System
+            </h1>
+            <p className="text-muted-foreground">
+              Centralised command centre for your martial arts school
+            </p>
+          </div>
         </div>
-      </div>
 
-      <Tabs defaultValue="today" className="space-y-4">
+        <Tabs defaultValue="today" className="space-y-4">
         <TabsList>
           <TabsTrigger value="today" data-testid="tab-today">
             <Clock className="h-4 w-4 mr-2" />
@@ -524,6 +528,7 @@ export default function OwnerDashboard() {
           </Card>
         </TabsContent>
       </Tabs>
-    </div>
+      </div>
+    </Layout>
   );
 }
