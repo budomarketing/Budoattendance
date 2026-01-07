@@ -20,7 +20,8 @@ import {
   Brain,
   Target,
   BarChart3,
-  BookOpen
+  BookOpen,
+  ArrowUpCircle
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -91,6 +92,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: t('nav.starRankings'), href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
     { name: t('nav.testingCandidates'), href: "/testing-candidates", icon: ClipboardCheck, permission: "students.view" },
     { name: t('nav.pendingRewards'), href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
+    { name: t('nav.bulkPromotions', 'Bulk Promotions'), href: "/bulk-promotions", icon: ArrowUpCircle, permission: "belt_ranks.manage" },
     { name: t('nav.settings'), href: "/settings", icon: Settings, permission: "settings.view" },
   ];
 

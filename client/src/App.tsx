@@ -13,6 +13,7 @@ import StudentDetails from "@/pages/student-details";
 import Classes from "@/pages/classes";
 import Schools from "@/pages/schools";
 import Settings from "@/pages/settings";
+import BulkPromotions from "@/pages/bulk-promotions";
 import Users from "@/pages/users";
 import Reports from "@/pages/reports";
 import Leaderboard from "@/pages/leaderboard";
@@ -90,6 +91,11 @@ function AuthenticatedRouter() {
         <Route path="/settings">
           <ProtectedRoute permission="settings.view">
             <Settings />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/bulk-promotions">
+          <ProtectedRoute permission="belt_ranks.manage">
+            <BulkPromotions />
           </ProtectedRoute>
         </Route>
         <Route path="/admin">

@@ -708,6 +708,7 @@ export interface BeltRank {
   stripe?: string | null;
   stripeCount?: number | null;
   sortOrder: number;
+  beltSystemId?: string | null;
 }
 
 export const beltRanksApi = {

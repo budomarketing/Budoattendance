@@ -1,0 +1,582 @@
+import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2, Search, Users, ArrowUp, Undo2, CheckCircle, AlertCircle, Filter } from "lucide-react";
+import { studentsApi, stylesApi, beltSystemsApi, beltRanksApi, promotionsApi, type Style, type BeltSystem, type BeltRank, type StudentPromotion } from "@/lib/api";
+
+interface StudentData {
+  id: string;
+  firstName: string;
+  lastName: string;
+  rank?: string | null;
+  beltColor?: string | null;
+  styleId?: string | null;
+  beltSystemId?: string | null;
+  currentBeltId?: string | null;
+}
+
+export default function BulkPromotions() {
+  const { t } = useTranslation();
+  const { toast } = useToast();
+
+  const [students, setStudents] = useState<StudentData[]>([]);
+  const [filteredStudents, setFilteredStudents] = useState<StudentData[]>([]);
+  const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
+  const [loading, setLoading] = useState(true);
+  const [promoting, setPromoting] = useState(false);
+
+  const [styles, setStyles] = useState<Style[]>([]);
+  const [beltSystems, setBeltSystems] = useState<BeltSystem[]>([]);
+  const [beltRanks, setBeltRanks] = useState<BeltRank[]>([]);
+
+  const [filterStyle, setFilterStyle] = useState<string>("all");
+  const [filterBeltSystem, setFilterBeltSystem] = useState<string>("all");
+  const [filterCurrentBelt, setFilterCurrentBelt] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const [targetBeltId, setTargetBeltId] = useState<string>("");
+  const [promotionNotes, setPromotionNotes] = useState("");
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+
+  const [promotionHistory, setPromotionHistory] = useState<any[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
+  useEffect(() => {
+    loadInitialData();
+  }, []);
+
+  useEffect(() => {
+    applyFilters();
+  }, [students, filterStyle, filterBeltSystem, filterCurrentBelt, searchQuery]);
+
+  useEffect(() => {
+    if (filterStyle && filterStyle !== "all") {
+      loadBeltSystems(filterStyle);
+    } else {
+      setBeltSystems([]);
+      setBeltRanks([]);
+      setFilterBeltSystem("all");
+      setFilterCurrentBelt("all");
+    }
+  }, [filterStyle]);
+
+  useEffect(() => {
+    if (filterBeltSystem && filterBeltSystem !== "all") {
+      loadBeltRanks(filterBeltSystem);
+    } else {
+      setBeltRanks([]);
+      setFilterCurrentBelt("all");
+    }
+  }, [filterBeltSystem]);
+
+  const loadInitialData = async () => {
+    setLoading(true);
+    try {
+      const [studentsData, stylesData] = await Promise.all([
+        studentsApi.getAll(),
+        stylesApi.getAll()
+      ]);
+      setStudents(studentsData);
+      setStyles(stylesData);
+      loadPromotionHistory();
+    } catch (error) {
+      console.error("Failed to load data:", error);
+      toast({ title: "Error", description: "Failed to load data", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadBeltSystems = async (styleId: string) => {
+    try {
+      const data = await beltSystemsApi.getAll(styleId);
+      setBeltSystems(data);
+    } catch (error) {
+      console.error("Failed to load belt systems:", error);
+    }
+  };
+
+  const loadBeltRanks = async (beltSystemId: string) => {
+    try {
+      const data = await beltRanksApi.getAll();
+      setBeltRanks(data.filter((r: BeltRank) => r.beltSystemId === beltSystemId));
+    } catch (error) {
+      console.error("Failed to load belt ranks:", error);
+    }
+  };
+
+  const loadPromotionHistory = async () => {
+    setLoadingHistory(true);
+    try {
+      const data = await promotionsApi.getHistory();
+      setPromotionHistory(data);
+    } catch (error) {
+      console.error("Failed to load promotion history:", error);
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const applyFilters = () => {
+    let result = [...students];
+
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      result = result.filter(s => 
+        s.firstName.toLowerCase().includes(query) ||
+        s.lastName.toLowerCase().includes(query)
+      );
+    }
+
+    if (filterStyle !== "all") {
+      result = result.filter(s => s.styleId === filterStyle);
+    }
+
+    if (filterBeltSystem !== "all") {
+      result = result.filter(s => s.beltSystemId === filterBeltSystem);
+    }
+
+    if (filterCurrentBelt !== "all") {
+      result = result.filter(s => s.currentBeltId === filterCurrentBelt);
+    }
+
+    setFilteredStudents(result);
+  };
+
+  const toggleStudent = (studentId: string) => {
+    const newSelected = new Set(selectedStudents);
+    if (newSelected.has(studentId)) {
+      newSelected.delete(studentId);
+    } else {
+      newSelected.add(studentId);
+    }
+    setSelectedStudents(newSelected);
+  };
+
+  const toggleAllVisible = () => {
+    if (selectedStudents.size === filteredStudents.length && filteredStudents.length > 0) {
+      setSelectedStudents(new Set());
+    } else {
+      setSelectedStudents(new Set(filteredStudents.map(s => s.id)));
+    }
+  };
+
+  const getNextBelt = (currentBeltId: string | null): BeltRank | null => {
+    if (!currentBeltId || beltRanks.length === 0) return beltRanks[0] || null;
+    const currentIndex = beltRanks.findIndex(b => b.id === currentBeltId);
+    if (currentIndex === -1 || currentIndex >= beltRanks.length - 1) return null;
+    return beltRanks[currentIndex + 1];
+  };
+
+  const handlePromote = async () => {
+    if (selectedStudents.size === 0 || !targetBeltId) {
+      toast({ title: "Error", description: "Please select students and a target belt", variant: "destructive" });
+      return;
+    }
+
+    const targetBelt = beltRanks.find(b => b.id === targetBeltId);
+    if (!targetBelt) {
+      toast({ title: "Error", description: "Invalid target belt", variant: "destructive" });
+      return;
+    }
+
+    setPromoting(true);
+    try {
+      const studentPromotions: StudentPromotion[] = Array.from(selectedStudents).map(studentId => {
+        const student = students.find(s => s.id === studentId);
+        const currentBelt = student?.currentBeltId ? beltRanks.find(b => b.id === student.currentBeltId) : null;
+        return {
+          studentId,
+          fromBeltId: student?.currentBeltId || null,
+          toBeltId: targetBeltId,
+          fromBeltName: currentBelt?.name || null,
+          toBeltName: targetBelt.name,
+          styleId: filterStyle !== "all" ? filterStyle : undefined,
+          beltSystemId: filterBeltSystem !== "all" ? filterBeltSystem : undefined
+        };
+      });
+
+      await promotionsApi.bulkPromote(studentPromotions, promotionNotes);
+
+      toast({ 
+        title: "Promotion Successful", 
+        description: `${selectedStudents.size} student(s) have been promoted.` 
+      });
+
+      setIsConfirmOpen(false);
+      setSelectedStudents(new Set());
+      setTargetBeltId("");
+      setPromotionNotes("");
+      await loadInitialData();
+    } catch (error: any) {
+      toast({ 
+        title: "Promotion Failed", 
+        description: error.message || "Failed to promote students", 
+        variant: "destructive" 
+      });
+    } finally {
+      setPromoting(false);
+    }
+  };
+
+  const handleRollback = async (eventId: string) => {
+    try {
+      await promotionsApi.rollback(eventId);
+      toast({ title: "Rollback Successful", description: "The promotion batch has been rolled back." });
+      await loadInitialData();
+    } catch (error: any) {
+      toast({ 
+        title: "Rollback Failed", 
+        description: error.message || "Failed to rollback promotion", 
+        variant: "destructive" 
+      });
+    }
+  };
+
+  const getBeltName = (beltId: string | null) => {
+    if (!beltId) return "Not assigned";
+    const belt = beltRanks.find(b => b.id === beltId);
+    return belt?.name || "Unknown";
+  };
+
+  const targetBelt = beltRanks.find(b => b.id === targetBeltId);
+
+  return (
+    <div className="container mx-auto py-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold">{t("nav.bulkPromotions", "Bulk Promotions")}</h1>
+          <p className="text-muted-foreground mt-1">Promote multiple students at once</p>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2 space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Filter className="w-5 h-5" />
+                Filter Students
+              </CardTitle>
+              <CardDescription>Filter students by style, belt system, and current belt</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-2">
+                  <Label>Search</Label>
+                  <div className="relative">
+                    <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search students..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="pl-8"
+                      data-testid="input-search-students"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Style</Label>
+                  <Select value={filterStyle} onValueChange={setFilterStyle}>
+                    <SelectTrigger data-testid="select-filter-style">
+                      <SelectValue placeholder="All Styles" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Styles</SelectItem>
+                      {styles.map(style => (
+                        <SelectItem key={style.id} value={style.id}>{style.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Belt System</Label>
+                  <Select 
+                    value={filterBeltSystem} 
+                    onValueChange={setFilterBeltSystem}
+                    disabled={filterStyle === "all"}
+                  >
+                    <SelectTrigger data-testid="select-filter-belt-system">
+                      <SelectValue placeholder="All Systems" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Systems</SelectItem>
+                      {beltSystems.map(system => (
+                        <SelectItem key={system.id} value={system.id}>{system.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Current Belt</Label>
+                  <Select 
+                    value={filterCurrentBelt} 
+                    onValueChange={setFilterCurrentBelt}
+                    disabled={filterBeltSystem === "all"}
+                  >
+                    <SelectTrigger data-testid="select-filter-current-belt">
+                      <SelectValue placeholder="All Belts" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Belts</SelectItem>
+                      {beltRanks.map(belt => (
+                        <SelectItem key={belt.id} value={belt.id}>{belt.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-center">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="w-5 h-5" />
+                    Students
+                  </CardTitle>
+                  <CardDescription>
+                    {selectedStudents.size} of {filteredStudents.length} selected
+                  </CardDescription>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={toggleAllVisible}
+                  data-testid="button-toggle-all"
+                >
+                  {selectedStudents.size === filteredStudents.length && filteredStudents.length > 0 
+                    ? "Deselect All" 
+                    : "Select All"}
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {loading ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : filteredStudents.length > 0 ? (
+                <div className="max-h-96 overflow-y-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-12">
+                          <Checkbox
+                            checked={selectedStudents.size === filteredStudents.length && filteredStudents.length > 0}
+                            onCheckedChange={toggleAllVisible}
+                            data-testid="checkbox-select-all"
+                          />
+                        </TableHead>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Current Belt</TableHead>
+                        <TableHead>Style</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredStudents.map(student => (
+                        <TableRow key={student.id} data-testid={`row-student-${student.id}`}>
+                          <TableCell>
+                            <Checkbox
+                              checked={selectedStudents.has(student.id)}
+                              onCheckedChange={() => toggleStudent(student.id)}
+                              data-testid={`checkbox-student-${student.id}`}
+                            />
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {student.firstName} {student.lastName}
+                          </TableCell>
+                          <TableCell>
+                            <Badge 
+                              variant="outline" 
+                              style={{ 
+                                backgroundColor: student.beltColor || '#e5e5e5',
+                                color: student.beltColor === 'white' || student.beltColor === 'yellow' ? '#000' : '#fff'
+                              }}
+                            >
+                              {student.rank || "Unranked"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {styles.find(s => s.id === student.styleId)?.name || "Not assigned"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                  <p>No students match the current filters.</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ArrowUp className="w-5 h-5" />
+                Promote To
+              </CardTitle>
+              <CardDescription>Select the target belt for promotion</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label>Target Belt</Label>
+                <Select 
+                  value={targetBeltId} 
+                  onValueChange={setTargetBeltId}
+                  disabled={beltRanks.length === 0}
+                >
+                  <SelectTrigger data-testid="select-target-belt">
+                    <SelectValue placeholder="Select belt..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {beltRanks.map(belt => (
+                      <SelectItem key={belt.id} value={belt.id}>
+                        <div className="flex items-center gap-2">
+                          <div 
+                            className="w-4 h-4 rounded-full border"
+                            style={{ backgroundColor: belt.color }}
+                          />
+                          {belt.name}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Notes (optional)</Label>
+                <Input
+                  placeholder="Promotion notes..."
+                  value={promotionNotes}
+                  onChange={(e) => setPromotionNotes(e.target.value)}
+                  data-testid="input-promotion-notes"
+                />
+              </div>
+
+              <Button 
+                className="w-full" 
+                disabled={selectedStudents.size === 0 || !targetBeltId}
+                onClick={() => setIsConfirmOpen(true)}
+                data-testid="button-promote"
+              >
+                <ArrowUp className="w-4 h-4 mr-2" />
+                Promote {selectedStudents.size} Student{selectedStudents.size !== 1 ? 's' : ''}
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Undo2 className="w-5 h-5" />
+                Recent Promotions
+              </CardTitle>
+              <CardDescription>View and rollback recent bulk promotions</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingHistory ? (
+                <div className="flex justify-center py-4">
+                  <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                </div>
+              ) : promotionHistory.length > 0 ? (
+                <div className="space-y-3">
+                  {promotionHistory.slice(0, 5).map((event: any) => (
+                    <div 
+                      key={event.promotionEventId} 
+                      className="flex justify-between items-center p-3 border rounded-lg"
+                      data-testid={`promotion-event-${event.promotionEventId}`}
+                    >
+                      <div>
+                        <p className="text-sm font-medium">
+                          {event.count} student{event.count !== 1 ? 's' : ''} promoted
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(event.promotedAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      {!event.isRolledBack && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleRollback(event.promotionEventId)}
+                          data-testid={`button-rollback-${event.promotionEventId}`}
+                        >
+                          <Undo2 className="w-4 h-4 mr-1" />
+                          Undo
+                        </Button>
+                      )}
+                      {event.isRolledBack && (
+                        <Badge variant="secondary">Rolled back</Badge>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-4">
+                  No promotion history yet
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <Dialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Bulk Promotion</DialogTitle>
+            <DialogDescription>
+              You are about to promote {selectedStudents.size} student{selectedStudents.size !== 1 ? 's' : ''} to {targetBelt?.name || 'the selected belt'}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="flex items-center gap-2 p-4 bg-muted rounded-lg">
+              <CheckCircle className="w-5 h-5 text-green-500" />
+              <div>
+                <p className="font-medium">{selectedStudents.size} students selected</p>
+                <p className="text-sm text-muted-foreground">
+                  Will be promoted to: {targetBelt?.name}
+                </p>
+              </div>
+            </div>
+            {promotionNotes && (
+              <p className="text-sm text-muted-foreground mt-2">
+                Notes: {promotionNotes}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsConfirmOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handlePromote} disabled={promoting} data-testid="button-confirm-promote">
+              {promoting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ArrowUp className="w-4 h-4 mr-2" />}
+              Confirm Promotion
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
