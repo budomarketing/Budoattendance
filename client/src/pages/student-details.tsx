@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap } from "lucide-react";
-import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement } from "@/lib/api";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -100,6 +100,11 @@ export default function StudentDetails() {
   const [workshopRecords, setWorkshopRecords] = useState<WorkshopRecord[]>([]);
   const [beltRequirements, setBeltRequirements] = useState<BeltRequirement[]>([]);
   const [loadingEligibility, setLoadingEligibility] = useState(false);
+  
+  const [stylesList, setStylesList] = useState<Style[]>([]);
+  const [beltSystemsList, setBeltSystemsList] = useState<BeltSystem[]>([]);
+  const [selectedStyleId, setSelectedStyleId] = useState<string>("");
+  const [selectedBeltSystemId, setSelectedBeltSystemId] = useState<string>("");
   const [eligibilityOverride, setEligibilityOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
   const [isAddWorkshopOpen, setIsAddWorkshopOpen] = useState(false);
@@ -124,8 +129,42 @@ export default function StudentDetails() {
       fetchProgrammeData();
       fetchPaymentLinks();
       fetchEligibilityData();
+      fetchStyles();
     }
   }, [studentId]);
+
+  useEffect(() => {
+    if (selectedStyleId) {
+      beltSystemsApi.getAll(selectedStyleId).then(setBeltSystemsList).catch(() => setBeltSystemsList([]));
+    } else {
+      setBeltSystemsList([]);
+    }
+  }, [selectedStyleId]);
+
+  useEffect(() => {
+    if (student && stylesList.length > 0) {
+      const studentStyleId = (student as any)?.styleId;
+      if (studentStyleId) {
+        setSelectedStyleId(studentStyleId);
+      } else if (!selectedStyleId) {
+        const defaultStyle = stylesList.find(s => s.isDefault === 1) || stylesList[0];
+        setSelectedStyleId(defaultStyle.id);
+      }
+      const studentBeltSystemId = (student as any)?.beltSystemId;
+      if (studentBeltSystemId) {
+        setSelectedBeltSystemId(studentBeltSystemId);
+      }
+    }
+  }, [student, stylesList]);
+
+  const fetchStyles = async () => {
+    try {
+      const styles = await stylesApi.getAll();
+      setStylesList(styles);
+    } catch (error) {
+      console.error("Failed to fetch styles:", error);
+    }
+  };
 
   const fetchEligibilityData = async () => {
     if (!studentId) return;
@@ -546,8 +585,10 @@ export default function StudentDetails() {
         ...data,
         beltColor: selectedBelt ? selectedBelt.color : student.beltColor,
         beltStripe: data.beltStripe || null,
-        stripeCount: data.stripeCount
-      });
+        stripeCount: data.stripeCount,
+        styleId: selectedStyleId || null,
+        beltSystemId: selectedBeltSystemId || null,
+      } as any);
 
       toast({
         title: "Profile Updated",
@@ -818,6 +859,43 @@ export default function StudentDetails() {
                               </FormItem>
                             )}
                           />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <Label className="text-sm font-medium">Martial Arts Style</Label>
+                            <Select 
+                              value={selectedStyleId} 
+                              onValueChange={setSelectedStyleId}
+                            >
+                              <SelectTrigger className="mt-2" data-testid="select-student-style">
+                                <SelectValue placeholder="Select style" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {stylesList.map((style) => (
+                                  <SelectItem key={style.id} value={style.id}>{style.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          <div>
+                            <Label className="text-sm font-medium">Belt System</Label>
+                            <Select 
+                              value={selectedBeltSystemId} 
+                              onValueChange={setSelectedBeltSystemId}
+                              disabled={!selectedStyleId || beltSystemsList.length === 0}
+                            >
+                              <SelectTrigger className="mt-2" data-testid="select-student-belt-system">
+                                <SelectValue placeholder="Select belt system" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {beltSystemsList.map((system) => (
+                                  <SelectItem key={system.id} value={system.id}>{system.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
