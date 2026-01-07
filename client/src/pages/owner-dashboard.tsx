@@ -120,10 +120,10 @@ export default function OwnerDashboard() {
   });
 
   const newJoinsThisMonth = students.filter(s => {
-    if (!s.startDate) return false;
-    const startDate = new Date(s.startDate);
-    return startDate.getMonth() === today.getMonth() && 
-           startDate.getFullYear() === today.getFullYear();
+    if (!s.joinDate) return false;
+    const joinDate = new Date(s.joinDate);
+    return joinDate.getMonth() === today.getMonth() && 
+           joinDate.getFullYear() === today.getFullYear();
   });
 
   const leaversThisMonth = students.filter(s => {
@@ -267,7 +267,7 @@ export default function OwnerDashboard() {
                   </p>
                   {leaveRequests.length > 0 && (
                     <Button variant="link" className="p-0 h-auto mt-1" asChild>
-                      <Link href="/leave-management" data-testid="link-leave-requests">
+                      <Link href="/users" data-testid="link-leave-requests">
                         View requests <ArrowRight className="h-3 w-3 ml-1" />
                       </Link>
                     </Button>
@@ -289,7 +289,7 @@ export default function OwnerDashboard() {
                   </p>
                   {studentsReadyToGrade.length > 0 && (
                     <Button variant="link" className="p-0 h-auto mt-1" asChild>
-                      <Link href="/grading" data-testid="link-grading">
+                      <Link href="/bulk-promotions" data-testid="link-grading">
                         View candidates <ArrowRight className="h-3 w-3 ml-1" />
                       </Link>
                     </Button>
@@ -441,24 +441,21 @@ export default function OwnerDashboard() {
                 </CardHeader>
                 <CardContent className="space-y-2">
                   <Button variant="outline" className="w-full justify-start" asChild>
-                    <Link href="/schedule" data-testid="link-schedule">
+                    <Link href="/classes" data-testid="link-schedule">
                       <Calendar className="h-4 w-4 mr-2" />
-                      Rota / Schedule
+                      Class Schedule
                     </Link>
                   </Button>
                   <Button variant="outline" className="w-full justify-start" asChild>
-                    <Link href="/leave-management" data-testid="link-leave-management">
-                      <CalendarClock className="h-4 w-4 mr-2" />
-                      Leave Management
-                      {leaveRequests.length > 0 && (
-                        <Badge variant="secondary" className="ml-auto">{leaveRequests.length} pending</Badge>
-                      )}
-                    </Link>
-                  </Button>
-                  <Button variant="outline" className="w-full justify-start" asChild>
-                    <Link href="/staff" data-testid="link-staff">
+                    <Link href="/users" data-testid="link-staff">
                       <Users className="h-4 w-4 mr-2" />
                       Staff Directory
+                    </Link>
+                  </Button>
+                  <Button variant="outline" className="w-full justify-start" asChild>
+                    <Link href="/settings" data-testid="link-settings">
+                      <Settings className="h-4 w-4 mr-2" />
+                      School Settings
                     </Link>
                   </Button>
                 </CardContent>
@@ -593,7 +590,7 @@ export default function OwnerDashboard() {
                 </CardHeader>
                 <CardContent className="space-y-2">
                   <Button variant="outline" className="w-full justify-start" asChild>
-                    <Link href="/grading" data-testid="link-grading-page">
+                    <Link href="/bulk-promotions" data-testid="link-grading-page">
                       <Award className="h-4 w-4 mr-2" />
                       Belt Promotions
                       {studentsReadyToGrade.length > 0 && (
@@ -602,15 +599,15 @@ export default function OwnerDashboard() {
                     </Link>
                   </Button>
                   <Button variant="outline" className="w-full justify-start" asChild>
-                    <Link href="/reports/eligibility" data-testid="link-eligibility">
+                    <Link href="/testing-candidates" data-testid="link-eligibility">
                       <FileText className="h-4 w-4 mr-2" />
-                      Eligibility Report
+                      Testing Candidates
                     </Link>
                   </Button>
                   <Button variant="outline" className="w-full justify-start" asChild>
-                    <Link href="/reports/attendance" data-testid="link-attendance-report">
+                    <Link href="/reports" data-testid="link-attendance-report">
                       <ClipboardCheck className="h-4 w-4 mr-2" />
-                      Attendance Summary
+                      Attendance Reports
                     </Link>
                   </Button>
                   <Button variant="outline" className="w-full justify-start" asChild>
@@ -641,14 +638,14 @@ export default function OwnerDashboard() {
                         <div key={student.id} className="flex items-center justify-between p-2 bg-green-50 rounded-lg">
                           <div>
                             <p className="font-medium">{student.firstName} {student.lastName}</p>
-                            <p className="text-sm text-muted-foreground">{student.beltRank}</p>
+                            <p className="text-sm text-muted-foreground">{student.rank}</p>
                           </div>
                           <Badge variant="secondary">{student.attendanceRate}% attendance</Badge>
                         </div>
                       ))}
                       {studentsReadyToGrade.length > 5 && (
                         <Button variant="link" className="w-full" asChild>
-                          <Link href="/grading">
+                          <Link href="/bulk-promotions">
                             View all {studentsReadyToGrade.length} candidates
                           </Link>
                         </Button>
