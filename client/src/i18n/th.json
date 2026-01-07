@@ -19,7 +19,15 @@
     "none": "ไม่มี",
     "active": "ใช้งาน",
     "inactive": "ไม่ใช้งาน",
-    "suspended": "ระงับ"
+    "suspended": "ระงับ",
+    "actions": "การกระทำ",
+    "status": "สถานะ",
+    "name": "ชื่อ",
+    "email": "อีเมล",
+    "phone": "โทรศัพท์",
+    "signOut": "ออกจากระบบ",
+    "externalLinks": "ลิงก์ภายนอก",
+    "navigationMenu": "เมนูนำทาง"
   },
   "nav": {
     "dashboard": "แดชบอร์ด",
@@ -28,7 +36,19 @@
     "attendance": "การเข้าเรียน",
     "settings": "การตั้งค่า",
     "leaderboard": "กระดานผู้นำ",
-    "logout": "ออกจากระบบ"
+    "logout": "ออกจากระบบ",
+    "locations": "สถานที่",
+    "staff": "เจ้าหน้าที่",
+    "parents": "ผู้ปกครอง",
+    "announcements": "ประกาศ",
+    "reports": "รายงาน",
+    "starRankings": "อันดับดาว",
+    "testingCandidates": "ผู้สมัครสอบ",
+    "pendingRewards": "รางวัลที่รอดำเนินการ",
+    "masterDashboard": "แดชบอร์ดหลัก",
+    "ownerFocus": "โฟกัสเจ้าของ",
+    "weeklyScorecard": "สกอร์การ์ดรายสัปดาห์",
+    "playbooks": "คู่มือ"
   },
   "settings": {
     "title": "การตั้งค่า",

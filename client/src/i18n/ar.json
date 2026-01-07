@@ -19,7 +19,15 @@
     "none": "لا شيء",
     "active": "نشط",
     "inactive": "غير نشط",
-    "suspended": "معلق"
+    "suspended": "معلق",
+    "actions": "إجراءات",
+    "status": "الحالة",
+    "name": "الاسم",
+    "email": "البريد الإلكتروني",
+    "phone": "الهاتف",
+    "signOut": "تسجيل الخروج",
+    "externalLinks": "روابط خارجية",
+    "navigationMenu": "قائمة التنقل"
   },
   "nav": {
     "dashboard": "لوحة التحكم",
@@ -28,7 +36,19 @@
     "attendance": "الحضور",
     "settings": "الإعدادات",
     "leaderboard": "لوحة المتصدرين",
-    "logout": "تسجيل الخروج"
+    "logout": "تسجيل الخروج",
+    "locations": "المواقع",
+    "staff": "الموظفون",
+    "parents": "أولياء الأمور",
+    "announcements": "الإعلانات",
+    "reports": "التقارير",
+    "starRankings": "تصنيف النجوم",
+    "testingCandidates": "المرشحون للاختبار",
+    "pendingRewards": "المكافآت المعلقة",
+    "masterDashboard": "لوحة التحكم الرئيسية",
+    "ownerFocus": "تركيز المالك",
+    "weeklyScorecard": "بطاقة الأداء الأسبوعية",
+    "playbooks": "الأدلة"
   },
   "settings": {
     "title": "الإعدادات",

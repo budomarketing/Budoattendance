@@ -19,7 +19,15 @@
     "none": "无",
     "active": "活跃",
     "inactive": "不活跃",
-    "suspended": "已暂停"
+    "suspended": "已暂停",
+    "actions": "操作",
+    "status": "状态",
+    "name": "名称",
+    "email": "电子邮件",
+    "phone": "电话",
+    "signOut": "退出",
+    "externalLinks": "外部链接",
+    "navigationMenu": "导航菜单"
   },
   "nav": {
     "dashboard": "仪表板",
@@ -28,7 +36,19 @@
     "attendance": "考勤",
     "settings": "设置",
     "leaderboard": "排行榜",
-    "logout": "退出"
+    "logout": "退出",
+    "locations": "位置",
+    "staff": "员工",
+    "parents": "家长",
+    "announcements": "公告",
+    "reports": "报告",
+    "starRankings": "星级排名",
+    "testingCandidates": "考试候选人",
+    "pendingRewards": "待处理奖励",
+    "masterDashboard": "主仪表板",
+    "ownerFocus": "所有者焦点",
+    "weeklyScorecard": "每周记分卡",
+    "playbooks": "指南"
   },
   "settings": {
     "title": "设置",

@@ -19,7 +19,15 @@
     "none": "Ninguno",
     "active": "Activo",
     "inactive": "Inactivo",
-    "suspended": "Suspendido"
+    "suspended": "Suspendido",
+    "actions": "Acciones",
+    "status": "Estado",
+    "name": "Nombre",
+    "email": "Correo electrónico",
+    "phone": "Teléfono",
+    "signOut": "Cerrar sesión",
+    "externalLinks": "Enlaces externos",
+    "navigationMenu": "Menú de navegación"
   },
   "nav": {
     "dashboard": "Panel",
@@ -28,7 +36,19 @@
     "attendance": "Asistencia",
     "settings": "Configuración",
     "leaderboard": "Clasificación",
-    "logout": "Cerrar sesión"
+    "logout": "Cerrar sesión",
+    "locations": "Ubicaciones",
+    "staff": "Personal",
+    "parents": "Padres",
+    "announcements": "Anuncios",
+    "reports": "Informes",
+    "starRankings": "Clasificación de Estrellas",
+    "testingCandidates": "Candidatos a Examen",
+    "pendingRewards": "Recompensas Pendientes",
+    "masterDashboard": "Panel Principal",
+    "ownerFocus": "Enfoque del Propietario",
+    "weeklyScorecard": "Puntuación Semanal",
+    "playbooks": "Guías"
   },
   "dashboard": {
     "title": "Panel",

@@ -19,7 +19,15 @@
     "none": "Ei mitään",
     "active": "Aktiivinen",
     "inactive": "Ei aktiivinen",
-    "suspended": "Keskeytetty"
+    "suspended": "Keskeytetty",
+    "actions": "Toiminnot",
+    "status": "Tila",
+    "name": "Nimi",
+    "email": "Sähköposti",
+    "phone": "Puhelin",
+    "signOut": "Kirjaudu ulos",
+    "externalLinks": "Ulkoiset linkit",
+    "navigationMenu": "Navigointivalikko"
   },
   "nav": {
     "dashboard": "Hallintapaneeli",
@@ -28,7 +36,19 @@
     "attendance": "Läsnäolo",
     "settings": "Asetukset",
     "leaderboard": "Tulostaulukko",
-    "logout": "Kirjaudu ulos"
+    "logout": "Kirjaudu ulos",
+    "locations": "Sijainnit",
+    "staff": "Henkilökunta",
+    "parents": "Vanhemmat",
+    "announcements": "Ilmoitukset",
+    "reports": "Raportit",
+    "starRankings": "Tähtiluokitus",
+    "testingCandidates": "Koekandidaatit",
+    "pendingRewards": "Odottavat palkinnot",
+    "masterDashboard": "Päähallintapaneeli",
+    "ownerFocus": "Omistajan fokus",
+    "weeklyScorecard": "Viikkotuloskortti",
+    "playbooks": "Oppaat"
   },
   "settings": {
     "title": "Asetukset",

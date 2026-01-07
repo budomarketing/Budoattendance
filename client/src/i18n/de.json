@@ -19,7 +19,15 @@
     "none": "Keine",
     "active": "Aktiv",
     "inactive": "Inaktiv",
-    "suspended": "Gesperrt"
+    "suspended": "Gesperrt",
+    "actions": "Aktionen",
+    "status": "Status",
+    "name": "Name",
+    "email": "E-Mail",
+    "phone": "Telefon",
+    "signOut": "Abmelden",
+    "externalLinks": "Externe Links",
+    "navigationMenu": "Navigationsmenü"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -28,7 +36,19 @@
     "attendance": "Anwesenheit",
     "settings": "Einstellungen",
     "leaderboard": "Rangliste",
-    "logout": "Abmelden"
+    "logout": "Abmelden",
+    "locations": "Standorte",
+    "staff": "Mitarbeiter",
+    "parents": "Eltern",
+    "announcements": "Ankündigungen",
+    "reports": "Berichte",
+    "starRankings": "Sterne-Rangliste",
+    "testingCandidates": "Prüfungskandidaten",
+    "pendingRewards": "Ausstehende Belohnungen",
+    "masterDashboard": "Hauptübersicht",
+    "ownerFocus": "Eigentümer-Fokus",
+    "weeklyScorecard": "Wöchentliche Punktzahl",
+    "playbooks": "Leitfäden"
   },
   "settings": {
     "title": "Einstellungen",

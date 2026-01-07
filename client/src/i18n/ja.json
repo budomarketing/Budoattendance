@@ -19,7 +19,15 @@
     "none": "なし",
     "active": "有効",
     "inactive": "無効",
-    "suspended": "停止中"
+    "suspended": "停止中",
+    "actions": "アクション",
+    "status": "ステータス",
+    "name": "名前",
+    "email": "メール",
+    "phone": "電話",
+    "signOut": "ログアウト",
+    "externalLinks": "外部リンク",
+    "navigationMenu": "ナビゲーションメニュー"
   },
   "nav": {
     "dashboard": "ダッシュボード",
@@ -28,7 +36,19 @@
     "attendance": "出席",
     "settings": "設定",
     "leaderboard": "ランキング",
-    "logout": "ログアウト"
+    "logout": "ログアウト",
+    "locations": "ロケーション",
+    "staff": "スタッフ",
+    "parents": "保護者",
+    "announcements": "お知らせ",
+    "reports": "レポート",
+    "starRankings": "スターランキング",
+    "testingCandidates": "試験候補者",
+    "pendingRewards": "保留中の報酬",
+    "masterDashboard": "マスターダッシュボード",
+    "ownerFocus": "オーナーフォーカス",
+    "weeklyScorecard": "週次スコアカード",
+    "playbooks": "プレイブック"
   },
   "settings": {
     "title": "設定",

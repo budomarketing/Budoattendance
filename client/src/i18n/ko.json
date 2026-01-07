@@ -19,7 +19,15 @@
     "none": "없음",
     "active": "활성",
     "inactive": "비활성",
-    "suspended": "정지됨"
+    "suspended": "정지됨",
+    "actions": "작업",
+    "status": "상태",
+    "name": "이름",
+    "email": "이메일",
+    "phone": "전화",
+    "signOut": "로그아웃",
+    "externalLinks": "외부 링크",
+    "navigationMenu": "탐색 메뉴"
   },
   "nav": {
     "dashboard": "대시보드",
@@ -28,7 +36,19 @@
     "attendance": "출석",
     "settings": "설정",
     "leaderboard": "순위표",
-    "logout": "로그아웃"
+    "logout": "로그아웃",
+    "locations": "위치",
+    "staff": "직원",
+    "parents": "학부모",
+    "announcements": "공지사항",
+    "reports": "보고서",
+    "starRankings": "스타 랭킹",
+    "testingCandidates": "시험 후보자",
+    "pendingRewards": "대기 중인 보상",
+    "masterDashboard": "마스터 대시보드",
+    "ownerFocus": "소유자 포커스",
+    "weeklyScorecard": "주간 성적표",
+    "playbooks": "플레이북"
   },
   "settings": {
     "title": "설정",

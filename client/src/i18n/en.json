@@ -19,7 +19,15 @@
     "none": "None",
     "active": "Active",
     "inactive": "Inactive",
-    "suspended": "Suspended"
+    "suspended": "Suspended",
+    "actions": "Actions",
+    "status": "Status",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "signOut": "Sign Out",
+    "externalLinks": "External Links",
+    "navigationMenu": "Navigation Menu"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -28,7 +36,19 @@
     "attendance": "Attendance",
     "settings": "Settings",
     "leaderboard": "Leaderboard",
-    "logout": "Logout"
+    "logout": "Logout",
+    "locations": "Locations",
+    "staff": "Staff",
+    "parents": "Parents",
+    "announcements": "Announcements",
+    "reports": "Reports",
+    "starRankings": "Star Rankings",
+    "testingCandidates": "Testing Candidates",
+    "pendingRewards": "Pending Rewards",
+    "masterDashboard": "Master Dashboard",
+    "ownerFocus": "Owner Focus",
+    "weeklyScorecard": "Weekly Scorecard",
+    "playbooks": "Playbooks"
   },
   "dashboard": {
     "title": "Dashboard",

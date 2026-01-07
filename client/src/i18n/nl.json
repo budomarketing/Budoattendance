@@ -19,7 +19,15 @@
     "none": "Geen",
     "active": "Actief",
     "inactive": "Inactief",
-    "suspended": "Geschorst"
+    "suspended": "Geschorst",
+    "actions": "Acties",
+    "status": "Status",
+    "name": "Naam",
+    "email": "E-mail",
+    "phone": "Telefoon",
+    "signOut": "Uitloggen",
+    "externalLinks": "Externe links",
+    "navigationMenu": "Navigatiemenu"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -28,7 +36,19 @@
     "attendance": "Aanwezigheid",
     "settings": "Instellingen",
     "leaderboard": "Ranglijst",
-    "logout": "Uitloggen"
+    "logout": "Uitloggen",
+    "locations": "Locaties",
+    "staff": "Personeel",
+    "parents": "Ouders",
+    "announcements": "Aankondigingen",
+    "reports": "Rapporten",
+    "starRankings": "Sterrenranglijst",
+    "testingCandidates": "Examenkandidaten",
+    "pendingRewards": "Openstaande beloningen",
+    "masterDashboard": "Hoofddashboard",
+    "ownerFocus": "Eigenaarfocus",
+    "weeklyScorecard": "Wekelijkse score",
+    "playbooks": "Handleidingen"
   },
   "settings": {
     "title": "Instellingen",

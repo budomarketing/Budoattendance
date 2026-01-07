@@ -33,6 +33,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import type { Permission } from "@shared/permissions";
+import { useTranslation } from "react-i18next";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -43,6 +44,7 @@ export default function Layout({ children }: LayoutProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const { schoolProfile, externalLinks } = useStore();
   const { user, logout } = useAuth();
+  const { t } = useTranslation();
 
   const userInitials = user?.firstName && user?.lastName 
     ? `${user.firstName[0]}${user.lastName[0]}`.toUpperCase()
@@ -72,24 +74,24 @@ export default function Layout({ children }: LayoutProps) {
   const oosLevel = oosSettings?.oosLevel || 'lite';
 
   const oosNavigation = [
-    { name: "Owner Focus", href: "/owner-focus", icon: Target },
-    { name: "Weekly Scorecard", href: "/owner-scorecard", icon: BarChart3 },
-    ...(oosLevel === 'full' ? [{ name: "Playbooks", href: "/owner-playbooks", icon: BookOpen }] : []),
+    { name: t('nav.ownerFocus'), href: "/owner-focus", icon: Target },
+    { name: t('nav.weeklyScorecard'), href: "/owner-scorecard", icon: BarChart3 },
+    ...(oosLevel === 'full' ? [{ name: t('nav.playbooks'), href: "/owner-playbooks", icon: BookOpen }] : []),
   ];
 
   const navigation: { name: string; href: string; icon: any; permission: Permission }[] = [
-    { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
-    { name: "Students", href: "/students", icon: Users, permission: "students.view" },
-    { name: "Classes", href: "/classes", icon: Calendar, permission: "classes.view" },
-    { name: "Locations", href: "/schools", icon: Globe, permission: "schools.view" },
-    { name: "Staff", href: "/users", icon: UserCog, permission: "staff.view" },
-    { name: "Parents", href: "/parents", icon: UserPlus, permission: "students.view" },
-    { name: "Announcements", href: "/announcements", icon: Megaphone, permission: "settings.view" },
-    { name: "Reports", href: "/reports", icon: FileText, permission: "reports.view" },
-    { name: "Star Rankings", href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
-    { name: "Testing Candidates", href: "/testing-candidates", icon: ClipboardCheck, permission: "students.view" },
-    { name: "Pending Rewards", href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
-    { name: "Settings", href: "/settings", icon: Settings, permission: "settings.view" },
+    { name: t('nav.dashboard'), href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
+    { name: t('nav.students'), href: "/students", icon: Users, permission: "students.view" },
+    { name: t('nav.classes'), href: "/classes", icon: Calendar, permission: "classes.view" },
+    { name: t('nav.locations'), href: "/schools", icon: Globe, permission: "schools.view" },
+    { name: t('nav.staff'), href: "/users", icon: UserCog, permission: "staff.view" },
+    { name: t('nav.parents'), href: "/parents", icon: UserPlus, permission: "students.view" },
+    { name: t('nav.announcements'), href: "/announcements", icon: Megaphone, permission: "settings.view" },
+    { name: t('nav.reports'), href: "/reports", icon: FileText, permission: "reports.view" },
+    { name: t('nav.starRankings'), href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
+    { name: t('nav.testingCandidates'), href: "/testing-candidates", icon: ClipboardCheck, permission: "students.view" },
+    { name: t('nav.pendingRewards'), href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
+    { name: t('nav.settings'), href: "/settings", icon: Settings, permission: "settings.view" },
   ];
 
   const filteredNavigation = navigation.filter(item => can(item.permission));
@@ -119,7 +121,7 @@ export default function Layout({ children }: LayoutProps) {
               }`}
             >
               <ShieldCheck className={`w-5 h-5 ${location === "/admin" ? "text-orange-500" : "group-hover:text-orange-500 transition-colors"}`} />
-              Master Dashboard
+              {t('nav.masterDashboard')}
             </div>
           </Link>
         )}
@@ -129,7 +131,7 @@ export default function Layout({ children }: LayoutProps) {
             <div className="pt-4 pb-2">
               <p className="px-4 text-xs font-semibold uppercase text-sidebar-foreground/50 tracking-wider flex items-center gap-2">
                 <Brain className="w-3 h-3" />
-                Owner Focus
+                {t('nav.ownerFocus')}
               </p>
             </div>
             {oosNavigation.map((item) => {
@@ -174,7 +176,7 @@ export default function Layout({ children }: LayoutProps) {
         {externalLinks.length > 0 && (
           <>
             <div className="pt-4 pb-2">
-              <p className="px-4 text-xs font-semibold uppercase text-sidebar-foreground/50 tracking-wider">External Links</p>
+              <p className="px-4 text-xs font-semibold uppercase text-sidebar-foreground/50 tracking-wider">{t('common.externalLinks')}</p>
             </div>
             {externalLinks.map((link) => (
               <a
@@ -210,7 +212,7 @@ export default function Layout({ children }: LayoutProps) {
           data-testid="button-logout"
         >
           <LogOut className="w-4 h-4" />
-          Sign Out
+          {t('common.signOut')}
         </Button>
       </div>
     </div>
@@ -237,7 +239,7 @@ export default function Layout({ children }: LayoutProps) {
           </SheetTrigger>
           <SheetContent side="left" className="p-0 w-[280px] max-w-[85vw] bg-sidebar border-r border-sidebar-border">
             <VisuallyHidden>
-              <SheetTitle>Navigation Menu</SheetTitle>
+              <SheetTitle>{t('common.navigationMenu')}</SheetTitle>
             </VisuallyHidden>
             <SidebarContent />
           </SheetContent>

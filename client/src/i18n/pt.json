@@ -19,7 +19,15 @@
     "none": "Nenhum",
     "active": "Ativo",
     "inactive": "Inativo",
-    "suspended": "Suspenso"
+    "suspended": "Suspenso",
+    "actions": "Ações",
+    "status": "Estado",
+    "name": "Nome",
+    "email": "E-mail",
+    "phone": "Telefone",
+    "signOut": "Sair",
+    "externalLinks": "Links externos",
+    "navigationMenu": "Menu de navegação"
   },
   "nav": {
     "dashboard": "Painel",
@@ -28,7 +36,19 @@
     "attendance": "Frequência",
     "settings": "Configurações",
     "leaderboard": "Classificação",
-    "logout": "Sair"
+    "logout": "Sair",
+    "locations": "Locais",
+    "staff": "Funcionários",
+    "parents": "Pais",
+    "announcements": "Anúncios",
+    "reports": "Relatórios",
+    "starRankings": "Classificação de Estrelas",
+    "testingCandidates": "Candidatos a Exame",
+    "pendingRewards": "Recompensas Pendentes",
+    "masterDashboard": "Painel Principal",
+    "ownerFocus": "Foco do Proprietário",
+    "weeklyScorecard": "Pontuação Semanal",
+    "playbooks": "Guias"
   },
   "settings": {
     "title": "Configurações",
