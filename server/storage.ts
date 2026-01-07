@@ -27,6 +27,9 @@ import {
   parents,
   parentStudents,
   announcements,
+  styles,
+  beltSystems,
+  promotionHistory,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -102,6 +105,12 @@ import {
   type InsertOosWeeklyScorecard,
   appSettings,
   type AppSettings,
+  type Style,
+  type InsertStyle,
+  type BeltSystem,
+  type InsertBeltSystem,
+  type PromotionHistory,
+  type InsertPromotionHistory,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -325,6 +334,34 @@ export interface IStorage {
   // App Settings (global plan control)
   getAppSettings(): Promise<AppSettings | null>;
   updateAppSettings(updatedBy: string, data: Partial<Pick<AppSettings, 'starterPlanEnabled' | 'proPlanEnabled' | 'elitePlanEnabled'>>): Promise<AppSettings>;
+
+  // Styles (martial arts styles)
+  getStyles(userId: string): Promise<Style[]>;
+  getStyle(userId: string, id: string): Promise<Style | undefined>;
+  createStyle(userId: string, data: Omit<InsertStyle, 'userId'>): Promise<Style>;
+  updateStyle(userId: string, id: string, data: Partial<Omit<InsertStyle, 'userId'>>): Promise<Style>;
+  deleteStyle(userId: string, id: string): Promise<void>;
+  setDefaultStyle(userId: string, id: string): Promise<Style>;
+
+  // Belt Systems
+  getBeltSystems(userId: string, styleId?: string): Promise<BeltSystem[]>;
+  getBeltSystem(userId: string, id: string): Promise<BeltSystem | undefined>;
+  createBeltSystem(userId: string, data: Omit<InsertBeltSystem, 'userId'>): Promise<BeltSystem>;
+  updateBeltSystem(userId: string, id: string, data: Partial<Omit<InsertBeltSystem, 'userId'>>): Promise<BeltSystem>;
+  deleteBeltSystem(userId: string, id: string): Promise<void>;
+  setDefaultBeltSystem(userId: string, styleId: string, beltSystemId: string): Promise<BeltSystem>;
+
+  // Belt Ranks by Belt System
+  getBeltRanksBySystem(userId: string, beltSystemId: string): Promise<BeltRank[]>;
+  getNextBeltRank(userId: string, beltSystemId: string, currentBeltId: string): Promise<BeltRank | undefined>;
+
+  // Promotion History
+  getPromotionHistory(userId: string, studentId?: string, eventId?: string): Promise<PromotionHistory[]>;
+  getPromotionEvent(userId: string, eventId: string): Promise<PromotionHistory[]>;
+  createPromotionRecord(userId: string, data: Omit<InsertPromotionHistory, 'userId'>): Promise<PromotionHistory>;
+  createBulkPromotions(userId: string, records: Omit<InsertPromotionHistory, 'userId'>[]): Promise<PromotionHistory[]>;
+  rollbackPromotion(userId: string, historyId: string, rollbackByUserId: string, rollbackByName: string): Promise<PromotionHistory>;
+  rollbackPromotionBatch(userId: string, eventId: string, rollbackByUserId: string, rollbackByName: string): Promise<PromotionHistory[]>;
 }
 
 // Tenant info for master dashboard
@@ -1696,6 +1733,211 @@ export class DatabaseStorage implements IStorage {
       updatedBy,
     }).where(eq(appSettings.id, existingSettings.id)).returning();
     return updated;
+  }
+
+  // Styles (martial arts styles)
+  async getStyles(userId: string): Promise<Style[]> {
+    return db.select().from(styles).where(eq(styles.userId, userId)).orderBy(asc(styles.sortOrder));
+  }
+
+  async getStyle(userId: string, id: string): Promise<Style | undefined> {
+    const [style] = await db.select().from(styles).where(
+      and(eq(styles.id, id), eq(styles.userId, userId))
+    );
+    return style;
+  }
+
+  async createStyle(userId: string, data: Omit<InsertStyle, 'userId'>): Promise<Style> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(styles).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateStyle(userId: string, id: string, data: Partial<Omit<InsertStyle, 'userId'>>): Promise<Style> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(styles).set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(styles.id, id), eq(styles.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteStyle(userId: string, id: string): Promise<void> {
+    await db.delete(styles).where(
+      and(eq(styles.id, id), eq(styles.userId, userId))
+    );
+  }
+
+  async setDefaultStyle(userId: string, id: string): Promise<Style> {
+    await db.update(styles).set({ isDefault: 0 }).where(eq(styles.userId, userId));
+    const [updated] = await db.update(styles).set({ isDefault: 1, updatedAt: new Date().toISOString() })
+      .where(and(eq(styles.id, id), eq(styles.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  // Belt Systems
+  async getBeltSystems(userId: string, styleId?: string): Promise<BeltSystem[]> {
+    if (styleId) {
+      return db.select().from(beltSystems)
+        .where(and(eq(beltSystems.userId, userId), eq(beltSystems.styleId, styleId)))
+        .orderBy(asc(beltSystems.name));
+    }
+    return db.select().from(beltSystems).where(eq(beltSystems.userId, userId)).orderBy(asc(beltSystems.name));
+  }
+
+  async getBeltSystem(userId: string, id: string): Promise<BeltSystem | undefined> {
+    const [system] = await db.select().from(beltSystems).where(
+      and(eq(beltSystems.id, id), eq(beltSystems.userId, userId))
+    );
+    return system;
+  }
+
+  async createBeltSystem(userId: string, data: Omit<InsertBeltSystem, 'userId'>): Promise<BeltSystem> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(beltSystems).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateBeltSystem(userId: string, id: string, data: Partial<Omit<InsertBeltSystem, 'userId'>>): Promise<BeltSystem> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(beltSystems).set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(beltSystems.id, id), eq(beltSystems.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteBeltSystem(userId: string, id: string): Promise<void> {
+    await db.delete(beltSystems).where(
+      and(eq(beltSystems.id, id), eq(beltSystems.userId, userId))
+    );
+  }
+
+  async setDefaultBeltSystem(userId: string, styleId: string, beltSystemId: string): Promise<BeltSystem> {
+    await db.update(beltSystems).set({ isDefaultForStyle: 0 })
+      .where(and(eq(beltSystems.userId, userId), eq(beltSystems.styleId, styleId)));
+    const [updated] = await db.update(beltSystems).set({ isDefaultForStyle: 1, updatedAt: new Date().toISOString() })
+      .where(and(eq(beltSystems.id, beltSystemId), eq(beltSystems.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  // Belt Ranks by Belt System
+  async getBeltRanksBySystem(userId: string, beltSystemId: string): Promise<BeltRank[]> {
+    return db.select().from(beltRanks)
+      .where(and(eq(beltRanks.userId, userId), eq(beltRanks.beltSystemId, beltSystemId)))
+      .orderBy(asc(beltRanks.sortOrder));
+  }
+
+  async getNextBeltRank(userId: string, beltSystemId: string, currentBeltId: string): Promise<BeltRank | undefined> {
+    const currentBelt = await db.select().from(beltRanks)
+      .where(and(eq(beltRanks.id, currentBeltId), eq(beltRanks.userId, userId)));
+    if (!currentBelt[0]) return undefined;
+
+    const [nextBelt] = await db.select().from(beltRanks)
+      .where(and(
+        eq(beltRanks.userId, userId),
+        eq(beltRanks.beltSystemId, beltSystemId),
+        eq(beltRanks.isActive, 1)
+      ))
+      .orderBy(asc(beltRanks.sortOrder));
+
+    const beltsInSystem = await db.select().from(beltRanks)
+      .where(and(
+        eq(beltRanks.userId, userId),
+        eq(beltRanks.beltSystemId, beltSystemId),
+        eq(beltRanks.isActive, 1)
+      ))
+      .orderBy(asc(beltRanks.sortOrder));
+
+    const currentIndex = beltsInSystem.findIndex(b => b.id === currentBeltId);
+    if (currentIndex === -1 || currentIndex >= beltsInSystem.length - 1) {
+      return undefined;
+    }
+    return beltsInSystem[currentIndex + 1];
+  }
+
+  // Promotion History
+  async getPromotionHistory(userId: string, studentId?: string, eventId?: string): Promise<PromotionHistory[]> {
+    if (studentId) {
+      return db.select().from(promotionHistory)
+        .where(and(eq(promotionHistory.userId, userId), eq(promotionHistory.studentId, studentId)))
+        .orderBy(asc(promotionHistory.promotedAt));
+    }
+    if (eventId) {
+      return db.select().from(promotionHistory)
+        .where(and(eq(promotionHistory.userId, userId), eq(promotionHistory.promotionEventId, eventId)))
+        .orderBy(asc(promotionHistory.promotedAt));
+    }
+    return db.select().from(promotionHistory).where(eq(promotionHistory.userId, userId));
+  }
+
+  async getPromotionEvent(userId: string, eventId: string): Promise<PromotionHistory[]> {
+    return db.select().from(promotionHistory)
+      .where(and(eq(promotionHistory.userId, userId), eq(promotionHistory.promotionEventId, eventId)));
+  }
+
+  async createPromotionRecord(userId: string, data: Omit<InsertPromotionHistory, 'userId'>): Promise<PromotionHistory> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(promotionHistory).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async createBulkPromotions(userId: string, records: Omit<InsertPromotionHistory, 'userId'>[]): Promise<PromotionHistory[]> {
+    const recordsWithUserId = records.map(r => {
+      const sanitized = sanitizeData(r as any);
+      return { ...sanitized, userId };
+    });
+    return db.insert(promotionHistory).values(recordsWithUserId).returning();
+  }
+
+  async rollbackPromotion(userId: string, historyId: string, rollbackByUserId: string, rollbackByName: string): Promise<PromotionHistory> {
+    const [original] = await db.select().from(promotionHistory)
+      .where(and(eq(promotionHistory.id, historyId), eq(promotionHistory.userId, userId)));
+
+    if (!original) throw new Error('Promotion record not found');
+    if (original.isRolledBack === 1) throw new Error('This promotion has already been rolled back');
+
+    await db.update(promotionHistory).set({ isRolledBack: 1 })
+      .where(eq(promotionHistory.id, historyId));
+
+    if (original.studentId && original.fromBeltId) {
+      await db.update(students).set({ 
+        currentBeltId: original.fromBeltId,
+        lastPromotedAt: null
+      }).where(eq(students.id, original.studentId));
+    }
+
+    const [rollbackRecord] = await db.insert(promotionHistory).values({
+      userId,
+      studentId: original.studentId,
+      styleId: original.styleId,
+      beltSystemId: original.beltSystemId,
+      fromBeltId: original.toBeltId,
+      toBeltId: original.fromBeltId || '',
+      fromBeltName: original.toBeltName,
+      toBeltName: original.fromBeltName || 'None',
+      promotedAt: new Date().toISOString(),
+      promotedByUserId: rollbackByUserId,
+      promotedByName: rollbackByName,
+      notes: `Rollback of promotion ${historyId}`,
+      rollbackOfHistoryId: historyId,
+    }).returning();
+
+    return rollbackRecord;
+  }
+
+  async rollbackPromotionBatch(userId: string, eventId: string, rollbackByUserId: string, rollbackByName: string): Promise<PromotionHistory[]> {
+    const promotions = await this.getPromotionEvent(userId, eventId);
+    const rollbacks: PromotionHistory[] = [];
+
+    for (const promo of promotions) {
+      if (promo.isRolledBack !== 1) {
+        const rollback = await this.rollbackPromotion(userId, promo.id, rollbackByUserId, rollbackByName);
+        rollbacks.push(rollback);
+      }
+    }
+
+    return rollbacks;
   }
 }
 
