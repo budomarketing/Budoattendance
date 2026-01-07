@@ -1,0 +1,55 @@
+{
+  "common": {
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "edit": "Bearbeiten",
+    "add": "Hinzufügen",
+    "search": "Suchen",
+    "loading": "Lädt...",
+    "error": "Fehler",
+    "success": "Erfolg",
+    "confirm": "Bestätigen",
+    "back": "Zurück",
+    "next": "Weiter",
+    "close": "Schließen",
+    "yes": "Ja",
+    "no": "Nein",
+    "all": "Alle",
+    "none": "Keine",
+    "active": "Aktiv",
+    "inactive": "Inaktiv",
+    "suspended": "Gesperrt"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "students": "Schüler",
+    "classes": "Kurse",
+    "attendance": "Anwesenheit",
+    "settings": "Einstellungen",
+    "leaderboard": "Rangliste",
+    "logout": "Abmelden"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "language": "Sprache",
+    "languageDescription": "Wählen Sie Ihre bevorzugte Sprache für die App",
+    "languageUpdated": "Sprache aktualisiert",
+    "languageUpdatedDesc": "Ihre Spracheinstellung wurde gespeichert",
+    "languageUpdateFailed": "Sprache konnte nicht aktualisiert werden"
+  },
+  "languages": {
+    "en": "Englisch",
+    "es": "Spanisch",
+    "pt": "Portugiesisch",
+    "fr": "Französisch",
+    "de": "Deutsch",
+    "it": "Italienisch",
+    "nl": "Niederländisch",
+    "ja": "Japanisch",
+    "ko": "Koreanisch",
+    "zh": "Chinesisch",
+    "th": "Thailändisch",
+    "ar": "Arabisch"
+  }
+}

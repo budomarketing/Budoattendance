@@ -1,0 +1,55 @@
+{
+  "common": {
+    "save": "Salva",
+    "cancel": "Annulla",
+    "delete": "Elimina",
+    "edit": "Modifica",
+    "add": "Aggiungi",
+    "search": "Cerca",
+    "loading": "Caricamento...",
+    "error": "Errore",
+    "success": "Successo",
+    "confirm": "Conferma",
+    "back": "Indietro",
+    "next": "Avanti",
+    "close": "Chiudi",
+    "yes": "Sì",
+    "no": "No",
+    "all": "Tutti",
+    "none": "Nessuno",
+    "active": "Attivo",
+    "inactive": "Inattivo",
+    "suspended": "Sospeso"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "students": "Studenti",
+    "classes": "Classi",
+    "attendance": "Presenze",
+    "settings": "Impostazioni",
+    "leaderboard": "Classifica",
+    "logout": "Esci"
+  },
+  "settings": {
+    "title": "Impostazioni",
+    "language": "Lingua",
+    "languageDescription": "Scegli la lingua preferita per l'app",
+    "languageUpdated": "Lingua aggiornata",
+    "languageUpdatedDesc": "La tua preferenza di lingua è stata salvata",
+    "languageUpdateFailed": "Impossibile aggiornare la lingua"
+  },
+  "languages": {
+    "en": "Inglese",
+    "es": "Spagnolo",
+    "pt": "Portoghese",
+    "fr": "Francese",
+    "de": "Tedesco",
+    "it": "Italiano",
+    "nl": "Olandese",
+    "ja": "Giapponese",
+    "ko": "Coreano",
+    "zh": "Cinese",
+    "th": "Tailandese",
+    "ar": "Arabo"
+  }
+}

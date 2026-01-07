@@ -1,0 +1,55 @@
+{
+  "common": {
+    "save": "保存",
+    "cancel": "キャンセル",
+    "delete": "削除",
+    "edit": "編集",
+    "add": "追加",
+    "search": "検索",
+    "loading": "読み込み中...",
+    "error": "エラー",
+    "success": "成功",
+    "confirm": "確認",
+    "back": "戻る",
+    "next": "次へ",
+    "close": "閉じる",
+    "yes": "はい",
+    "no": "いいえ",
+    "all": "すべて",
+    "none": "なし",
+    "active": "有効",
+    "inactive": "無効",
+    "suspended": "停止中"
+  },
+  "nav": {
+    "dashboard": "ダッシュボード",
+    "students": "生徒",
+    "classes": "クラス",
+    "attendance": "出席",
+    "settings": "設定",
+    "leaderboard": "ランキング",
+    "logout": "ログアウト"
+  },
+  "settings": {
+    "title": "設定",
+    "language": "言語",
+    "languageDescription": "アプリの言語を選択してください",
+    "languageUpdated": "言語が更新されました",
+    "languageUpdatedDesc": "言語設定が保存されました",
+    "languageUpdateFailed": "言語の更新に失敗しました"
+  },
+  "languages": {
+    "en": "英語",
+    "es": "スペイン語",
+    "pt": "ポルトガル語",
+    "fr": "フランス語",
+    "de": "ドイツ語",
+    "it": "イタリア語",
+    "nl": "オランダ語",
+    "ja": "日本語",
+    "ko": "韓国語",
+    "zh": "中国語",
+    "th": "タイ語",
+    "ar": "アラビア語"
+  }
+}

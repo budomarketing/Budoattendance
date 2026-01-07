@@ -1,0 +1,55 @@
+{
+  "common": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "add": "Ajouter",
+    "search": "Rechercher",
+    "loading": "Chargement...",
+    "error": "Erreur",
+    "success": "Succès",
+    "confirm": "Confirmer",
+    "back": "Retour",
+    "next": "Suivant",
+    "close": "Fermer",
+    "yes": "Oui",
+    "no": "Non",
+    "all": "Tous",
+    "none": "Aucun",
+    "active": "Actif",
+    "inactive": "Inactif",
+    "suspended": "Suspendu"
+  },
+  "nav": {
+    "dashboard": "Tableau de bord",
+    "students": "Étudiants",
+    "classes": "Cours",
+    "attendance": "Présence",
+    "settings": "Paramètres",
+    "leaderboard": "Classement",
+    "logout": "Déconnexion"
+  },
+  "settings": {
+    "title": "Paramètres",
+    "language": "Langue",
+    "languageDescription": "Choisissez votre langue préférée pour l'application",
+    "languageUpdated": "Langue mise à jour",
+    "languageUpdatedDesc": "Votre préférence de langue a été enregistrée",
+    "languageUpdateFailed": "Échec de la mise à jour de la langue"
+  },
+  "languages": {
+    "en": "Anglais",
+    "es": "Espagnol",
+    "pt": "Portugais",
+    "fr": "Français",
+    "de": "Allemand",
+    "it": "Italien",
+    "nl": "Néerlandais",
+    "ja": "Japonais",
+    "ko": "Coréen",
+    "zh": "Chinois",
+    "th": "Thaï",
+    "ar": "Arabe"
+  }
+}

@@ -96,6 +96,16 @@
   },
   "languages": {
     "en": "Inglés",
-    "es": "Español"
+    "es": "Español",
+    "pt": "Portugués",
+    "fr": "Francés",
+    "de": "Alemán",
+    "it": "Italiano",
+    "nl": "Holandés",
+    "ja": "Japonés",
+    "ko": "Coreano",
+    "zh": "Chino",
+    "th": "Tailandés",
+    "ar": "Árabe"
   }
 }

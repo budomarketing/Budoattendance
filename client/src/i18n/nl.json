@@ -1,0 +1,55 @@
+{
+  "common": {
+    "save": "Opslaan",
+    "cancel": "Annuleren",
+    "delete": "Verwijderen",
+    "edit": "Bewerken",
+    "add": "Toevoegen",
+    "search": "Zoeken",
+    "loading": "Laden...",
+    "error": "Fout",
+    "success": "Succes",
+    "confirm": "Bevestigen",
+    "back": "Terug",
+    "next": "Volgende",
+    "close": "Sluiten",
+    "yes": "Ja",
+    "no": "Nee",
+    "all": "Alle",
+    "none": "Geen",
+    "active": "Actief",
+    "inactive": "Inactief",
+    "suspended": "Geschorst"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "students": "Studenten",
+    "classes": "Lessen",
+    "attendance": "Aanwezigheid",
+    "settings": "Instellingen",
+    "leaderboard": "Ranglijst",
+    "logout": "Uitloggen"
+  },
+  "settings": {
+    "title": "Instellingen",
+    "language": "Taal",
+    "languageDescription": "Kies je voorkeurstaal voor de app",
+    "languageUpdated": "Taal bijgewerkt",
+    "languageUpdatedDesc": "Je taalvoorkeur is opgeslagen",
+    "languageUpdateFailed": "Kan taal niet bijwerken"
+  },
+  "languages": {
+    "en": "Engels",
+    "es": "Spaans",
+    "pt": "Portugees",
+    "fr": "Frans",
+    "de": "Duits",
+    "it": "Italiaans",
+    "nl": "Nederlands",
+    "ja": "Japans",
+    "ko": "Koreaans",
+    "zh": "Chinees",
+    "th": "Thais",
+    "ar": "Arabisch"
+  }
+}

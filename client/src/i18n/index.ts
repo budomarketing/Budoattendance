@@ -4,10 +4,30 @@ import LanguageDetector from 'i18next-browser-languagedetector';
 
 import en from './en.json';
 import es from './es.json';
+import pt from './pt.json';
+import fr from './fr.json';
+import de from './de.json';
+import it from './it.json';
+import nl from './nl.json';
+import ja from './ja.json';
+import ko from './ko.json';
+import zh from './zh.json';
+import th from './th.json';
+import ar from './ar.json';
 
 const resources = {
   en: { translation: en },
   es: { translation: es },
+  pt: { translation: pt },
+  fr: { translation: fr },
+  de: { translation: de },
+  it: { translation: it },
+  nl: { translation: nl },
+  ja: { translation: ja },
+  ko: { translation: ko },
+  zh: { translation: zh },
+  th: { translation: th },
+  ar: { translation: ar },
 };
 
 i18n
@@ -30,6 +50,16 @@ export default i18n;
 export const SUPPORTED_LANGUAGES = [
   { code: 'en', name: 'English', nativeName: 'English' },
   { code: 'es', name: 'Spanish', nativeName: 'Español' },
+  { code: 'pt', name: 'Portuguese', nativeName: 'Português' },
+  { code: 'fr', name: 'French', nativeName: 'Français' },
+  { code: 'de', name: 'German', nativeName: 'Deutsch' },
+  { code: 'it', name: 'Italian', nativeName: 'Italiano' },
+  { code: 'nl', name: 'Dutch', nativeName: 'Nederlands' },
+  { code: 'ja', name: 'Japanese', nativeName: '日本語' },
+  { code: 'ko', name: 'Korean', nativeName: '한국어' },
+  { code: 'zh', name: 'Chinese', nativeName: '中文' },
+  { code: 'th', name: 'Thai', nativeName: 'ไทย' },
+  { code: 'ar', name: 'Arabic', nativeName: 'العربية' },
 ] as const;
 
 export type SupportedLanguage = typeof SUPPORTED_LANGUAGES[number]['code'];

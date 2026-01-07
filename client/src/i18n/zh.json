@@ -1,0 +1,55 @@
+{
+  "common": {
+    "save": "保存",
+    "cancel": "取消",
+    "delete": "删除",
+    "edit": "编辑",
+    "add": "添加",
+    "search": "搜索",
+    "loading": "加载中...",
+    "error": "错误",
+    "success": "成功",
+    "confirm": "确认",
+    "back": "返回",
+    "next": "下一步",
+    "close": "关闭",
+    "yes": "是",
+    "no": "否",
+    "all": "全部",
+    "none": "无",
+    "active": "活跃",
+    "inactive": "不活跃",
+    "suspended": "已暂停"
+  },
+  "nav": {
+    "dashboard": "仪表板",
+    "students": "学生",
+    "classes": "课程",
+    "attendance": "考勤",
+    "settings": "设置",
+    "leaderboard": "排行榜",
+    "logout": "退出"
+  },
+  "settings": {
+    "title": "设置",
+    "language": "语言",
+    "languageDescription": "选择您的首选应用语言",
+    "languageUpdated": "语言已更新",
+    "languageUpdatedDesc": "您的语言偏好已保存",
+    "languageUpdateFailed": "语言更新失败"
+  },
+  "languages": {
+    "en": "英语",
+    "es": "西班牙语",
+    "pt": "葡萄牙语",
+    "fr": "法语",
+    "de": "德语",
+    "it": "意大利语",
+    "nl": "荷兰语",
+    "ja": "日语",
+    "ko": "韩语",
+    "zh": "中文",
+    "th": "泰语",
+    "ar": "阿拉伯语"
+  }
+}
