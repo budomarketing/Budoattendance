@@ -1,0 +1,101 @@
+{
+  "common": {
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "delete": "Eliminar",
+    "edit": "Editar",
+    "add": "Agregar",
+    "search": "Buscar",
+    "loading": "Cargando...",
+    "error": "Error",
+    "success": "Éxito",
+    "confirm": "Confirmar",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "close": "Cerrar",
+    "yes": "Sí",
+    "no": "No",
+    "all": "Todos",
+    "none": "Ninguno",
+    "active": "Activo",
+    "inactive": "Inactivo",
+    "suspended": "Suspendido"
+  },
+  "nav": {
+    "dashboard": "Panel",
+    "students": "Estudiantes",
+    "classes": "Clases",
+    "attendance": "Asistencia",
+    "settings": "Configuración",
+    "leaderboard": "Clasificación",
+    "logout": "Cerrar sesión"
+  },
+  "dashboard": {
+    "title": "Panel",
+    "welcome": "Bienvenido de nuevo",
+    "totalStudents": "Total de Estudiantes",
+    "activeStudents": "Estudiantes Activos",
+    "todaysClasses": "Clases de Hoy",
+    "attendanceRate": "Tasa de Asistencia",
+    "recentActivity": "Actividad Reciente",
+    "quickActions": "Acciones Rápidas"
+  },
+  "students": {
+    "title": "Estudiantes",
+    "addStudent": "Agregar Estudiante",
+    "searchStudents": "Buscar estudiantes...",
+    "firstName": "Nombre",
+    "lastName": "Apellido",
+    "email": "Correo electrónico",
+    "phone": "Teléfono",
+    "rank": "Rango",
+    "status": "Estado",
+    "enrollmentNumber": "Número de Inscripción",
+    "joinDate": "Fecha de Ingreso",
+    "noStudents": "No se encontraron estudiantes"
+  },
+  "classes": {
+    "title": "Clases",
+    "addClass": "Agregar Clase",
+    "className": "Nombre de Clase",
+    "instructor": "Instructor",
+    "schedule": "Horario",
+    "capacity": "Capacidad",
+    "location": "Ubicación",
+    "noClasses": "No se encontraron clases"
+  },
+  "attendance": {
+    "title": "Asistencia",
+    "markAttendance": "Marcar Asistencia",
+    "present": "Presente",
+    "absent": "Ausente",
+    "late": "Tardío",
+    "excused": "Justificado",
+    "date": "Fecha",
+    "class": "Clase",
+    "student": "Estudiante"
+  },
+  "settings": {
+    "title": "Configuración",
+    "general": "General",
+    "profile": "Perfil",
+    "locations": "Ubicaciones",
+    "belts": "Cinturones",
+    "awards": "Premios",
+    "programmes": "Programas",
+    "language": "Idioma",
+    "languageDescription": "Elige tu idioma preferido para la aplicación",
+    "schoolName": "Nombre de la Escuela",
+    "contactEmail": "Correo de Contacto",
+    "currency": "Moneda",
+    "saveChanges": "Guardar Cambios",
+    "settingsSaved": "Configuración guardada correctamente",
+    "languageUpdated": "Idioma Actualizado",
+    "languageUpdatedDesc": "Tu preferencia de idioma ha sido guardada",
+    "languageUpdateFailed": "Error al actualizar el idioma"
+  },
+  "languages": {
+    "en": "Inglés",
+    "es": "Español"
+  }
+}

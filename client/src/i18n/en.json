@@ -1,0 +1,101 @@
+{
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "add": "Add",
+    "search": "Search",
+    "loading": "Loading...",
+    "error": "Error",
+    "success": "Success",
+    "confirm": "Confirm",
+    "back": "Back",
+    "next": "Next",
+    "close": "Close",
+    "yes": "Yes",
+    "no": "No",
+    "all": "All",
+    "none": "None",
+    "active": "Active",
+    "inactive": "Inactive",
+    "suspended": "Suspended"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "students": "Students",
+    "classes": "Classes",
+    "attendance": "Attendance",
+    "settings": "Settings",
+    "leaderboard": "Leaderboard",
+    "logout": "Logout"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "welcome": "Welcome back",
+    "totalStudents": "Total Students",
+    "activeStudents": "Active Students",
+    "todaysClasses": "Today's Classes",
+    "attendanceRate": "Attendance Rate",
+    "recentActivity": "Recent Activity",
+    "quickActions": "Quick Actions"
+  },
+  "students": {
+    "title": "Students",
+    "addStudent": "Add Student",
+    "searchStudents": "Search students...",
+    "firstName": "First Name",
+    "lastName": "Last Name",
+    "email": "Email",
+    "phone": "Phone",
+    "rank": "Rank",
+    "status": "Status",
+    "enrollmentNumber": "Enrollment Number",
+    "joinDate": "Join Date",
+    "noStudents": "No students found"
+  },
+  "classes": {
+    "title": "Classes",
+    "addClass": "Add Class",
+    "className": "Class Name",
+    "instructor": "Instructor",
+    "schedule": "Schedule",
+    "capacity": "Capacity",
+    "location": "Location",
+    "noClasses": "No classes found"
+  },
+  "attendance": {
+    "title": "Attendance",
+    "markAttendance": "Mark Attendance",
+    "present": "Present",
+    "absent": "Absent",
+    "late": "Late",
+    "excused": "Excused",
+    "date": "Date",
+    "class": "Class",
+    "student": "Student"
+  },
+  "settings": {
+    "title": "Settings",
+    "general": "General",
+    "profile": "Profile",
+    "locations": "Locations",
+    "belts": "Belts",
+    "awards": "Awards",
+    "programmes": "Programmes",
+    "language": "Language",
+    "languageDescription": "Choose your preferred language for the app",
+    "schoolName": "School Name",
+    "contactEmail": "Contact Email",
+    "currency": "Currency",
+    "saveChanges": "Save Changes",
+    "settingsSaved": "Settings saved successfully",
+    "languageUpdated": "Language Updated",
+    "languageUpdatedDesc": "Your language preference has been saved",
+    "languageUpdateFailed": "Failed to update language"
+  },
+  "languages": {
+    "en": "English",
+    "es": "Spanish"
+  }
+}

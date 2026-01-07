@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -182,6 +183,9 @@ export default function Settings() {
   const [address, setAddress] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [language, setLanguage] = useState("en");
+  const [savingLanguage, setSavingLanguage] = useState(false);
+  const { i18n, t } = useTranslation();
   
   // Integration form state
   const [stripeApiKey, setStripeApiKey] = useState("");
@@ -448,6 +452,7 @@ export default function Settings() {
   useEffect(() => {
     fetchIntegrations();
     fetchSchoolProfile();
+    fetchLocale();
     fetchAwardData();
     fetchProgrammes();
     fetchPaymentLinks();
@@ -834,6 +839,42 @@ export default function Settings() {
       }
     } catch (error) {
       console.error('Failed to fetch school profile:', error);
+    }
+  };
+
+  const fetchLocale = async () => {
+    try {
+      const response = await fetch('/api/locale');
+      if (response.ok) {
+        const data = await response.json();
+        const locale = data.locale || 'en';
+        setLanguage(locale);
+        i18n.changeLanguage(locale);
+      }
+    } catch (error) {
+      console.error('Failed to fetch locale:', error);
+    }
+  };
+
+  const saveLanguage = async (newLocale: string) => {
+    setSavingLanguage(true);
+    try {
+      const response = await fetch('/api/locale', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ locale: newLocale }),
+      });
+      if (response.ok) {
+        setLanguage(newLocale);
+        i18n.changeLanguage(newLocale);
+        toast({ title: t('settings.languageUpdated'), description: t('settings.languageUpdatedDesc') });
+      } else {
+        throw new Error('Failed to save language');
+      }
+    } catch (error) {
+      toast({ title: t('common.error'), description: t('settings.languageUpdateFailed'), variant: "destructive" });
+    } finally {
+      setSavingLanguage(false);
     }
   };
 
@@ -1340,6 +1381,31 @@ export default function Settings() {
                 )}
               </Button>
             </CardFooter>
+          </Card>
+
+          <Card className="mt-6">
+            <CardHeader>
+              <CardTitle>{t('settings.language')}</CardTitle>
+              <CardDescription>{t('settings.languageDescription')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-2">
+                <Label htmlFor="language">{t('settings.language')}</Label>
+                <Select 
+                  value={language} 
+                  onValueChange={(value) => saveLanguage(value)}
+                  disabled={savingLanguage}
+                >
+                  <SelectTrigger id="language" data-testid="select-language">
+                    <SelectValue placeholder="Select language" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="en">{t('languages.en')}</SelectItem>
+                    <SelectItem value="es">{t('languages.es')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardContent>
           </Card>
         </TabsContent>
 

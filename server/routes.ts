@@ -518,6 +518,32 @@ export async function registerRoutes(
     }
   });
 
+  // Language/Locale Settings
+  app.get("/api/locale", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const settings = await storage.getTenantSettings(userId);
+      res.json({ locale: settings?.locale || 'en' });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch locale" });
+    }
+  });
+
+  app.put("/api/locale", isAuthenticated, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { locale } = req.body;
+      if (!['en', 'es'].includes(locale)) {
+        return res.status(400).json({ message: "Locale must be 'en' or 'es'" });
+      }
+      await storage.createOrUpdateTenantSettings(userId, { locale });
+      res.json({ success: true, locale });
+    } catch (error) {
+      console.error("Failed to update locale:", error);
+      res.status(500).json({ message: "Failed to update locale" });
+    }
+  });
+
   // External Links
   app.get("/api/external-links", isAuthenticated, async (req, res) => {
     try {
