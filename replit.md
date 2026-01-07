@@ -154,5 +154,13 @@ The Owner Operating System (OOS) provides school owners and managers with a cent
   - Unique per (userId, roleKey) combination
 
 ### API Routes
-- `GET /api/role-labels`: Returns all role labels for the current tenant (seeds defaults on first access)
-- `PUT /api/role-labels/:roleKey`: Updates a role label display name (requires roles.rename permission)
+- `GET /api/schools/me/role-labels`: Returns all role labels for the current tenant (seeds defaults on first access)
+- `PUT /api/schools/me/role-labels`: Bulk updates role labels (requires roles.rename permission, validates max 30 chars)
+
+### Dashboard Sections
+The Owner Dashboard provides these operational views:
+- **Today**: Today's classes, staff off, pending leave requests, students ready to grade, coverage alerts
+- **Staffing Ops**: Staff overview, schedule/leave management links, coverage alerts for unassigned classes
+- **Student Ops**: Active/inactive student counts, grading candidates, links to belt promotions and reports
+- **Business Health**: Active students, monthly attendance rate, new joins, leavers/cancellations, retention metrics
+- **Settings**: Role label customisation with character counter and preview
