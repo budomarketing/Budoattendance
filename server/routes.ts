@@ -892,6 +892,65 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/belt-systems/:beltSystemId/belt-ranks", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertBeltRankSchema.omit({ userId: true }).parse({
+        ...body,
+        beltSystemId: req.params.beltSystemId,
+      });
+      const rank = await storage.createBeltRank(userId, data);
+      res.status(201).json(rank);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid belt rank data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create belt rank" });
+    }
+  });
+
+  app.patch("/api/belt-systems/:beltSystemId/belt-ranks/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const rank = await storage.updateBeltRank(userId, req.params.id, {
+        ...body,
+        beltSystemId: req.params.beltSystemId,
+      });
+      res.json(rank);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update belt rank" });
+    }
+  });
+
+  app.delete("/api/belt-systems/:beltSystemId/belt-ranks/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteBeltRank(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete belt rank" });
+    }
+  });
+
+  app.post("/api/belt-systems/:beltSystemId/belt-ranks/reorder", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { orderedIds } = req.body;
+      if (!Array.isArray(orderedIds)) {
+        return res.status(400).json({ message: "orderedIds must be an array" });
+      }
+      for (let i = 0; i < orderedIds.length; i++) {
+        await storage.updateBeltRank(userId, orderedIds[i], { sortOrder: i });
+      }
+      const ranks = await storage.getBeltRanksBySystem(userId, req.params.beltSystemId);
+      res.json(ranks);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to reorder belt ranks" });
+    }
+  });
+
   // Promotion History
   app.get("/api/promotion-history", isAuthenticated, async (req, res) => {
     try {
