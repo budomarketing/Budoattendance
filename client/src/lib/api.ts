@@ -1191,17 +1191,20 @@ export interface RoleLabel {
 
 export const roleLabelsApi = {
   getAll: async (): Promise<RoleLabel[]> => {
-    const res = await fetchWithCredentials(`${API_BASE}/role-labels`);
+    const res = await fetchWithCredentials(`${API_BASE}/schools/me/role-labels`);
     if (!res.ok) throw new Error("Failed to fetch role labels");
     return res.json();
   },
-  update: async (roleKey: string, displayName: string): Promise<RoleLabel> => {
-    const res = await fetchWithCredentials(`${API_BASE}/role-labels/${roleKey}`, {
+  updateBulk: async (labels: Array<{ roleKey: string; displayName: string }>): Promise<RoleLabel[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/schools/me/role-labels`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ displayName }),
+      body: JSON.stringify({ labels }),
     });
-    if (!res.ok) throw new Error("Failed to update role label");
+    if (!res.ok) throw new Error("Failed to update role labels");
     return res.json();
+  },
+  update: async (roleKey: string, displayName: string): Promise<RoleLabel[]> => {
+    return roleLabelsApi.updateBulk([{ roleKey, displayName }]);
   },
 };

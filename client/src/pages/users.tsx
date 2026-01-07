@@ -15,6 +15,7 @@ import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loa
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { useStore } from "@/lib/store";
+import { useRoleLabels } from "@/hooks/use-role-labels";
 import { 
   ROLE_LABELS, 
   ROLE_DESCRIPTIONS, 
@@ -64,6 +65,7 @@ const ALL_PERMISSIONS: Permission[] = [
 export default function UsersPage() {
   const { locations } = useStore();
   const { toast } = useToast();
+  const { labelsMap, getDisplayName } = useRoleLabels();
   
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -667,11 +669,11 @@ export default function UsersPage() {
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Badge variant={getRoleBadgeVariant(user.role)} className="capitalize cursor-help">
-                            {user.role}
+                            {getDisplayName(user.role)}
                           </Badge>
                         </TooltipTrigger>
                         <TooltipContent side="right" className="max-w-[200px]">
-                          <p className="font-medium mb-1">{ROLE_LABELS[user.role as StaffRole]} Permissions</p>
+                          <p className="font-medium mb-1">{getDisplayName(user.role)} Permissions</p>
                           <div className="text-xs space-y-0.5">
                             {ROLE_PERMISSIONS[user.role as StaffRole]?.slice(0, 6).map((perm) => (
                               <div key={perm} className="flex items-center gap-1">

@@ -1082,8 +1082,8 @@ export async function registerRoutes(
     }
   });
 
-  // Role Labels (Owner Operating System)
-  app.get("/api/role-labels", isAuthenticated, async (req, res) => {
+  // Role Labels (Owner Operating System) - per-school customisation
+  app.get("/api/schools/me/role-labels", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
       // Seed defaults on first access
@@ -1095,21 +1095,48 @@ export async function registerRoutes(
     }
   });
 
-  app.put("/api/role-labels/:roleKey", isAuthenticated, requirePermission("roles.rename"), async (req, res) => {
+  app.put("/api/schools/me/role-labels", isAuthenticated, requirePermission("roles.rename"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const user = req.user as any;
       const updatedByUserId = user?.claims?.sub || userId;
-      const { displayName } = req.body;
+      const { labels } = req.body;
       
-      if (!displayName || typeof displayName !== 'string' || displayName.trim().length === 0) {
-        return res.status(400).json({ message: "displayName is required" });
+      if (!Array.isArray(labels)) {
+        return res.status(400).json({ message: "labels must be an array" });
       }
       
-      const label = await storage.upsertRoleLabel(userId, req.params.roleKey, displayName.trim(), updatedByUserId);
-      res.json(label);
+      const updatedLabels = [];
+      for (const item of labels) {
+        if (!item.roleKey || !item.displayName) {
+          continue;
+        }
+        const displayName = String(item.displayName).trim();
+        if (displayName.length === 0) {
+          return res.status(400).json({ message: `displayName is required for ${item.roleKey}` });
+        }
+        if (displayName.length > 30) {
+          return res.status(400).json({ message: `displayName for ${item.roleKey} exceeds 30 characters` });
+        }
+        const label = await storage.upsertRoleLabel(userId, item.roleKey, displayName, updatedByUserId);
+        updatedLabels.push(label);
+      }
+      
+      res.json(updatedLabels);
     } catch (error) {
-      res.status(500).json({ message: "Failed to update role label" });
+      res.status(500).json({ message: "Failed to update role labels" });
+    }
+  });
+
+  // Legacy endpoint for backwards compatibility
+  app.get("/api/role-labels", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.seedRoleLabels(userId);
+      const labels = await storage.getRoleLabels(userId);
+      res.json(labels);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch role labels" });
     }
   });
 
