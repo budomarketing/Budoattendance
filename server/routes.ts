@@ -533,7 +533,7 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const { locale } = req.body;
-      const supportedLocales = ['en', 'es', 'pt', 'fr', 'de', 'it', 'nl', 'ja', 'ko', 'zh', 'th', 'ar'];
+      const supportedLocales = ['en', 'es', 'pt', 'fr', 'de', 'it', 'nl', 'ja', 'ko', 'zh', 'th', 'ar', 'fi'];
       if (!supportedLocales.includes(locale)) {
         return res.status(400).json({ message: `Locale must be one of: ${supportedLocales.join(', ')}` });
       }

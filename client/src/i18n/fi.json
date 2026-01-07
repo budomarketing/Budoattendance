@@ -1,0 +1,56 @@
+{
+  "common": {
+    "save": "Tallenna",
+    "cancel": "Peruuta",
+    "delete": "Poista",
+    "edit": "Muokkaa",
+    "add": "Lisää",
+    "search": "Hae",
+    "loading": "Ladataan...",
+    "error": "Virhe",
+    "success": "Onnistui",
+    "confirm": "Vahvista",
+    "back": "Takaisin",
+    "next": "Seuraava",
+    "close": "Sulje",
+    "yes": "Kyllä",
+    "no": "Ei",
+    "all": "Kaikki",
+    "none": "Ei mitään",
+    "active": "Aktiivinen",
+    "inactive": "Ei aktiivinen",
+    "suspended": "Keskeytetty"
+  },
+  "nav": {
+    "dashboard": "Hallintapaneeli",
+    "students": "Oppilaat",
+    "classes": "Tunnit",
+    "attendance": "Läsnäolo",
+    "settings": "Asetukset",
+    "leaderboard": "Tulostaulukko",
+    "logout": "Kirjaudu ulos"
+  },
+  "settings": {
+    "title": "Asetukset",
+    "language": "Kieli",
+    "languageDescription": "Valitse sovelluksen kieli",
+    "languageUpdated": "Kieli päivitetty",
+    "languageUpdatedDesc": "Kieliasetuksesi on tallennettu",
+    "languageUpdateFailed": "Kielen päivitys epäonnistui"
+  },
+  "languages": {
+    "en": "Englanti",
+    "es": "Espanja",
+    "pt": "Portugali",
+    "fr": "Ranska",
+    "de": "Saksa",
+    "it": "Italia",
+    "nl": "Hollanti",
+    "ja": "Japani",
+    "ko": "Korea",
+    "zh": "Kiina",
+    "th": "Thai",
+    "ar": "Arabia",
+    "fi": "Suomi"
+  }
+}

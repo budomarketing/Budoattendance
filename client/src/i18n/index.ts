@@ -14,6 +14,7 @@ import ko from './ko.json';
 import zh from './zh.json';
 import th from './th.json';
 import ar from './ar.json';
+import fi from './fi.json';
 
 const resources = {
   en: { translation: en },
@@ -28,6 +29,7 @@ const resources = {
   zh: { translation: zh },
   th: { translation: th },
   ar: { translation: ar },
+  fi: { translation: fi },
 };
 
 i18n
@@ -60,6 +62,7 @@ export const SUPPORTED_LANGUAGES = [
   { code: 'zh', name: 'Chinese', nativeName: '中文' },
   { code: 'th', name: 'Thai', nativeName: 'ไทย' },
   { code: 'ar', name: 'Arabic', nativeName: 'العربية' },
+  { code: 'fi', name: 'Finnish', nativeName: 'Suomi' },
 ] as const;
 
 export type SupportedLanguage = typeof SUPPORTED_LANGUAGES[number]['code'];
