@@ -137,6 +137,8 @@ export default function Settings() {
   const [beltRankName, setBeltRankName] = useState("");
   const [beltRankColor, setBeltRankColor] = useState("#FFFFFF");
   const [beltRankSecondaryColor, setBeltRankSecondaryColor] = useState<string | null>(null);
+  const [beltRankStripe, setBeltRankStripe] = useState<string | null>(null);
+  const [beltRankStripeCount, setBeltRankStripeCount] = useState(0);
   const [savingBeltRank, setSavingBeltRank] = useState(false);
 
   // Drag and drop sensors for belt reordering
@@ -465,6 +467,8 @@ export default function Settings() {
           name: beltRankName,
           color: beltRankColor,
           secondaryColor: beltRankSecondaryColor,
+          stripe: beltRankStripe,
+          stripeCount: beltRankStripeCount,
         });
         toast({ title: "Belt Updated", description: "The belt has been updated successfully." });
       } else {
@@ -473,8 +477,8 @@ export default function Settings() {
           color: beltRankColor,
           secondaryColor: beltRankSecondaryColor,
           sortOrder: beltRanksForSystem.length,
-          stripe: null,
-          stripeCount: 0,
+          stripe: beltRankStripe,
+          stripeCount: beltRankStripeCount,
         } as any);
         toast({ title: "Belt Added", description: "The new belt has been added successfully." });
       }
@@ -483,6 +487,8 @@ export default function Settings() {
       setBeltRankName("");
       setBeltRankColor("#FFFFFF");
       setBeltRankSecondaryColor(null);
+      setBeltRankStripe(null);
+      setBeltRankStripeCount(0);
       await fetchBeltRanksForSystem(selectedBeltSystemForBelts.id);
     } catch (error: any) {
       toast({ title: "Error", description: error.message || "Failed to save belt", variant: "destructive" });
@@ -3617,6 +3623,8 @@ export default function Settings() {
                         setBeltRankName("");
                         setBeltRankColor("#FFFFFF");
                         setBeltRankSecondaryColor(null);
+                        setBeltRankStripe(null);
+                        setBeltRankStripeCount(0);
                       }
                     }}>
                       <DialogTrigger asChild>
@@ -3684,15 +3692,54 @@ export default function Settings() {
                               )}
                             </div>
                           </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="grid gap-2">
+                              <Label htmlFor="belt-rank-stripe">Center Stripe</Label>
+                              <Select value={beltRankStripe || "none"} onValueChange={(val) => setBeltRankStripe(val === "none" ? null : val)}>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select stripe" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="none">None</SelectItem>
+                                  <SelectItem value="white">White</SelectItem>
+                                  <SelectItem value="yellow">Yellow</SelectItem>
+                                  <SelectItem value="black">Black</SelectItem>
+                                  <SelectItem value="red">Red</SelectItem>
+                                  <SelectItem value="blue">Blue</SelectItem>
+                                  <SelectItem value="green">Green</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="grid gap-2">
+                              <Label htmlFor="belt-rank-stripe-count">End Stripes</Label>
+                              <Select value={beltRankStripeCount.toString()} onValueChange={(val) => setBeltRankStripeCount(parseInt(val))}>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select stripes" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="0">No Stripes</SelectItem>
+                                  <SelectItem value="1">1 Stripe</SelectItem>
+                                  <SelectItem value="2">2 Stripes</SelectItem>
+                                  <SelectItem value="3">3 Stripes</SelectItem>
+                                  <SelectItem value="4">4 Stripes</SelectItem>
+                                  <SelectItem value="5">5 Stripes</SelectItem>
+                                  <SelectItem value="6">6 Stripes</SelectItem>
+                                  <SelectItem value="7">7 Stripes</SelectItem>
+                                  <SelectItem value="8">8 Stripes</SelectItem>
+                                  <SelectItem value="9">9 Stripes</SelectItem>
+                                  <SelectItem value="10">10 Stripes</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </div>
                           <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
                             <span className="text-sm text-muted-foreground">Preview:</span>
-                            <div
-                              className="w-24 h-6 rounded border"
-                              style={{
-                                background: beltRankSecondaryColor
-                                  ? `linear-gradient(to bottom, ${beltRankColor} 50%, ${beltRankSecondaryColor} 50%)`
-                                  : beltRankColor
-                              }}
+                            <BeltBadge 
+                              color={beltRankColor} 
+                              secondaryColor={beltRankSecondaryColor || undefined}
+                              stripe={beltRankStripe || undefined}
+                              stripeCount={beltRankStripeCount}
+                              className="px-6 py-2"
                             />
                             <span className="text-sm font-medium">{beltRankName || "Belt Name"}</span>
                           </div>
@@ -3741,6 +3788,8 @@ export default function Settings() {
                                   setBeltRankName(belt.name);
                                   setBeltRankColor(belt.color);
                                   setBeltRankSecondaryColor(belt.secondaryColor || null);
+                                  setBeltRankStripe(belt.stripe || null);
+                                  setBeltRankStripeCount(belt.stripeCount || 0);
                                   setIsAddBeltRankOpen(true);
                                 }}
                                 onDelete={() => handleDeleteBeltRank(belt.id)}
