@@ -12,7 +12,7 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { SUPPORTED_LANGUAGES } from "@/i18n";
 import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
-import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank } from "@/lib/api";
+import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star } from "lucide-react";
@@ -111,6 +111,23 @@ export default function Settings() {
   const [reqWorkshopWindow, setReqWorkshopWindow] = useState(0);
   const [reqThreshold, setReqThreshold] = useState(80);
   const [savingRequirement, setSavingRequirement] = useState(false);
+
+  // Styles State
+  const [stylesList, setStylesList] = useState<Style[]>([]);
+  const [loadingStyles, setLoadingStyles] = useState(false);
+  const [isAddStyleOpen, setIsAddStyleOpen] = useState(false);
+  const [editingStyle, setEditingStyle] = useState<Style | null>(null);
+  const [styleName, setStyleName] = useState("");
+  const [savingStyle, setSavingStyle] = useState(false);
+
+  // Belt Systems State
+  const [beltSystemsList, setBeltSystemsList] = useState<BeltSystem[]>([]);
+  const [loadingBeltSystems, setLoadingBeltSystems] = useState(false);
+  const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null);
+  const [isAddBeltSystemOpen, setIsAddBeltSystemOpen] = useState(false);
+  const [editingBeltSystem, setEditingBeltSystem] = useState<BeltSystem | null>(null);
+  const [beltSystemName, setBeltSystemName] = useState("");
+  const [savingBeltSystem, setSavingBeltSystem] = useState(false);
 
   // Drag and drop sensors for belt reordering
   const sensors = useSensors(
@@ -272,7 +289,139 @@ export default function Settings() {
 
   useEffect(() => {
     fetchBeltRequirements();
+    fetchStyles();
   }, []);
+
+  const fetchStyles = async () => {
+    setLoadingStyles(true);
+    try {
+      const data = await stylesApi.getAll();
+      setStylesList(data);
+      if (data.length > 0 && !selectedStyleId) {
+        setSelectedStyleId(data[0].id);
+      }
+    } catch (error) {
+      console.error('Failed to fetch styles:', error);
+    } finally {
+      setLoadingStyles(false);
+    }
+  };
+
+  const fetchBeltSystems = async (styleId: string) => {
+    setLoadingBeltSystems(true);
+    try {
+      const data = await beltSystemsApi.getAll(styleId);
+      setBeltSystemsList(data);
+    } catch (error) {
+      console.error('Failed to fetch belt systems:', error);
+    } finally {
+      setLoadingBeltSystems(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedStyleId) {
+      fetchBeltSystems(selectedStyleId);
+    }
+  }, [selectedStyleId]);
+
+  const handleSaveStyle = async () => {
+    if (!styleName.trim()) {
+      toast({ title: "Error", description: "Please enter a style name", variant: "destructive" });
+      return;
+    }
+    setSavingStyle(true);
+    try {
+      if (editingStyle) {
+        await stylesApi.update(editingStyle.id, { name: styleName });
+        toast({ title: "Style Updated", description: "The style has been updated successfully." });
+      } else {
+        await stylesApi.create({ name: styleName, isActive: 1, isDefault: stylesList.length === 0 ? 1 : 0, sortOrder: stylesList.length });
+        toast({ title: "Style Added", description: "The new style has been added successfully." });
+      }
+      await fetchStyles();
+      setIsAddStyleOpen(false);
+      setEditingStyle(null);
+      setStyleName("");
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to save style", variant: "destructive" });
+    } finally {
+      setSavingStyle(false);
+    }
+  };
+
+  const handleDeleteStyle = async (id: string) => {
+    try {
+      await stylesApi.delete(id);
+      toast({ title: "Style Deleted", description: "The style has been deleted successfully." });
+      await fetchStyles();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to delete style", variant: "destructive" });
+    }
+  };
+
+  const handleSetDefaultStyle = async (id: string) => {
+    try {
+      await stylesApi.setDefault(id);
+      toast({ title: "Default Style Set", description: "The default style has been updated." });
+      await fetchStyles();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to set default style", variant: "destructive" });
+    }
+  };
+
+  const handleSaveBeltSystem = async () => {
+    if (!beltSystemName.trim() || !selectedStyleId) {
+      toast({ title: "Error", description: "Please enter a belt system name", variant: "destructive" });
+      return;
+    }
+    setSavingBeltSystem(true);
+    try {
+      if (editingBeltSystem) {
+        await beltSystemsApi.update(editingBeltSystem.id, { name: beltSystemName });
+        toast({ title: "Belt System Updated", description: "The belt system has been updated successfully." });
+      } else {
+        await beltSystemsApi.create({ 
+          name: beltSystemName, 
+          styleId: selectedStyleId, 
+          isActive: 1, 
+          isDefaultForStyle: beltSystemsList.length === 0 ? 1 : 0 
+        });
+        toast({ title: "Belt System Added", description: "The new belt system has been added successfully." });
+      }
+      await fetchBeltSystems(selectedStyleId);
+      setIsAddBeltSystemOpen(false);
+      setEditingBeltSystem(null);
+      setBeltSystemName("");
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to save belt system", variant: "destructive" });
+    } finally {
+      setSavingBeltSystem(false);
+    }
+  };
+
+  const handleDeleteBeltSystem = async (id: string) => {
+    try {
+      await beltSystemsApi.delete(id);
+      toast({ title: "Belt System Deleted", description: "The belt system has been deleted successfully." });
+      if (selectedStyleId) {
+        await fetchBeltSystems(selectedStyleId);
+      }
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to delete belt system", variant: "destructive" });
+    }
+  };
+
+  const handleSetDefaultBeltSystem = async (beltSystemId: string) => {
+    if (!selectedStyleId) return;
+    try {
+      await beltSystemsApi.setDefault(beltSystemId, selectedStyleId);
+      toast({ title: "Default Belt System Set", description: "The default belt system has been updated." });
+      await fetchBeltSystems(selectedStyleId);
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to set default belt system", variant: "destructive" });
+    }
+  };
 
   const resetRequirementForm = () => {
     setReqBeltRankId("");
@@ -1295,6 +1444,7 @@ export default function Settings() {
           <TabsTrigger value="locations" className="flex-shrink-0">Locations</TabsTrigger>
           <TabsTrigger value="links" className="flex-shrink-0">Links</TabsTrigger>
           <TabsTrigger value="belts" className="flex-shrink-0">Belts</TabsTrigger>
+          <TabsTrigger value="styles" className="flex-shrink-0" data-testid="tab-styles">Styles</TabsTrigger>
           <TabsTrigger value="awards" className="flex-shrink-0">Awards</TabsTrigger>
           <TabsTrigger value="notifications" className="flex-shrink-0">Alerts</TabsTrigger>
           <TabsTrigger value="security" className="flex-shrink-0">Security</TabsTrigger>
@@ -3088,6 +3238,257 @@ export default function Settings() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="styles">
+          <div className="space-y-6">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Martial Arts Styles</CardTitle>
+                  <CardDescription>Manage the martial arts styles taught at your school (e.g., Karate, Kickboxing, Krav Maga).</CardDescription>
+                </div>
+                <Dialog open={isAddStyleOpen} onOpenChange={(open) => {
+                  setIsAddStyleOpen(open);
+                  if (!open) {
+                    setEditingStyle(null);
+                    setStyleName("");
+                  }
+                }}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" data-testid="button-add-style">
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Style
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{editingStyle ? "Edit Style" : "Add Style"}</DialogTitle>
+                      <DialogDescription>Add a martial arts style to your school.</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="style-name">Style Name</Label>
+                        <Input
+                          id="style-name"
+                          data-testid="input-style-name"
+                          placeholder="e.g., Karate, Kickboxing, Krav Maga"
+                          value={styleName}
+                          onChange={(e) => setStyleName(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button onClick={handleSaveStyle} disabled={savingStyle} data-testid="button-save-style">
+                        {savingStyle ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                        {editingStyle ? "Update" : "Add"} Style
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                {loadingStyles ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : stylesList.length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Style Name</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {stylesList.map((style) => (
+                        <TableRow key={style.id} data-testid={`row-style-${style.id}`}>
+                          <TableCell className="font-medium">{style.name}</TableCell>
+                          <TableCell>
+                            {style.isDefault === 1 && <Badge variant="outline" className="text-green-600">Default</Badge>}
+                            {style.isActive === 0 && <Badge variant="secondary">Archived</Badge>}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {style.isDefault !== 1 && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleSetDefaultStyle(style.id)}
+                                data-testid={`button-set-default-style-${style.id}`}
+                              >
+                                Set Default
+                              </Button>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                setEditingStyle(style);
+                                setStyleName(style.name);
+                                setIsAddStyleOpen(true);
+                              }}
+                              data-testid={`button-edit-style-${style.id}`}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDeleteStyle(style.id)}
+                              data-testid={`button-delete-style-${style.id}`}
+                            >
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                    <p>No styles configured yet.</p>
+                    <p className="text-sm mt-1">Add your first martial arts style to get started.</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Belt Systems</CardTitle>
+                  <CardDescription>
+                    {selectedStyleId ? 
+                      `Manage belt systems for ${stylesList.find(s => s.id === selectedStyleId)?.name || 'selected style'}.` :
+                      "Select a style above to manage its belt systems."
+                    }
+                  </CardDescription>
+                </div>
+                <div className="flex gap-2">
+                  {stylesList.length > 0 && (
+                    <Select value={selectedStyleId || ""} onValueChange={setSelectedStyleId}>
+                      <SelectTrigger className="w-48" data-testid="select-style-filter">
+                        <SelectValue placeholder="Select Style" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {stylesList.map((style) => (
+                          <SelectItem key={style.id} value={style.id}>{style.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  <Dialog open={isAddBeltSystemOpen} onOpenChange={(open) => {
+                    setIsAddBeltSystemOpen(open);
+                    if (!open) {
+                      setEditingBeltSystem(null);
+                      setBeltSystemName("");
+                    }
+                  }}>
+                    <DialogTrigger asChild>
+                      <Button size="sm" disabled={!selectedStyleId} data-testid="button-add-belt-system">
+                        <Plus className="w-4 h-4 mr-2" />
+                        Add Belt System
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>{editingBeltSystem ? "Edit Belt System" : "Add Belt System"}</DialogTitle>
+                        <DialogDescription>Create a belt ranking system for this style.</DialogDescription>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-4">
+                        <div className="grid gap-2">
+                          <Label htmlFor="belt-system-name">Belt System Name</Label>
+                          <Input
+                            id="belt-system-name"
+                            data-testid="input-belt-system-name"
+                            placeholder="e.g., Junior Belts, Adult Belts"
+                            value={beltSystemName}
+                            onChange={(e) => setBeltSystemName(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button onClick={handleSaveBeltSystem} disabled={savingBeltSystem} data-testid="button-save-belt-system">
+                          {savingBeltSystem ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                          {editingBeltSystem ? "Update" : "Add"} Belt System
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {!selectedStyleId ? (
+                  <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                    <p>Select a style to manage its belt systems.</p>
+                  </div>
+                ) : loadingBeltSystems ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : beltSystemsList.length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Belt System Name</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {beltSystemsList.map((system) => (
+                        <TableRow key={system.id} data-testid={`row-belt-system-${system.id}`}>
+                          <TableCell className="font-medium">{system.name}</TableCell>
+                          <TableCell>
+                            {system.isDefaultForStyle === 1 && <Badge variant="outline" className="text-green-600">Default</Badge>}
+                            {system.isActive === 0 && <Badge variant="secondary">Archived</Badge>}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {system.isDefaultForStyle !== 1 && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleSetDefaultBeltSystem(system.id)}
+                                data-testid={`button-set-default-belt-system-${system.id}`}
+                              >
+                                Set Default
+                              </Button>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                setEditingBeltSystem(system);
+                                setBeltSystemName(system.name);
+                                setIsAddBeltSystemOpen(true);
+                              }}
+                              data-testid={`button-edit-belt-system-${system.id}`}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDeleteBeltSystem(system.id)}
+                              data-testid={`button-delete-belt-system-${system.id}`}
+                            >
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                    <p>No belt systems configured for this style yet.</p>
+                    <p className="text-sm mt-1">Add a belt system to define the ranking progression.</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="awards">

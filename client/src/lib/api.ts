@@ -941,3 +941,206 @@ export const eligibilityApi = {
     return res.json();
   },
 };
+
+// Martial Arts Styles
+export interface Style {
+  id: string;
+  name: string;
+  isActive: number;
+  isDefault: number;
+  sortOrder: number | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export const stylesApi = {
+  getAll: async (): Promise<Style[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/styles`);
+    if (!res.ok) throw new Error("Failed to fetch styles");
+    return res.json();
+  },
+  get: async (id: string): Promise<Style> => {
+    const res = await fetchWithCredentials(`${API_BASE}/styles/${id}`);
+    if (!res.ok) throw new Error("Failed to fetch style");
+    return res.json();
+  },
+  create: async (data: Omit<Style, 'id' | 'createdAt' | 'updatedAt'>): Promise<Style> => {
+    const res = await fetchWithCredentials(`${API_BASE}/styles`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create style");
+    return res.json();
+  },
+  update: async (id: string, data: Partial<Omit<Style, 'id' | 'createdAt' | 'updatedAt'>>): Promise<Style> => {
+    const res = await fetchWithCredentials(`${API_BASE}/styles/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update style");
+    return res.json();
+  },
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/styles/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Failed to delete style" }));
+      throw new Error(error.message);
+    }
+  },
+  setDefault: async (id: string): Promise<Style> => {
+    const res = await fetchWithCredentials(`${API_BASE}/styles/${id}/set-default`, {
+      method: "POST",
+    });
+    if (!res.ok) throw new Error("Failed to set default style");
+    return res.json();
+  },
+};
+
+// Belt Systems
+export interface BeltSystem {
+  id: string;
+  styleId: string;
+  name: string;
+  isDefaultForStyle: number;
+  isActive: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export const beltSystemsApi = {
+  getAll: async (styleId?: string): Promise<BeltSystem[]> => {
+    const params = styleId ? `?styleId=${styleId}` : '';
+    const res = await fetchWithCredentials(`${API_BASE}/belt-systems${params}`);
+    if (!res.ok) throw new Error("Failed to fetch belt systems");
+    return res.json();
+  },
+  get: async (id: string): Promise<BeltSystem> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-systems/${id}`);
+    if (!res.ok) throw new Error("Failed to fetch belt system");
+    return res.json();
+  },
+  create: async (data: Omit<BeltSystem, 'id' | 'createdAt' | 'updatedAt'>): Promise<BeltSystem> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-systems`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create belt system");
+    return res.json();
+  },
+  update: async (id: string, data: Partial<Omit<BeltSystem, 'id' | 'createdAt' | 'updatedAt'>>): Promise<BeltSystem> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-systems/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update belt system");
+    return res.json();
+  },
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-systems/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Failed to delete belt system" }));
+      throw new Error(error.message);
+    }
+  },
+  setDefault: async (id: string, styleId: string): Promise<BeltSystem> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-systems/${id}/set-default`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ styleId }),
+    });
+    if (!res.ok) throw new Error("Failed to set default belt system");
+    return res.json();
+  },
+  getBeltRanks: async (beltSystemId: string): Promise<BeltRank[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/belt-systems/${beltSystemId}/belt-ranks`);
+    if (!res.ok) throw new Error("Failed to fetch belt ranks for system");
+    return res.json();
+  },
+};
+
+// Promotion History
+export interface PromotionHistory {
+  id: string;
+  studentId: string;
+  styleId: string | null;
+  beltSystemId: string | null;
+  fromBeltId: string | null;
+  toBeltId: string;
+  fromBeltName: string | null;
+  toBeltName: string;
+  promotedAt: string;
+  promotedByUserId: string;
+  promotedByName: string | null;
+  promotionEventId: string | null;
+  notes: string | null;
+  rollbackOfHistoryId: string | null;
+  isRolledBack: number;
+}
+
+export interface StudentPromotion {
+  studentId: string;
+  fromBeltId: string | null;
+  toBeltId: string;
+  fromBeltName: string | null;
+  toBeltName: string;
+  styleId?: string;
+  beltSystemId?: string;
+}
+
+export const promotionsApi = {
+  getHistory: async (studentId?: string, eventId?: string): Promise<PromotionHistory[]> => {
+    const params = new URLSearchParams();
+    if (studentId) params.append('studentId', studentId);
+    if (eventId) params.append('eventId', eventId);
+    const res = await fetchWithCredentials(`${API_BASE}/promotion-history?${params.toString()}`);
+    if (!res.ok) throw new Error("Failed to fetch promotion history");
+    return res.json();
+  },
+  getEvent: async (eventId: string): Promise<PromotionHistory[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/promotion-history/event/${eventId}`);
+    if (!res.ok) throw new Error("Failed to fetch promotion event");
+    return res.json();
+  },
+  bulkPromote: async (studentPromotions: StudentPromotion[], notes?: string): Promise<{ message: string; promotionEventId: string; promotions: PromotionHistory[] }> => {
+    const res = await fetchWithCredentials(`${API_BASE}/promotions/bulk`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentPromotions, notes }),
+    });
+    if (!res.ok) throw new Error("Failed to process bulk promotions");
+    return res.json();
+  },
+  rollback: async (historyId: string): Promise<PromotionHistory> => {
+    const res = await fetchWithCredentials(`${API_BASE}/promotions/${historyId}/rollback`, {
+      method: "POST",
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Failed to rollback promotion" }));
+      throw new Error(error.message);
+    }
+    return res.json();
+  },
+  rollbackBatch: async (eventId: string): Promise<{ message: string; rollbacks: PromotionHistory[] }> => {
+    const res = await fetchWithCredentials(`${API_BASE}/promotions/event/${eventId}/rollback`, {
+      method: "POST",
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Failed to rollback promotion batch" }));
+      throw new Error(error.message);
+    }
+    return res.json();
+  },
+  getNextBelt: async (studentId: string): Promise<{ nextBelt: BeltRank | null; message?: string }> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/next-belt`);
+    if (!res.ok) throw new Error("Failed to get next belt");
+    return res.json();
+  },
+};
