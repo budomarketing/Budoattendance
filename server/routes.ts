@@ -1082,6 +1082,37 @@ export async function registerRoutes(
     }
   });
 
+  // Role Labels (Owner Operating System)
+  app.get("/api/role-labels", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      // Seed defaults on first access
+      await storage.seedRoleLabels(userId);
+      const labels = await storage.getRoleLabels(userId);
+      res.json(labels);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch role labels" });
+    }
+  });
+
+  app.put("/api/role-labels/:roleKey", isAuthenticated, requirePermission("roles.rename"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const updatedByUserId = user?.claims?.sub || userId;
+      const { displayName } = req.body;
+      
+      if (!displayName || typeof displayName !== 'string' || displayName.trim().length === 0) {
+        return res.status(400).json({ message: "displayName is required" });
+      }
+      
+      const label = await storage.upsertRoleLabel(userId, req.params.roleKey, displayName.trim(), updatedByUserId);
+      res.json(label);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update role label" });
+    }
+  });
+
   // Workshop Records
   app.get("/api/workshop-records", isAuthenticated, async (req, res) => {
     try {

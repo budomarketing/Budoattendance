@@ -87,10 +87,13 @@ The `shared/` directory contains code used by both frontend and backend:
 ## Role-Based Access Control (RBAC)
 
 ### Roles
-- **owner**: Full access to all features including billing and belt rank management
+- **owner**: Full access to all features including billing, belt rank management, and Owner Dashboard
+- **manager**: Between owner and admin - includes leave approval, role renaming, grading, and schedule management
 - **admin**: All access except billing and belt rank management
 - **instructor**: Operational access (dashboard, students view, classes view, attendance, leaderboard, awards)
 - **front_desk**: Check-in focused access (dashboard, students view, classes view, attendance, leaderboard, awards)
+- **assistant**: Limited operational access
+- **staff**: Basic access
 
 ### Implementation Files
 - `shared/permissions.ts`: Permission types, role-permission mappings, helper functions
@@ -129,3 +132,27 @@ The `shared/` directory contains code used by both frontend and backend:
 - `GET /api/plan-settings`: Returns global settings + user's effective plan (authenticated users)
 - `GET /api/admin/app-settings`: Returns global plan settings (superadmin only)
 - `PATCH /api/admin/app-settings`: Update global plan toggles (superadmin only)
+
+## Owner Operating System
+
+The Owner Operating System (OOS) provides school owners and managers with a centralised command centre for managing their martial arts school operations.
+
+### Features
+- **Owner Dashboard**: Centralised view with tabs for Today, Staffing, Student Ops, Business Health, and Settings
+- **Role Labels**: Per-tenant customisation of role display names (e.g., "Coach" instead of "Instructor")
+
+### Implementation Files
+- `shared/schema.ts`: role_labels table for storing custom role display names per tenant
+- `server/storage.ts`: getRoleLabels, upsertRoleLabel, seedRoleLabels methods
+- `client/src/hooks/use-role-labels.tsx`: React hook for fetching and updating role labels with fallback to defaults
+- `client/src/pages/owner-dashboard.tsx`: Owner Dashboard page with tabs and role label settings
+
+### Key Entities
+- **Role Labels**: Store custom display names for staff roles per school
+  - roleKey: The underlying role identifier (owner, manager, admin, instructor, front_desk, assistant, staff)
+  - displayName: The customised label shown in the UI
+  - Unique per (userId, roleKey) combination
+
+### API Routes
+- `GET /api/role-labels`: Returns all role labels for the current tenant (seeds defaults on first access)
+- `PUT /api/role-labels/:roleKey`: Updates a role label display name (requires roles.rename permission)

@@ -27,6 +27,7 @@ export function usePermissions() {
     canAny,
     canAll,
     isOwner: role === 'owner',
-    isAdmin: role === 'admin' || role === 'owner',
+    isManager: role === 'manager',
+    isAdmin: role === 'admin' || role === 'owner' || role === 'manager',
   };
 }

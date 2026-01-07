@@ -30,6 +30,7 @@ import {
   styles,
   beltSystems,
   promotionHistory,
+  roleLabels,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -111,6 +112,8 @@ import {
   type InsertBeltSystem,
   type PromotionHistory,
   type InsertPromotionHistory,
+  type RoleLabel,
+  type InsertRoleLabel,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -263,6 +266,11 @@ export interface IStorage {
   getTenantById(id: string): Promise<TenantInfo | undefined>;
   updateTenantStatus(id: string, status: 'active' | 'suspended'): Promise<void>;
   setUserSuperadmin(id: string, isSuperadmin: boolean): Promise<void>;
+
+  // Role Labels
+  getRoleLabels(userId: string): Promise<RoleLabel[]>;
+  upsertRoleLabel(userId: string, roleKey: string, displayName: string, updatedByUserId?: string): Promise<RoleLabel>;
+  seedRoleLabels(userId: string): Promise<void>;
 
   // Parents
   getParents(userId: string): Promise<Parent[]>;
@@ -1384,6 +1392,51 @@ export class DatabaseStorage implements IStorage {
 
   async setUserSuperadmin(id: string, isSuperadmin: boolean): Promise<void> {
     await db.update(users).set({ isSuperadmin }).where(eq(users.id, id));
+  }
+
+  // Role Labels
+  async getRoleLabels(userId: string): Promise<RoleLabel[]> {
+    return db.select().from(roleLabels).where(eq(roleLabels.userId, userId));
+  }
+
+  async upsertRoleLabel(userId: string, roleKey: string, displayName: string, updatedByUserId?: string): Promise<RoleLabel> {
+    const existing = await db.select().from(roleLabels).where(
+      and(eq(roleLabels.userId, userId), eq(roleLabels.roleKey, roleKey))
+    );
+    
+    if (existing.length > 0) {
+      const [updated] = await db.update(roleLabels)
+        .set({ displayName, updatedAt: new Date(), updatedByUserId })
+        .where(and(eq(roleLabels.userId, userId), eq(roleLabels.roleKey, roleKey)))
+        .returning();
+      return updated;
+    }
+    
+    const [created] = await db.insert(roleLabels)
+      .values({ userId, roleKey, displayName, updatedByUserId })
+      .returning();
+    return created;
+  }
+
+  async seedRoleLabels(userId: string): Promise<void> {
+    const existing = await this.getRoleLabels(userId);
+    if (existing.length > 0) return;
+
+    const defaultLabels: { roleKey: string; displayName: string }[] = [
+      { roleKey: 'owner', displayName: 'Owner' },
+      { roleKey: 'manager', displayName: 'Manager' },
+      { roleKey: 'admin', displayName: 'Admin' },
+      { roleKey: 'instructor', displayName: 'Instructor' },
+      { roleKey: 'front_desk', displayName: 'Front Desk' },
+      { roleKey: 'assistant', displayName: 'Assistant' },
+      { roleKey: 'staff', displayName: 'Staff' },
+    ];
+
+    for (const label of defaultLabels) {
+      await db.insert(roleLabels)
+        .values({ userId, roleKey: label.roleKey, displayName: label.displayName })
+        .onConflictDoNothing();
+    }
   }
 
   // Parents

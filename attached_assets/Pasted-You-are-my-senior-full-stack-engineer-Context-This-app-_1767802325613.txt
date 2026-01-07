@@ -1,0 +1,153 @@
+You are my senior full-stack engineer.
+
+Context:
+This app is MULTI-TENANT. Each customer is a “school/tenant”.
+All data MUST be scoped by school_id and enforced on the backend.
+
+Goal:
+1) Create a unified “Owner Operating System” dashboard for each school (restricted access).
+2) Keep Super Admin as a separate Dev/Personnel-only console.
+3) Allow each school owner to rename staff role titles (display labels) without changing underlying permission roles.
+
+Non-negotiables:
+- Backend-enforced tenancy: every query includes school_id.
+- No owner/managers can ever access Super Admin routes/endpoints.
+- Role renaming is per-school and only changes labels in UI, not permissions.
+- UK English labels.
+
+Step 1: Inspect the existing codebase
+Identify stack (frontend framework + backend + DB).
+Identify current auth method and where roles are stored.
+Identify where school_id is stored/derived.
+
+Step 2: RBAC (role-based access control)
+Ensure the following system roles exist (not editable):
+- super_admin
+- owner
+- manager
+- instructor
+- assistant
+(Optional) admin_staff, receptionist, cover_instructor
+
+Define permissions and a single source of truth mapping:
+- owner_dashboard:view
+- staff:manage
+- schedule:manage
+- leave:approve
+- roles:rename
+- students:view
+- grading:promote
+- settings:manage_school
+- reports:view
+
+Implement helpers:
+- getCurrentSchoolId(request/user)
+- requireRole(role)
+- requirePermission(permission)
+All protected endpoints must call these.
+
+Step 3: Role label customisation (per school)
+Add table/collection: role_labels
+Fields:
+- id
+- school_id
+- role_key (e.g., "instructor", "assistant")
+- display_name (e.g., "Coach", "Junior Coach")
+- updated_at
+- updated_by_user_id
+
+Seed defaults for each school:
+owner: "Owner"
+manager: "Manager"
+instructor: "Instructor"
+assistant: "Assistant"
+etc.
+
+Create backend API:
+- GET /api/schools/me/role-labels  (returns role labels for current school)
+- PUT /api/schools/me/role-labels  (updates labels; owner permission only)
+
+Validation:
+- display_name required
+- max length 30
+- prevent duplicates within the same school (e.g., two roles both called "Coach" should be allowed or warned; implement a warning in UI, but do not hard block unless you think it will confuse reporting)
+
+Create frontend helper:
+- getRoleDisplayName(role_key) -> returns per-school label fallbacking to defaults
+Replace all role name displays in UI with this helper.
+
+Step 4: Owner Operating System Dashboard (per school)
+Create route/page: /owner-dashboard
+Access: requirePermission(owner_dashboard:view) (owner + optionally manager if allowed)
+
+Dashboard sections:
+
+A) “Today / This Week”
+- Today’s classes list with coverage status
+- Staff off today (holiday/sick)
+- Leave requests awaiting approval (count + link)
+- Students ready to grade (count + link)
+
+B) “Staffing Ops”
+- Link: Rota/Schedule
+- Link: Leave management
+- Coverage alerts (e.g., class missing lead instructor)
+
+C) “Student Ops”
+- Link: Post-test belt promotions (bulk promote tool)
+- Link: Eligibility report / attendance summary
+
+D) “Business Health”
+- Active students
+- Attendance % this month
+- New joins this month (if tracked)
+- Leavers/cancellations this month (if tracked)
+
+All data must be scoped to current school_id.
+
+Step 5: Super Admin Console (global)
+Create route/page: /super-admin
+Access: requireRole(super_admin)
+
+Include:
+- School selector/search
+- View a selected school's key metrics & settings (read-only)
+- Global plan availability toggles (if already built)
+- Ability to switch active school context for debugging (do NOT allow permanent modifications unless explicitly built)
+
+Ensure Super Admin APIs are separated:
+- /api/super-admin/* endpoints, all require super_admin role
+
+Step 6: Owner settings area for role labels
+Under Owner Dashboard -> Settings:
+- “Role Names” page
+- List each role_key with input for display_name
+- Save button + toast
+- Preview panel: “Staff list will show Instructor as Coach” etc.
+
+Step 7: Audit logging (recommended)
+Create admin_actions table/collection:
+- id
+- school_id (nullable for global actions)
+- actor_user_id
+- action_type
+- before_json
+- after_json
+- created_at
+
+Log:
+- role label changes
+- owner dashboard settings changes
+- super admin plan toggles
+
+Step 8: Tenancy security checks
+Add automated checks or at least a manual checklist:
+- Confirm a user from school A cannot fetch school B’s staff/students via API
+- Confirm role labels are isolated per school
+- Confirm /super-admin is inaccessible to non-super_admin
+
+Deliverables:
+- Owner OS dashboard working with proper RBAC
+- Super Admin console separated and secured
+- Role label customisation per school implemented and applied everywhere
+- Notes: where school_id is enforced, and which endpoints are protected

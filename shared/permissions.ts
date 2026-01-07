@@ -1,6 +1,6 @@
-export type StaffRole = 'owner' | 'admin' | 'instructor' | 'front_desk' | 'assistant' | 'staff';
+export type StaffRole = 'owner' | 'manager' | 'admin' | 'instructor' | 'front_desk' | 'assistant' | 'staff';
 
-export const VALID_ROLES: StaffRole[] = ['owner', 'admin', 'instructor', 'front_desk', 'assistant', 'staff'];
+export const VALID_ROLES: StaffRole[] = ['owner', 'manager', 'admin', 'instructor', 'front_desk', 'assistant', 'staff'];
 
 export function isValidRole(role: any): role is StaffRole {
   return VALID_ROLES.includes(role);
@@ -8,6 +8,7 @@ export function isValidRole(role: any): role is StaffRole {
 
 export type Permission =
   | 'dashboard.view'
+  | 'owner_dashboard.view'
   | 'students.view'
   | 'students.manage'
   | 'classes.view'
@@ -18,6 +19,10 @@ export type Permission =
   | 'schools.manage'
   | 'staff.view'
   | 'staff.manage'
+  | 'leave.approve'
+  | 'roles.rename'
+  | 'grading.promote'
+  | 'schedule.manage'
   | 'reports.view'
   | 'reports.export'
   | 'leaderboard.view'
@@ -34,6 +39,7 @@ export type Permission =
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   owner: [
     'dashboard.view',
+    'owner_dashboard.view',
     'students.view',
     'students.manage',
     'classes.view',
@@ -44,6 +50,10 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'schools.manage',
     'staff.view',
     'staff.manage',
+    'leave.approve',
+    'roles.rename',
+    'grading.promote',
+    'schedule.manage',
     'reports.view',
     'reports.export',
     'leaderboard.view',
@@ -54,6 +64,30 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'belt_ranks.manage',
     'billing.view',
     'billing.manage',
+  ],
+  manager: [
+    'dashboard.view',
+    'owner_dashboard.view',
+    'students.view',
+    'students.manage',
+    'classes.view',
+    'classes.manage',
+    'attendance.view',
+    'attendance.mark',
+    'schools.view',
+    'schools.manage',
+    'staff.view',
+    'staff.manage',
+    'leave.approve',
+    'grading.promote',
+    'schedule.manage',
+    'reports.view',
+    'reports.export',
+    'leaderboard.view',
+    'awards.view',
+    'awards.manage',
+    'settings.view',
+    'settings.manage',
   ],
   admin: [
     'dashboard.view',
@@ -67,6 +101,9 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'schools.manage',
     'staff.view',
     'staff.manage',
+    'leave.approve',
+    'grading.promote',
+    'schedule.manage',
     'reports.view',
     'reports.export',
     'leaderboard.view',
@@ -81,6 +118,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'classes.view',
     'attendance.view',
     'attendance.mark',
+    'grading.promote',
     'leaderboard.view',
     'awards.view',
     'awards.manage',

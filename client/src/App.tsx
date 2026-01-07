@@ -28,6 +28,7 @@ import ParentPortal from "@/pages/parent-portal";
 import OwnerFocus from "@/pages/owner-focus";
 import OwnerScorecard from "@/pages/owner-scorecard";
 import OwnerPlaybooks from "@/pages/owner-playbooks";
+import OwnerDashboard from "@/pages/owner-dashboard";
 import PlanRestricted from "@/pages/plan-restricted";
 import { Loader2 } from "lucide-react";
 
@@ -111,6 +112,11 @@ function AuthenticatedRouter() {
         <Route path="/announcements">
           <ProtectedRoute permission="settings.view">
             <Announcements />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/owner-dashboard">
+          <ProtectedRoute permission="owner_dashboard.view">
+            <OwnerDashboard />
           </ProtectedRoute>
         </Route>
         <Route path="/owner-focus">

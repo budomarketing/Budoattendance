@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -330,6 +330,20 @@ export const awardSettings = pgTable("award_settings", {
 export const insertAwardSettingsSchema = createInsertSchema(awardSettings).omit({ id: true });
 export type InsertAwardSettings = z.infer<typeof insertAwardSettingsSchema>;
 export type AwardSettings = typeof awardSettings.$inferSelect;
+
+// Role Labels - per-school customisation of role display names
+export const roleLabels = pgTable("role_labels", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  roleKey: text("role_key").notNull(), // e.g., "instructor", "manager", "assistant"
+  displayName: text("display_name").notNull(), // e.g., "Coach", "Sensei"
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedByUserId: varchar("updated_by_user_id"),
+});
+
+export const insertRoleLabelSchema = createInsertSchema(roleLabels).omit({ id: true, updatedAt: true });
+export type InsertRoleLabel = z.infer<typeof insertRoleLabelSchema>;
+export type RoleLabel = typeof roleLabels.$inferSelect;
 
 // Star Levels - configurable star system based on accumulated points
 export const starLevels = pgTable("star_levels", {

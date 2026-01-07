@@ -1178,3 +1178,30 @@ export const promotionsApi = {
     return res.json();
   },
 };
+
+// Role Labels (Owner Operating System)
+export interface RoleLabel {
+  id: string;
+  userId: string;
+  roleKey: string;
+  displayName: string;
+  updatedAt: string | null;
+  updatedByUserId: string | null;
+}
+
+export const roleLabelsApi = {
+  getAll: async (): Promise<RoleLabel[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/role-labels`);
+    if (!res.ok) throw new Error("Failed to fetch role labels");
+    return res.json();
+  },
+  update: async (roleKey: string, displayName: string): Promise<RoleLabel> => {
+    const res = await fetchWithCredentials(`${API_BASE}/role-labels/${roleKey}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ displayName }),
+    });
+    if (!res.ok) throw new Error("Failed to update role label");
+    return res.json();
+  },
+};
