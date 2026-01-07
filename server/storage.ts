@@ -31,6 +31,8 @@ import {
   beltSystems,
   promotionHistory,
   roleLabels,
+  leaveRequests,
+  staffSchedules,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -114,6 +116,10 @@ import {
   type InsertPromotionHistory,
   type RoleLabel,
   type InsertRoleLabel,
+  type LeaveRequest,
+  type InsertLeaveRequest,
+  type StaffSchedule,
+  type InsertStaffSchedule,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -271,6 +277,23 @@ export interface IStorage {
   getRoleLabels(userId: string): Promise<RoleLabel[]>;
   upsertRoleLabel(userId: string, roleKey: string, displayName: string, updatedByUserId?: string): Promise<RoleLabel>;
   seedRoleLabels(userId: string): Promise<void>;
+
+  // Leave Requests
+  getLeaveRequests(userId: string, status?: string): Promise<(LeaveRequest & { staffName: string })[]>;
+  getLeaveRequest(userId: string, id: string): Promise<(LeaveRequest & { staffName: string }) | undefined>;
+  createLeaveRequest(userId: string, data: Omit<InsertLeaveRequest, 'userId'>): Promise<LeaveRequest>;
+  updateLeaveRequest(userId: string, id: string, data: Partial<Omit<InsertLeaveRequest, 'userId'>>): Promise<LeaveRequest>;
+  approveLeaveRequest(userId: string, id: string, approvedBy: string): Promise<LeaveRequest>;
+  rejectLeaveRequest(userId: string, id: string, notes?: string): Promise<LeaveRequest>;
+  deleteLeaveRequest(userId: string, id: string): Promise<void>;
+
+  // Staff Schedules
+  getStaffSchedules(userId: string, staffMemberId?: string): Promise<StaffSchedule[]>;
+  getStaffSchedule(userId: string, id: string): Promise<StaffSchedule | undefined>;
+  createStaffSchedule(userId: string, data: Omit<InsertStaffSchedule, 'userId'>): Promise<StaffSchedule>;
+  updateStaffSchedule(userId: string, id: string, data: Partial<Omit<InsertStaffSchedule, 'userId'>>): Promise<StaffSchedule>;
+  deleteStaffSchedule(userId: string, id: string): Promise<void>;
+  bulkUpdateStaffSchedules(userId: string, staffMemberId: string, schedules: Omit<InsertStaffSchedule, 'userId' | 'staffMemberId'>[]): Promise<StaffSchedule[]>;
 
   // Parents
   getParents(userId: string): Promise<Parent[]>;
@@ -1437,6 +1460,128 @@ export class DatabaseStorage implements IStorage {
         .values({ userId, roleKey: label.roleKey, displayName: label.displayName })
         .onConflictDoNothing();
     }
+  }
+
+  // Leave Requests
+  async getLeaveRequests(userId: string, status?: string): Promise<(LeaveRequest & { staffName: string })[]> {
+    const allStaff = await db.select().from(staffMembers).where(eq(staffMembers.userId, userId));
+    const staffMap = new Map(allStaff.map(s => [s.id, `${s.firstName} ${s.lastName}`]));
+    
+    let query = db.select().from(leaveRequests).where(eq(leaveRequests.userId, userId));
+    const results = await query;
+    
+    const filtered = status ? results.filter(r => r.status === status) : results;
+    return filtered.map(r => ({
+      ...r,
+      staffName: staffMap.get(r.staffMemberId) || 'Unknown'
+    }));
+  }
+
+  async getLeaveRequest(userId: string, id: string): Promise<(LeaveRequest & { staffName: string }) | undefined> {
+    const [request] = await db.select().from(leaveRequests).where(
+      and(eq(leaveRequests.id, id), eq(leaveRequests.userId, userId))
+    );
+    if (!request) return undefined;
+    
+    const [staff] = await db.select().from(staffMembers).where(eq(staffMembers.id, request.staffMemberId));
+    return {
+      ...request,
+      staffName: staff ? `${staff.firstName} ${staff.lastName}` : 'Unknown'
+    };
+  }
+
+  async createLeaveRequest(userId: string, data: Omit<InsertLeaveRequest, 'userId'>): Promise<LeaveRequest> {
+    const [created] = await db.insert(leaveRequests)
+      .values({ ...sanitizeData(data), userId })
+      .returning();
+    return created;
+  }
+
+  async updateLeaveRequest(userId: string, id: string, data: Partial<Omit<InsertLeaveRequest, 'userId'>>): Promise<LeaveRequest> {
+    const [updated] = await db.update(leaveRequests)
+      .set(sanitizeData(data))
+      .where(and(eq(leaveRequests.id, id), eq(leaveRequests.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async approveLeaveRequest(userId: string, id: string, approvedBy: string): Promise<LeaveRequest> {
+    const [updated] = await db.update(leaveRequests)
+      .set({ status: 'approved', approvedBy, approvedAt: new Date().toISOString() })
+      .where(and(eq(leaveRequests.id, id), eq(leaveRequests.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async rejectLeaveRequest(userId: string, id: string, notes?: string): Promise<LeaveRequest> {
+    const [updated] = await db.update(leaveRequests)
+      .set({ status: 'rejected', notes })
+      .where(and(eq(leaveRequests.id, id), eq(leaveRequests.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteLeaveRequest(userId: string, id: string): Promise<void> {
+    await db.delete(leaveRequests).where(
+      and(eq(leaveRequests.id, id), eq(leaveRequests.userId, userId))
+    );
+  }
+
+  // Staff Schedules
+  async getStaffSchedules(userId: string, staffMemberId?: string): Promise<StaffSchedule[]> {
+    if (staffMemberId) {
+      return db.select().from(staffSchedules).where(
+        and(eq(staffSchedules.userId, userId), eq(staffSchedules.staffMemberId, staffMemberId))
+      );
+    }
+    return db.select().from(staffSchedules).where(eq(staffSchedules.userId, userId));
+  }
+
+  async getStaffSchedule(userId: string, id: string): Promise<StaffSchedule | undefined> {
+    const [schedule] = await db.select().from(staffSchedules).where(
+      and(eq(staffSchedules.id, id), eq(staffSchedules.userId, userId))
+    );
+    return schedule;
+  }
+
+  async createStaffSchedule(userId: string, data: Omit<InsertStaffSchedule, 'userId'>): Promise<StaffSchedule> {
+    const [created] = await db.insert(staffSchedules)
+      .values({ ...sanitizeData(data), userId })
+      .returning();
+    return created;
+  }
+
+  async updateStaffSchedule(userId: string, id: string, data: Partial<Omit<InsertStaffSchedule, 'userId'>>): Promise<StaffSchedule> {
+    const [updated] = await db.update(staffSchedules)
+      .set(sanitizeData(data))
+      .where(and(eq(staffSchedules.id, id), eq(staffSchedules.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteStaffSchedule(userId: string, id: string): Promise<void> {
+    await db.delete(staffSchedules).where(
+      and(eq(staffSchedules.id, id), eq(staffSchedules.userId, userId))
+    );
+  }
+
+  async bulkUpdateStaffSchedules(userId: string, staffMemberId: string, schedules: Omit<InsertStaffSchedule, 'userId' | 'staffMemberId'>[]): Promise<StaffSchedule[]> {
+    // Delete existing schedules for this staff member
+    await db.delete(staffSchedules).where(
+      and(eq(staffSchedules.userId, userId), eq(staffSchedules.staffMemberId, staffMemberId))
+    );
+    
+    // Insert new schedules
+    if (schedules.length === 0) return [];
+    
+    const toInsert = schedules.map(s => ({
+      ...s,
+      userId,
+      staffMemberId
+    }));
+    
+    const created = await db.insert(staffSchedules).values(toInsert).returning();
+    return created;
   }
 
   // Parents

@@ -15,6 +15,8 @@ import {
   insertAwardSettingsSchema,
   insertParentSchema,
   insertAnnouncementSchema,
+  insertLeaveRequestSchema,
+  insertStaffScheduleSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -492,6 +494,163 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to reset password:", error);
       res.status(500).json({ message: "Failed to reset password" });
+    }
+  });
+
+  // Leave Requests
+  app.get("/api/leave-requests", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const status = req.query.status as string | undefined;
+      const requests = await storage.getLeaveRequests(userId, status);
+      res.json(requests);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch leave requests" });
+    }
+  });
+
+  app.get("/api/leave-requests/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const request = await storage.getLeaveRequest(userId, req.params.id);
+      if (!request) {
+        return res.status(404).json({ message: "Leave request not found" });
+      }
+      res.json(request);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch leave request" });
+    }
+  });
+
+  app.post("/api/leave-requests", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertLeaveRequestSchema.omit({ userId: true }).parse(body);
+      const request = await storage.createLeaveRequest(userId, data);
+      res.status(201).json(request);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid leave request data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create leave request" });
+    }
+  });
+
+  app.patch("/api/leave-requests/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const request = await storage.updateLeaveRequest(userId, req.params.id, body);
+      res.json(request);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update leave request" });
+    }
+  });
+
+  app.post("/api/leave-requests/:id/approve", isAuthenticated, requirePermission("leave.approve"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const approvedBy = user?.claims?.sub || userId;
+      const request = await storage.approveLeaveRequest(userId, req.params.id, approvedBy);
+      res.json(request);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to approve leave request" });
+    }
+  });
+
+  app.post("/api/leave-requests/:id/reject", isAuthenticated, requirePermission("leave.approve"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { notes } = req.body;
+      const request = await storage.rejectLeaveRequest(userId, req.params.id, notes);
+      res.json(request);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to reject leave request" });
+    }
+  });
+
+  app.delete("/api/leave-requests/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteLeaveRequest(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete leave request" });
+    }
+  });
+
+  // Staff Schedules
+  app.get("/api/staff-schedules", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const staffMemberId = req.query.staffMemberId as string | undefined;
+      const schedules = await storage.getStaffSchedules(userId, staffMemberId);
+      res.json(schedules);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch staff schedules" });
+    }
+  });
+
+  app.get("/api/staff-schedules/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const schedule = await storage.getStaffSchedule(userId, req.params.id);
+      if (!schedule) {
+        return res.status(404).json({ message: "Staff schedule not found" });
+      }
+      res.json(schedule);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch staff schedule" });
+    }
+  });
+
+  app.post("/api/staff-schedules", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertStaffScheduleSchema.omit({ userId: true }).parse(body);
+      const schedule = await storage.createStaffSchedule(userId, data);
+      res.status(201).json(schedule);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid schedule data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create staff schedule" });
+    }
+  });
+
+  app.put("/api/staff/:staffId/schedules", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { staffId } = req.params;
+      const schedules = req.body.schedules || [];
+      const result = await storage.bulkUpdateStaffSchedules(userId, staffId, schedules);
+      res.json(result);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update staff schedules" });
+    }
+  });
+
+  app.patch("/api/staff-schedules/:id", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const schedule = await storage.updateStaffSchedule(userId, req.params.id, body);
+      res.json(schedule);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update staff schedule" });
+    }
+  });
+
+  app.delete("/api/staff-schedules/:id", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteStaffSchedule(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete staff schedule" });
     }
   });
 

@@ -762,6 +762,7 @@ export default function OwnerDashboard() {
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2"><ExternalLink className="h-5 w-5" />Staffing Links</CardTitle></CardHeader>
                 <CardContent className="space-y-2">
+                  <Button variant="outline" className="w-full justify-start" asChild><Link href="/staff-leave"><CalendarClock className="h-4 w-4 mr-2" />Leave & Holidays{leaveRequests.length > 0 && <Badge variant="secondary" className="ml-auto">{leaveRequests.length} pending</Badge>}</Link></Button>
                   <Button variant="outline" className="w-full justify-start" asChild><Link href="/classes"><Calendar className="h-4 w-4 mr-2" />Class Schedule</Link></Button>
                   <Button variant="outline" className="w-full justify-start" asChild><Link href="/users"><Users className="h-4 w-4 mr-2" />Staff Directory</Link></Button>
                   <Button variant="outline" className="w-full justify-start" asChild><Link href="/settings"><Settings className="h-4 w-4 mr-2" />School Settings</Link></Button>

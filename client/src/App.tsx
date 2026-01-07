@@ -26,6 +26,7 @@ import Parents from "@/pages/parents";
 import Announcements from "@/pages/announcements";
 import ParentPortal from "@/pages/parent-portal";
 import OwnerDashboard from "@/pages/owner-dashboard";
+import StaffLeave from "@/pages/staff-leave";
 import PlanRestricted from "@/pages/plan-restricted";
 import { Loader2 } from "lucide-react";
 
@@ -114,6 +115,11 @@ function AuthenticatedRouter() {
         <Route path="/owner-dashboard">
           <ProtectedRoute permission="owner_dashboard.view">
             <OwnerDashboard />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/staff-leave">
+          <ProtectedRoute permission="staff.view">
+            <StaffLeave />
           </ProtectedRoute>
         </Route>
         <Route path="/owner-focus">

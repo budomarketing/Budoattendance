@@ -142,6 +142,41 @@ export const insertStaffLocationSchema = createInsertSchema(staffLocations).omit
 export type InsertStaffLocation = z.infer<typeof insertStaffLocationSchema>;
 export type StaffLocation = typeof staffLocations.$inferSelect;
 
+// Staff Leave Requests - holiday, sick leave, and time off
+export const leaveRequests = pgTable("leave_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  staffMemberId: varchar("staff_member_id").notNull(),
+  type: text("type").notNull(), // holiday, sick, personal, other
+  startDate: text("start_date").notNull(),
+  endDate: text("end_date").notNull(),
+  reason: text("reason"),
+  status: text("status").notNull().default("pending"), // pending, approved, rejected
+  approvedBy: varchar("approved_by"),
+  approvedAt: text("approved_at"),
+  notes: text("notes"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertLeaveRequestSchema = createInsertSchema(leaveRequests).omit({ id: true, createdAt: true });
+export type InsertLeaveRequest = z.infer<typeof insertLeaveRequestSchema>;
+export type LeaveRequest = typeof leaveRequests.$inferSelect;
+
+// Staff Working Hours - regular schedule for each staff member
+export const staffSchedules = pgTable("staff_schedules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  staffMemberId: varchar("staff_member_id").notNull(),
+  dayOfWeek: text("day_of_week").notNull(), // Monday, Tuesday, etc.
+  startTime: text("start_time").notNull(), // HH:mm format
+  endTime: text("end_time").notNull(), // HH:mm format
+  isWorkingDay: integer("is_working_day").notNull().default(1),
+});
+
+export const insertStaffScheduleSchema = createInsertSchema(staffSchedules).omit({ id: true });
+export type InsertStaffSchedule = z.infer<typeof insertStaffScheduleSchema>;
+export type StaffSchedule = typeof staffSchedules.$inferSelect;
+
 export const schoolProfile = pgTable("school_profile", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().unique(), // Owner (tenant) - one profile per user
