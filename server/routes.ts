@@ -728,6 +728,301 @@ export async function registerRoutes(
     }
   });
 
+  // Martial Arts Styles
+  app.get("/api/styles", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const stylesList = await storage.getStyles(userId);
+      res.json(stylesList);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch styles" });
+    }
+  });
+
+  app.get("/api/styles/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const style = await storage.getStyle(userId, req.params.id);
+      if (!style) {
+        return res.status(404).json({ message: "Style not found" });
+      }
+      res.json(style);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch style" });
+    }
+  });
+
+  app.post("/api/styles", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const style = await storage.createStyle(userId, body);
+      res.status(201).json(style);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create style" });
+    }
+  });
+
+  app.patch("/api/styles/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const style = await storage.updateStyle(userId, req.params.id, body);
+      res.json(style);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update style" });
+    }
+  });
+
+  app.delete("/api/styles/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      // Check if any students are using this style
+      const allStudents = await storage.getStudents(userId);
+      const studentsUsingStyle = allStudents.filter(s => s.styleId === req.params.id);
+      if (studentsUsingStyle.length > 0) {
+        return res.status(400).json({ 
+          message: `Cannot delete style: ${studentsUsingStyle.length} student(s) are assigned to it. Archive it instead.` 
+        });
+      }
+      await storage.deleteStyle(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete style" });
+    }
+  });
+
+  app.post("/api/styles/:id/set-default", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const style = await storage.setDefaultStyle(userId, req.params.id);
+      res.json(style);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to set default style" });
+    }
+  });
+
+  // Belt Systems
+  app.get("/api/belt-systems", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const styleId = req.query.styleId as string | undefined;
+      const systems = await storage.getBeltSystems(userId, styleId);
+      res.json(systems);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch belt systems" });
+    }
+  });
+
+  app.get("/api/belt-systems/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const system = await storage.getBeltSystem(userId, req.params.id);
+      if (!system) {
+        return res.status(404).json({ message: "Belt system not found" });
+      }
+      res.json(system);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch belt system" });
+    }
+  });
+
+  app.post("/api/belt-systems", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const system = await storage.createBeltSystem(userId, body);
+      res.status(201).json(system);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create belt system" });
+    }
+  });
+
+  app.patch("/api/belt-systems/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const system = await storage.updateBeltSystem(userId, req.params.id, body);
+      res.json(system);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update belt system" });
+    }
+  });
+
+  app.delete("/api/belt-systems/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      // Check if any students are using this belt system
+      const allStudents = await storage.getStudents(userId);
+      const studentsUsingSystem = allStudents.filter(s => s.beltSystemId === req.params.id);
+      if (studentsUsingSystem.length > 0) {
+        return res.status(400).json({ 
+          message: `Cannot delete belt system: ${studentsUsingSystem.length} student(s) are using it. Archive it instead.` 
+        });
+      }
+      await storage.deleteBeltSystem(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete belt system" });
+    }
+  });
+
+  app.post("/api/belt-systems/:id/set-default", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { styleId } = req.body;
+      if (!styleId) {
+        return res.status(400).json({ message: "styleId is required" });
+      }
+      const system = await storage.setDefaultBeltSystem(userId, styleId, req.params.id);
+      res.json(system);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to set default belt system" });
+    }
+  });
+
+  // Belt Ranks by Belt System
+  app.get("/api/belt-systems/:beltSystemId/belt-ranks", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const ranks = await storage.getBeltRanksBySystem(userId, req.params.beltSystemId);
+      res.json(ranks);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch belt ranks for system" });
+    }
+  });
+
+  // Promotion History
+  app.get("/api/promotion-history", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const studentId = req.query.studentId as string | undefined;
+      const eventId = req.query.eventId as string | undefined;
+      const history = await storage.getPromotionHistory(userId, studentId, eventId);
+      res.json(history);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch promotion history" });
+    }
+  });
+
+  app.get("/api/promotion-history/event/:eventId", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const promotions = await storage.getPromotionEvent(userId, req.params.eventId);
+      res.json(promotions);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch promotion event" });
+    }
+  });
+
+  // Bulk Promotions
+  app.post("/api/promotions/bulk", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const promotedByUserId = user?.claims?.sub || userId;
+      const promotedByName = user?.claims?.email || "Unknown";
+      
+      const { studentPromotions, notes } = req.body;
+      // studentPromotions: Array of { studentId, fromBeltId, toBeltId, fromBeltName, toBeltName, styleId?, beltSystemId? }
+      
+      if (!Array.isArray(studentPromotions) || studentPromotions.length === 0) {
+        return res.status(400).json({ message: "No students selected for promotion" });
+      }
+
+      // Generate a unique event ID for this batch
+      const promotionEventId = crypto.randomUUID();
+      const promotedAt = new Date().toISOString();
+
+      // Create promotion records
+      const promotionRecords = studentPromotions.map((p: any) => ({
+        studentId: p.studentId,
+        styleId: p.styleId || null,
+        beltSystemId: p.beltSystemId || null,
+        fromBeltId: p.fromBeltId || null,
+        toBeltId: p.toBeltId,
+        fromBeltName: p.fromBeltName || null,
+        toBeltName: p.toBeltName,
+        promotedAt,
+        promotedByUserId,
+        promotedByName,
+        promotionEventId,
+        notes: notes || null,
+      }));
+
+      const createdPromotions = await storage.createBulkPromotions(userId, promotionRecords);
+
+      // Update each student's current belt
+      for (const promo of studentPromotions) {
+        await storage.updateStudent(userId, promo.studentId, {
+          currentBeltId: promo.toBeltId,
+          rank: promo.toBeltName,
+          lastPromotedAt: promotedAt,
+        });
+      }
+
+      res.status(201).json({
+        message: `Successfully promoted ${createdPromotions.length} student(s)`,
+        promotionEventId,
+        promotions: createdPromotions,
+      });
+    } catch (error) {
+      console.error("Bulk promotion error:", error);
+      res.status(500).json({ message: "Failed to process bulk promotions" });
+    }
+  });
+
+  // Rollback single promotion
+  app.post("/api/promotions/:historyId/rollback", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const rollbackByUserId = user?.claims?.sub || userId;
+      const rollbackByName = user?.claims?.email || "Unknown";
+      
+      const rollback = await storage.rollbackPromotion(userId, req.params.historyId, rollbackByUserId, rollbackByName);
+      res.json(rollback);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Failed to rollback promotion" });
+    }
+  });
+
+  // Rollback entire promotion batch
+  app.post("/api/promotions/event/:eventId/rollback", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const rollbackByUserId = user?.claims?.sub || userId;
+      const rollbackByName = user?.claims?.email || "Unknown";
+      
+      const rollbacks = await storage.rollbackPromotionBatch(userId, req.params.eventId, rollbackByUserId, rollbackByName);
+      res.json({
+        message: `Successfully rolled back ${rollbacks.length} promotion(s)`,
+        rollbacks,
+      });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Failed to rollback promotion batch" });
+    }
+  });
+
+  // Get next belt for a student (helper endpoint)
+  app.get("/api/students/:studentId/next-belt", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const student = await storage.getStudent(userId, req.params.studentId);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      if (!student.beltSystemId || !student.currentBeltId) {
+        return res.json({ nextBelt: null, message: "Student has no belt system or current belt assigned" });
+      }
+      const nextBelt = await storage.getNextBeltRank(userId, student.beltSystemId, student.currentBeltId);
+      res.json({ nextBelt });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get next belt" });
+    }
+  });
+
   // Workshop Records
   app.get("/api/workshop-records", isAuthenticated, async (req, res) => {
     try {
