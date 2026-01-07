@@ -43,6 +43,11 @@ export const students = pgTable("students", {
   overrideReason: text("override_reason"),
   overrideBy: text("override_by"),
   overrideDate: text("override_date"),
+  // Style & Belt System fields for multi-style support
+  styleId: varchar("style_id"), // FK to styles
+  beltSystemId: varchar("belt_system_id"), // FK to belt_systems
+  currentBeltId: varchar("current_belt_id"), // FK to belt_ranks
+  lastPromotedAt: text("last_promoted_at"), // ISO date string
 });
 
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true });
@@ -167,12 +172,14 @@ export type ExternalLink = typeof externalLinks.$inferSelect;
 export const beltRanks = pgTable("belt_ranks", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(), // Owner (tenant)
+  beltSystemId: varchar("belt_system_id"), // FK to belt_systems (null for legacy belts)
   name: text("name").notNull(),
   color: text("color").notNull(),
   secondaryColor: text("secondary_color"), // For split belts (bottom half)
   stripe: text("stripe"),
   stripeCount: integer("stripe_count").default(0),
   sortOrder: integer("sort_order").default(0),
+  isActive: integer("is_active").notNull().default(1), // 1 = active, 0 = archived
 });
 
 export const insertBeltRankSchema = createInsertSchema(beltRanks).omit({ id: true });
@@ -211,6 +218,62 @@ export const beltHistory = pgTable("belt_history", {
 export const insertBeltHistorySchema = createInsertSchema(beltHistory).omit({ id: true });
 export type InsertBeltHistory = z.infer<typeof insertBeltHistorySchema>;
 export type BeltHistory = typeof beltHistory.$inferSelect;
+
+// Martial Arts Styles (e.g., Karate, Kickboxing, Krav Maga)
+export const styles = pgTable("styles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  name: text("name").notNull(),
+  isActive: integer("is_active").notNull().default(1), // 1 = active, 0 = inactive
+  isDefault: integer("is_default").notNull().default(0), // 1 = default style for new students
+  sortOrder: integer("sort_order").default(0),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertStyleSchema = createInsertSchema(styles).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertStyle = z.infer<typeof insertStyleSchema>;
+export type Style = typeof styles.$inferSelect;
+
+// Belt Systems - each style can have one or more belt systems
+export const beltSystems = pgTable("belt_systems", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  styleId: varchar("style_id").notNull(), // FK to styles
+  name: text("name").notNull(),
+  isDefaultForStyle: integer("is_default_for_style").notNull().default(0), // 1 = default belt system for this style
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertBeltSystemSchema = createInsertSchema(beltSystems).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertBeltSystem = z.infer<typeof insertBeltSystemSchema>;
+export type BeltSystem = typeof beltSystems.$inferSelect;
+
+// Promotion History - audit trail for belt promotions with rollback support
+export const promotionHistory = pgTable("promotion_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  studentId: varchar("student_id").notNull(),
+  styleId: varchar("style_id"),
+  beltSystemId: varchar("belt_system_id"),
+  fromBeltId: varchar("from_belt_id"),
+  toBeltId: varchar("to_belt_id").notNull(),
+  fromBeltName: text("from_belt_name"),
+  toBeltName: text("to_belt_name").notNull(),
+  promotedAt: text("promoted_at").notNull(), // ISO date string
+  promotedByUserId: varchar("promoted_by_user_id").notNull(),
+  promotedByName: text("promoted_by_name"),
+  promotionEventId: varchar("promotion_event_id"), // Groups bulk promotions together
+  notes: text("notes"),
+  rollbackOfHistoryId: varchar("rollback_of_history_id"), // If this is a rollback, references the original promotion
+  isRolledBack: integer("is_rolled_back").notNull().default(0), // 1 = this promotion was rolled back
+});
+
+export const insertPromotionHistorySchema = createInsertSchema(promotionHistory).omit({ id: true });
+export type InsertPromotionHistory = z.infer<typeof insertPromotionHistorySchema>;
+export type PromotionHistory = typeof promotionHistory.$inferSelect;
 
 // Workshop Records - tracks workshop attendance for students
 export const workshopRecords = pgTable("workshop_records", {

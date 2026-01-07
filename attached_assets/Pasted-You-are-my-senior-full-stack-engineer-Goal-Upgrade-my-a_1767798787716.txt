@@ -1,0 +1,145 @@
+You are my senior full-stack engineer.
+
+Goal:
+Upgrade my attendance app so users can promote students to the next belt level after testing.
+This must support multiple martial arts “Styles” (e.g., Karate, Kickboxing, Krav Maga etc.) and each Style can have its own Belt System.
+Schools must be able to configure their own styles and belt systems (self-serve), and each student must be assigned to a style (and therefore a belt track).
+
+Key Features to Build:
+1) Styles & Belt Systems (per school)
+2) Student Style Assignment
+3) Bulk Promotions UI (tick-box list)
+4) Promotion logic with audit trail + optional rollback
+5) Guardrails to prevent mistakes (confirmations, previews)
+
+Step 1: Detect stack
+Inspect the repo and identify frontend framework and database.
+Implement within the current stack; no rewrites.
+
+Step 2: Data model changes (multi-style belt system)
+Add/extend tables/collections:
+
+A) styles
+- id
+- school_id (tenant)
+- name (e.g., "Karate", "Kickboxing")
+- is_active (boolean)
+- created_at, updated_at
+
+B) belt_systems
+- id
+- school_id
+- style_id (FK to styles)
+- name (e.g., "Karate Belts", "Kickboxing Levels")
+- is_default_for_style (boolean)
+- created_at, updated_at
+
+C) belts
+- id
+- belt_system_id
+- rank_order (integer ascending)
+- belt_name (e.g., "White", "Yellow", "Orange" or "Level 1", "Level 2")
+- belt_colour (optional string)
+- display_hex (optional string)
+- is_active
+- created_at, updated_at
+
+D) students updates
+Add fields:
+- style_id (FK)
+- belt_system_id (FK)
+- current_belt_id (FK)
+- last_promoted_at
+Ensure existing students are migrated safely (default to the school’s default style/system and first belt).
+
+E) promotion_history (audit trail)
+- id
+- school_id
+- student_id
+- style_id
+- belt_system_id
+- from_belt_id
+- to_belt_id
+- promoted_at
+- promoted_by_user_id
+- promotion_event_id (to group bulk promotions)
+- notes (optional)
+- rollback_of_history_id (nullable)
+
+Step 3: Admin settings UI (Styles + Belt Systems)
+Create a settings area “Styles & Belt Systems” (school admin only):
+- Add/Edit/Delete Style
+- For each Style:
+  - Create/edit Belt System
+  - Add belts with drag/drop ordering OR up/down reordering
+  - Set the default belt (usually first belt)
+  - Set default style and default belt system for new students
+- Validation:
+  - rank_order must be unique per belt_system
+  - cannot delete belt_system/belt if students use it (must archive instead)
+
+Step 4: Student profile changes
+In the student section:
+- Show: Style, Belt System, Current Belt
+- Allow changing the student’s style/system (with warning)
+- When changing style/system:
+  - Require selecting a belt within the new system
+  - Do not delete old history; keep it in promotion_history
+
+Step 5: Bulk Promotion screen (Post-testing workflow)
+Add a “Post-Test Promotions” tool under Students (or Grading menu):
+- Filters:
+  - Style dropdown
+  - Belt System dropdown (auto filtered by style)
+  - Current belt filter (optional)
+  - Class/day filter if it exists
+- Student list:
+  - Each row has a tickbox
+  - Clicking the row toggles tickbox and highlights row
+  - Show student name + current belt + next belt preview
+- At top: “Promote Selected” button
+- Before applying, show confirmation modal:
+  - “You are about to promote X students from {current belt} to {next belt}.”
+  - List names + from->to
+  - Require confirm + optional notes
+- After applying:
+  - Update each student’s current_belt_id to next belt
+  - Write a promotion_history record for each student
+  - Group them with promotion_event_id
+  - Show success summary + “Undo this promotion batch” button
+
+Promotion logic rules:
+- “Next belt” = the belt with rank_order + 1 within that student’s belt_system
+- If student is already at top belt:
+  - Disable selection OR show “No next belt”
+- Must handle mixed current belts in the selected list:
+  - Each student promotes to their own next belt (not one-size-fits-all)
+  - Confirmation preview shows each student’s from->to
+
+Step 6: Undo / rollback (safe recovery)
+On the batch success screen:
+- “Undo this batch” available to admins for 24 hours (configurable)
+Undo does:
+- Revert student current_belt_id back to from_belt_id
+- Write promotion_history row with rollback_of_history_id reference
+- Keep audit trail intact (no deletes)
+
+Step 7: Permissions & plan gating readiness
+Mark this feature as PRO level (for later gating):
+- bulk_promotions
+- belt_system_management
+But still implement fully now.
+Add feature checks in one place so it’s easy to gate later.
+
+Step 8: Migration & defaults
+If the app currently has a single belt list:
+- Create a default Style “Main Style”
+- Create a default Belt System “Default Belts”
+- Populate belts from the existing belt list
+- Assign all existing students to it
+
+Deliverables:
+- Working UI + API + DB migrations
+- Clear explanation of where styles/belt systems are stored
+- Manual test checklist
+- Ensure no data loss for existing students
