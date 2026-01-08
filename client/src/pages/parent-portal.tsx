@@ -158,9 +158,9 @@ function ParentLogin({ onLogin }: { onLogin: (data: any) => void }) {
               <GraduationCap className="w-8 h-8 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-2xl font-oswald">Parent Portal</CardTitle>
+          <CardTitle className="text-2xl font-oswald">Student Portal</CardTitle>
           <CardDescription>
-            Sign in to view your child's progress
+            Sign in to view progress and training
           </CardDescription>
         </CardHeader>
         <CardContent>
