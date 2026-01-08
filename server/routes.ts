@@ -4058,6 +4058,153 @@ export async function registerRoutes(
   });
 
   // ==========================================
+  // Leadership Documents Endpoints
+  // ==========================================
+
+  // Get all leadership documents
+  app.get("/api/leadership-documents", isAuthenticated, requireSchoolFeature("feature_leadership_module"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const levelId = req.query.levelId as string | undefined;
+      const documents = await storage.getLeadershipDocuments(userId, levelId);
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching leadership documents:", error);
+      res.status(500).json({ message: "Failed to fetch documents" });
+    }
+  });
+
+  // Get single leadership document
+  app.get("/api/leadership-documents/:id", isAuthenticated, requireSchoolFeature("feature_leadership_module"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const doc = await storage.getLeadershipDocument(userId, req.params.id);
+      if (!doc) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+      res.json(doc);
+    } catch (error) {
+      console.error("Error fetching leadership document:", error);
+      res.status(500).json({ message: "Failed to fetch document" });
+    }
+  });
+
+  // Request upload URL for leadership document
+  app.post("/api/leadership-documents/upload-url", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
+    try {
+      const { fileName, contentType, fileSize } = req.body;
+      if (!fileName || !contentType) {
+        return res.status(400).json({ message: "Missing required fields: fileName, contentType" });
+      }
+
+      const { ObjectStorageService } = await import('./replit_integrations/object_storage/objectStorage');
+      const objectStorage = new ObjectStorageService();
+      const uploadURL = await objectStorage.getObjectEntityUploadURL();
+      const objectPath = objectStorage.normalizeObjectEntityPath(uploadURL);
+
+      res.json({
+        uploadURL,
+        objectPath,
+        metadata: { fileName, contentType, fileSize },
+      });
+    } catch (error) {
+      console.error("Error generating upload URL:", error);
+      res.status(500).json({ message: "Failed to generate upload URL" });
+    }
+  });
+
+  // Create leadership document (after file upload)
+  app.post("/api/leadership-documents", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const uploadedByUserId = user?.claims?.sub || userId;
+      const body = sanitizeBody(req.body);
+      
+      const { title, description, fileType, fileName, filePath, fileSize, mimeType, levelId, accessLevel } = body;
+      
+      if (!title || !fileType || !fileName || !filePath) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+
+      const doc = await storage.createLeadershipDocument(userId, {
+        title,
+        description: description || null,
+        fileType,
+        fileName,
+        filePath,
+        fileSize: fileSize || null,
+        mimeType: mimeType || null,
+        levelId: levelId || null,
+        accessLevel: accessLevel || 'leadership',
+        uploadedByUserId,
+      });
+      
+      res.status(201).json(doc);
+    } catch (error) {
+      console.error("Error creating leadership document:", error);
+      res.status(500).json({ message: "Failed to create document" });
+    }
+  });
+
+  // Update leadership document
+  app.patch("/api/leadership-documents/:id", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      
+      const existing = await storage.getLeadershipDocument(userId, req.params.id);
+      if (!existing) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      const doc = await storage.updateLeadershipDocument(userId, req.params.id, body);
+      res.json(doc);
+    } catch (error) {
+      console.error("Error updating leadership document:", error);
+      res.status(500).json({ message: "Failed to update document" });
+    }
+  });
+
+  // Delete leadership document (soft delete)
+  app.delete("/api/leadership-documents/:id", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      
+      const existing = await storage.getLeadershipDocument(userId, req.params.id);
+      if (!existing) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      await storage.deleteLeadershipDocument(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting leadership document:", error);
+      res.status(500).json({ message: "Failed to delete document" });
+    }
+  });
+
+  // Serve leadership document (with access control)
+  app.get("/api/leadership-documents/:id/download", isAuthenticated, requireSchoolFeature("feature_leadership_module"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const doc = await storage.getLeadershipDocument(userId, req.params.id);
+      
+      if (!doc) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      const { ObjectStorageService } = await import('./replit_integrations/object_storage/objectStorage');
+      const objectStorage = new ObjectStorageService();
+      const objectFile = await objectStorage.getObjectEntityFile(doc.filePath);
+      await objectStorage.downloadObject(objectFile, res);
+    } catch (error) {
+      console.error("Error downloading leadership document:", error);
+      res.status(500).json({ message: "Failed to download document" });
+    }
+  });
+
+  // ==========================================
   // Training Assignments Endpoints
   // ==========================================
 
