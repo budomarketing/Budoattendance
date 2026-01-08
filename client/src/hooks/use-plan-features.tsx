@@ -100,9 +100,9 @@ export function usePlanFeatures() {
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
   });
   
-  // Use server-provided plan info
-  const userPlan: PlanName = planSettings?.userPlan || "elite";
-  const effectivePlan: PlanName = planSettings?.effectivePlan || "elite";
+  // Use server-provided plan info (default to starter for new school owners)
+  const userPlan: PlanName = planSettings?.userPlan || "starter";
+  const effectivePlan: PlanName = planSettings?.effectivePlan || "starter";
   
   const hasFeature = (feature: FeatureName): boolean => {
     const features = PLAN_FEATURES[effectivePlan];

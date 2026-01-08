@@ -2862,8 +2862,8 @@ export async function registerRoutes(
       const userId = getUserId(req);
       const tenantSettings = await storage.getTenantSettings(userId);
       
-      // Get user's assigned plan (default to elite)
-      const userPlan = (tenantSettings?.plan as "starter" | "pro" | "elite") || "elite";
+      // Get user's assigned plan (default to starter for new school owners)
+      const userPlan = (tenantSettings?.plan as "starter" | "pro" | "elite") || "starter";
       
       // Import plan helpers
       const { getEffectivePlan, isPlanEnabled } = await import("@shared/planPermissions");

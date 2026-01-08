@@ -1828,7 +1828,8 @@ export class DatabaseStorage implements IStorage {
       const [updated] = await db.update(tenantSettings).set(data).where(eq(tenantSettings.userId, userId)).returning();
       return updated;
     }
-    const [created] = await db.insert(tenantSettings).values({ ...data, userId }).returning();
+    // Ensure new tenants start with starter plan by default
+    const [created] = await db.insert(tenantSettings).values({ plan: 'starter', ...data, userId }).returning();
     return created;
   }
 

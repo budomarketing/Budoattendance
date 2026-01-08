@@ -637,7 +637,7 @@ export type ParentExternalLink = typeof parentExternalLinks.$inferSelect;
 export const tenantSettings = pgTable("tenant_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().unique(), // Owner (tenant) - one row per owner
-  plan: text("plan").notNull().default("elite"), // "starter" | "pro" | "elite"
+  plan: text("plan").notNull().default("starter"), // "starter" | "pro" | "elite"
   locale: text("locale").notNull().default("en"), // "en" | "es" | etc.
   oosEnabled: integer("oos_enabled").notNull().default(0), // 0=disabled, 1=enabled
   oosLevel: text("oos_level").notNull().default("lite"), // "lite" | "full"
