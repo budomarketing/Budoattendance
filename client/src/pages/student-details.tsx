@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap } from "lucide-react";
-import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle } from "@/lib/api";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -154,6 +154,17 @@ export default function StudentDetails() {
   const [savingOverride, setSavingOverride] = useState(false);
   const [savingWorkshop, setSavingWorkshop] = useState(false);
   const [savingBeltHistory, setSavingBeltHistory] = useState(false);
+  
+  const [studentInstructorsList, setStudentInstructorsList] = useState<StudentInstructor[]>([]);
+  const [loadingStudentInstructors, setLoadingStudentInstructors] = useState(false);
+  const [isAddInstructorOpen, setIsAddInstructorOpen] = useState(false);
+  const [newInstructorStaffId, setNewInstructorStaffId] = useState("");
+  const [newInstructorStyleId, setNewInstructorStyleId] = useState("");
+  const [newInstructorNotes, setNewInstructorNotes] = useState("");
+  const [savingStudentInstructor, setSavingStudentInstructor] = useState(false);
+  const [isEditInstructorOpen, setIsEditInstructorOpen] = useState(false);
+  const [editingInstructorRecord, setEditingInstructorRecord] = useState<StudentInstructor | null>(null);
+  const [editInstructorNotes, setEditInstructorNotes] = useState("");
 
   useEffect(() => {
     if (studentId) {
@@ -168,6 +179,7 @@ export default function StudentDetails() {
       fetchEligibilityData();
       fetchStyles();
       fetchStudentStyles();
+      fetchStudentInstructors();
     }
   }, [studentId]);
 
@@ -181,6 +193,19 @@ export default function StudentDetails() {
       console.error("Failed to fetch student styles:", error);
     } finally {
       setLoadingStudentStyles(false);
+    }
+  };
+
+  const fetchStudentInstructors = async () => {
+    if (!studentId) return;
+    setLoadingStudentInstructors(true);
+    try {
+      const instructors = await studentInstructorsApi.getByStudent(studentId);
+      setStudentInstructorsList(instructors);
+    } catch (error) {
+      console.error("Failed to fetch student instructors:", error);
+    } finally {
+      setLoadingStudentInstructors(false);
     }
   };
 
@@ -628,6 +653,81 @@ export default function StudentDetails() {
       toast({ title: "Error", description: "Failed to update belt", variant: "destructive" });
     } finally {
       setSavingStudentStyle(false);
+    }
+  };
+
+  const handleAddStudentInstructor = async () => {
+    if (!studentId || !newInstructorStaffId) return;
+    setSavingStudentInstructor(true);
+    try {
+      const staff = staffList.find(s => s.id === newInstructorStaffId);
+      const newInstructor = await studentInstructorsApi.create(studentId, {
+        staffId: newInstructorStaffId,
+        styleId: newInstructorStyleId || null,
+        notes: newInstructorNotes || null,
+        isPrimary: studentInstructorsList.length === 0 ? 1 : 0,
+        assignedAt: new Date().toISOString().split('T')[0],
+      });
+      setStudentInstructorsList(prev => [...prev, newInstructor]);
+      setIsAddInstructorOpen(false);
+      setNewInstructorStaffId("");
+      setNewInstructorStyleId("");
+      setNewInstructorNotes("");
+      toast({ title: "Added", description: `${staff?.firstName || 'Instructor'} assigned to student` });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to add instructor", variant: "destructive" });
+    } finally {
+      setSavingStudentInstructor(false);
+    }
+  };
+
+  const handleDeleteStudentInstructor = async (instructorRecordId: string) => {
+    if (!studentId) return;
+    try {
+      await studentInstructorsApi.delete(studentId, instructorRecordId);
+      setStudentInstructorsList(prev => prev.filter(i => i.id !== instructorRecordId));
+      toast({ title: "Removed", description: "Instructor removed from student" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to remove instructor", variant: "destructive" });
+    }
+  };
+
+  const handleSetPrimaryInstructor = async (instructorRecordId: string) => {
+    if (!studentId) return;
+    try {
+      await studentInstructorsApi.setPrimary(studentId, instructorRecordId);
+      setStudentInstructorsList(prev => prev.map(i => ({
+        ...i,
+        isPrimary: i.id === instructorRecordId ? 1 : 0,
+      })));
+      toast({ title: "Updated", description: "Primary instructor set" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to set primary instructor", variant: "destructive" });
+    }
+  };
+
+  const handleOpenEditInstructor = (instructorRecord: StudentInstructor) => {
+    setEditingInstructorRecord(instructorRecord);
+    setEditInstructorNotes(instructorRecord.notes || "");
+    setIsEditInstructorOpen(true);
+  };
+
+  const handleUpdateStudentInstructor = async () => {
+    if (!studentId || !editingInstructorRecord) return;
+    setSavingStudentInstructor(true);
+    try {
+      const updatedInstructor = await studentInstructorsApi.update(studentId, editingInstructorRecord.id, {
+        notes: editInstructorNotes || null,
+      });
+      setStudentInstructorsList(prev => prev.map(i => i.id === editingInstructorRecord.id ? updatedInstructor : i));
+      setIsEditInstructorOpen(false);
+      setEditingInstructorRecord(null);
+      setEditInstructorNotes("");
+      toast({ title: "Updated", description: "Instructor notes updated" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to update instructor", variant: "destructive" });
+    } finally {
+      setSavingStudentInstructor(false);
     }
   };
 
@@ -1292,6 +1392,179 @@ export default function StudentDetails() {
                       <Button variant="outline" onClick={() => setIsEditStyleOpen(false)}>Cancel</Button>
                       <Button onClick={handleUpdateStudentStyle} disabled={!editBeltId || savingStudentStyle} data-testid="button-update-style">
                         {savingStudentStyle ? <Loader2 className="w-4 h-4 animate-spin" /> : "Update Belt"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </div>
+
+              {/* Instructors Section */}
+              <div className="border-t pt-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="text-sm font-medium">Instructors</h4>
+                  <Dialog open={isAddInstructorOpen} onOpenChange={setIsAddInstructorOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="ghost" size="sm" className="h-7 text-xs" data-testid="button-add-instructor">
+                        <PlusCircle className="w-3 h-3 mr-1" />
+                        Add
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Assign Instructor</DialogTitle>
+                        <DialogDescription>
+                          Assign an instructor to this student for cross-training support.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-4">
+                        <div className="grid gap-2">
+                          <Label>Instructor</Label>
+                          <Select 
+                            value={newInstructorStaffId} 
+                            onValueChange={setNewInstructorStaffId}
+                          >
+                            <SelectTrigger data-testid="select-new-instructor">
+                              <SelectValue placeholder="Select an instructor..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {staffList.filter(s => !studentInstructorsList.some(si => si.staffId === s.id)).map((s) => (
+                                <SelectItem key={s.id} value={s.id}>{s.firstName} {s.lastName}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Style (Optional)</Label>
+                          <Select 
+                            value={newInstructorStyleId} 
+                            onValueChange={setNewInstructorStyleId}
+                          >
+                            <SelectTrigger data-testid="select-instructor-style">
+                              <SelectValue placeholder="Any style..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">Any style</SelectItem>
+                              {stylesList.filter(s => s.isActive === 1).map((s) => (
+                                <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Notes (Optional)</Label>
+                          <Textarea
+                            value={newInstructorNotes}
+                            onChange={(e) => setNewInstructorNotes(e.target.value)}
+                            placeholder="Any notes about this assignment..."
+                            data-testid="input-instructor-notes"
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsAddInstructorOpen(false)}>Cancel</Button>
+                        <Button onClick={handleAddStudentInstructor} disabled={!newInstructorStaffId || savingStudentInstructor} data-testid="button-save-instructor">
+                          {savingStudentInstructor ? <Loader2 className="w-4 h-4 animate-spin" /> : "Assign Instructor"}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+                
+                {loadingStudentInstructors ? (
+                  <div className="flex justify-center py-4">
+                    <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                  </div>
+                ) : studentInstructorsList.length === 0 ? (
+                  <p className="text-xs text-muted-foreground text-center py-2">No instructors assigned</p>
+                ) : (
+                  <div className="space-y-2">
+                    {studentInstructorsList.map((si) => {
+                      const staff = staffList.find(s => s.id === si.staffId);
+                      const style = si.styleId ? stylesList.find(s => s.id === si.styleId) : null;
+                      return (
+                        <div 
+                          key={si.id} 
+                          className={`flex items-center justify-between p-2 rounded-lg border ${si.isPrimary === 1 ? 'bg-primary/5 border-primary/20' : 'bg-muted/50'}`}
+                          data-testid={`student-instructor-${si.id}`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Avatar className="h-6 w-6">
+                              <AvatarFallback className="text-[10px]">
+                                {staff ? `${staff.firstName?.[0] || ''}${staff.lastName?.[0] || ''}` : '?'}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <p className="text-sm font-medium flex items-center gap-1">
+                                {staff ? `${staff.firstName} ${staff.lastName}` : 'Unknown'}
+                                {si.isPrimary === 1 && (
+                                  <Badge variant="outline" className="text-[10px] px-1 py-0 h-4">Primary</Badge>
+                                )}
+                              </p>
+                              <p className="text-xs text-muted-foreground">{style?.name || 'All styles'}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-6 w-6"
+                              onClick={() => handleOpenEditInstructor(si)}
+                              title="Edit notes"
+                              data-testid={`button-edit-instructor-${si.id}`}
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </Button>
+                            {si.isPrimary !== 1 && (
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-6 w-6"
+                                onClick={() => handleSetPrimaryInstructor(si.id)}
+                                title="Set as primary"
+                              >
+                                <Star className="w-3 h-3" />
+                              </Button>
+                            )}
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-6 w-6 text-destructive hover:text-destructive"
+                              onClick={() => handleDeleteStudentInstructor(si.id)}
+                              title="Remove instructor"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                
+                {/* Edit Instructor Dialog */}
+                <Dialog open={isEditInstructorOpen} onOpenChange={setIsEditInstructorOpen}>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Edit Instructor Assignment</DialogTitle>
+                      <DialogDescription>
+                        Update notes for {staffList.find(s => s.id === editingInstructorRecord?.staffId)?.firstName || 'this instructor'}.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label>Notes</Label>
+                        <Textarea
+                          value={editInstructorNotes}
+                          onChange={(e) => setEditInstructorNotes(e.target.value)}
+                          placeholder="Any notes about this assignment..."
+                          data-testid="input-edit-instructor-notes"
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsEditInstructorOpen(false)}>Cancel</Button>
+                      <Button onClick={handleUpdateStudentInstructor} disabled={savingStudentInstructor} data-testid="button-update-instructor">
+                        {savingStudentInstructor ? <Loader2 className="w-4 h-4 animate-spin" /> : "Update"}
                       </Button>
                     </DialogFooter>
                   </DialogContent>
