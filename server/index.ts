@@ -4,6 +4,7 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { ensureUserOwnerIdColumn } from "./db";
 import { seedSystemPlaybooks } from "./oos/playbooks-seed";
+import { startBackupScheduler } from "./backup-scheduler";
 
 const app = express();
 const httpServer = createServer(app);
@@ -105,6 +106,7 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+      startBackupScheduler();
     },
   );
 })();

@@ -175,7 +175,7 @@ Automated database backup system that exports PostgreSQL data to object storage.
 
 ### Implementation Files
 - `scripts/backup-database.ts`: Main backup script using pg_dump
-- `scripts/backup-scheduler.ts`: Hourly scheduler using setInterval
+- `server/backup-scheduler.ts`: Integrated hourly scheduler (runs in production only)
 
 ### API Routes (Super Admin only)
 - `POST /api/admin/backup`: Trigger manual backup
