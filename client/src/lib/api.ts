@@ -1328,6 +1328,18 @@ export const leadershipMembersApi = {
     }
     return res.json();
   },
+  create: async (data: { staffMemberId: string; title?: string; mentorStaffId?: string; notes?: string }): Promise<LeadershipMember> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership/members`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Failed to create leadership member" }));
+      throw new Error(error.message);
+    }
+    return res.json();
+  },
   updateMentor: async (id: string, mentorStaffId: string | null): Promise<LeadershipMember> => {
     const res = await fetchWithCredentials(`${API_BASE}/leadership/members/${id}/mentor`, {
       method: "PUT",
@@ -1335,6 +1347,13 @@ export const leadershipMembersApi = {
       body: JSON.stringify({ mentorStaffId }),
     });
     if (!res.ok) throw new Error("Failed to update mentor");
+    return res.json();
+  },
+  archive: async (id: string): Promise<LeadershipMember> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership/members/${id}/archive`, {
+      method: "POST",
+    });
+    if (!res.ok) throw new Error("Failed to archive leadership member");
     return res.json();
   },
 };

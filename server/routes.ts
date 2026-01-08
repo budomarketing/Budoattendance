@@ -3561,6 +3561,60 @@ export async function registerRoutes(
     }
   });
 
+  // Create a new leadership member (staff)
+  app.post("/api/leadership/members", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { staffMemberId, title, mentorStaffId, notes } = req.body;
+      
+      if (!staffMemberId) {
+        return res.status(400).json({ message: "Staff member ID is required" });
+      }
+      
+      // Check if this staff member is already a leadership member
+      const existing = await storage.getLeadershipMembers(userId);
+      const alreadyMember = existing.find(m => m.staffMemberId === staffMemberId && m.status === "active");
+      if (alreadyMember) {
+        return res.status(400).json({ message: "This staff member is already in the leadership programme" });
+      }
+      
+      const created = await storage.createLeadershipMember(userId, {
+        memberType: "staff",
+        staffMemberId,
+        title: title || "Leader",
+        status: "active",
+        mentorStaffId: mentorStaffId || null,
+        startDate: new Date().toISOString().split('T')[0],
+        notes: notes || null,
+        sortOrder: 0,
+      });
+      
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error creating leadership member:", error);
+      res.status(500).json({ message: "Failed to create leadership member" });
+    }
+  });
+
+  // Archive a leadership member
+  app.post("/api/leadership/members/:id/archive", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      
+      const member = await storage.getLeadershipMember(userId, id);
+      if (!member) {
+        return res.status(404).json({ message: "Leadership member not found" });
+      }
+      
+      const updated = await storage.updateLeadershipMember(userId, id, { status: "archived" });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error archiving leadership member:", error);
+      res.status(500).json({ message: "Failed to archive leadership member" });
+    }
+  });
+
   // Update leadership member mentor
   app.put("/api/leadership/members/:id/mentor", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
     try {

@@ -99,6 +99,10 @@ export default function LeadershipSettings() {
   const [membersLoading, setMembersLoading] = useState(true);
   const [assigningMentor, setAssigningMentor] = useState<LeadershipMember | null>(null);
   const [selectedMentorId, setSelectedMentorId] = useState<string>("");
+  const [showAddMemberDialog, setShowAddMemberDialog] = useState(false);
+  const [selectedStaffId, setSelectedStaffId] = useState<string>("");
+  const [memberTitle, setMemberTitle] = useState<string>("");
+  const [archivingMember, setArchivingMember] = useState<LeadershipMember | null>(null);
   const [archivingResponsibility, setArchivingResponsibility] = useState<Responsibility | null>(null);
   const [respFormName, setRespFormName] = useState("");
   const [respFormDescription, setRespFormDescription] = useState("");
@@ -175,6 +179,54 @@ export default function LeadershipSettings() {
     if (!mentorStaffId) return null;
     const mentor = mentors.find(m => m.id === mentorStaffId);
     return mentor ? `${mentor.firstName} ${mentor.lastName}` : null;
+  };
+
+  const getStaffName = (staffMemberId: string | null) => {
+    if (!staffMemberId) return null;
+    const staff = mentors.find(m => m.id === staffMemberId);
+    return staff ? `${staff.firstName} ${staff.lastName}` : null;
+  };
+
+  const handleAddMember = async () => {
+    if (!selectedStaffId) return;
+    setSaving(true);
+    try {
+      await leadershipMembersApi.create({
+        staffMemberId: selectedStaffId,
+        title: memberTitle.trim() || undefined,
+        mentorStaffId: selectedMentorId || undefined,
+      });
+      toast({ title: "Success", description: "Staff member added to leadership programme" });
+      setShowAddMemberDialog(false);
+      setSelectedStaffId("");
+      setMemberTitle("");
+      setSelectedMentorId("");
+      loadLeadershipMembers();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to add member", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleArchiveMember = async () => {
+    if (!archivingMember) return;
+    setSaving(true);
+    try {
+      await leadershipMembersApi.archive(archivingMember.id);
+      toast({ title: "Success", description: "Member removed from leadership programme" });
+      setArchivingMember(null);
+      loadLeadershipMembers();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to remove member", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const getAvailableStaffForLeadership = () => {
+    const existingStaffIds = leadershipMembers.map(m => m.staffMemberId).filter(Boolean);
+    return mentors.filter(s => !existingStaffIds.includes(s.id));
   };
 
   const handleAdd = async () => {
@@ -720,11 +772,18 @@ export default function LeadershipSettings() {
           </TabsContent>
 
           <TabsContent value="mentors" className="space-y-4">
+            <div className="flex justify-end">
+              <Button onClick={() => setShowAddMemberDialog(true)} data-testid="button-add-member">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Staff Member
+              </Button>
+            </div>
+
             <Card>
               <CardHeader>
                 <CardTitle>Leadership Members & Mentors</CardTitle>
                 <CardDescription>
-                  Assign mentors to leadership members. Mentors provide guidance and support.
+                  Add staff members to the leadership programme and assign mentors.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -736,7 +795,7 @@ export default function LeadershipSettings() {
                   <div className="text-center py-8 text-muted-foreground">
                     <Users className="h-12 w-12 mx-auto mb-4 opacity-20" />
                     <p>No leadership members yet.</p>
-                    <p className="text-sm">Enable leadership for students or staff to assign mentors.</p>
+                    <p className="text-sm">Click "Add Staff Member" to add someone to the leadership programme.</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -750,11 +809,14 @@ export default function LeadershipSettings() {
                           <Award className="h-5 w-5 text-primary" />
                         </div>
                         <div className="flex-1">
-                          <div className="font-medium">{member.title || "Leader"}</div>
+                          <div className="font-medium">
+                            {member.staffMemberId ? getStaffName(member.staffMemberId) : member.title || "Leader"}
+                          </div>
                           <div className="flex items-center gap-2 text-sm text-muted-foreground">
                             <Badge variant="outline" className="text-xs capitalize">
                               {member.memberType}
                             </Badge>
+                            {member.title && <span>{member.title}</span>}
                             {member.mentorStaffId ? (
                               <span>Mentor: {getMentorName(member.mentorStaffId)}</span>
                             ) : (
@@ -762,17 +824,27 @@ export default function LeadershipSettings() {
                             )}
                           </div>
                         </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setAssigningMentor(member);
-                            setSelectedMentorId(member.mentorStaffId || "");
-                          }}
-                          data-testid={`button-assign-mentor-${member.id}`}
-                        >
-                          {member.mentorStaffId ? "Change Mentor" : "Assign Mentor"}
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setAssigningMentor(member);
+                              setSelectedMentorId(member.mentorStaffId || "");
+                            }}
+                            data-testid={`button-assign-mentor-${member.id}`}
+                          >
+                            {member.mentorStaffId ? "Change Mentor" : "Assign Mentor"}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setArchivingMember(member)}
+                            data-testid={`button-remove-member-${member.id}`}
+                          >
+                            <Archive className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1214,7 +1286,7 @@ export default function LeadershipSettings() {
             <DialogHeader>
               <DialogTitle>Assign Mentor</DialogTitle>
               <DialogDescription>
-                Select a staff member to be the mentor for {assigningMentor?.title || "this leader"}.
+                Select a staff member to be the mentor for {assigningMentor?.staffMemberId ? getStaffName(assigningMentor.staffMemberId) : assigningMentor?.title || "this leader"}.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
@@ -1244,6 +1316,84 @@ export default function LeadershipSettings() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <Dialog open={showAddMemberDialog} onOpenChange={(open) => !open && setShowAddMemberDialog(false)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add Staff to Leadership</DialogTitle>
+              <DialogDescription>
+                Add a staff member to the leadership programme. You can optionally assign a mentor.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Staff Member</Label>
+                <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
+                  <SelectTrigger data-testid="select-staff-member">
+                    <SelectValue placeholder="Choose a staff member..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {getAvailableStaffForLeadership().map((staff) => (
+                      <SelectItem key={staff.id} value={staff.id}>
+                        {staff.firstName} {staff.lastName} ({staff.role.replace('_', ' ')})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="member-title">Title/Role (optional)</Label>
+                <Input
+                  id="member-title"
+                  placeholder="e.g. Junior Leader, Assistant Coach"
+                  value={memberTitle}
+                  onChange={(e) => setMemberTitle(e.target.value)}
+                  data-testid="input-member-title"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Assign Mentor (optional)</Label>
+                <Select value={selectedMentorId} onValueChange={setSelectedMentorId}>
+                  <SelectTrigger data-testid="select-member-mentor">
+                    <SelectValue placeholder="Choose a mentor..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">No mentor</SelectItem>
+                    {mentors.filter(s => s.id !== selectedStaffId).map((staff) => (
+                      <SelectItem key={staff.id} value={staff.id}>
+                        {staff.firstName} {staff.lastName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowAddMemberDialog(false)}>Cancel</Button>
+              <Button onClick={handleAddMember} disabled={!selectedStaffId || saving} data-testid="button-save-member">
+                {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Add to Leadership
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <AlertDialog open={!!archivingMember} onOpenChange={(open) => !open && setArchivingMember(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remove from Leadership</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to remove {archivingMember?.staffMemberId ? getStaffName(archivingMember.staffMemberId) : "this member"} from the leadership programme?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleArchiveMember} data-testid="button-confirm-remove-member">
+                Remove
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </Layout>
   );
