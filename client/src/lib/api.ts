@@ -1319,6 +1319,26 @@ export const leadershipLevelsApi = {
   },
 };
 
+export const leadershipMembersApi = {
+  getAll: async (): Promise<LeadershipMember[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership/members`);
+    if (!res.ok) {
+      if (res.status === 403) return [];
+      throw new Error("Failed to fetch leadership members");
+    }
+    return res.json();
+  },
+  updateMentor: async (id: string, mentorStaffId: string | null): Promise<LeadershipMember> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership/members/${id}/mentor`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mentorStaffId }),
+    });
+    if (!res.ok) throw new Error("Failed to update mentor");
+    return res.json();
+  },
+};
+
 export const leadershipApi = {
   getSummary: async (): Promise<LeadershipSummary | null> => {
     const res = await fetchWithCredentials(`${API_BASE}/leadership/summary`);

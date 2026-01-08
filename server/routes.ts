@@ -3549,6 +3549,38 @@ export async function registerRoutes(
   // Student Leadership Endpoints
   // ==========================================
 
+  // Get all leadership members
+  app.get("/api/leadership/members", isAuthenticated, requireSchoolFeature("feature_leadership_module"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const members = await storage.getLeadershipMembers(userId);
+      res.json(members);
+    } catch (error) {
+      console.error("Error fetching leadership members:", error);
+      res.status(500).json({ message: "Failed to fetch leadership members" });
+    }
+  });
+
+  // Update leadership member mentor
+  app.put("/api/leadership/members/:id/mentor", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const { mentorStaffId } = req.body;
+      
+      const member = await storage.getLeadershipMember(userId, id);
+      if (!member) {
+        return res.status(404).json({ message: "Leadership member not found" });
+      }
+      
+      const updated = await storage.updateLeadershipMember(userId, id, { mentorStaffId: mentorStaffId || null });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating leadership member mentor:", error);
+      res.status(500).json({ message: "Failed to update mentor" });
+    }
+  });
+
   // Leadership summary (counts for dashboard widget)
   app.get("/api/leadership/summary", isAuthenticated, requireSchoolFeature("feature_leadership_module"), async (req, res) => {
     try {

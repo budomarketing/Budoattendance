@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { leadershipLevelsApi, trainingItemsApi, staffApi, apiRequest, type LeadershipLevel, type TrainingItem } from "@/lib/api";
+import { leadershipLevelsApi, leadershipMembersApi, trainingItemsApi, staffApi, apiRequest, type LeadershipLevel, type LeadershipMember, type TrainingItem } from "@/lib/api";
 import { 
   Award, 
   ArrowLeft, 
@@ -95,6 +95,10 @@ export default function LeadershipSettings() {
 
   const [mentors, setMentors] = useState<StaffMember[]>([]);
   const [mentorsLoading, setMentorsLoading] = useState(true);
+  const [leadershipMembers, setLeadershipMembers] = useState<LeadershipMember[]>([]);
+  const [membersLoading, setMembersLoading] = useState(true);
+  const [assigningMentor, setAssigningMentor] = useState<LeadershipMember | null>(null);
+  const [selectedMentorId, setSelectedMentorId] = useState<string>("");
   const [archivingResponsibility, setArchivingResponsibility] = useState<Responsibility | null>(null);
   const [respFormName, setRespFormName] = useState("");
   const [respFormDescription, setRespFormDescription] = useState("");
@@ -103,6 +107,7 @@ export default function LeadershipSettings() {
     loadLevels();
     loadTrainingItems();
     loadMentors();
+    loadLeadershipMembers();
     setResponsibilities(loadResponsibilitiesFromStorage().filter(r => r.isActive === 1));
   }, []);
 
@@ -137,6 +142,39 @@ export default function LeadershipSettings() {
     } finally {
       setMentorsLoading(false);
     }
+  };
+
+  const loadLeadershipMembers = async () => {
+    try {
+      const data = await leadershipMembersApi.getAll();
+      setLeadershipMembers(data.filter(m => m.status === "active"));
+    } catch (error) {
+      console.error("Failed to load leadership members:", error);
+    } finally {
+      setMembersLoading(false);
+    }
+  };
+
+  const handleAssignMentor = async () => {
+    if (!assigningMentor) return;
+    setSaving(true);
+    try {
+      await leadershipMembersApi.updateMentor(assigningMentor.id, selectedMentorId || null);
+      toast({ title: "Success", description: "Mentor assigned successfully" });
+      setAssigningMentor(null);
+      setSelectedMentorId("");
+      loadLeadershipMembers();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to assign mentor", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const getMentorName = (mentorStaffId: string | null) => {
+    if (!mentorStaffId) return null;
+    const mentor = mentors.find(m => m.id === mentorStaffId);
+    return mentor ? `${mentor.firstName} ${mentor.lastName}` : null;
   };
 
   const handleAdd = async () => {
@@ -684,9 +722,69 @@ export default function LeadershipSettings() {
           <TabsContent value="mentors" className="space-y-4">
             <Card>
               <CardHeader>
+                <CardTitle>Leadership Members & Mentors</CardTitle>
+                <CardDescription>
+                  Assign mentors to leadership members. Mentors provide guidance and support.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {membersLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : leadershipMembers.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Users className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                    <p>No leadership members yet.</p>
+                    <p className="text-sm">Enable leadership for students or staff to assign mentors.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {leadershipMembers.map((member) => (
+                      <div
+                        key={member.id}
+                        className="flex items-center gap-3 p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
+                        data-testid={`row-leadership-member-${member.id}`}
+                      >
+                        <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                          <Award className="h-5 w-5 text-primary" />
+                        </div>
+                        <div className="flex-1">
+                          <div className="font-medium">{member.title || "Leader"}</div>
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <Badge variant="outline" className="text-xs capitalize">
+                              {member.memberType}
+                            </Badge>
+                            {member.mentorStaffId ? (
+                              <span>Mentor: {getMentorName(member.mentorStaffId)}</span>
+                            ) : (
+                              <span className="text-orange-500">No mentor assigned</span>
+                            )}
+                          </div>
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setAssigningMentor(member);
+                            setSelectedMentorId(member.mentorStaffId || "");
+                          }}
+                          data-testid={`button-assign-mentor-${member.id}`}
+                        >
+                          {member.mentorStaffId ? "Change Mentor" : "Assign Mentor"}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
                 <CardTitle>Available Mentors</CardTitle>
                 <CardDescription>
-                  Staff members who can be assigned as mentors to leadership members.
+                  Staff members who can be assigned as mentors.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -698,25 +796,25 @@ export default function LeadershipSettings() {
                   <div className="text-center py-8 text-muted-foreground">
                     <Users className="h-12 w-12 mx-auto mb-4 opacity-20" />
                     <p>No staff members available.</p>
-                    <p className="text-sm">Add staff members in the Staff section to assign as mentors.</p>
+                    <p className="text-sm">Add staff members in the Staff section.</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {mentors.map((member) => (
+                    {mentors.map((staff) => (
                       <div
-                        key={member.id}
+                        key={staff.id}
                         className="flex items-center gap-3 p-4 rounded-lg border bg-card"
-                        data-testid={`row-mentor-${member.id}`}
+                        data-testid={`row-available-mentor-${staff.id}`}
                       >
-                        <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                          <Users className="h-5 w-5 text-primary" />
+                        <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
+                          <Users className="h-5 w-5 text-muted-foreground" />
                         </div>
                         <div className="flex-1">
-                          <div className="font-medium">{member.firstName} {member.lastName}</div>
-                          <div className="text-sm text-muted-foreground">{member.email}</div>
+                          <div className="font-medium">{staff.firstName} {staff.lastName}</div>
+                          <div className="text-sm text-muted-foreground">{staff.email}</div>
                         </div>
                         <Badge variant="outline" className="capitalize">
-                          {member.role.replace('_', ' ')}
+                          {staff.role.replace('_', ' ')}
                         </Badge>
                       </div>
                     ))}
@@ -1110,6 +1208,42 @@ export default function LeadershipSettings() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        <Dialog open={!!assigningMentor} onOpenChange={(open) => !open && setAssigningMentor(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Assign Mentor</DialogTitle>
+              <DialogDescription>
+                Select a staff member to be the mentor for {assigningMentor?.title || "this leader"}.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Select Mentor</Label>
+                <Select value={selectedMentorId} onValueChange={setSelectedMentorId}>
+                  <SelectTrigger data-testid="select-mentor">
+                    <SelectValue placeholder="Choose a mentor..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">No mentor</SelectItem>
+                    {mentors.map((staff) => (
+                      <SelectItem key={staff.id} value={staff.id}>
+                        {staff.firstName} {staff.lastName} ({staff.role.replace('_', ' ')})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setAssigningMentor(null)}>Cancel</Button>
+              <Button onClick={handleAssignMentor} disabled={saving} data-testid="button-save-mentor">
+                {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Save
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </Layout>
   );
