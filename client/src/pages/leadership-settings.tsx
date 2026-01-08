@@ -1317,7 +1317,7 @@ export default function LeadershipSettings() {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={showAddMemberDialog} onOpenChange={(open) => !open && setShowAddMemberDialog(false)}>
+        <Dialog open={showAddMemberDialog} onOpenChange={(open) => { if (!open) { setShowAddMemberDialog(false); setSelectedStaffId(""); setMemberTitle(""); setSelectedMentorId(""); } }}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Add Staff to Leadership</DialogTitle>
@@ -1326,47 +1326,56 @@ export default function LeadershipSettings() {
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="space-y-2">
-                <Label>Staff Member</Label>
-                <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
-                  <SelectTrigger data-testid="select-staff-member">
-                    <SelectValue placeholder="Choose a staff member..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {getAvailableStaffForLeadership().map((staff) => (
-                      <SelectItem key={staff.id} value={staff.id}>
-                        {staff.firstName} {staff.lastName} ({staff.role.replace('_', ' ')})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="member-title">Title/Role (optional)</Label>
-                <Input
-                  id="member-title"
-                  placeholder="e.g. Junior Leader, Assistant Coach"
-                  value={memberTitle}
-                  onChange={(e) => setMemberTitle(e.target.value)}
-                  data-testid="input-member-title"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Assign Mentor (optional)</Label>
-                <Select value={selectedMentorId} onValueChange={setSelectedMentorId}>
-                  <SelectTrigger data-testid="select-member-mentor">
-                    <SelectValue placeholder="Choose a mentor..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">No mentor</SelectItem>
-                    {mentors.filter(s => s.id !== selectedStaffId).map((staff) => (
-                      <SelectItem key={staff.id} value={staff.id}>
-                        {staff.firstName} {staff.lastName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {getAvailableStaffForLeadership().length === 0 ? (
+                <div className="text-center py-4 text-muted-foreground">
+                  <p>No available staff members.</p>
+                  <p className="text-sm">All staff members are already in the leadership programme, or you need to add staff first.</p>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    <Label>Staff Member</Label>
+                    <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
+                      <SelectTrigger data-testid="select-staff-member">
+                        <SelectValue placeholder="Choose a staff member..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {getAvailableStaffForLeadership().map((staff) => (
+                          <SelectItem key={staff.id} value={staff.id}>
+                            {staff.firstName} {staff.lastName} ({staff.role.replace('_', ' ')})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="member-title">Title/Role (optional)</Label>
+                    <Input
+                      id="member-title"
+                      placeholder="e.g. Junior Leader, Assistant Coach"
+                      value={memberTitle}
+                      onChange={(e) => setMemberTitle(e.target.value)}
+                      data-testid="input-member-title"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Assign Mentor (optional)</Label>
+                    <Select value={selectedMentorId} onValueChange={setSelectedMentorId}>
+                      <SelectTrigger data-testid="select-member-mentor">
+                        <SelectValue placeholder="Choose a mentor..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">No mentor</SelectItem>
+                        {mentors.filter(s => s.id !== selectedStaffId).map((staff) => (
+                          <SelectItem key={staff.id} value={staff.id}>
+                            {staff.firstName} {staff.lastName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </>
+              )}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setShowAddMemberDialog(false)}>Cancel</Button>
