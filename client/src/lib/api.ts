@@ -88,6 +88,23 @@ const fetchWithCredentials = (url: string, options: RequestInit = {}) => {
   });
 };
 
+// Generic API request helper for use with react-query mutations
+export async function apiRequest(method: string, url: string, body?: unknown): Promise<Response> {
+  const options: RequestInit = {
+    method,
+    credentials: 'include',
+  };
+  if (body !== undefined) {
+    options.headers = { "Content-Type": "application/json" };
+    options.body = JSON.stringify(body);
+  }
+  const res = await fetch(url, options);
+  if (!res.ok) {
+    throw new Error(`API request failed: ${res.status}`);
+  }
+  return res;
+}
+
 export const studentsApi = {
   getAll: async (): Promise<Student[]> => {
     const res = await fetchWithCredentials(`${API_BASE}/students`);
