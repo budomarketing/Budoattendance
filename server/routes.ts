@@ -3682,6 +3682,102 @@ export async function registerRoutes(
     }
   });
 
+  // Parent portal - get leadership documents for a student
+  app.get("/api/parent-portal/documents/:studentId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      // Check if student is a leadership member
+      const member = await storage.getLeadershipMember(schoolId, studentId);
+      if (!member || member.status !== 'active') {
+        // Student is not a leadership member, return empty array
+        return res.json([]);
+      }
+      
+      // Get leadership documents for this school
+      const allDocuments = await storage.getLeadershipDocuments(schoolId);
+      
+      // Filter by access level - leadership members can only see 'leadership' access level
+      // (mentors and all_staff access levels are for staff members only)
+      const accessibleDocs = allDocuments.filter(doc => doc.accessLevel === 'leadership');
+      
+      // Filter by level if student has a specific level
+      if (member.levelId) {
+        const levelDocs = accessibleDocs.filter(doc => !doc.levelId || doc.levelId === member.levelId);
+        return res.json(levelDocs);
+      }
+      
+      // Return documents that don't require a specific level
+      const generalDocs = accessibleDocs.filter(doc => !doc.levelId);
+      res.json(generalDocs);
+    } catch (error) {
+      console.error("Error fetching leadership documents:", error);
+      res.status(500).json({ message: "Failed to fetch leadership documents" });
+    }
+  });
+
+  // Parent portal - download leadership document
+  app.get("/api/parent-portal/documents/:studentId/:documentId/download", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId, documentId } = req.params;
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      // Check if student is a leadership member
+      const member = await storage.getLeadershipMember(schoolId, studentId);
+      if (!member || member.status !== 'active') {
+        return res.status(403).json({ message: "Access denied - not a leadership member" });
+      }
+      
+      // Get the document
+      const doc = await storage.getLeadershipDocument(schoolId, documentId);
+      if (!doc) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+      
+      // Check access level - leadership members can only access 'leadership' level docs
+      if (doc.accessLevel !== 'leadership') {
+        return res.status(403).json({ message: "Access denied - insufficient access level" });
+      }
+      
+      // Check if student has access to this document level
+      if (doc.levelId && member.levelId !== doc.levelId) {
+        return res.status(403).json({ message: "Access denied - level mismatch" });
+      }
+      
+      // Generate signed download URL from object storage
+      const bucket = client.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
+      const file = bucket.file(doc.filePath);
+      
+      const [signedUrl] = await file.getSignedUrl({
+        action: 'read',
+        expires: Date.now() + 60 * 60 * 1000, // 1 hour
+        responseDisposition: `attachment; filename="${doc.fileName}"`,
+      });
+      
+      res.redirect(signedUrl);
+    } catch (error) {
+      console.error("Error downloading leadership document:", error);
+      res.status(500).json({ message: "Failed to download document" });
+    }
+  });
+
   // ==========================================
   // Leadership Levels Endpoints
   // ==========================================

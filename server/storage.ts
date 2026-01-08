@@ -2456,7 +2456,7 @@ export class DatabaseStorage implements IStorage {
 
   async getLeadershipDocument(userId: string, id: string): Promise<LeadershipDocument | undefined> {
     const [doc] = await db.select().from(leadershipDocuments)
-      .where(and(eq(leadershipDocuments.id, id), eq(leadershipDocuments.userId, userId)));
+      .where(and(eq(leadershipDocuments.id, id), eq(leadershipDocuments.userId, userId), eq(leadershipDocuments.isActive, 1)));
     return doc;
   }
 

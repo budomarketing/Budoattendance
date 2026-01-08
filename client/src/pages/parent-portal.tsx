@@ -115,6 +115,18 @@ interface TrainingAssignment {
   trainingItem: TrainingItem | null;
 }
 
+interface LeadershipDocument {
+  id: string;
+  title: string;
+  description: string | null;
+  fileType: string;
+  fileName: string;
+  filePath: string;
+  fileSize: number | null;
+  mimeType: string | null;
+  levelId: string | null;
+}
+
 const PRIORITY_CONFIG = {
   low: { label: 'Low', icon: Info, color: 'text-muted-foreground' },
   normal: { label: 'Normal', icon: Bell, color: 'text-foreground' },
@@ -252,6 +264,8 @@ function ParentDashboard({
   const [externalLinks, setExternalLinks] = useState<ExternalLink[]>([]);
   const [trainingAssignments, setTrainingAssignments] = useState<TrainingAssignment[]>([]);
   const [trainingLoading, setTrainingLoading] = useState(false);
+  const [leadershipDocuments, setLeadershipDocuments] = useState<LeadershipDocument[]>([]);
+  const [documentsLoading, setDocumentsLoading] = useState(false);
   const [selectedChild, setSelectedChild] = useState<string | null>(null);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
@@ -386,9 +400,27 @@ function ParentDashboard({
     }
   };
 
+  const fetchLeadershipDocuments = async (studentId: string) => {
+    setDocumentsLoading(true);
+    try {
+      const response = await fetch(`/api/parent-portal/documents/${studentId}`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setLeadershipDocuments(data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch documents:", error);
+    } finally {
+      setDocumentsLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (selectedChild) {
       fetchTrainingAssignments(selectedChild);
+      fetchLeadershipDocuments(selectedChild);
     }
   }, [selectedChild]);
 
@@ -435,6 +467,24 @@ function ParentDashboard({
       default:
         return <BookOpen className="w-5 h-5" />;
     }
+  };
+
+  const getDocumentIcon = (fileType: string) => {
+    switch (fileType) {
+      case 'video':
+        return <Video className="w-5 h-5 text-blue-500" />;
+      case 'pdf':
+        return <FileText className="w-5 h-5 text-red-500" />;
+      default:
+        return <FileText className="w-5 h-5 text-gray-500" />;
+    }
+  };
+
+  const formatFileSize = (bytes: number | null) => {
+    if (!bytes) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
   const getStatusBadge = (status: string) => {
@@ -963,6 +1013,68 @@ function ParentDashboard({
                       )}
                     </CardContent>
                   </Card>
+
+                  {/* Leadership Documents Section */}
+                  {leadershipDocuments.length > 0 && (
+                    <Card className="mt-4">
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <FileText className="w-5 h-5" />
+                          Training Documents
+                        </CardTitle>
+                        <CardDescription>
+                          Documents and resources for leadership members
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        {documentsLoading ? (
+                          <div className="flex items-center justify-center py-8">
+                            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            {leadershipDocuments.map((doc) => (
+                              <div
+                                key={doc.id}
+                                className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50"
+                                data-testid={`document-${doc.id}`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                    {getDocumentIcon(doc.fileType)}
+                                  </div>
+                                  <div>
+                                    <h4 className="font-medium">{doc.title}</h4>
+                                    {doc.description && (
+                                      <p className="text-sm text-muted-foreground">{doc.description}</p>
+                                    )}
+                                    <p className="text-xs text-muted-foreground">
+                                      {doc.fileName} {doc.fileSize && `• ${formatFileSize(doc.fileSize)}`}
+                                    </p>
+                                  </div>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  asChild
+                                  data-testid={`button-download-doc-${doc.id}`}
+                                >
+                                  <a
+                                    href={`/api/parent-portal/documents/${selectedChild}/${doc.id}/download`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
+                                    <Download className="w-4 h-4 mr-1" />
+                                    Download
+                                  </a>
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  )}
                 </TabsContent>
               </Tabs>
             )}
