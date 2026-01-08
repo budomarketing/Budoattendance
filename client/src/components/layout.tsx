@@ -55,7 +55,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: t('nav.dashboard'), href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
     { name: t('nav.ownerDashboard', 'Owner Dashboard'), href: "/owner-dashboard", icon: Crown, permission: "owner_dashboard.view" },
     { name: t('nav.students'), href: "/students", icon: Users, permission: "students.view" },
-    { name: t('nav.classes'), href: "/classes", icon: Calendar, permission: "classes.view" },
+    { name: t('nav.attendance', 'Attendance'), href: "/classes", icon: Calendar, permission: "classes.view" },
     { name: t('nav.locations'), href: "/schools", icon: Globe, permission: "schools.view" },
     { name: t('nav.staff'), href: "/users", icon: UserCog, permission: "staff.view" },
     { name: t('nav.parents'), href: "/parents", icon: UserPlus, permission: "students.view" },
