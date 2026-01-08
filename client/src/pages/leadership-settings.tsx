@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -19,8 +20,32 @@ import {
   ChevronUp,
   ChevronDown,
   Loader2,
-  GripVertical
+  GripVertical,
+  ClipboardList,
+  Layers
 } from "lucide-react";
+
+interface Responsibility {
+  id: string;
+  name: string;
+  description: string | null;
+  isActive: number;
+}
+
+const STORAGE_KEY = "leadership_responsibilities";
+
+function loadResponsibilitiesFromStorage(): Responsibility[] {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveResponsibilitiesToStorage(responsibilities: Responsibility[]) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(responsibilities));
+}
 
 export default function LeadershipSettings() {
   const { toast } = useToast();
@@ -35,8 +60,16 @@ export default function LeadershipSettings() {
   const [formName, setFormName] = useState("");
   const [formDescription, setFormDescription] = useState("");
 
+  const [responsibilities, setResponsibilities] = useState<Responsibility[]>([]);
+  const [showAddResponsibilityDialog, setShowAddResponsibilityDialog] = useState(false);
+  const [editingResponsibility, setEditingResponsibility] = useState<Responsibility | null>(null);
+  const [archivingResponsibility, setArchivingResponsibility] = useState<Responsibility | null>(null);
+  const [respFormName, setRespFormName] = useState("");
+  const [respFormDescription, setRespFormDescription] = useState("");
+
   useEffect(() => {
     loadLevels();
+    setResponsibilities(loadResponsibilitiesFromStorage().filter(r => r.isActive === 1));
   }, []);
 
   const loadLevels = async () => {
@@ -138,6 +171,69 @@ export default function LeadershipSettings() {
     setFormDescription("");
   };
 
+  const handleAddResponsibility = () => {
+    if (!respFormName.trim()) return;
+    const newResp: Responsibility = {
+      id: crypto.randomUUID(),
+      name: respFormName.trim(),
+      description: respFormDescription.trim() || null,
+      isActive: 1
+    };
+    const allResps = loadResponsibilitiesFromStorage();
+    allResps.push(newResp);
+    saveResponsibilitiesToStorage(allResps);
+    setResponsibilities(allResps.filter(r => r.isActive === 1));
+    setShowAddResponsibilityDialog(false);
+    setRespFormName("");
+    setRespFormDescription("");
+    toast({ title: "Success", description: "Responsibility created" });
+  };
+
+  const handleEditResponsibility = () => {
+    if (!editingResponsibility || !respFormName.trim()) return;
+    const allResps = loadResponsibilitiesFromStorage();
+    const idx = allResps.findIndex(r => r.id === editingResponsibility.id);
+    if (idx !== -1) {
+      allResps[idx] = {
+        ...allResps[idx],
+        name: respFormName.trim(),
+        description: respFormDescription.trim() || null
+      };
+      saveResponsibilitiesToStorage(allResps);
+      setResponsibilities(allResps.filter(r => r.isActive === 1));
+    }
+    setEditingResponsibility(null);
+    setRespFormName("");
+    setRespFormDescription("");
+    toast({ title: "Success", description: "Responsibility updated" });
+  };
+
+  const handleArchiveResponsibility = () => {
+    if (!archivingResponsibility) return;
+    const allResps = loadResponsibilitiesFromStorage();
+    const idx = allResps.findIndex(r => r.id === archivingResponsibility.id);
+    if (idx !== -1) {
+      allResps[idx].isActive = 0;
+      saveResponsibilitiesToStorage(allResps);
+      setResponsibilities(allResps.filter(r => r.isActive === 1));
+    }
+    setArchivingResponsibility(null);
+    toast({ title: "Success", description: "Responsibility archived" });
+  };
+
+  const openEditResponsibilityDialog = (resp: Responsibility) => {
+    setRespFormName(resp.name);
+    setRespFormDescription(resp.description || "");
+    setEditingResponsibility(resp);
+  };
+
+  const closeRespDialogs = () => {
+    setShowAddResponsibilityDialog(false);
+    setEditingResponsibility(null);
+    setRespFormName("");
+    setRespFormDescription("");
+  };
+
   return (
     <Layout>
       <div className="container mx-auto py-6 space-y-6">
@@ -150,101 +246,180 @@ export default function LeadershipSettings() {
           </Button>
         </div>
 
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-              <Award className="h-8 w-8" />
-              Leadership Levels
-            </h1>
-            <p className="text-muted-foreground mt-1">
-              Define and manage your leadership programme levels.
-            </p>
-          </div>
-          <Button onClick={() => setShowAddDialog(true)} data-testid="button-add-level">
-            <Plus className="h-4 w-4 mr-2" />
-            Add Level
-          </Button>
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+            <Award className="h-8 w-8" />
+            Leadership Settings
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            Manage levels and responsibilities for your leadership programme.
+          </p>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Leadership Levels</CardTitle>
-            <CardDescription>
-              Drag to reorder or use the arrow buttons. Levels are displayed in this order when assigning to members.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-              </div>
-            ) : levels.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Award className="h-12 w-12 mx-auto mb-4 opacity-20" />
-                <p>No leadership levels defined yet.</p>
-                <p className="text-sm">Click "Add Level" to create your first level.</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {levels.map((level, index) => (
-                  <div
-                    key={level.id}
-                    className="flex items-center gap-3 p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
-                    data-testid={`row-level-${level.id}`}
-                  >
-                    <div className="flex flex-col gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={() => handleMoveUp(index)}
-                        disabled={index === 0}
-                        data-testid={`button-move-up-${level.id}`}
-                      >
-                        <ChevronUp className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={() => handleMoveDown(index)}
-                        disabled={index === levels.length - 1}
-                        data-testid={`button-move-down-${level.id}`}
-                      >
-                        <ChevronDown className="h-4 w-4" />
-                      </Button>
-                    </div>
-                    <GripVertical className="h-5 w-5 text-muted-foreground" />
-                    <div className="flex-1">
-                      <div className="font-medium">{level.name}</div>
-                      {level.description && (
-                        <div className="text-sm text-muted-foreground">{level.description}</div>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openEditDialog(level)}
-                        data-testid={`button-edit-${level.id}`}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setArchivingLevel(level)}
-                        data-testid={`button-archive-${level.id}`}
-                      >
-                        <Archive className="h-4 w-4" />
-                      </Button>
-                    </div>
+        <Tabs defaultValue="levels" className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="levels" data-testid="tab-levels">
+              <Layers className="h-4 w-4 mr-2" />
+              Levels
+            </TabsTrigger>
+            <TabsTrigger value="responsibilities" data-testid="tab-responsibilities">
+              <ClipboardList className="h-4 w-4 mr-2" />
+              Responsibilities
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="levels" className="space-y-4">
+            <div className="flex justify-end">
+              <Button onClick={() => setShowAddDialog(true)} data-testid="button-add-level">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Level
+              </Button>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Leadership Levels</CardTitle>
+                <CardDescription>
+                  Drag to reorder or use the arrow buttons. Levels are displayed in this order when assigning to members.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {loading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                   </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                ) : levels.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Award className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                    <p>No leadership levels defined yet.</p>
+                    <p className="text-sm">Click "Add Level" to create your first level.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {levels.map((level, index) => (
+                      <div
+                        key={level.id}
+                        className="flex items-center gap-3 p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
+                        data-testid={`row-level-${level.id}`}
+                      >
+                        <div className="flex flex-col gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6"
+                            onClick={() => handleMoveUp(index)}
+                            disabled={index === 0}
+                            data-testid={`button-move-up-${level.id}`}
+                          >
+                            <ChevronUp className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6"
+                            onClick={() => handleMoveDown(index)}
+                            disabled={index === levels.length - 1}
+                            data-testid={`button-move-down-${level.id}`}
+                          >
+                            <ChevronDown className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <GripVertical className="h-5 w-5 text-muted-foreground" />
+                        <div className="flex-1">
+                          <div className="font-medium">{level.name}</div>
+                          {level.description && (
+                            <div className="text-sm text-muted-foreground">{level.description}</div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditDialog(level)}
+                            data-testid={`button-edit-${level.id}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setArchivingLevel(level)}
+                            data-testid={`button-archive-${level.id}`}
+                          >
+                            <Archive className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="responsibilities" className="space-y-4">
+            <div className="flex justify-end">
+              <Button onClick={() => setShowAddResponsibilityDialog(true)} data-testid="button-add-responsibility">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Responsibility
+              </Button>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Responsibilities</CardTitle>
+                <CardDescription>
+                  Define tasks and duties that can be assigned to leadership members.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {responsibilities.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <ClipboardList className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                    <p>No responsibilities defined yet.</p>
+                    <p className="text-sm">Click "Add Responsibility" to create your first one.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {responsibilities.map((resp) => (
+                      <div
+                        key={resp.id}
+                        className="flex items-center gap-3 p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
+                        data-testid={`row-responsibility-${resp.id}`}
+                      >
+                        <ClipboardList className="h-5 w-5 text-muted-foreground" />
+                        <div className="flex-1">
+                          <div className="font-medium">{resp.name}</div>
+                          {resp.description && (
+                            <div className="text-sm text-muted-foreground">{resp.description}</div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditResponsibilityDialog(resp)}
+                            data-testid={`button-edit-responsibility-${resp.id}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setArchivingResponsibility(resp)}
+                            data-testid={`button-archive-responsibility-${resp.id}`}
+                          >
+                            <Archive className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
 
         <Dialog open={showAddDialog} onOpenChange={(open) => !open && closeDialogs()}>
           <DialogContent>
@@ -332,6 +507,95 @@ export default function LeadershipSettings() {
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction onClick={handleArchive} disabled={saving} data-testid="button-confirm-archive">
                 {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Archive
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <Dialog open={showAddResponsibilityDialog} onOpenChange={(open) => !open && closeRespDialogs()}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add Responsibility</DialogTitle>
+              <DialogDescription>Create a new responsibility for your leadership programme.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="resp-name">Responsibility Name</Label>
+                <Input
+                  id="resp-name"
+                  placeholder="e.g. Warm-up Leader, Equipment Setup"
+                  value={respFormName}
+                  onChange={(e) => setRespFormName(e.target.value)}
+                  data-testid="input-responsibility-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="resp-description">Description (optional)</Label>
+                <Textarea
+                  id="resp-description"
+                  placeholder="Describe this responsibility..."
+                  value={respFormDescription}
+                  onChange={(e) => setRespFormDescription(e.target.value)}
+                  data-testid="input-responsibility-description"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={closeRespDialogs}>Cancel</Button>
+              <Button onClick={handleAddResponsibility} disabled={!respFormName.trim()} data-testid="button-save-responsibility">
+                Create Responsibility
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!editingResponsibility} onOpenChange={(open) => !open && closeRespDialogs()}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Responsibility</DialogTitle>
+              <DialogDescription>Update the responsibility details.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-resp-name">Responsibility Name</Label>
+                <Input
+                  id="edit-resp-name"
+                  value={respFormName}
+                  onChange={(e) => setRespFormName(e.target.value)}
+                  data-testid="input-edit-responsibility-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-resp-description">Description (optional)</Label>
+                <Textarea
+                  id="edit-resp-description"
+                  value={respFormDescription}
+                  onChange={(e) => setRespFormDescription(e.target.value)}
+                  data-testid="input-edit-responsibility-description"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={closeRespDialogs}>Cancel</Button>
+              <Button onClick={handleEditResponsibility} disabled={!respFormName.trim()} data-testid="button-update-responsibility">
+                Update Responsibility
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <AlertDialog open={!!archivingResponsibility} onOpenChange={(open) => !open && setArchivingResponsibility(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Archive Responsibility</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to archive "{archivingResponsibility?.name}"? This responsibility will no longer appear in the list.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleArchiveResponsibility} data-testid="button-confirm-archive-responsibility">
                 Archive
               </AlertDialogAction>
             </AlertDialogFooter>
