@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw } from "lucide-react";
 import { useState, useEffect } from "react";
-import { awardTypesApi, studentAwardsApi, AwardType } from "@/lib/api";
+import { awardTypesApi, studentAwardsApi, staffApi, AwardType, StaffMember } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import QRCode from "react-qr-code";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -57,6 +57,7 @@ export default function Classes() {
   const [walkinForm, setWalkinForm] = useState({ firstName: "", lastName: "", email: "" });
   const [awardTypes, setAwardTypes] = useState<AwardType[]>([]);
   const [awardingStudentId, setAwardingStudentId] = useState<string | null>(null);
+  const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrToken, setQrToken] = useState<string | null>(null);
   const [qrExpiresAt, setQrExpiresAt] = useState<Date | null>(null);
@@ -69,6 +70,12 @@ export default function Classes() {
       awardTypesApi.getAll().then(types => setAwardTypes(types.filter(t => t.isActive))).catch(() => {});
     }
   }, [isAttendanceOpen]);
+
+  useEffect(() => {
+    staffApi.getAll().then(staff => setStaffMembers(staff.filter(s => s.status === 'active'))).catch(() => {});
+  }, []);
+
+  const activeStaff = staffMembers.filter(s => s.status === 'active');
 
   const handleAwardStudent = async (studentId: string, awardTypeId: string) => {
     try {
