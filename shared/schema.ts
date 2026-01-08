@@ -724,6 +724,72 @@ export type AppSettings = typeof appSettings.$inferSelect;
 // Plan types
 export type PlanName = "starter" | "pro" | "elite";
 
+// ============================================
+// LEADERSHIP MEMBERS
+// ============================================
+
+export const leadershipMembers = pgTable("leadership_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant/school_id)
+  memberType: text("member_type").notNull().default("staff"), // "staff" | "student"
+  staffMemberId: varchar("staff_member_id"), // Required when memberType="staff"
+  studentId: varchar("student_id"), // Required when memberType="student"
+  title: text("title"), // Leadership title/position
+  sortOrder: integer("sort_order").notNull().default(0),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertLeadershipMemberSchema = createInsertSchema(leadershipMembers).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertLeadershipMember = z.infer<typeof insertLeadershipMemberSchema>;
+export type LeadershipMember = typeof leadershipMembers.$inferSelect;
+
+// ============================================
+// TRAINING ITEMS (Content Library)
+// ============================================
+
+export const trainingItems = pgTable("training_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant/school_id)
+  title: text("title").notNull(),
+  description: text("description"),
+  contentType: text("content_type").notNull().default("link"), // "link" | "text" | "file" | "video"
+  contentUrl: text("content_url"),
+  contentText: text("content_text"),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+  createdByUserId: varchar("created_by_user_id"),
+});
+
+export const insertTrainingItemSchema = createInsertSchema(trainingItems).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertTrainingItem = z.infer<typeof insertTrainingItemSchema>;
+export type TrainingItem = typeof trainingItems.$inferSelect;
+
+// ============================================
+// TRAINING ASSIGNMENTS (Push to Student App)
+// ============================================
+
+export const trainingAssignments = pgTable("training_assignments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant/school_id)
+  studentId: varchar("student_id").notNull(),
+  trainingItemId: varchar("training_item_id"), // Nullable for direct custom assignments
+  customTitle: text("custom_title"),
+  customMessage: text("custom_message"),
+  dueDate: text("due_date"),
+  status: text("status").notNull().default("assigned"), // "assigned" | "viewed" | "completed" | "archived"
+  assignedAt: text("assigned_at").default(sql`now()`),
+  assignedByUserId: varchar("assigned_by_user_id"),
+  viewedAt: text("viewed_at"),
+  completedAt: text("completed_at"),
+});
+
+export const insertTrainingAssignmentSchema = createInsertSchema(trainingAssignments).omit({ id: true, assignedAt: true });
+export type InsertTrainingAssignment = z.infer<typeof insertTrainingAssignmentSchema>;
+export type TrainingAssignment = typeof trainingAssignments.$inferSelect;
+
 // Feature names mapped to plans
 export type FeatureName = 
   // Starter features
