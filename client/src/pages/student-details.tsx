@@ -942,13 +942,17 @@ export default function StudentDetails() {
           {/* Profile Card */}
           <Card className="md:col-span-1 h-fit">
             <CardHeader className="flex flex-col items-center text-center pb-2">
-              <div className="relative">
-                <Avatar className="w-24 h-24 mb-4 border-2 border-border">
+              <div className="relative group">
+                <Avatar className="w-28 h-28 mb-2 border-2 border-border">
                   {student.photoUrl && <AvatarImage src={student.photoUrl} alt={`${student.firstName} ${student.lastName}`} />}
                   <AvatarFallback className="text-2xl">{student.firstName[0]}{student.lastName[0]}</AvatarFallback>
                 </Avatar>
-                <label className="absolute bottom-2 right-0 bg-primary text-primary-foreground rounded-full p-1.5 cursor-pointer hover:bg-primary/90 transition-colors">
-                  <Camera className="w-4 h-4" />
+                <label className="absolute bottom-0 right-0 bg-primary text-primary-foreground rounded-full p-2 cursor-pointer hover:bg-primary/90 transition-colors shadow-lg border-2 border-background">
+                  {uploadingPhoto ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <Camera className="w-5 h-5" />
+                  )}
                   <input
                     type="file"
                     accept="image/*"
@@ -959,6 +963,9 @@ export default function StudentDetails() {
                   />
                 </label>
               </div>
+              {!student.photoUrl && (
+                <p className="text-xs text-muted-foreground mb-2">Click camera to add photo</p>
+              )}
               <div className="flex items-center gap-2 mb-2">
                 <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} className="px-6 py-2" />
                 <Button 
