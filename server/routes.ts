@@ -3771,7 +3771,8 @@ export async function registerRoutes(
         responseDisposition: `attachment; filename="${doc.fileName}"`,
       });
       
-      res.redirect(signedUrl);
+      // Return signed URL as JSON so frontend can handle the download
+      res.json({ downloadUrl: signedUrl, fileName: doc.fileName });
     } catch (error) {
       console.error("Error downloading leadership document:", error);
       res.status(500).json({ message: "Failed to download document" });

@@ -487,6 +487,35 @@ function ParentDashboard({
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
+  const handleDocumentDownload = async (docId: string, fileName: string) => {
+    try {
+      const response = await fetch(`/api/parent-portal/documents/${selectedChild}/${docId}/download`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ message: 'Download failed' }));
+        toast({
+          title: "Download Failed",
+          description: error.message,
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      const data = await response.json();
+      if (data.downloadUrl) {
+        window.open(data.downloadUrl, '_blank');
+      }
+    } catch (error) {
+      toast({
+        title: "Download Failed",
+        description: "Could not download the document",
+        variant: "destructive",
+      });
+    }
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
@@ -1056,17 +1085,11 @@ function ParentDashboard({
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  asChild
+                                  onClick={() => handleDocumentDownload(doc.id, doc.fileName)}
                                   data-testid={`button-download-doc-${doc.id}`}
                                 >
-                                  <a
-                                    href={`/api/parent-portal/documents/${selectedChild}/${doc.id}/download`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                  >
-                                    <Download className="w-4 h-4 mr-1" />
-                                    Download
-                                  </a>
+                                  <Download className="w-4 h-4 mr-1" />
+                                  Download
                                 </Button>
                               </div>
                             ))}
