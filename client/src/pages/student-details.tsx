@@ -152,10 +152,15 @@ export default function StudentDetails() {
       fetchPaymentLinks();
       fetchEligibilityData();
       fetchStyles();
+    }
+  }, [studentId]);
+
+  useEffect(() => {
+    if (studentId && isLeadershipEnabled) {
       fetchLeadershipData();
       fetchStaffList();
     }
-  }, [studentId]);
+  }, [studentId, isLeadershipEnabled]);
 
   const fetchLeadershipData = async () => {
     if (!studentId) return;
