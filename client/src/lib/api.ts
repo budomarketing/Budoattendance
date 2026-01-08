@@ -1075,6 +1075,56 @@ export const studentStylesApi = {
   },
 };
 
+// Student Instructors (cross-training instructor assignments)
+export interface StudentInstructor {
+  id: string;
+  studentId: string;
+  staffId: string;
+  styleId: string | null;
+  isPrimary: number;
+  assignedAt: string | null;
+  notes: string | null;
+}
+
+export const studentInstructorsApi = {
+  getByStudent: async (studentId: string): Promise<StudentInstructor[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/instructors`);
+    if (!res.ok) throw new Error("Failed to fetch student instructors");
+    return res.json();
+  },
+  create: async (studentId: string, data: Partial<StudentInstructor>): Promise<StudentInstructor> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/instructors`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to add instructor to student");
+    return res.json();
+  },
+  update: async (studentId: string, instructorRecordId: string, data: Partial<StudentInstructor>): Promise<StudentInstructor> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/instructors/${instructorRecordId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update student instructor");
+    return res.json();
+  },
+  delete: async (studentId: string, instructorRecordId: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/instructors/${instructorRecordId}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to remove instructor from student");
+  },
+  setPrimary: async (studentId: string, instructorRecordId: string): Promise<StudentInstructor> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/instructors/${instructorRecordId}/primary`, {
+      method: "POST",
+    });
+    if (!res.ok) throw new Error("Failed to set primary instructor");
+    return res.json();
+  },
+};
+
 // Belt Systems
 export interface BeltSystem {
   id: string;
