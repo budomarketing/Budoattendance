@@ -286,6 +286,27 @@ export const insertBeltSystemSchema = createInsertSchema(beltSystems).omit({ id:
 export type InsertBeltSystem = z.infer<typeof insertBeltSystemSchema>;
 export type BeltSystem = typeof beltSystems.$inferSelect;
 
+// Student Styles - links students to multiple styles with their belt ranks (for cross-training)
+export const studentStyles = pgTable("student_styles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  studentId: varchar("student_id").notNull(), // FK to students
+  styleId: varchar("style_id").notNull(), // FK to styles
+  beltSystemId: varchar("belt_system_id"), // FK to belt_systems
+  beltRankId: varchar("belt_rank_id"), // FK to belt_ranks
+  isPrimary: integer("is_primary").notNull().default(0), // 1 = primary style, 0 = secondary
+  startedAt: text("started_at"), // When the student started this style
+  notes: text("notes"),
+  beltColor: text("belt_color"), // Denormalized belt color for display
+  beltName: text("belt_name"), // Denormalized belt name for display
+  stripeCount: integer("stripe_count").default(0),
+  lastPromotedAt: text("last_promoted_at"), // Date of last promotion in this style
+});
+
+export const insertStudentStyleSchema = createInsertSchema(studentStyles).omit({ id: true });
+export type InsertStudentStyle = z.infer<typeof insertStudentStyleSchema>;
+export type StudentStyle = typeof studentStyles.$inferSelect;
+
 // Promotion History - audit trail for belt promotions with rollback support
 export const promotionHistory = pgTable("promotion_history", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
