@@ -735,6 +735,10 @@ export const leadershipMembers = pgTable("leadership_members", {
   staffMemberId: varchar("staff_member_id"), // Required when memberType="staff"
   studentId: varchar("student_id"), // Required when memberType="student"
   title: text("title"), // Leadership title/position
+  status: text("status").notNull().default("active"), // "active" | "paused" | "archived"
+  mentorStaffId: varchar("mentor_staff_id"), // Optional mentor for student leaders
+  startDate: text("start_date"), // When leadership started
+  notes: text("notes"), // Additional notes
   sortOrder: integer("sort_order").notNull().default(0),
   isActive: integer("is_active").notNull().default(1),
   createdAt: text("created_at").default(sql`now()`),

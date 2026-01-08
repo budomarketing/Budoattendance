@@ -33,6 +33,9 @@ import {
   roleLabels,
   leaveRequests,
   staffSchedules,
+  leadershipMembers,
+  trainingItems,
+  trainingAssignments,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -120,6 +123,12 @@ import {
   type InsertLeaveRequest,
   type StaffSchedule,
   type InsertStaffSchedule,
+  type LeadershipMember,
+  type InsertLeadershipMember,
+  type TrainingItem,
+  type InsertTrainingItem,
+  type TrainingAssignment,
+  type InsertTrainingAssignment,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -393,6 +402,30 @@ export interface IStorage {
   createBulkPromotions(userId: string, records: Omit<InsertPromotionHistory, 'userId'>[]): Promise<PromotionHistory[]>;
   rollbackPromotion(userId: string, historyId: string, rollbackByUserId: string, rollbackByName: string): Promise<PromotionHistory>;
   rollbackPromotionBatch(userId: string, eventId: string, rollbackByUserId: string, rollbackByName: string): Promise<PromotionHistory[]>;
+
+  // Leadership Members
+  getLeadershipMembers(userId: string): Promise<LeadershipMember[]>;
+  getLeadershipMember(userId: string, id: string): Promise<LeadershipMember | undefined>;
+  getStudentLeadership(userId: string, studentId: string): Promise<LeadershipMember | undefined>;
+  createLeadershipMember(userId: string, data: Omit<InsertLeadershipMember, 'userId'>): Promise<LeadershipMember>;
+  updateLeadershipMember(userId: string, id: string, data: Partial<Omit<InsertLeadershipMember, 'userId'>>): Promise<LeadershipMember>;
+  archiveStudentLeadership(userId: string, studentId: string): Promise<LeadershipMember | undefined>;
+
+  // Training Items (Content Library)
+  getTrainingItems(userId: string, activeOnly?: boolean): Promise<TrainingItem[]>;
+  getTrainingItem(userId: string, id: string): Promise<TrainingItem | undefined>;
+  createTrainingItem(userId: string, data: Omit<InsertTrainingItem, 'userId'>): Promise<TrainingItem>;
+  updateTrainingItem(userId: string, id: string, data: Partial<Omit<InsertTrainingItem, 'userId'>>): Promise<TrainingItem>;
+  archiveTrainingItem(userId: string, id: string): Promise<TrainingItem>;
+
+  // Training Assignments
+  getTrainingAssignments(userId: string, studentId?: string): Promise<TrainingAssignment[]>;
+  getTrainingAssignment(userId: string, id: string): Promise<TrainingAssignment | undefined>;
+  getStudentTrainingAssignments(userId: string, studentId: string): Promise<TrainingAssignment[]>;
+  createTrainingAssignment(userId: string, data: Omit<InsertTrainingAssignment, 'userId'>): Promise<TrainingAssignment>;
+  updateTrainingAssignment(userId: string, id: string, data: Partial<Omit<InsertTrainingAssignment, 'userId'>>): Promise<TrainingAssignment>;
+  markTrainingViewed(userId: string, id: string): Promise<TrainingAssignment>;
+  markTrainingCompleted(userId: string, id: string): Promise<TrainingAssignment>;
 }
 
 // Tenant info for master dashboard
@@ -2136,6 +2169,148 @@ export class DatabaseStorage implements IStorage {
     }
 
     return rollbacks;
+  }
+
+  // Leadership Members
+  async getLeadershipMembers(userId: string): Promise<LeadershipMember[]> {
+    return db.select().from(leadershipMembers)
+      .where(eq(leadershipMembers.userId, userId))
+      .orderBy(asc(leadershipMembers.sortOrder));
+  }
+
+  async getLeadershipMember(userId: string, id: string): Promise<LeadershipMember | undefined> {
+    const [member] = await db.select().from(leadershipMembers)
+      .where(and(eq(leadershipMembers.id, id), eq(leadershipMembers.userId, userId)));
+    return member;
+  }
+
+  async getStudentLeadership(userId: string, studentId: string): Promise<LeadershipMember | undefined> {
+    const [member] = await db.select().from(leadershipMembers)
+      .where(and(
+        eq(leadershipMembers.userId, userId),
+        eq(leadershipMembers.studentId, studentId),
+        eq(leadershipMembers.memberType, 'student')
+      ));
+    return member;
+  }
+
+  async createLeadershipMember(userId: string, data: Omit<InsertLeadershipMember, 'userId'>): Promise<LeadershipMember> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(leadershipMembers).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateLeadershipMember(userId: string, id: string, data: Partial<Omit<InsertLeadershipMember, 'userId'>>): Promise<LeadershipMember> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(leadershipMembers)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(leadershipMembers.id, id), eq(leadershipMembers.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async archiveStudentLeadership(userId: string, studentId: string): Promise<LeadershipMember | undefined> {
+    const existing = await this.getStudentLeadership(userId, studentId);
+    if (!existing) return undefined;
+    
+    const [archived] = await db.update(leadershipMembers)
+      .set({ status: 'archived', updatedAt: new Date().toISOString() })
+      .where(and(
+        eq(leadershipMembers.userId, userId),
+        eq(leadershipMembers.studentId, studentId),
+        eq(leadershipMembers.memberType, 'student')
+      ))
+      .returning();
+    return archived;
+  }
+
+  // Training Items (Content Library)
+  async getTrainingItems(userId: string, activeOnly: boolean = true): Promise<TrainingItem[]> {
+    if (activeOnly) {
+      return db.select().from(trainingItems)
+        .where(and(eq(trainingItems.userId, userId), eq(trainingItems.isActive, 1)));
+    }
+    return db.select().from(trainingItems).where(eq(trainingItems.userId, userId));
+  }
+
+  async getTrainingItem(userId: string, id: string): Promise<TrainingItem | undefined> {
+    const [item] = await db.select().from(trainingItems)
+      .where(and(eq(trainingItems.id, id), eq(trainingItems.userId, userId)));
+    return item;
+  }
+
+  async createTrainingItem(userId: string, data: Omit<InsertTrainingItem, 'userId'>): Promise<TrainingItem> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(trainingItems).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateTrainingItem(userId: string, id: string, data: Partial<Omit<InsertTrainingItem, 'userId'>>): Promise<TrainingItem> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(trainingItems)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(trainingItems.id, id), eq(trainingItems.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async archiveTrainingItem(userId: string, id: string): Promise<TrainingItem> {
+    const [archived] = await db.update(trainingItems)
+      .set({ isActive: 0, updatedAt: new Date().toISOString() })
+      .where(and(eq(trainingItems.id, id), eq(trainingItems.userId, userId)))
+      .returning();
+    return archived;
+  }
+
+  // Training Assignments
+  async getTrainingAssignments(userId: string, studentId?: string): Promise<TrainingAssignment[]> {
+    if (studentId) {
+      return db.select().from(trainingAssignments)
+        .where(and(eq(trainingAssignments.userId, userId), eq(trainingAssignments.studentId, studentId)));
+    }
+    return db.select().from(trainingAssignments).where(eq(trainingAssignments.userId, userId));
+  }
+
+  async getTrainingAssignment(userId: string, id: string): Promise<TrainingAssignment | undefined> {
+    const [assignment] = await db.select().from(trainingAssignments)
+      .where(and(eq(trainingAssignments.id, id), eq(trainingAssignments.userId, userId)));
+    return assignment;
+  }
+
+  async getStudentTrainingAssignments(userId: string, studentId: string): Promise<TrainingAssignment[]> {
+    return db.select().from(trainingAssignments)
+      .where(and(eq(trainingAssignments.userId, userId), eq(trainingAssignments.studentId, studentId)));
+  }
+
+  async createTrainingAssignment(userId: string, data: Omit<InsertTrainingAssignment, 'userId'>): Promise<TrainingAssignment> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(trainingAssignments).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateTrainingAssignment(userId: string, id: string, data: Partial<Omit<InsertTrainingAssignment, 'userId'>>): Promise<TrainingAssignment> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(trainingAssignments)
+      .set(sanitized)
+      .where(and(eq(trainingAssignments.id, id), eq(trainingAssignments.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async markTrainingViewed(userId: string, id: string): Promise<TrainingAssignment> {
+    const [updated] = await db.update(trainingAssignments)
+      .set({ status: 'viewed', viewedAt: new Date().toISOString() })
+      .where(and(eq(trainingAssignments.id, id), eq(trainingAssignments.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async markTrainingCompleted(userId: string, id: string): Promise<TrainingAssignment> {
+    const [updated] = await db.update(trainingAssignments)
+      .set({ status: 'completed', completedAt: new Date().toISOString() })
+      .where(and(eq(trainingAssignments.id, id), eq(trainingAssignments.userId, userId)))
+      .returning();
+    return updated;
   }
 }
 

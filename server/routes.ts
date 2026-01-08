@@ -3341,6 +3341,355 @@ export async function registerRoutes(
     }
   });
 
+  // ==========================================
+  // Student Leadership Endpoints
+  // ==========================================
+
+  // Get student leadership status
+  app.get("/api/students/:id/leadership", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const studentId = req.params.id;
+      
+      // Verify student exists and belongs to this tenant
+      const student = await storage.getStudent(userId, studentId);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      
+      const leadership = await storage.getStudentLeadership(userId, studentId);
+      res.json(leadership || null);
+    } catch (error) {
+      console.error("Error fetching student leadership:", error);
+      res.status(500).json({ message: "Failed to fetch leadership status" });
+    }
+  });
+
+  // Enable student leadership
+  app.post("/api/students/:id/leadership/enable", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const studentId = req.params.id;
+      
+      // Verify student exists
+      const student = await storage.getStudent(userId, studentId);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      
+      const { leadershipLevelId, mentorStaffId, startDate, notes } = req.body;
+      
+      // Check if leadership record already exists
+      const existing = await storage.getStudentLeadership(userId, studentId);
+      
+      if (existing) {
+        // Update existing record
+        const updated = await storage.updateLeadershipMember(userId, existing.id, {
+          status: 'active',
+          title: leadershipLevelId || existing.title,
+          mentorStaffId: mentorStaffId || existing.mentorStaffId,
+          startDate: startDate || existing.startDate,
+          notes: notes !== undefined ? notes : existing.notes,
+        });
+        return res.json(updated);
+      }
+      
+      // Create new leadership record
+      const created = await storage.createLeadershipMember(userId, {
+        memberType: 'student',
+        studentId,
+        title: leadershipLevelId || 'Leader',
+        status: 'active',
+        mentorStaffId: mentorStaffId || null,
+        startDate: startDate || new Date().toISOString().split('T')[0],
+        notes: notes || null,
+        sortOrder: 0,
+      });
+      
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error enabling student leadership:", error);
+      res.status(500).json({ message: "Failed to enable leadership" });
+    }
+  });
+
+  // Disable (archive) student leadership
+  app.post("/api/students/:id/leadership/disable", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const studentId = req.params.id;
+      
+      // Verify student exists
+      const student = await storage.getStudent(userId, studentId);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      
+      const archived = await storage.archiveStudentLeadership(userId, studentId);
+      
+      if (!archived) {
+        return res.status(404).json({ message: "No active leadership record found" });
+      }
+      
+      res.json(archived);
+    } catch (error) {
+      console.error("Error disabling student leadership:", error);
+      res.status(500).json({ message: "Failed to disable leadership" });
+    }
+  });
+
+  // ==========================================
+  // Training Items (Content Library) Endpoints
+  // ==========================================
+
+  // Get all training items
+  app.get("/api/training-items", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const includeArchived = req.query.includeArchived === 'true';
+      const items = await storage.getTrainingItems(userId, !includeArchived);
+      res.json(items);
+    } catch (error) {
+      console.error("Error fetching training items:", error);
+      res.status(500).json({ message: "Failed to fetch training items" });
+    }
+  });
+
+  // Create training item
+  app.post("/api/training-items", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const createdByUserId = user?.claims?.sub || userId;
+      
+      const { title, description, contentType, contentUrl, contentText } = req.body;
+      
+      if (!title) {
+        return res.status(400).json({ message: "Title is required" });
+      }
+      
+      const item = await storage.createTrainingItem(userId, {
+        title,
+        description: description || null,
+        contentType: contentType || 'link',
+        contentUrl: contentUrl || null,
+        contentText: contentText || null,
+        createdByUserId,
+        isActive: 1,
+      });
+      
+      res.status(201).json(item);
+    } catch (error) {
+      console.error("Error creating training item:", error);
+      res.status(500).json({ message: "Failed to create training item" });
+    }
+  });
+
+  // Update training item
+  app.put("/api/training-items/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const itemId = req.params.id;
+      
+      // Verify item exists
+      const existing = await storage.getTrainingItem(userId, itemId);
+      if (!existing) {
+        return res.status(404).json({ message: "Training item not found" });
+      }
+      
+      const { title, description, contentType, contentUrl, contentText } = req.body;
+      
+      const updated = await storage.updateTrainingItem(userId, itemId, {
+        title: title !== undefined ? title : existing.title,
+        description: description !== undefined ? description : existing.description,
+        contentType: contentType !== undefined ? contentType : existing.contentType,
+        contentUrl: contentUrl !== undefined ? contentUrl : existing.contentUrl,
+        contentText: contentText !== undefined ? contentText : existing.contentText,
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating training item:", error);
+      res.status(500).json({ message: "Failed to update training item" });
+    }
+  });
+
+  // Archive training item (soft delete)
+  app.post("/api/training-items/:id/archive", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const itemId = req.params.id;
+      
+      // Verify item exists
+      const existing = await storage.getTrainingItem(userId, itemId);
+      if (!existing) {
+        return res.status(404).json({ message: "Training item not found" });
+      }
+      
+      const archived = await storage.archiveTrainingItem(userId, itemId);
+      res.json(archived);
+    } catch (error) {
+      console.error("Error archiving training item:", error);
+      res.status(500).json({ message: "Failed to archive training item" });
+    }
+  });
+
+  // ==========================================
+  // Training Assignments Endpoints
+  // ==========================================
+
+  // Get student's training assignments (staff view)
+  app.get("/api/students/:id/training", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const studentId = req.params.id;
+      
+      // Verify student exists
+      const student = await storage.getStudent(userId, studentId);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      
+      const assignments = await storage.getStudentTrainingAssignments(userId, studentId);
+      res.json(assignments);
+    } catch (error) {
+      console.error("Error fetching student training:", error);
+      res.status(500).json({ message: "Failed to fetch training assignments" });
+    }
+  });
+
+  // Assign training to student
+  app.post("/api/students/:id/training/assign", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const studentId = req.params.id;
+      const user = req.user as any;
+      const assignedByUserId = user?.claims?.sub || userId;
+      
+      // Verify student exists
+      const student = await storage.getStudent(userId, studentId);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      
+      const { trainingItemId, customTitle, customMessage, dueDate } = req.body;
+      
+      // If trainingItemId provided, verify it exists
+      if (trainingItemId) {
+        const item = await storage.getTrainingItem(userId, trainingItemId);
+        if (!item) {
+          return res.status(404).json({ message: "Training item not found" });
+        }
+      }
+      
+      // Must have either trainingItemId or customTitle
+      if (!trainingItemId && !customTitle) {
+        return res.status(400).json({ message: "Either training item or custom title required" });
+      }
+      
+      const assignment = await storage.createTrainingAssignment(userId, {
+        studentId,
+        trainingItemId: trainingItemId || null,
+        customTitle: customTitle || null,
+        customMessage: customMessage || null,
+        dueDate: dueDate || null,
+        status: 'assigned',
+        assignedByUserId,
+      });
+      
+      res.status(201).json(assignment);
+    } catch (error) {
+      console.error("Error assigning training:", error);
+      res.status(500).json({ message: "Failed to assign training" });
+    }
+  });
+
+  // ==========================================
+  // Student Self-Access Endpoints (/api/me/training)
+  // ==========================================
+
+  // Get logged-in student's training assignments
+  app.get("/api/me/training", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const userClaimsSub = user?.claims?.sub;
+      
+      // Find the student record linked to this user
+      // This requires the student to have a linkedUserId matching the logged-in user
+      const userId = getUserId(req);
+      const allStudents = await storage.getStudents(userId);
+      const myStudent = allStudents.find((s: any) => s.linkedUserId === userClaimsSub);
+      
+      if (!myStudent) {
+        return res.status(403).json({ message: "No student profile linked to this account" });
+      }
+      
+      const assignments = await storage.getStudentTrainingAssignments(userId, myStudent.id);
+      res.json(assignments);
+    } catch (error) {
+      console.error("Error fetching my training:", error);
+      res.status(500).json({ message: "Failed to fetch training assignments" });
+    }
+  });
+
+  // Mark training as viewed
+  app.post("/api/me/training/:assignmentId/viewed", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const userClaimsSub = user?.claims?.sub;
+      const assignmentId = req.params.assignmentId;
+      
+      const userId = getUserId(req);
+      const allStudents = await storage.getStudents(userId);
+      const myStudent = allStudents.find((s: any) => s.linkedUserId === userClaimsSub);
+      
+      if (!myStudent) {
+        return res.status(403).json({ message: "No student profile linked to this account" });
+      }
+      
+      // Verify assignment belongs to this student
+      const assignment = await storage.getTrainingAssignment(userId, assignmentId);
+      if (!assignment || assignment.studentId !== myStudent.id) {
+        return res.status(404).json({ message: "Training assignment not found" });
+      }
+      
+      const updated = await storage.markTrainingViewed(userId, assignmentId);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error marking training viewed:", error);
+      res.status(500).json({ message: "Failed to mark training as viewed" });
+    }
+  });
+
+  // Mark training as completed
+  app.post("/api/me/training/:assignmentId/completed", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const userClaimsSub = user?.claims?.sub;
+      const assignmentId = req.params.assignmentId;
+      
+      const userId = getUserId(req);
+      const allStudents = await storage.getStudents(userId);
+      const myStudent = allStudents.find((s: any) => s.linkedUserId === userClaimsSub);
+      
+      if (!myStudent) {
+        return res.status(403).json({ message: "No student profile linked to this account" });
+      }
+      
+      // Verify assignment belongs to this student
+      const assignment = await storage.getTrainingAssignment(userId, assignmentId);
+      if (!assignment || assignment.studentId !== myStudent.id) {
+        return res.status(404).json({ message: "Training assignment not found" });
+      }
+      
+      const updated = await storage.markTrainingCompleted(userId, assignmentId);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error marking training completed:", error);
+      res.status(500).json({ message: "Failed to mark training as completed" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 
