@@ -2945,6 +2945,190 @@ export async function registerRoutes(
     }
   });
 
+  // ===== Subscription Plans Management (Super Admin) =====
+  
+  // Get all subscription plans with their features
+  app.get("/api/admin/subscription-plans", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const plans = await storage.getSubscriptionPlans();
+      res.json(plans);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch subscription plans" });
+    }
+  });
+
+  // Get single subscription plan
+  app.get("/api/admin/subscription-plans/:id", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const plan = await storage.getSubscriptionPlan(req.params.id);
+      if (!plan) {
+        return res.status(404).json({ message: "Plan not found" });
+      }
+      res.json(plan);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch subscription plan" });
+    }
+  });
+
+  // Create new subscription plan
+  app.post("/api/admin/subscription-plans", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const currentUser = req.user as any;
+      const { name, slug, description, badgeLabel, badgeColor, isActive, isDefault, sortOrder, features } = req.body;
+      
+      if (!name || !slug) {
+        return res.status(400).json({ message: "Name and slug are required" });
+      }
+      
+      const plan = await storage.createSubscriptionPlan({
+        name,
+        slug,
+        description,
+        badgeLabel,
+        badgeColor,
+        isActive: isActive ? 1 : 0,
+        isDefault: isDefault ? 1 : 0,
+        sortOrder,
+        createdBy: currentUser.id,
+      });
+      
+      if (features && Array.isArray(features)) {
+        await storage.setPlanFeatures(plan.id, features);
+      }
+      
+      const fullPlan = await storage.getSubscriptionPlan(plan.id);
+      res.json(fullPlan);
+    } catch (error) {
+      console.error("Error creating subscription plan:", error);
+      res.status(500).json({ message: "Failed to create subscription plan" });
+    }
+  });
+
+  // Update subscription plan
+  app.patch("/api/admin/subscription-plans/:id", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const { name, slug, description, badgeLabel, badgeColor, isActive, isDefault, sortOrder, features } = req.body;
+      
+      const updateData: any = {};
+      if (name !== undefined) updateData.name = name;
+      if (slug !== undefined) updateData.slug = slug;
+      if (description !== undefined) updateData.description = description;
+      if (badgeLabel !== undefined) updateData.badgeLabel = badgeLabel;
+      if (badgeColor !== undefined) updateData.badgeColor = badgeColor;
+      if (isActive !== undefined) updateData.isActive = isActive ? 1 : 0;
+      if (isDefault !== undefined) updateData.isDefault = isDefault ? 1 : 0;
+      if (sortOrder !== undefined) updateData.sortOrder = sortOrder;
+      
+      await storage.updateSubscriptionPlan(req.params.id, updateData);
+      
+      if (features !== undefined && Array.isArray(features)) {
+        await storage.setPlanFeatures(req.params.id, features);
+      }
+      
+      const fullPlan = await storage.getSubscriptionPlan(req.params.id);
+      res.json(fullPlan);
+    } catch (error) {
+      console.error("Error updating subscription plan:", error);
+      res.status(500).json({ message: "Failed to update subscription plan" });
+    }
+  });
+
+  // Delete subscription plan
+  app.delete("/api/admin/subscription-plans/:id", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      await storage.deleteSubscriptionPlan(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete subscription plan" });
+    }
+  });
+
+  // Toggle feature for a plan
+  app.patch("/api/admin/subscription-plans/:id/features/:featureKey", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const { isEnabled } = req.body;
+      const result = await storage.setPlanFeature(req.params.id, req.params.featureKey, isEnabled);
+      res.json(result);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to toggle plan feature" });
+    }
+  });
+
+  // ===== Features Catalog Management (Super Admin) =====
+  
+  // Get all features
+  app.get("/api/admin/features-catalog", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const features = await storage.getFeaturesCatalog();
+      res.json(features);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch features catalog" });
+    }
+  });
+
+  // Create new feature
+  app.post("/api/admin/features-catalog", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const { featureKey, label, description, category, sortOrder } = req.body;
+      
+      if (!featureKey || !label) {
+        return res.status(400).json({ message: "Feature key and label are required" });
+      }
+      
+      const feature = await storage.createFeatureCatalogItem({
+        featureKey,
+        label,
+        description,
+        category,
+        sortOrder,
+      });
+      res.json(feature);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create feature" });
+    }
+  });
+
+  // Update feature
+  app.patch("/api/admin/features-catalog/:id", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const { featureKey, label, description, category, sortOrder } = req.body;
+      
+      const updateData: any = {};
+      if (featureKey !== undefined) updateData.featureKey = featureKey;
+      if (label !== undefined) updateData.label = label;
+      if (description !== undefined) updateData.description = description;
+      if (category !== undefined) updateData.category = category;
+      if (sortOrder !== undefined) updateData.sortOrder = sortOrder;
+      
+      const feature = await storage.updateFeatureCatalogItem(req.params.id, updateData);
+      res.json(feature);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update feature" });
+    }
+  });
+
+  // Delete feature
+  app.delete("/api/admin/features-catalog/:id", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      await storage.deleteFeatureCatalogItem(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete feature" });
+    }
+  });
+
+  // Seed plans and features (one-time setup)
+  app.post("/api/admin/seed-plans", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      await storage.seedPlansAndFeatures();
+      const plans = await storage.getSubscriptionPlans();
+      res.json({ success: true, plans });
+    } catch (error) {
+      console.error("Error seeding plans:", error);
+      res.status(500).json({ message: "Failed to seed plans and features" });
+    }
+  });
+
   // ===== Database Backup Endpoints (Super Admin) =====
   
   // Trigger manual backup
