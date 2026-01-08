@@ -1344,3 +1344,40 @@ export const trainingAssignmentsApi = {
     return res.json();
   },
 };
+
+// Extended assignment type with training item details for student inbox
+export interface TrainingAssignmentWithItem extends TrainingAssignment {
+  trainingItem?: TrainingItem | null;
+}
+
+// Student self-access endpoints
+export const myTrainingApi = {
+  getAll: async (): Promise<TrainingAssignmentWithItem[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/me/training`);
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Failed to fetch training" }));
+      throw new Error(error.message);
+    }
+    return res.json();
+  },
+  markViewed: async (assignmentId: string): Promise<TrainingAssignment> => {
+    const res = await fetchWithCredentials(`${API_BASE}/me/training/${assignmentId}/viewed`, {
+      method: "POST",
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Failed to mark as viewed" }));
+      throw new Error(error.message);
+    }
+    return res.json();
+  },
+  markCompleted: async (assignmentId: string): Promise<TrainingAssignment> => {
+    const res = await fetchWithCredentials(`${API_BASE}/me/training/${assignmentId}/completed`, {
+      method: "POST",
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Failed to mark as completed" }));
+      throw new Error(error.message);
+    }
+    return res.json();
+  },
+};

@@ -28,6 +28,7 @@ import ParentPortal from "@/pages/parent-portal";
 import OwnerDashboard from "@/pages/owner-dashboard";
 import StaffLeave from "@/pages/staff-leave";
 import PlanRestricted from "@/pages/plan-restricted";
+import TrainingInbox from "@/pages/training-inbox";
 import { Loader2 } from "lucide-react";
 
 function AuthenticatedRouter() {
@@ -121,6 +122,9 @@ function AuthenticatedRouter() {
           <ProtectedRoute permission="staff.view">
             <StaffLeave />
           </ProtectedRoute>
+        </Route>
+        <Route path="/my-training">
+          <TrainingInbox />
         </Route>
         <Route path="/owner-focus">
           <Redirect to="/owner-dashboard" />
