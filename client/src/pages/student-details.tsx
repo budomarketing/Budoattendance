@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap } from "lucide-react";
-import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment } from "@/lib/api";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -106,6 +106,7 @@ export default function StudentDetails() {
   const [leadershipData, setLeadershipData] = useState<LeadershipMember | null>(null);
   const [loadingLeadership, setLoadingLeadership] = useState(false);
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
+  const [leadershipLevels, setLeadershipLevels] = useState<LeadershipLevel[]>([]);
   const [leadershipEnabled, setLeadershipEnabled] = useState(false);
   const [leadershipTitle, setLeadershipTitle] = useState("");
   const [leadershipMentorId, setLeadershipMentorId] = useState("");
@@ -159,6 +160,7 @@ export default function StudentDetails() {
     if (studentId && isLeadershipEnabled) {
       fetchLeadershipData();
       fetchStaffList();
+      fetchLeadershipLevels();
     }
   }, [studentId, isLeadershipEnabled]);
 
@@ -187,9 +189,18 @@ export default function StudentDetails() {
   const fetchStaffList = async () => {
     try {
       const staff = await staffApi.getAll();
-      setStaffList(staff.filter(s => s.isActive === 1));
+      setStaffList(staff.filter(s => s.status === "active"));
     } catch (error) {
       console.error("Failed to fetch staff list:", error);
+    }
+  };
+
+  const fetchLeadershipLevels = async () => {
+    try {
+      const levels = await leadershipLevelsApi.getAll();
+      setLeadershipLevels(levels.filter(l => l.isActive === 1));
+    } catch (error) {
+      console.error("Failed to fetch leadership levels:", error);
     }
   };
 
@@ -1570,14 +1581,23 @@ export default function StudentDetails() {
                       <Separator />
                       
                       <div className="space-y-2">
-                        <Label htmlFor="leadership-title">Leadership Level</Label>
-                        <Input
-                          id="leadership-title"
-                          placeholder="e.g. Junior Leader, Senior Leader"
-                          value={leadershipTitle}
-                          onChange={(e) => setLeadershipTitle(e.target.value)}
-                          data-testid="input-leadership-title"
-                        />
+                        <Label htmlFor="leadership-level">Leadership Level</Label>
+                        <Select value={leadershipTitle || undefined} onValueChange={setLeadershipTitle}>
+                          <SelectTrigger id="leadership-level" data-testid="select-leadership-level">
+                            <SelectValue placeholder="Select a level..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {leadershipLevels.length === 0 ? (
+                              <SelectItem value="__no_levels__" disabled>No levels configured</SelectItem>
+                            ) : (
+                              leadershipLevels.map((level) => (
+                                <SelectItem key={level.id} value={level.id}>
+                                  {level.name}
+                                </SelectItem>
+                              ))
+                            )}
+                          </SelectContent>
+                        </Select>
                       </div>
 
                       <div className="space-y-2">
