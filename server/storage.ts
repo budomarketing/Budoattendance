@@ -36,6 +36,8 @@ import {
   leadershipMembers,
   trainingItems,
   trainingAssignments,
+  schoolFeatures,
+  DEFAULT_SCHOOL_FEATURES,
   type Student,
   type InsertStudent,
   type ClassSession,
@@ -129,6 +131,8 @@ import {
   type InsertTrainingItem,
   type TrainingAssignment,
   type InsertTrainingAssignment,
+  type SchoolFeature,
+  type InsertSchoolFeature,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -426,6 +430,12 @@ export interface IStorage {
   updateTrainingAssignment(userId: string, id: string, data: Partial<Omit<InsertTrainingAssignment, 'userId'>>): Promise<TrainingAssignment>;
   markTrainingViewed(userId: string, id: string): Promise<TrainingAssignment>;
   markTrainingCompleted(userId: string, id: string): Promise<TrainingAssignment>;
+
+  // School Features
+  getSchoolFeatures(userId: string): Promise<SchoolFeature[]>;
+  getSchoolFeature(userId: string, featureKey: string): Promise<SchoolFeature | undefined>;
+  updateSchoolFeature(userId: string, featureKey: string, enabled: boolean, updatedByUserId?: string): Promise<SchoolFeature>;
+  seedSchoolFeatures(userId: string): Promise<void>;
 }
 
 // Tenant info for master dashboard
@@ -2311,6 +2321,41 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(trainingAssignments.id, id), eq(trainingAssignments.userId, userId)))
       .returning();
     return updated;
+  }
+
+  // School Features
+  async getSchoolFeatures(userId: string): Promise<SchoolFeature[]> {
+    return db.select().from(schoolFeatures).where(eq(schoolFeatures.userId, userId));
+  }
+
+  async getSchoolFeature(userId: string, featureKey: string): Promise<SchoolFeature | undefined> {
+    const [feature] = await db.select().from(schoolFeatures)
+      .where(and(eq(schoolFeatures.userId, userId), eq(schoolFeatures.featureKey, featureKey)));
+    return feature;
+  }
+
+  async updateSchoolFeature(userId: string, featureKey: string, enabled: boolean, updatedByUserId?: string): Promise<SchoolFeature> {
+    const existing = await this.getSchoolFeature(userId, featureKey);
+    if (existing) {
+      const [updated] = await db.update(schoolFeatures)
+        .set({ enabled: enabled ? 1 : 0, updatedAt: new Date().toISOString(), updatedByUserId })
+        .where(and(eq(schoolFeatures.userId, userId), eq(schoolFeatures.featureKey, featureKey)))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(schoolFeatures)
+      .values({ userId, featureKey, enabled: enabled ? 1 : 0, updatedByUserId })
+      .returning();
+    return created;
+  }
+
+  async seedSchoolFeatures(userId: string): Promise<void> {
+    for (const featureKey of DEFAULT_SCHOOL_FEATURES) {
+      const existing = await this.getSchoolFeature(userId, featureKey);
+      if (!existing) {
+        await db.insert(schoolFeatures).values({ userId, featureKey, enabled: 1 });
+      }
+    }
   }
 }
 

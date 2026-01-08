@@ -794,6 +794,31 @@ export const insertTrainingAssignmentSchema = createInsertSchema(trainingAssignm
 export type InsertTrainingAssignment = z.infer<typeof insertTrainingAssignmentSchema>;
 export type TrainingAssignment = typeof trainingAssignments.$inferSelect;
 
+// ============================================
+// SCHOOL FEATURES (Per-school feature toggles)
+// ============================================
+
+export const schoolFeatures = pgTable("school_features", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (school_id)
+  featureKey: varchar("feature_key").notNull(),
+  enabled: integer("enabled").notNull().default(1), // 1=enabled, 0=disabled
+  updatedAt: text("updated_at").default(sql`now()`),
+  updatedByUserId: varchar("updated_by_user_id"),
+});
+
+export const insertSchoolFeatureSchema = createInsertSchema(schoolFeatures).omit({ id: true });
+export type InsertSchoolFeature = z.infer<typeof insertSchoolFeatureSchema>;
+export type SchoolFeature = typeof schoolFeatures.$inferSelect;
+
+// Default feature keys for new schools
+export const DEFAULT_SCHOOL_FEATURES = [
+  "feature_leadership_module",
+  "feature_student_training_inbox",
+] as const;
+
+export type SchoolFeatureKey = typeof DEFAULT_SCHOOL_FEATURES[number];
+
 // Feature names mapped to plans
 export type FeatureName = 
   // Starter features
