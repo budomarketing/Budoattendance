@@ -261,6 +261,15 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
+      // Coerce string values from form inputs to numbers (handle empty strings, undefined, null properly)
+      if (body.duration !== undefined && body.duration !== null) {
+        const str = String(body.duration).trim();
+        body.duration = str === '' ? undefined : (isNaN(Number(str)) ? undefined : Number(str));
+      }
+      if (body.capacity !== undefined && body.capacity !== null) {
+        const str = String(body.capacity).trim();
+        body.capacity = str === '' ? undefined : (isNaN(Number(str)) ? undefined : Number(str));
+      }
       const data = insertClassSchema.omit({ userId: true }).parse(body);
       const created = await storage.createClass(userId, data);
       const cls = await storage.getClass(userId, created.id);
@@ -277,10 +286,37 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
-      await storage.updateClass(userId, req.params.id, body);
+      // Coerce string values from form inputs to numbers (handle empty strings, undefined, null properly)
+      if (body.duration !== undefined && body.duration !== null) {
+        const str = String(body.duration).trim();
+        if (str === '') {
+          return res.status(400).json({ message: "Duration is required" });
+        }
+        if (isNaN(Number(str))) {
+          return res.status(400).json({ message: "Duration must be a valid number" });
+        }
+        body.duration = Number(str);
+      }
+      if (body.capacity !== undefined && body.capacity !== null) {
+        const str = String(body.capacity).trim();
+        if (str === '') {
+          return res.status(400).json({ message: "Capacity is required" });
+        }
+        if (isNaN(Number(str))) {
+          return res.status(400).json({ message: "Capacity must be a valid number" });
+        }
+        body.capacity = Number(str);
+      }
+      // Validate with partial schema
+      const partialSchema = insertClassSchema.omit({ userId: true }).partial();
+      const validated = partialSchema.parse(body);
+      await storage.updateClass(userId, req.params.id, validated);
       const cls = await storage.getClass(userId, req.params.id);
       res.json(cls);
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid class data", errors: error.errors });
+      }
       res.status(500).json({ message: "Failed to update class" });
     }
   });
