@@ -37,6 +37,7 @@ import {
   leadershipMembers,
   trainingItems,
   trainingAssignments,
+  leadershipDocuments,
   schoolFeatures,
   DEFAULT_SCHOOL_FEATURES,
   type Student,
@@ -134,6 +135,8 @@ import {
   type InsertTrainingItem,
   type TrainingAssignment,
   type InsertTrainingAssignment,
+  type LeadershipDocument,
+  type InsertLeadershipDocument,
   type SchoolFeature,
   type InsertSchoolFeature,
   studentStyles,
@@ -452,6 +455,13 @@ export interface IStorage {
   updateTrainingAssignment(userId: string, id: string, data: Partial<Omit<InsertTrainingAssignment, 'userId'>>): Promise<TrainingAssignment>;
   markTrainingViewed(userId: string, id: string): Promise<TrainingAssignment>;
   markTrainingCompleted(userId: string, id: string): Promise<TrainingAssignment>;
+
+  // Leadership Documents
+  getLeadershipDocuments(userId: string, levelId?: string): Promise<LeadershipDocument[]>;
+  getLeadershipDocument(userId: string, id: string): Promise<LeadershipDocument | undefined>;
+  createLeadershipDocument(userId: string, data: Omit<InsertLeadershipDocument, 'userId'>): Promise<LeadershipDocument>;
+  updateLeadershipDocument(userId: string, id: string, data: Partial<Omit<InsertLeadershipDocument, 'userId'>>): Promise<LeadershipDocument>;
+  deleteLeadershipDocument(userId: string, id: string): Promise<void>;
 
   // School Features
   getSchoolFeatures(userId: string): Promise<SchoolFeature[]>;
@@ -2432,6 +2442,43 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(trainingAssignments.id, id), eq(trainingAssignments.userId, userId)))
       .returning();
     return updated;
+  }
+
+  // Leadership Documents
+  async getLeadershipDocuments(userId: string, levelId?: string): Promise<LeadershipDocument[]> {
+    if (levelId) {
+      return db.select().from(leadershipDocuments)
+        .where(and(eq(leadershipDocuments.userId, userId), eq(leadershipDocuments.levelId, levelId), eq(leadershipDocuments.isActive, 1)));
+    }
+    return db.select().from(leadershipDocuments)
+      .where(and(eq(leadershipDocuments.userId, userId), eq(leadershipDocuments.isActive, 1)));
+  }
+
+  async getLeadershipDocument(userId: string, id: string): Promise<LeadershipDocument | undefined> {
+    const [doc] = await db.select().from(leadershipDocuments)
+      .where(and(eq(leadershipDocuments.id, id), eq(leadershipDocuments.userId, userId)));
+    return doc;
+  }
+
+  async createLeadershipDocument(userId: string, data: Omit<InsertLeadershipDocument, 'userId'>): Promise<LeadershipDocument> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(leadershipDocuments).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateLeadershipDocument(userId: string, id: string, data: Partial<Omit<InsertLeadershipDocument, 'userId'>>): Promise<LeadershipDocument> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(leadershipDocuments)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(leadershipDocuments.id, id), eq(leadershipDocuments.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteLeadershipDocument(userId: string, id: string): Promise<void> {
+    await db.update(leadershipDocuments)
+      .set({ isActive: 0 })
+      .where(and(eq(leadershipDocuments.id, id), eq(leadershipDocuments.userId, userId)));
   }
 
   // School Features
