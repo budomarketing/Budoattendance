@@ -19,7 +19,9 @@ export function useSchoolFeatures() {
     queryKey: ["/api/schools/me/features"],
     queryFn: async () => {
       try {
-        const res = await apiRequest("GET", "/api/schools/me/features");
+        const res = await fetch("/api/schools/me/features", {
+          credentials: "include",
+        });
         if (!res.ok) {
           return DEFAULT_FEATURES;
         }
@@ -37,7 +39,7 @@ export function useSchoolFeatures() {
 
   return {
     features,
-    isLoading,
+    isLoading: isLoading && isAuthenticated && !user?.isSuperadmin,
     error,
     isLeadershipEnabled: features.feature_leadership_module,
     isTrainingInboxEnabled: features.feature_student_training_inbox,

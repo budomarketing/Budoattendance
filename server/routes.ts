@@ -1242,6 +1242,29 @@ export async function registerRoutes(
     }
   });
 
+  // School Features - per-school feature toggles
+  app.get("/api/schools/me/features", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.seedSchoolFeatures(userId);
+      const features = await storage.getSchoolFeatures(userId);
+      
+      const result: Record<string, boolean> = {
+        feature_leadership_module: true,
+        feature_student_training_inbox: true,
+      };
+      
+      for (const feature of features) {
+        result[feature.featureKey] = feature.enabled === 1;
+      }
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Failed to fetch school features:", error);
+      res.status(500).json({ message: "Failed to fetch school features" });
+    }
+  });
+
   // Role Labels (Owner Operating System) - per-school customisation
   app.get("/api/schools/me/role-labels", isAuthenticated, async (req, res) => {
     try {
