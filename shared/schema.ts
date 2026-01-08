@@ -307,6 +307,22 @@ export const insertStudentStyleSchema = createInsertSchema(studentStyles).omit({
 export type InsertStudentStyle = z.infer<typeof insertStudentStyleSchema>;
 export type StudentStyle = typeof studentStyles.$inferSelect;
 
+// Student Instructors - links students to multiple instructors (for cross-training with different coaches)
+export const studentInstructors = pgTable("student_instructors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  studentId: varchar("student_id").notNull(), // FK to students
+  staffMemberId: varchar("staff_member_id").notNull(), // FK to staff_members
+  styleId: varchar("style_id"), // Optional: FK to styles (which style this instructor teaches)
+  isPrimary: integer("is_primary").notNull().default(0), // 1 = primary instructor, 0 = additional
+  notes: text("notes"),
+  assignedAt: text("assigned_at").default(sql`now()`),
+});
+
+export const insertStudentInstructorSchema = createInsertSchema(studentInstructors).omit({ id: true });
+export type InsertStudentInstructor = z.infer<typeof insertStudentInstructorSchema>;
+export type StudentInstructor = typeof studentInstructors.$inferSelect;
+
 // Promotion History - audit trail for belt promotions with rollback support
 export const promotionHistory = pgTable("promotion_history", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
