@@ -1283,15 +1283,15 @@ export default function LeadershipSettings() {
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Select Mentor</Label>
-                <Select value={selectedMentorId} onValueChange={setSelectedMentorId}>
+                <Select value={selectedMentorId || "__none__"} onValueChange={(val) => setSelectedMentorId(val === "__none__" ? "" : val)}>
                   <SelectTrigger data-testid="select-mentor">
                     <SelectValue placeholder="Choose a mentor..." />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">No mentor</SelectItem>
+                    <SelectItem value="__none__">No mentor</SelectItem>
                     {mentors.map((staff) => (
                       <SelectItem key={staff.id} value={staff.id}>
-                        {staff.firstName} {staff.lastName} ({staff.role.replace('_', ' ')})
+                        {staff.firstName} {staff.lastName} ({(staff.role || 'staff').replace('_', ' ')})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1333,7 +1333,7 @@ export default function LeadershipSettings() {
                       <SelectContent>
                         {getAvailableStaffForLeadership().map((staff) => (
                           <SelectItem key={staff.id} value={staff.id}>
-                            {staff.firstName} {staff.lastName} ({staff.role.replace('_', ' ')})
+                            {staff.firstName} {staff.lastName} ({(staff.role || 'staff').replace('_', ' ')})
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -1351,12 +1351,12 @@ export default function LeadershipSettings() {
                   </div>
                   <div className="space-y-2">
                     <Label>Assign Mentor (optional)</Label>
-                    <Select value={selectedMentorId} onValueChange={setSelectedMentorId}>
+                    <Select value={selectedMentorId || "__none__"} onValueChange={(val) => setSelectedMentorId(val === "__none__" ? "" : val)}>
                       <SelectTrigger data-testid="select-member-mentor">
                         <SelectValue placeholder="Choose a mentor..." />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">No mentor</SelectItem>
+                        <SelectItem value="__none__">No mentor</SelectItem>
                         {mentors.filter(s => s.id !== selectedStaffId).map((staff) => (
                           <SelectItem key={staff.id} value={staff.id}>
                             {staff.firstName} {staff.lastName}
