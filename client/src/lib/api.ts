@@ -1246,6 +1246,62 @@ export interface LeadershipSummary {
   levelsCount: number;
 }
 
+export interface LeadershipLevel {
+  id: string;
+  userId: string;
+  name: string;
+  description: string | null;
+  sortOrder: number;
+  isActive: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export const leadershipLevelsApi = {
+  getAll: async (): Promise<LeadershipLevel[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership/levels`);
+    if (!res.ok) {
+      if (res.status === 403) return [];
+      throw new Error("Failed to fetch leadership levels");
+    }
+    return res.json();
+  },
+  create: async (data: { name: string; description?: string }): Promise<LeadershipLevel> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership/levels`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create leadership level");
+    return res.json();
+  },
+  update: async (id: string, data: { name?: string; description?: string }): Promise<LeadershipLevel> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership/levels/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update leadership level");
+    return res.json();
+  },
+  archive: async (id: string): Promise<LeadershipLevel> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership/levels/${id}/archive`, {
+      method: "POST",
+    });
+    if (!res.ok) throw new Error("Failed to archive leadership level");
+    return res.json();
+  },
+  reorder: async (orderedIds: string[]): Promise<LeadershipLevel[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership/levels/reorder`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderedIds }),
+    });
+    if (!res.ok) throw new Error("Failed to reorder leadership levels");
+    return res.json();
+  },
+};
+
 export const leadershipApi = {
   getSummary: async (): Promise<LeadershipSummary | null> => {
     const res = await fetchWithCredentials(`${API_BASE}/leadership/summary`);

@@ -33,6 +33,7 @@ import {
   roleLabels,
   leaveRequests,
   staffSchedules,
+  leadershipLevels,
   leadershipMembers,
   trainingItems,
   trainingAssignments,
@@ -125,6 +126,8 @@ import {
   type InsertLeaveRequest,
   type StaffSchedule,
   type InsertStaffSchedule,
+  type LeadershipLevel,
+  type InsertLeadershipLevel,
   type LeadershipMember,
   type InsertLeadershipMember,
   type TrainingItem,
@@ -406,6 +409,14 @@ export interface IStorage {
   createBulkPromotions(userId: string, records: Omit<InsertPromotionHistory, 'userId'>[]): Promise<PromotionHistory[]>;
   rollbackPromotion(userId: string, historyId: string, rollbackByUserId: string, rollbackByName: string): Promise<PromotionHistory>;
   rollbackPromotionBatch(userId: string, eventId: string, rollbackByUserId: string, rollbackByName: string): Promise<PromotionHistory[]>;
+
+  // Leadership Levels
+  getLeadershipLevels(userId: string): Promise<LeadershipLevel[]>;
+  getLeadershipLevel(userId: string, id: string): Promise<LeadershipLevel | undefined>;
+  createLeadershipLevel(userId: string, data: Omit<InsertLeadershipLevel, 'userId'>): Promise<LeadershipLevel>;
+  updateLeadershipLevel(userId: string, id: string, data: Partial<Omit<InsertLeadershipLevel, 'userId'>>): Promise<LeadershipLevel>;
+  archiveLeadershipLevel(userId: string, id: string): Promise<LeadershipLevel>;
+  reorderLeadershipLevels(userId: string, orderedIds: string[]): Promise<LeadershipLevel[]>;
 
   // Leadership Members
   getLeadershipMembers(userId: string): Promise<LeadershipMember[]>;
@@ -2179,6 +2190,56 @@ export class DatabaseStorage implements IStorage {
     }
 
     return rollbacks;
+  }
+
+  // Leadership Levels
+  async getLeadershipLevels(userId: string): Promise<LeadershipLevel[]> {
+    return db.select().from(leadershipLevels)
+      .where(eq(leadershipLevels.userId, userId))
+      .orderBy(asc(leadershipLevels.sortOrder));
+  }
+
+  async getLeadershipLevel(userId: string, id: string): Promise<LeadershipLevel | undefined> {
+    const [level] = await db.select().from(leadershipLevels)
+      .where(and(eq(leadershipLevels.id, id), eq(leadershipLevels.userId, userId)));
+    return level;
+  }
+
+  async createLeadershipLevel(userId: string, data: Omit<InsertLeadershipLevel, 'userId'>): Promise<LeadershipLevel> {
+    const sanitized = sanitizeData(data as any);
+    const existing = await this.getLeadershipLevels(userId);
+    const maxOrder = existing.reduce((max, l) => Math.max(max, l.sortOrder), -1);
+    const [created] = await db.insert(leadershipLevels).values({ ...sanitized, userId, sortOrder: maxOrder + 1 }).returning();
+    return created;
+  }
+
+  async updateLeadershipLevel(userId: string, id: string, data: Partial<Omit<InsertLeadershipLevel, 'userId'>>): Promise<LeadershipLevel> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(leadershipLevels)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(leadershipLevels.id, id), eq(leadershipLevels.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async archiveLeadershipLevel(userId: string, id: string): Promise<LeadershipLevel> {
+    const [archived] = await db.update(leadershipLevels)
+      .set({ isActive: 0, updatedAt: new Date().toISOString() })
+      .where(and(eq(leadershipLevels.id, id), eq(leadershipLevels.userId, userId)))
+      .returning();
+    return archived;
+  }
+
+  async reorderLeadershipLevels(userId: string, orderedIds: string[]): Promise<LeadershipLevel[]> {
+    const results: LeadershipLevel[] = [];
+    for (let i = 0; i < orderedIds.length; i++) {
+      const [updated] = await db.update(leadershipLevels)
+        .set({ sortOrder: i, updatedAt: new Date().toISOString() })
+        .where(and(eq(leadershipLevels.id, orderedIds[i]), eq(leadershipLevels.userId, userId)))
+        .returning();
+      if (updated) results.push(updated);
+    }
+    return results;
   }
 
   // Leadership Members

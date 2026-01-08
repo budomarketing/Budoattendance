@@ -16,7 +16,8 @@ import {
   GraduationCap,
   Search,
   Loader2,
-  ChevronRight
+  ChevronRight,
+  Settings
 } from "lucide-react";
 
 interface StaffMember {
@@ -83,6 +84,12 @@ export default function LeadershipSetup() {
               Manage your leadership programme members and assign training.
             </p>
           </div>
+          <Button variant="outline" asChild data-testid="button-leadership-settings">
+            <Link href="/leadership-settings">
+              <Settings className="h-4 w-4 mr-2" />
+              Manage Levels
+            </Link>
+          </Button>
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">

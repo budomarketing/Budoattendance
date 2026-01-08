@@ -30,6 +30,7 @@ import StaffLeave from "@/pages/staff-leave";
 import PlanRestricted from "@/pages/plan-restricted";
 import TrainingInbox from "@/pages/training-inbox";
 import LeadershipSetup from "@/pages/leadership-setup";
+import LeadershipSettings from "@/pages/leadership-settings";
 import FeatureDisabled from "@/pages/feature-disabled";
 import { useSchoolFeatures } from "@/hooks/use-school-features";
 import { Loader2 } from "lucide-react";
@@ -50,6 +51,24 @@ function LeadershipSetupGated() {
   }
   
   return <LeadershipSetup />;
+}
+
+function LeadershipSettingsGated() {
+  const { isLeadershipEnabled, isLoading } = useSchoolFeatures();
+  
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+  
+  if (!isLeadershipEnabled) {
+    return <FeatureDisabled featureName="Leadership Programme" />;
+  }
+  
+  return <LeadershipSettings />;
 }
 
 function TrainingInboxGated() {
@@ -164,6 +183,11 @@ function AuthenticatedRouter() {
         </Route>
         <Route path="/leadership-setup">
           <LeadershipSetupGated />
+        </Route>
+        <Route path="/leadership-settings">
+          <ProtectedRoute permission="students.manage">
+            <LeadershipSettingsGated />
+          </ProtectedRoute>
         </Route>
         <Route path="/my-training">
           <TrainingInboxGated />

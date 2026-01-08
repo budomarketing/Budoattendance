@@ -3409,6 +3409,81 @@ export async function registerRoutes(
   });
 
   // ==========================================
+  // Leadership Levels Endpoints
+  // ==========================================
+
+  // Get all leadership levels
+  app.get("/api/leadership/levels", isAuthenticated, requireSchoolFeature("feature_leadership_module"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const levels = await storage.getLeadershipLevels(userId);
+      res.json(levels);
+    } catch (error) {
+      console.error("Error fetching leadership levels:", error);
+      res.status(500).json({ message: "Failed to fetch leadership levels" });
+    }
+  });
+
+  // Create leadership level
+  app.post("/api/leadership/levels", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, description } = req.body;
+      if (!name || typeof name !== 'string') {
+        return res.status(400).json({ message: "Name is required" });
+      }
+      const created = await storage.createLeadershipLevel(userId, { name, description });
+      res.json(created);
+    } catch (error) {
+      console.error("Error creating leadership level:", error);
+      res.status(500).json({ message: "Failed to create leadership level" });
+    }
+  });
+
+  // Update leadership level
+  app.patch("/api/leadership/levels/:id", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const { name, description } = req.body;
+      const updated = await storage.updateLeadershipLevel(userId, id, { name, description });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating leadership level:", error);
+      res.status(500).json({ message: "Failed to update leadership level" });
+    }
+  });
+
+  // Archive leadership level
+  app.post("/api/leadership/levels/:id/archive", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const archived = await storage.archiveLeadershipLevel(userId, id);
+      res.json(archived);
+    } catch (error) {
+      console.error("Error archiving leadership level:", error);
+      res.status(500).json({ message: "Failed to archive leadership level" });
+    }
+  });
+
+  // Reorder leadership levels
+  app.post("/api/leadership/levels/reorder", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { orderedIds } = req.body;
+      if (!Array.isArray(orderedIds)) {
+        return res.status(400).json({ message: "orderedIds must be an array" });
+      }
+      const reordered = await storage.reorderLeadershipLevels(userId, orderedIds);
+      res.json(reordered);
+    } catch (error) {
+      console.error("Error reordering leadership levels:", error);
+      res.status(500).json({ message: "Failed to reorder leadership levels" });
+    }
+  });
+
+  // ==========================================
   // Student Leadership Endpoints
   // ==========================================
 

@@ -725,6 +725,25 @@ export type AppSettings = typeof appSettings.$inferSelect;
 export type PlanName = "starter" | "pro" | "elite";
 
 // ============================================
+// LEADERSHIP LEVELS
+// ============================================
+
+export const leadershipLevels = pgTable("leadership_levels", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertLeadershipLevelSchema = createInsertSchema(leadershipLevels).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertLeadershipLevel = z.infer<typeof insertLeadershipLevelSchema>;
+export type LeadershipLevel = typeof leadershipLevels.$inferSelect;
+
+// ============================================
 // LEADERSHIP MEMBERS
 // ============================================
 
