@@ -23,6 +23,7 @@ import bcrypt from "bcryptjs";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./replit_integrations/auth";
 import { requirePermission } from "./middleware/permissions";
+import { requireSchoolFeature } from "./middleware/schoolFeatures";
 import { sendStaffCredentialsEmail } from "./email";
 
 // Helper to get userId from authenticated request
@@ -2703,6 +2704,49 @@ export async function registerRoutes(
     }
   });
 
+  // ===== Super Admin: School Features Management =====
+  
+  // Get all features for a specific school
+  app.get("/api/super-admin/schools/:schoolId/features", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const schoolId = req.params.schoolId;
+      const features = await storage.getSchoolFeatures(schoolId);
+      res.json(features);
+    } catch (error) {
+      console.error("Error fetching school features:", error);
+      res.status(500).json({ message: "Failed to fetch school features" });
+    }
+  });
+
+  // Update a school feature toggle
+  app.put("/api/super-admin/schools/:schoolId/features", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const schoolId = req.params.schoolId;
+      const currentUser = req.user as any;
+      const { feature_key, enabled } = req.body;
+      
+      if (!feature_key) {
+        return res.status(400).json({ message: "feature_key is required" });
+      }
+      
+      if (typeof enabled !== 'boolean') {
+        return res.status(400).json({ message: "enabled must be a boolean" });
+      }
+      
+      const updated = await storage.updateSchoolFeature(
+        schoolId, 
+        feature_key, 
+        enabled, 
+        currentUser?.claims?.sub || currentUser?.id
+      );
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating school feature:", error);
+      res.status(500).json({ message: "Failed to update school feature" });
+    }
+  });
+
   // ===== Owner Operating System (OOS) Routes =====
   
   // Middleware to check if OOS is enabled for the tenant
@@ -3346,7 +3390,7 @@ export async function registerRoutes(
   // ==========================================
 
   // Get student leadership status
-  app.get("/api/students/:id/leadership", isAuthenticated, async (req, res) => {
+  app.get("/api/students/:id/leadership", isAuthenticated, requireSchoolFeature("feature_leadership_module"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const studentId = req.params.id;
@@ -3366,7 +3410,7 @@ export async function registerRoutes(
   });
 
   // Enable student leadership
-  app.post("/api/students/:id/leadership/enable", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+  app.post("/api/students/:id/leadership/enable", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const studentId = req.params.id;
@@ -3414,7 +3458,7 @@ export async function registerRoutes(
   });
 
   // Disable (archive) student leadership
-  app.post("/api/students/:id/leadership/disable", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+  app.post("/api/students/:id/leadership/disable", isAuthenticated, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const studentId = req.params.id;
@@ -3443,7 +3487,7 @@ export async function registerRoutes(
   // ==========================================
 
   // Get all training items
-  app.get("/api/training-items", isAuthenticated, async (req, res) => {
+  app.get("/api/training-items", isAuthenticated, requireSchoolFeature("feature_student_training_inbox"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const includeArchived = req.query.includeArchived === 'true';
@@ -3456,7 +3500,7 @@ export async function registerRoutes(
   });
 
   // Create training item
-  app.post("/api/training-items", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+  app.post("/api/training-items", isAuthenticated, requireSchoolFeature("feature_student_training_inbox"), requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const user = req.user as any;
@@ -3486,7 +3530,7 @@ export async function registerRoutes(
   });
 
   // Update training item
-  app.put("/api/training-items/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+  app.put("/api/training-items/:id", isAuthenticated, requireSchoolFeature("feature_student_training_inbox"), requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const itemId = req.params.id;
@@ -3515,7 +3559,7 @@ export async function registerRoutes(
   });
 
   // Archive training item (soft delete)
-  app.post("/api/training-items/:id/archive", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+  app.post("/api/training-items/:id/archive", isAuthenticated, requireSchoolFeature("feature_student_training_inbox"), requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const itemId = req.params.id;
@@ -3539,7 +3583,7 @@ export async function registerRoutes(
   // ==========================================
 
   // Get student's training assignments (staff view)
-  app.get("/api/students/:id/training", isAuthenticated, async (req, res) => {
+  app.get("/api/students/:id/training", isAuthenticated, requireSchoolFeature("feature_student_training_inbox"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const studentId = req.params.id;
@@ -3559,7 +3603,7 @@ export async function registerRoutes(
   });
 
   // Assign training to student
-  app.post("/api/students/:id/training/assign", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+  app.post("/api/students/:id/training/assign", isAuthenticated, requireSchoolFeature("feature_student_training_inbox"), requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const studentId = req.params.id;
@@ -3609,7 +3653,7 @@ export async function registerRoutes(
   // ==========================================
 
   // Get logged-in student's training assignments
-  app.get("/api/me/training", isAuthenticated, async (req, res) => {
+  app.get("/api/me/training", isAuthenticated, requireSchoolFeature("feature_student_training_inbox"), async (req, res) => {
     try {
       const user = req.user as any;
       const userClaimsSub = user?.claims?.sub;
@@ -3633,7 +3677,7 @@ export async function registerRoutes(
   });
 
   // Mark training as viewed
-  app.post("/api/me/training/:assignmentId/viewed", isAuthenticated, async (req, res) => {
+  app.post("/api/me/training/:assignmentId/viewed", isAuthenticated, requireSchoolFeature("feature_student_training_inbox"), async (req, res) => {
     try {
       const user = req.user as any;
       const userClaimsSub = user?.claims?.sub;
@@ -3662,7 +3706,7 @@ export async function registerRoutes(
   });
 
   // Mark training as completed
-  app.post("/api/me/training/:assignmentId/completed", isAuthenticated, async (req, res) => {
+  app.post("/api/me/training/:assignmentId/completed", isAuthenticated, requireSchoolFeature("feature_student_training_inbox"), async (req, res) => {
     try {
       const user = req.user as any;
       const userClaimsSub = user?.claims?.sub;
