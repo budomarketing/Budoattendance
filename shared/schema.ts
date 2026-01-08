@@ -839,6 +839,32 @@ export type InsertTrainingAssignment = z.infer<typeof insertTrainingAssignmentSc
 export type TrainingAssignment = typeof trainingAssignments.$inferSelect;
 
 // ============================================
+// LEADERSHIP DOCUMENTS (Secure Document Sharing)
+// ============================================
+
+export const leadershipDocuments = pgTable("leadership_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant/school_id)
+  title: text("title").notNull(),
+  description: text("description"),
+  fileType: text("file_type").notNull(), // "pdf" | "video" | "image" | "audio" | "document"
+  fileName: text("file_name").notNull(),
+  filePath: text("file_path").notNull(), // Object storage path
+  fileSize: integer("file_size"), // Size in bytes
+  mimeType: text("mime_type"),
+  levelId: varchar("level_id"), // Optional link to leadership level
+  accessLevel: text("access_level").notNull().default("leadership"), // "leadership" | "mentors" | "all_staff"
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+  uploadedByUserId: varchar("uploaded_by_user_id"),
+});
+
+export const insertLeadershipDocumentSchema = createInsertSchema(leadershipDocuments).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertLeadershipDocument = z.infer<typeof insertLeadershipDocumentSchema>;
+export type LeadershipDocument = typeof leadershipDocuments.$inferSelect;
+
+// ============================================
 // SCHOOL FEATURES (Per-school feature toggles)
 // ============================================
 
