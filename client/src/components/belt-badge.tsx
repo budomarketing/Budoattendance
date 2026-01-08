@@ -12,10 +12,14 @@ interface BeltBadgeProps {
 
 export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, className = "", children }: BeltBadgeProps) {
   const getBeltColorClass = (c: string) => {
-    if (c.startsWith('#')) {
+    if (!c) {
       return 'border-zinc-400 text-zinc-900';
     }
-    switch(c.toLowerCase()) {
+    if (c.startsWith('#') || c.startsWith('rgb')) {
+      return 'border-zinc-400 text-zinc-900';
+    }
+    const lowerColor = c.toLowerCase().trim();
+    switch(lowerColor) {
       case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
       case 'brown': return 'bg-amber-900 border-amber-800 text-white';
       case 'blue': return 'bg-blue-600 border-blue-500 text-white';
@@ -25,15 +29,24 @@ export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, clas
       case 'white': return 'bg-white border-zinc-300 text-black';
       case 'purple': return 'bg-purple-600 border-purple-500 text-white';
       case 'red': return 'bg-red-600 border-red-500 text-white';
-      default: return 'bg-zinc-100 text-zinc-900';
+      case 'pink': return 'bg-pink-500 border-pink-400 text-white';
+      case 'gray': case 'grey': return 'bg-gray-500 border-gray-400 text-white';
+      case 'gold': case 'silver': case 'coral': case 'teal': 
+      case 'navy': case 'maroon': case 'olive': case 'aqua': case 'cyan':
+        return 'border-zinc-400 text-zinc-900';
+      default: return 'border-zinc-400 text-zinc-900';
     }
   };
 
   const getColorStyle = (c: string): { className?: string; style?: React.CSSProperties } => {
-    if (c.startsWith('#')) {
+    if (!c) {
+      return { className: 'bg-zinc-400' };
+    }
+    if (c.startsWith('#') || c.startsWith('rgb')) {
       return { style: { backgroundColor: c } };
     }
-    switch(c.toLowerCase()) {
+    const lowerColor = c.toLowerCase().trim();
+    switch(lowerColor) {
       case 'black': return { className: 'bg-zinc-900' };
       case 'brown': return { className: 'bg-amber-900' };
       case 'blue': return { className: 'bg-blue-600' };
@@ -43,15 +56,31 @@ export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, clas
       case 'white': return { className: 'bg-white' };
       case 'purple': return { className: 'bg-purple-600' };
       case 'red': return { className: 'bg-red-600' };
-      default: return { className: 'bg-zinc-400' };
+      case 'pink': return { className: 'bg-pink-500' };
+      case 'gray': case 'grey': return { className: 'bg-gray-500' };
+      case 'gold': return { style: { backgroundColor: 'gold' } };
+      case 'silver': return { style: { backgroundColor: 'silver' } };
+      case 'coral': return { style: { backgroundColor: 'coral' } };
+      case 'teal': return { style: { backgroundColor: 'teal' } };
+      case 'navy': return { style: { backgroundColor: 'navy' } };
+      case 'maroon': return { style: { backgroundColor: 'maroon' } };
+      case 'olive': return { style: { backgroundColor: 'olive' } };
+      case 'aqua': case 'cyan': return { style: { backgroundColor: 'cyan' } };
+      default: 
+        // Try using the color value directly as a CSS color name
+        return { style: { backgroundColor: lowerColor } };
     }
   };
 
   const getStripeColorStyle = (c: string): { className?: string; style?: React.CSSProperties } => {
-    if (c.startsWith('#')) {
+    if (!c) {
+      return { className: 'bg-zinc-400' };
+    }
+    if (c.startsWith('#') || c.startsWith('rgb')) {
       return { style: { backgroundColor: c } };
     }
-    switch(c.toLowerCase()) {
+    const lowerColor = c.toLowerCase().trim();
+    switch(lowerColor) {
       case 'black': return { className: 'bg-zinc-900' };
       case 'white': return { className: 'bg-white' };
       case 'yellow': return { className: 'bg-yellow-400' };
@@ -61,7 +90,13 @@ export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, clas
       case 'orange': return { className: 'bg-orange-500' };
       case 'purple': return { className: 'bg-purple-600' };
       case 'brown': return { className: 'bg-amber-900' };
-      default: return { className: 'bg-zinc-400' };
+      case 'pink': return { className: 'bg-pink-500' };
+      case 'gray': case 'grey': return { className: 'bg-gray-500' };
+      case 'gold': return { style: { backgroundColor: 'gold' } };
+      case 'silver': return { style: { backgroundColor: 'silver' } };
+      default: 
+        // Try using the color value directly as a CSS color name
+        return { style: { backgroundColor: lowerColor } };
     }
   };
 
