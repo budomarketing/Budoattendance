@@ -199,7 +199,7 @@ export default function StudentDetails() {
     try {
       const result = await leadershipApi.enableLeadership(studentId, {
         leadershipLevelId: leadershipTitle || undefined,
-        mentorStaffId: leadershipMentorId || undefined,
+        mentorStaffId: leadershipMentorId && leadershipMentorId !== "none" ? leadershipMentorId : undefined,
         startDate: leadershipStartDate || undefined,
         notes: leadershipNotes || undefined,
       });
@@ -1587,7 +1587,7 @@ export default function StudentDetails() {
                             <SelectValue placeholder="Select a mentor..." />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="">No mentor</SelectItem>
+                            <SelectItem value="none">No mentor</SelectItem>
                             {staffList.map((staff) => (
                               <SelectItem key={staff.id} value={staff.id}>
                                 {staff.firstName} {staff.lastName}
