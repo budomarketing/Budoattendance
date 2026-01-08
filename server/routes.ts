@@ -3698,27 +3698,25 @@ export async function registerRoutes(
       
       // Check if student is a leadership member (using getStudentLeadership which searches by studentId)
       const member = await storage.getStudentLeadership(schoolId, studentId);
+      console.log("Leadership member check:", { schoolId, studentId, member: member ? { id: member.id, status: member.status } : null });
+      
       if (!member || member.status !== 'active') {
         // Student is not a leadership member, return empty array
+        console.log("Student is not an active leadership member");
         return res.json([]);
       }
       
       // Get leadership documents for this school
       const allDocuments = await storage.getLeadershipDocuments(schoolId);
+      console.log("All documents for school:", allDocuments.length);
       
       // Filter by access level - leadership members can only see 'leadership' access level
       // (mentors and all_staff access levels are for staff members only)
       const accessibleDocs = allDocuments.filter(doc => doc.accessLevel === 'leadership');
+      console.log("Documents with leadership access:", accessibleDocs.length);
       
-      // Filter by level if student has a specific level
-      if (member.levelId) {
-        const levelDocs = accessibleDocs.filter(doc => !doc.levelId || doc.levelId === member.levelId);
-        return res.json(levelDocs);
-      }
-      
-      // Return documents that don't require a specific level
-      const generalDocs = accessibleDocs.filter(doc => !doc.levelId);
-      res.json(generalDocs);
+      // Return all accessible documents (level filtering removed as leadershipMembers doesn't have levelId)
+      res.json(accessibleDocs);
     } catch (error) {
       console.error("Error fetching leadership documents:", error);
       res.status(500).json({ message: "Failed to fetch leadership documents" });
@@ -3754,11 +3752,6 @@ export async function registerRoutes(
       // Check access level - leadership members can only access 'leadership' level docs
       if (doc.accessLevel !== 'leadership') {
         return res.status(403).json({ message: "Access denied - insufficient access level" });
-      }
-      
-      // Check if student has access to this document level
-      if (doc.levelId && member.levelId !== doc.levelId) {
-        return res.status(403).json({ message: "Access denied - level mismatch" });
       }
       
       // Generate signed download URL from object storage
