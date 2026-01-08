@@ -3696,8 +3696,8 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Access denied" });
       }
       
-      // Check if student is a leadership member
-      const member = await storage.getLeadershipMember(schoolId, studentId);
+      // Check if student is a leadership member (using getStudentLeadership which searches by studentId)
+      const member = await storage.getStudentLeadership(schoolId, studentId);
       if (!member || member.status !== 'active') {
         // Student is not a leadership member, return empty array
         return res.json([]);
@@ -3739,8 +3739,8 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Access denied" });
       }
       
-      // Check if student is a leadership member
-      const member = await storage.getLeadershipMember(schoolId, studentId);
+      // Check if student is a leadership member (using getStudentLeadership which searches by studentId)
+      const member = await storage.getStudentLeadership(schoolId, studentId);
       if (!member || member.status !== 'active') {
         return res.status(403).json({ message: "Access denied - not a leadership member" });
       }
