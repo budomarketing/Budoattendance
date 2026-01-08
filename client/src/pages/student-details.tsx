@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap } from "lucide-react";
-import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel } from "@/lib/api";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, studentStylesApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type StudentStyle, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -128,6 +128,16 @@ export default function StudentDetails() {
   const [beltSystemsList, setBeltSystemsList] = useState<BeltSystem[]>([]);
   const [selectedStyleId, setSelectedStyleId] = useState<string>("");
   const [selectedBeltSystemId, setSelectedBeltSystemId] = useState<string>("");
+  
+  const [studentStyles, setStudentStyles] = useState<StudentStyle[]>([]);
+  const [loadingStudentStyles, setLoadingStudentStyles] = useState(false);
+  const [isAddStyleOpen, setIsAddStyleOpen] = useState(false);
+  const [addStyleId, setAddStyleId] = useState("");
+  const [addBeltSystemId, setAddBeltSystemId] = useState("");
+  const [addBeltRankId, setAddBeltRankId] = useState("");
+  const [addStyleNotes, setAddStyleNotes] = useState("");
+  const [addingStyle, setAddingStyle] = useState(false);
+  const [beltRanksForAddStyle, setBeltRanksForAddStyle] = useState<any[]>([]);
   const [eligibilityOverride, setEligibilityOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
   const [isAddWorkshopOpen, setIsAddWorkshopOpen] = useState(false);
@@ -153,6 +163,8 @@ export default function StudentDetails() {
       fetchPaymentLinks();
       fetchEligibilityData();
       fetchStyles();
+      fetchStudentStyles();
+      beltSystemsApi.getAll().then(setBeltSystemsList).catch(() => setBeltSystemsList([]));
     }
   }, [studentId]);
 
@@ -374,6 +386,19 @@ export default function StudentDetails() {
       console.error("Failed to fetch styles:", error);
     }
   };
+  
+  const fetchStudentStyles = async () => {
+    if (!studentId) return;
+    setLoadingStudentStyles(true);
+    try {
+      const styles = await studentStylesApi.getByStudent(studentId);
+      setStudentStyles(styles);
+    } catch (error) {
+      console.error("Failed to fetch student styles:", error);
+    } finally {
+      setLoadingStudentStyles(false);
+    }
+  };
 
   const fetchEligibilityData = async () => {
     if (!studentId) return;
@@ -477,6 +502,69 @@ export default function StudentDetails() {
       toast({ title: "Deleted", description: "Belt history record removed" });
     } catch (error) {
       toast({ title: "Error", description: "Failed to delete belt history", variant: "destructive" });
+    }
+  };
+
+  const handleAddStudentStyle = async () => {
+    if (!studentId || !addStyleId) return;
+    setAddingStyle(true);
+    try {
+      const isPrimary = studentStyles.length === 0 ? 1 : 0;
+      const beltSystemIdValue = addBeltSystemId && addBeltSystemId !== "none" ? addBeltSystemId : null;
+      const beltRankIdValue = addBeltRankId && addBeltRankId !== "none" ? addBeltRankId : null;
+      const newStyle = await studentStylesApi.create(studentId, {
+        styleId: addStyleId,
+        beltSystemId: beltSystemIdValue,
+        beltRankId: beltRankIdValue,
+        isPrimary,
+        notes: addStyleNotes || null,
+      });
+      setStudentStyles(prev => [...prev, newStyle]);
+      setIsAddStyleOpen(false);
+      setAddStyleId("");
+      setAddBeltSystemId("");
+      setAddBeltRankId("");
+      setAddStyleNotes("");
+      setBeltRanksForAddStyle([]);
+      toast({ title: "Added", description: "Style added to student" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to add style", variant: "destructive" });
+    } finally {
+      setAddingStyle(false);
+    }
+  };
+
+  const handleDeleteStudentStyle = async (id: string) => {
+    try {
+      await studentStylesApi.delete(id);
+      setStudentStyles(prev => prev.filter(s => s.id !== id));
+      toast({ title: "Removed", description: "Style removed from student" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to remove style", variant: "destructive" });
+    }
+  };
+
+  const handleSetPrimaryStyle = async (styleId: string) => {
+    if (!studentId) return;
+    try {
+      await studentStylesApi.setPrimary(studentId, styleId);
+      setStudentStyles(prev => prev.map(s => ({
+        ...s,
+        isPrimary: s.styleId === styleId ? 1 : 0,
+      })));
+      toast({ title: "Updated", description: "Primary style updated" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to set primary style", variant: "destructive" });
+    }
+  };
+
+  const loadBeltRanksForAddStyle = async (beltSystemId: string) => {
+    try {
+      const ranks = await beltSystemsApi.getBeltRanks(beltSystemId);
+      setBeltRanksForAddStyle(ranks);
+    } catch (error) {
+      console.error("Failed to load belt ranks:", error);
+      setBeltRanksForAddStyle([]);
     }
   };
 
@@ -1533,6 +1621,207 @@ export default function StudentDetails() {
                     )}
                   </div>
                 </>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Styles & Belts Card - Cross-training support */}
+          <Card data-testid="card-student-styles">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Shield className="w-5 h-5" />
+                Styles & Belts
+              </CardTitle>
+              <CardDescription>
+                Martial arts styles and belt ranks for this student
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingStudentStyles ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {studentStyles.length === 0 ? (
+                    <div className="text-sm text-muted-foreground py-4 text-center border-2 border-dashed rounded-lg bg-muted/20">
+                      <Shield className="w-8 h-8 mx-auto mb-2 opacity-20" />
+                      <p>No styles enrolled yet.</p>
+                      <p className="text-xs mt-1">Add a martial arts style to track progress.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {studentStyles.map((ss) => {
+                        const style = stylesList.find(s => s.id === ss.styleId);
+                        const beltSystem = beltSystemsList.find(bs => bs.id === ss.beltSystemId);
+                        return (
+                          <div
+                            key={ss.id}
+                            className="flex items-center justify-between p-3 border rounded-lg bg-muted/10"
+                            data-testid={`student-style-${ss.id}`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium">{style?.name || 'Unknown Style'}</span>
+                                  {ss.isPrimary === 1 && (
+                                    <Badge variant="secondary" className="text-xs">Primary</Badge>
+                                  )}
+                                </div>
+                                {beltSystem && (
+                                  <p className="text-xs text-muted-foreground">
+                                    Belt System: {beltSystem.name}
+                                  </p>
+                                )}
+                                {ss.notes && (
+                                  <p className="text-xs text-muted-foreground mt-1">{ss.notes}</p>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {ss.isPrimary !== 1 && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleSetPrimaryStyle(ss.styleId)}
+                                  data-testid={`btn-set-primary-${ss.id}`}
+                                >
+                                  Set Primary
+                                </Button>
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDeleteStudentStyle(ss.id)}
+                                className="text-destructive hover:text-destructive"
+                                data-testid={`btn-delete-style-${ss.id}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <Dialog open={isAddStyleOpen} onOpenChange={setIsAddStyleOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" className="w-full" data-testid="btn-add-style">
+                        <PlusCircle className="w-4 h-4 mr-2" />
+                        Add Style
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Add Martial Arts Style</DialogTitle>
+                        <DialogDescription>
+                          Enrol this student in a new martial arts style for cross-training.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="add-style">Style</Label>
+                          <Select
+                            value={addStyleId}
+                            onValueChange={(value) => {
+                              setAddStyleId(value);
+                              setAddBeltSystemId("");
+                              setAddBeltRankId("");
+                              setBeltRanksForAddStyle([]);
+                            }}
+                          >
+                            <SelectTrigger id="add-style" data-testid="select-add-style">
+                              <SelectValue placeholder="Select a style..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {stylesList
+                                .filter(s => !studentStyles.some(ss => ss.styleId === s.id))
+                                .map((style) => (
+                                  <SelectItem key={style.id} value={style.id}>
+                                    {style.name}
+                                  </SelectItem>
+                                ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="add-belt-system">Belt System (optional)</Label>
+                          <Select
+                            value={addBeltSystemId}
+                            onValueChange={(value) => {
+                              setAddBeltSystemId(value);
+                              setAddBeltRankId("");
+                              if (value && value !== "none") {
+                                loadBeltRanksForAddStyle(value);
+                              } else {
+                                setBeltRanksForAddStyle([]);
+                              }
+                            }}
+                          >
+                            <SelectTrigger id="add-belt-system" data-testid="select-add-belt-system">
+                              <SelectValue placeholder="Select a belt system..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">No belt system</SelectItem>
+                              {beltSystemsList
+                                .filter(bs => !addStyleId || bs.styleId === addStyleId)
+                                .map((system) => (
+                                  <SelectItem key={system.id} value={system.id}>
+                                    {system.name}
+                                  </SelectItem>
+                                ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        {addBeltSystemId && addBeltSystemId !== "none" && beltRanksForAddStyle.length > 0 && (
+                          <div className="space-y-2">
+                            <Label htmlFor="add-belt-rank">Starting Belt Rank (optional)</Label>
+                            <Select value={addBeltRankId} onValueChange={setAddBeltRankId}>
+                              <SelectTrigger id="add-belt-rank" data-testid="select-add-belt-rank">
+                                <SelectValue placeholder="Select a belt rank..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">No starting rank</SelectItem>
+                                {beltRanksForAddStyle.map((rank) => (
+                                  <SelectItem key={rank.id} value={rank.id}>
+                                    {rank.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+
+                        <div className="space-y-2">
+                          <Label htmlFor="add-style-notes">Notes (optional)</Label>
+                          <Textarea
+                            id="add-style-notes"
+                            value={addStyleNotes}
+                            onChange={(e) => setAddStyleNotes(e.target.value)}
+                            placeholder="Any additional notes..."
+                            data-testid="input-add-style-notes"
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsAddStyleOpen(false)}>
+                          Cancel
+                        </Button>
+                        <Button
+                          onClick={handleAddStudentStyle}
+                          disabled={!addStyleId || addingStyle}
+                          data-testid="btn-confirm-add-style"
+                        >
+                          {addingStyle && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                          Add Style
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
               )}
             </CardContent>
           </Card>

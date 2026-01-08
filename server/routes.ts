@@ -1135,7 +1135,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/students/:studentId/styles", isAuthenticated, requirePermission("students.edit"), async (req, res) => {
+  app.post("/api/students/:studentId/styles", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -1149,7 +1149,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/student-styles/:id", isAuthenticated, requirePermission("students.edit"), async (req, res) => {
+  app.patch("/api/student-styles/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -1160,7 +1160,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/student-styles/:id", isAuthenticated, requirePermission("students.edit"), async (req, res) => {
+  app.delete("/api/student-styles/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       await storage.deleteStudentStyle(userId, req.params.id);
@@ -1170,7 +1170,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/students/:studentId/styles/:styleId/set-primary", isAuthenticated, requirePermission("students.edit"), async (req, res) => {
+  app.post("/api/students/:studentId/styles/:styleId/set-primary", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const studentStyle = await storage.setPrimaryStudentStyle(userId, req.params.studentId, req.params.styleId);
