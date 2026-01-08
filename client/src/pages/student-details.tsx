@@ -951,67 +951,6 @@ export default function StudentDetails() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <FormField
                             control={form.control}
-                            name="beltStripe"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Center Stripe</FormLabel>
-                                <Select onValueChange={(val) => field.onChange(val === "none" ? null : val)} value={field.value || "none"}>
-                                  <FormControl>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Select stripe color" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    <SelectItem value="none">No Stripe</SelectItem>
-                                    <SelectItem value="white">White</SelectItem>
-                                    <SelectItem value="black">Black</SelectItem>
-                                    <SelectItem value="red">Red</SelectItem>
-                                    <SelectItem value="yellow">Yellow</SelectItem>
-                                    <SelectItem value="blue">Blue</SelectItem>
-                                    <SelectItem value="green">Green</SelectItem>
-                                    <SelectItem value="orange">Orange</SelectItem>
-                                    <SelectItem value="purple">Purple</SelectItem>
-                                    <SelectItem value="brown">Brown</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <FormField
-                            control={form.control}
-                            name="stripeCount"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>End Stripes</FormLabel>
-                                <Select onValueChange={(val) => field.onChange(parseInt(val))} value={field.value?.toString()}>
-                                  <FormControl>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Select stripes" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    <SelectItem value="0">No Stripes</SelectItem>
-                                    <SelectItem value="1">1 Stripe</SelectItem>
-                                    <SelectItem value="2">2 Stripes</SelectItem>
-                                    <SelectItem value="3">3 Stripes</SelectItem>
-                                    <SelectItem value="4">4 Stripes</SelectItem>
-                                    <SelectItem value="5">5 Stripes</SelectItem>
-                                    <SelectItem value="6">6 Stripes</SelectItem>
-                                    <SelectItem value="7">7 Stripes</SelectItem>
-                                    <SelectItem value="8">8 Stripes</SelectItem>
-                                    <SelectItem value="9">9 Stripes</SelectItem>
-                                    <SelectItem value="10">10 Stripes</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <FormField
-                            control={form.control}
                             name="status"
                             render={({ field }) => (
                               <FormItem>
