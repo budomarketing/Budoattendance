@@ -137,6 +137,11 @@ export default function StudentDetails() {
   const [newBeltIdForStyle, setNewBeltIdForStyle] = useState("");
   const [savingStudentStyle, setSavingStudentStyle] = useState(false);
   const [beltRanksForNewStyle, setBeltRanksForNewStyle] = useState<any[]>([]);
+  const [isEditStyleOpen, setIsEditStyleOpen] = useState(false);
+  const [editingStyleRecord, setEditingStyleRecord] = useState<StudentStyle | null>(null);
+  const [editBeltSystemId, setEditBeltSystemId] = useState("");
+  const [editBeltId, setEditBeltId] = useState("");
+  const [beltRanksForEditStyle, setBeltRanksForEditStyle] = useState<any[]>([]);
   const [eligibilityOverride, setEligibilityOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
   const [isAddWorkshopOpen, setIsAddWorkshopOpen] = useState(false);
@@ -571,6 +576,58 @@ export default function StudentDetails() {
       }
     } catch (error) {
       console.error("Failed to load belt ranks:", error);
+    }
+  };
+
+  const loadBeltRanksForEditStyle = async (beltSystemId: string) => {
+    if (!beltSystemId) {
+      setBeltRanksForEditStyle([]);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/belt-systems/${beltSystemId}/belts`, { credentials: 'include' });
+      if (res.ok) {
+        const belts = await res.json();
+        setBeltRanksForEditStyle(belts);
+      }
+    } catch (error) {
+      console.error("Failed to load belt ranks:", error);
+    }
+  };
+
+  const handleOpenEditStyle = async (styleRecord: StudentStyle) => {
+    setEditingStyleRecord(styleRecord);
+    setEditBeltSystemId(styleRecord.beltSystemId || "");
+    setEditBeltId(styleRecord.beltRankId || "");
+    if (styleRecord.beltSystemId) {
+      await loadBeltRanksForEditStyle(styleRecord.beltSystemId);
+    }
+    setIsEditStyleOpen(true);
+  };
+
+  const handleUpdateStudentStyle = async () => {
+    if (!studentId || !editingStyleRecord) return;
+    setSavingStudentStyle(true);
+    try {
+      const selectedBelt = beltRanksForEditStyle.find((b: any) => b.id === editBeltId);
+      const updatedStyle = await studentStylesApi.update(studentId, editingStyleRecord.id, {
+        beltSystemId: editBeltSystemId || null,
+        beltRankId: editBeltId || null,
+        beltColor: selectedBelt?.color || null,
+        beltName: selectedBelt?.name || null,
+        stripeCount: selectedBelt?.stripeCount || 0,
+      });
+      setStudentStylesList(prev => prev.map(s => s.id === editingStyleRecord.id ? updatedStyle : s));
+      setIsEditStyleOpen(false);
+      setEditingStyleRecord(null);
+      setEditBeltSystemId("");
+      setEditBeltId("");
+      setBeltRanksForEditStyle([]);
+      toast({ title: "Updated", description: "Belt rank updated" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to update belt", variant: "destructive" });
+    } finally {
+      setSavingStudentStyle(false);
     }
   };
 
@@ -1139,6 +1196,16 @@ export default function StudentDetails() {
                             </div>
                           </div>
                           <div className="flex items-center gap-1">
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-6 w-6"
+                              onClick={() => handleOpenEditStyle(ss)}
+                              title="Edit belt"
+                              data-testid={`button-edit-style-${ss.id}`}
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </Button>
                             {ss.isPrimary !== 1 && (
                               <Button 
                                 variant="ghost" 
@@ -1165,6 +1232,70 @@ export default function StudentDetails() {
                     })}
                   </div>
                 )}
+                
+                {/* Edit Style Dialog */}
+                <Dialog open={isEditStyleOpen} onOpenChange={setIsEditStyleOpen}>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Edit Belt Rank</DialogTitle>
+                      <DialogDescription>
+                        Update the belt rank for {stylesList.find(s => s.id === editingStyleRecord?.styleId)?.name || 'this style'}.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      {editingStyleRecord && (
+                        <>
+                          <div className="grid gap-2">
+                            <Label>Belt System</Label>
+                            <Select 
+                              value={editBeltSystemId} 
+                              onValueChange={(v) => {
+                                setEditBeltSystemId(v);
+                                setEditBeltId("");
+                                loadBeltRanksForEditStyle(v);
+                              }}
+                            >
+                              <SelectTrigger data-testid="select-edit-belt-system">
+                                <SelectValue placeholder="Select belt system..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {beltSystemsList.filter(bs => bs.styleId === editingStyleRecord.styleId && bs.isActive === 1).map((bs) => (
+                                  <SelectItem key={bs.id} value={bs.id}>{bs.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          {editBeltSystemId && beltRanksForEditStyle.length > 0 && (
+                            <div className="grid gap-2">
+                              <Label>Current Belt</Label>
+                              <Select value={editBeltId} onValueChange={setEditBeltId}>
+                                <SelectTrigger data-testid="select-edit-belt">
+                                  <SelectValue placeholder="Select current belt..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {beltRanksForEditStyle.map((belt: any) => (
+                                    <SelectItem key={belt.id} value={belt.id}>
+                                      <div className="flex items-center gap-2">
+                                        <div className="w-4 h-4 rounded" style={{ backgroundColor: belt.color }} />
+                                        {belt.name}
+                                      </div>
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsEditStyleOpen(false)}>Cancel</Button>
+                      <Button onClick={handleUpdateStudentStyle} disabled={!editBeltId || savingStudentStyle} data-testid="button-update-style">
+                        {savingStudentStyle ? <Loader2 className="w-4 h-4 animate-spin" /> : "Update Belt"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               </div>
               
               <div className="space-y-2">
