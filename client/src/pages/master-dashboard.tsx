@@ -5,9 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { 
   Building2, 
   Users, 
@@ -25,7 +28,11 @@ import {
   Brain,
   Check,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Plus,
+  Pencil,
+  Trash2,
+  X
 } from "lucide-react";
 import {
   Select,
@@ -115,65 +122,27 @@ const FEATURE_LABELS: Record<string, string> = {
   feature_student_training_inbox: "Student Training Inbox",
 };
 
-const PLAN_FEATURE_LABELS: Record<string, string> = {
-  "attendance.log": "Attendance Logging",
-  "belt_history.view": "View Belt History",
-  "belt_history.edit": "Edit Belt History",
-  "dashboard.basic": "Basic Dashboard",
-  "belt_requirements": "Belt Requirements",
-  "workshops.tracking": "Workshop Tracking",
-  "grading_ready.flag": "Grading Ready Flags",
-  "instructor_override": "Instructor Override",
-  "eligibility_report": "Eligibility Reports",
-  "progress_bars": "Progress Bars",
-  "missed_class_alerts": "Missed Class Alerts",
-  "attendance_trend_warnings": "Attendance Trend Warnings",
-  "monthly_readiness_report": "Monthly Readiness Reports",
-  "coaching_flags": "Coaching Flags",
-  "multi_programme_tracking": "Multi-Programme Tracking",
-  "exports.advanced": "Advanced Exports",
-  "oos.full": "Owner Operating System",
-};
+interface SubscriptionPlan {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  badgeLabel: string | null;
+  badgeColor: string | null;
+  isActive: number;
+  isDefault: number;
+  sortOrder: number | null;
+  features: string[];
+}
 
-const PLAN_FEATURES: Record<PlanName, string[]> = {
-  starter: [
-    "attendance.log",
-    "belt_history.view",
-    "belt_history.edit",
-    "dashboard.basic",
-  ],
-  pro: [
-    "attendance.log",
-    "belt_history.view",
-    "belt_history.edit",
-    "dashboard.basic",
-    "belt_requirements",
-    "workshops.tracking",
-    "grading_ready.flag",
-    "instructor_override",
-    "eligibility_report",
-    "progress_bars",
-  ],
-  elite: [
-    "attendance.log",
-    "belt_history.view",
-    "belt_history.edit",
-    "dashboard.basic",
-    "belt_requirements",
-    "workshops.tracking",
-    "grading_ready.flag",
-    "instructor_override",
-    "eligibility_report",
-    "progress_bars",
-    "missed_class_alerts",
-    "attendance_trend_warnings",
-    "monthly_readiness_report",
-    "coaching_flags",
-    "multi_programme_tracking",
-    "exports.advanced",
-    "oos.full",
-  ],
-};
+interface FeatureCatalogItem {
+  id: string;
+  featureKey: string;
+  label: string;
+  description: string | null;
+  category: string | null;
+  sortOrder: number | null;
+}
 
 export default function MasterDashboard() {
   const { toast } = useToast();
@@ -185,7 +154,11 @@ export default function MasterDashboard() {
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>("");
   const [featureSearchTerm, setFeatureSearchTerm] = useState("");
   const [featureToggleConfirm, setFeatureToggleConfirm] = useState<{ featureKey: string; featureLabel: string; newState: boolean } | null>(null);
-  const [expandedPlan, setExpandedPlan] = useState<PlanName | null>(null);
+  const [expandedPlan, setExpandedPlan] = useState<string | null>(null);
+  const [planDialogOpen, setPlanDialogOpen] = useState(false);
+  const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
+  const [planFormData, setPlanFormData] = useState({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", features: [] as string[] });
+  const [deletePlanConfirm, setDeletePlanConfirm] = useState<SubscriptionPlan | null>(null);
 
   const { data: tenants = [], isLoading, error } = useQuery<TenantInfo[]>({
     queryKey: ["/api/admin/tenants"],
@@ -218,6 +191,87 @@ export default function MasterDashboard() {
       return res.json();
     },
   });
+
+  const { data: subscriptionPlans = [], isLoading: isLoadingPlans } = useQuery<SubscriptionPlan[]>({
+    queryKey: ["/api/admin/subscription-plans"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/admin/subscription-plans");
+      return res.json();
+    },
+  });
+
+  const { data: featuresCatalog = [], isLoading: isLoadingFeaturesCatalog } = useQuery<FeatureCatalogItem[]>({
+    queryKey: ["/api/admin/features-catalog"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/admin/features-catalog");
+      return res.json();
+    },
+  });
+
+  const seedPlansMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/admin/seed-plans", {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/subscription-plans"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/features-catalog"] });
+      toast({ title: "Plans Seeded", description: "Default plans and features have been created." });
+    },
+  });
+
+  const createPlanMutation = useMutation({
+    mutationFn: async (data: { name: string; slug: string; description: string; badgeLabel: string; badgeColor: string; features: string[] }) => {
+      const res = await apiRequest("POST", "/api/admin/subscription-plans", { ...data, isActive: true, sortOrder: subscriptionPlans.length });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/subscription-plans"] });
+      setPlanDialogOpen(false);
+      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", features: [] });
+      toast({ title: "Plan Created", description: "New subscription plan has been created." });
+    },
+    onError: () => {
+      toast({ title: "Creation Failed", description: "Could not create plan. Please try again.", variant: "destructive" });
+    },
+  });
+
+  const updatePlanMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<SubscriptionPlan> & { features?: string[] } }) => {
+      const res = await apiRequest("PATCH", `/api/admin/subscription-plans/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/subscription-plans"] });
+      setPlanDialogOpen(false);
+      setEditingPlan(null);
+      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", features: [] });
+      toast({ title: "Plan Updated", description: "Subscription plan has been updated." });
+    },
+    onError: () => {
+      toast({ title: "Update Failed", description: "Could not update plan. Please try again.", variant: "destructive" });
+    },
+  });
+
+  const deletePlanMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/admin/subscription-plans/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/subscription-plans"] });
+      setDeletePlanConfirm(null);
+      toast({ title: "Plan Deleted", description: "Subscription plan has been deleted." });
+    },
+    onError: () => {
+      toast({ title: "Deletion Failed", description: "Could not delete plan. Please try again.", variant: "destructive" });
+    },
+  });
+
+  const getFeatureLabel = (key: string): string => {
+    const item = featuresCatalog.find(f => f.featureKey === key);
+    return item?.label || key;
+  };
 
   const updateAppSettingsMutation = useMutation({
     mutationFn: async (settings: Partial<Pick<AppSettings, 'starterPlanEnabled' | 'proPlanEnabled' | 'elitePlanEnabled'>>) => {
@@ -922,184 +976,257 @@ export default function MasterDashboard() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Settings2 className="h-5 w-5" />
-                  Plan Availability
+                  Subscription Plans
                 </CardTitle>
                 <CardDescription>
-                  Control which subscription plans are available across the platform. Disabling a plan will hide its features from all tenants. Click on a plan to see included features.
+                  Manage subscription plans and their features. You can add new plans, edit existing ones, and toggle features on/off for each plan.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                {isLoadingAppSettings ? (
+                {isLoadingPlans || isLoadingFeaturesCatalog ? (
                   <div className="flex items-center justify-center py-12">
                     <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
                   </div>
+                ) : subscriptionPlans.length === 0 ? (
+                  <div className="text-center py-12">
+                    <Settings2 className="w-12 h-12 mx-auto mb-4 opacity-50 text-muted-foreground" />
+                    <p className="text-muted-foreground mb-4">No subscription plans configured yet.</p>
+                    <Button onClick={() => seedPlansMutation.mutate()} disabled={seedPlansMutation.isPending}>
+                      {seedPlansMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}
+                      Create Default Plans
+                    </Button>
+                  </div>
                 ) : (
                   <div className="space-y-4">
-                    {/* Starter Plan */}
-                    <div className="border rounded-lg overflow-hidden">
-                      <div 
-                        className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50 transition-colors"
-                        onClick={() => setExpandedPlan(expandedPlan === 'starter' ? null : 'starter')}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="space-y-1">
-                            <h3 className="font-semibold flex items-center gap-2">
-                              Starter Plan
-                              <Badge variant="secondary">Attendance Only</Badge>
-                            </h3>
-                            <p className="text-sm text-muted-foreground">
-                              Basic attendance tracking, student management, and class scheduling.
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-4">
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-8 px-2"
-                            onClick={(e) => { e.stopPropagation(); setExpandedPlan(expandedPlan === 'starter' ? null : 'starter'); }}
-                          >
-                            {expandedPlan === 'starter' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                            <span className="ml-1 text-xs">{PLAN_FEATURES.starter.length} features</span>
-                          </Button>
-                          <Switch
-                            data-testid="switch-starter-plan"
-                            checked={appSettings?.starterPlanEnabled === 1}
-                            onClick={(e) => e.stopPropagation()}
-                            onCheckedChange={(checked) => {
-                              updateAppSettingsMutation.mutate({ starterPlanEnabled: checked ? 1 : 0 });
-                            }}
-                          />
-                        </div>
-                      </div>
-                      {expandedPlan === 'starter' && (
-                        <div className="border-t bg-muted/30 p-4">
-                          <h4 className="text-sm font-medium mb-3">Included Features:</h4>
-                          <div className="grid grid-cols-2 gap-2">
-                            {PLAN_FEATURES.starter.map((feature) => (
-                              <div key={feature} className="flex items-center gap-2 text-sm">
-                                <Check className="h-4 w-4 text-green-500" />
-                                <span>{PLAN_FEATURE_LABELS[feature] || feature}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                    <div className="flex justify-end">
+                      <Button size="sm" onClick={() => { setEditingPlan(null); setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", features: [] }); setPlanDialogOpen(true); }}>
+                        <Plus className="w-4 h-4 mr-2" />
+                        Add Plan
+                      </Button>
                     </div>
 
-                    {/* Pro Plan */}
-                    <div className="border rounded-lg overflow-hidden">
-                      <div 
-                        className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50 transition-colors"
-                        onClick={() => setExpandedPlan(expandedPlan === 'pro' ? null : 'pro')}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="space-y-1">
-                            <h3 className="font-semibold flex items-center gap-2">
-                              Pro Plan
-                              <Badge variant="default" className="bg-blue-500">Progress & Grading</Badge>
-                            </h3>
-                            <p className="text-sm text-muted-foreground">
-                              Belt progress tracking, grading readiness, requirements management, and workshops.
-                            </p>
+                    {subscriptionPlans.map((plan) => (
+                      <div key={plan.id} className="border rounded-lg overflow-hidden">
+                        <div 
+                          className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50 transition-colors"
+                          onClick={() => setExpandedPlan(expandedPlan === plan.id ? null : plan.id)}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="space-y-1">
+                              <h3 className="font-semibold flex items-center gap-2">
+                                {plan.name}
+                                {plan.badgeLabel && (
+                                  <Badge variant="secondary" className={plan.badgeColor || ""}>
+                                    {plan.badgeLabel}
+                                  </Badge>
+                                )}
+                                {plan.isDefault === 1 && (
+                                  <Badge variant="outline" className="text-xs">Default</Badge>
+                                )}
+                              </h3>
+                              <p className="text-sm text-muted-foreground">{plan.description}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-8 px-2"
+                              onClick={(e) => { e.stopPropagation(); setExpandedPlan(expandedPlan === plan.id ? null : plan.id); }}
+                            >
+                              {expandedPlan === plan.id ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                              <span className="ml-1 text-xs">{plan.features.length} features</span>
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8"
+                              onClick={(e) => { 
+                                e.stopPropagation(); 
+                                setEditingPlan(plan); 
+                                setPlanFormData({ 
+                                  name: plan.name, 
+                                  slug: plan.slug, 
+                                  description: plan.description || "", 
+                                  badgeLabel: plan.badgeLabel || "", 
+                                  badgeColor: plan.badgeColor || "bg-gray-500", 
+                                  features: plan.features 
+                                }); 
+                                setPlanDialogOpen(true); 
+                              }}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8 text-destructive hover:text-destructive"
+                              onClick={(e) => { e.stopPropagation(); setDeletePlanConfirm(plan); }}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                            <Switch
+                              data-testid={`switch-plan-${plan.slug}`}
+                              checked={plan.isActive === 1}
+                              onClick={(e) => e.stopPropagation()}
+                              onCheckedChange={(checked) => {
+                                updatePlanMutation.mutate({ id: plan.id, data: { isActive: checked ? 1 : 0 } });
+                              }}
+                            />
                           </div>
                         </div>
-                        <div className="flex items-center gap-4">
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-8 px-2"
-                            onClick={(e) => { e.stopPropagation(); setExpandedPlan(expandedPlan === 'pro' ? null : 'pro'); }}
-                          >
-                            {expandedPlan === 'pro' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                            <span className="ml-1 text-xs">{PLAN_FEATURES.pro.length} features</span>
-                          </Button>
-                          <Switch
-                            data-testid="switch-pro-plan"
-                            checked={appSettings?.proPlanEnabled === 1}
-                            onClick={(e) => e.stopPropagation()}
-                            onCheckedChange={(checked) => {
-                              updateAppSettingsMutation.mutate({ proPlanEnabled: checked ? 1 : 0 });
-                            }}
-                          />
-                        </div>
+                        {expandedPlan === plan.id && (
+                          <div className="border-t bg-muted/30 p-4">
+                            <h4 className="text-sm font-medium mb-3">Included Features:</h4>
+                            <div className="grid grid-cols-2 gap-2">
+                              {plan.features.map((feature) => (
+                                <div key={feature} className="flex items-center gap-2 text-sm">
+                                  <Check className="h-4 w-4 text-green-500" />
+                                  <span>{getFeatureLabel(feature)}</span>
+                                </div>
+                              ))}
+                              {plan.features.length === 0 && (
+                                <p className="text-sm text-muted-foreground col-span-2">No features assigned to this plan.</p>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      {expandedPlan === 'pro' && (
-                        <div className="border-t bg-muted/30 p-4">
-                          <h4 className="text-sm font-medium mb-3">Included Features:</h4>
-                          <div className="grid grid-cols-2 gap-2">
-                            {PLAN_FEATURES.pro.map((feature) => (
-                              <div key={feature} className="flex items-center gap-2 text-sm">
-                                <Check className="h-4 w-4 text-green-500" />
-                                <span>{PLAN_FEATURE_LABELS[feature] || feature}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Elite Plan */}
-                    <div className="border rounded-lg overflow-hidden">
-                      <div 
-                        className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50 transition-colors"
-                        onClick={() => setExpandedPlan(expandedPlan === 'elite' ? null : 'elite')}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="space-y-1">
-                            <h3 className="font-semibold flex items-center gap-2">
-                              Elite Plan
-                              <Badge variant="default" className="bg-purple-500">Retention & Insights</Badge>
-                            </h3>
-                            <p className="text-sm text-muted-foreground">
-                              Owner Operating System (OOS), advanced analytics, retention insights, and automated playbooks.
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-4">
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-8 px-2"
-                            onClick={(e) => { e.stopPropagation(); setExpandedPlan(expandedPlan === 'elite' ? null : 'elite'); }}
-                          >
-                            {expandedPlan === 'elite' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                            <span className="ml-1 text-xs">{PLAN_FEATURES.elite.length} features</span>
-                          </Button>
-                          <Switch
-                            data-testid="switch-elite-plan"
-                            checked={appSettings?.elitePlanEnabled === 1}
-                            onClick={(e) => e.stopPropagation()}
-                            onCheckedChange={(checked) => {
-                              updateAppSettingsMutation.mutate({ elitePlanEnabled: checked ? 1 : 0 });
-                            }}
-                          />
-                        </div>
-                      </div>
-                      {expandedPlan === 'elite' && (
-                        <div className="border-t bg-muted/30 p-4">
-                          <h4 className="text-sm font-medium mb-3">Included Features:</h4>
-                          <div className="grid grid-cols-2 gap-2">
-                            {PLAN_FEATURES.elite.map((feature) => (
-                              <div key={feature} className="flex items-center gap-2 text-sm">
-                                <Check className="h-4 w-4 text-green-500" />
-                                <span>{PLAN_FEATURE_LABELS[feature] || feature}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {appSettings?.updatedAt && (
-                      <p className="text-xs text-muted-foreground mt-4">
-                        Last updated: {format(new Date(appSettings.updatedAt), 'MMM d, yyyy h:mm a')}
-                      </p>
-                    )}
+                    ))}
                   </div>
                 )}
               </CardContent>
             </Card>
+
+            <Dialog open={planDialogOpen} onOpenChange={setPlanDialogOpen}>
+              <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>{editingPlan ? "Edit Plan" : "Create New Plan"}</DialogTitle>
+                  <DialogDescription>
+                    {editingPlan ? "Update the plan details and features." : "Create a new subscription plan with custom features."}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="plan-name">Plan Name</Label>
+                      <Input
+                        id="plan-name"
+                        value={planFormData.name}
+                        onChange={(e) => setPlanFormData(prev => ({ ...prev, name: e.target.value }))}
+                        placeholder="e.g., Premium"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="plan-slug">Slug (unique identifier)</Label>
+                      <Input
+                        id="plan-slug"
+                        value={planFormData.slug}
+                        onChange={(e) => setPlanFormData(prev => ({ ...prev, slug: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '') }))}
+                        placeholder="e.g., premium"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="plan-description">Description</Label>
+                    <Input
+                      id="plan-description"
+                      value={planFormData.description}
+                      onChange={(e) => setPlanFormData(prev => ({ ...prev, description: e.target.value }))}
+                      placeholder="Brief description of the plan"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="plan-badge">Badge Label</Label>
+                      <Input
+                        id="plan-badge"
+                        value={planFormData.badgeLabel}
+                        onChange={(e) => setPlanFormData(prev => ({ ...prev, badgeLabel: e.target.value }))}
+                        placeholder="e.g., Most Popular"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="plan-color">Badge Colour</Label>
+                      <Select value={planFormData.badgeColor} onValueChange={(value) => setPlanFormData(prev => ({ ...prev, badgeColor: value }))}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="bg-gray-500">Grey</SelectItem>
+                          <SelectItem value="bg-blue-500">Blue</SelectItem>
+                          <SelectItem value="bg-green-500">Green</SelectItem>
+                          <SelectItem value="bg-purple-500">Purple</SelectItem>
+                          <SelectItem value="bg-amber-500">Amber</SelectItem>
+                          <SelectItem value="bg-red-500">Red</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Features</Label>
+                    <div className="border rounded-lg p-4 max-h-60 overflow-y-auto">
+                      <div className="grid grid-cols-2 gap-2">
+                        {featuresCatalog.map((feature) => (
+                          <div key={feature.id} className="flex items-center space-x-2">
+                            <Checkbox
+                              id={`feature-${feature.featureKey}`}
+                              checked={planFormData.features.includes(feature.featureKey)}
+                              onCheckedChange={(checked) => {
+                                if (checked) {
+                                  setPlanFormData(prev => ({ ...prev, features: [...prev.features, feature.featureKey] }));
+                                } else {
+                                  setPlanFormData(prev => ({ ...prev, features: prev.features.filter(f => f !== feature.featureKey) }));
+                                }
+                              }}
+                            />
+                            <label htmlFor={`feature-${feature.featureKey}`} className="text-sm cursor-pointer">
+                              {feature.label}
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setPlanDialogOpen(false)}>Cancel</Button>
+                  <Button 
+                    onClick={() => {
+                      if (editingPlan) {
+                        updatePlanMutation.mutate({ id: editingPlan.id, data: planFormData });
+                      } else {
+                        createPlanMutation.mutate(planFormData);
+                      }
+                    }}
+                    disabled={!planFormData.name || !planFormData.slug || createPlanMutation.isPending || updatePlanMutation.isPending}
+                  >
+                    {(createPlanMutation.isPending || updatePlanMutation.isPending) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                    {editingPlan ? "Save Changes" : "Create Plan"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
+            <AlertDialog open={!!deletePlanConfirm} onOpenChange={() => setDeletePlanConfirm(null)}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete Plan</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Are you sure you want to delete the "{deletePlanConfirm?.name}" plan? This action cannot be undone. Tenants on this plan may lose access to features.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    onClick={() => deletePlanConfirm && deletePlanMutation.mutate(deletePlanConfirm.id)}
+                  >
+                    Delete Plan
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </TabsContent>
 
           <TabsContent value="superadmins" className="mt-6">
