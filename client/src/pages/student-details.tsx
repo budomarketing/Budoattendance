@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap } from "lucide-react";
-import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem } from "@/lib/api";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -101,6 +101,17 @@ export default function StudentDetails() {
   const [beltRequirements, setBeltRequirements] = useState<BeltRequirement[]>([]);
   const [loadingEligibility, setLoadingEligibility] = useState(false);
   
+  const [leadershipData, setLeadershipData] = useState<LeadershipMember | null>(null);
+  const [loadingLeadership, setLoadingLeadership] = useState(false);
+  const [staffList, setStaffList] = useState<StaffMember[]>([]);
+  const [leadershipEnabled, setLeadershipEnabled] = useState(false);
+  const [leadershipTitle, setLeadershipTitle] = useState("");
+  const [leadershipMentorId, setLeadershipMentorId] = useState("");
+  const [leadershipStartDate, setLeadershipStartDate] = useState("");
+  const [leadershipNotes, setLeadershipNotes] = useState("");
+  const [savingLeadership, setSavingLeadership] = useState(false);
+  const [isDisableLeadershipOpen, setIsDisableLeadershipOpen] = useState(false);
+  
   const [stylesList, setStylesList] = useState<Style[]>([]);
   const [beltSystemsList, setBeltSystemsList] = useState<BeltSystem[]>([]);
   const [selectedStyleId, setSelectedStyleId] = useState<string>("");
@@ -130,8 +141,106 @@ export default function StudentDetails() {
       fetchPaymentLinks();
       fetchEligibilityData();
       fetchStyles();
+      fetchLeadershipData();
+      fetchStaffList();
     }
   }, [studentId]);
+
+  const fetchLeadershipData = async () => {
+    if (!studentId) return;
+    setLoadingLeadership(true);
+    try {
+      const data = await leadershipApi.getStudentLeadership(studentId);
+      setLeadershipData(data);
+      if (data && data.status === 'active') {
+        setLeadershipEnabled(true);
+        setLeadershipTitle(data.title || "");
+        setLeadershipMentorId(data.mentorStaffId || "");
+        setLeadershipStartDate(data.startDate || "");
+        setLeadershipNotes(data.notes || "");
+      } else {
+        setLeadershipEnabled(false);
+      }
+    } catch (error) {
+      console.error("Failed to fetch leadership data:", error);
+    } finally {
+      setLoadingLeadership(false);
+    }
+  };
+
+  const fetchStaffList = async () => {
+    try {
+      const staff = await staffApi.getAll();
+      setStaffList(staff.filter(s => s.isActive === 1));
+    } catch (error) {
+      console.error("Failed to fetch staff list:", error);
+    }
+  };
+
+  const handleEnableLeadership = async () => {
+    if (!studentId) return;
+    setSavingLeadership(true);
+    try {
+      const result = await leadershipApi.enableLeadership(studentId, {
+        leadershipLevelId: leadershipTitle || undefined,
+        mentorStaffId: leadershipMentorId || undefined,
+        startDate: leadershipStartDate || undefined,
+        notes: leadershipNotes || undefined,
+      });
+      setLeadershipData(result);
+      setLeadershipEnabled(true);
+      toast({
+        title: "Leadership enabled",
+        description: `${student?.firstName} is now a leadership member.`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to enable leadership",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingLeadership(false);
+    }
+  };
+
+  const handleDisableLeadership = async () => {
+    if (!studentId) return;
+    setSavingLeadership(true);
+    try {
+      await leadershipApi.disableLeadership(studentId);
+      setLeadershipData(null);
+      setLeadershipEnabled(false);
+      setLeadershipTitle("");
+      setLeadershipMentorId("");
+      setLeadershipStartDate("");
+      setLeadershipNotes("");
+      setIsDisableLeadershipOpen(false);
+      toast({
+        title: "Leadership disabled",
+        description: `${student?.firstName} has been removed from the leadership programme.`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to disable leadership",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingLeadership(false);
+    }
+  };
+
+  const handleLeadershipToggle = (checked: boolean) => {
+    if (checked) {
+      setLeadershipEnabled(true);
+      if (!leadershipStartDate) {
+        setLeadershipStartDate(new Date().toISOString().split('T')[0]);
+      }
+    } else {
+      setIsDisableLeadershipOpen(true);
+    }
+  };
 
   useEffect(() => {
     if (selectedStyleId) {
@@ -1327,6 +1436,140 @@ export default function StudentDetails() {
               )}
             </CardContent>
           </Card>
+
+          {/* Leadership Card */}
+          <Card data-testid="card-leadership">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Award className="w-5 h-5" />
+                Leadership
+              </CardTitle>
+              <CardDescription>
+                Student leadership programme membership
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingLeadership ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-sm font-medium">Leadership Member</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Enable to add this student to the leadership programme
+                      </p>
+                    </div>
+                    <Switch
+                      checked={leadershipEnabled}
+                      onCheckedChange={handleLeadershipToggle}
+                      data-testid="switch-leadership-toggle"
+                    />
+                  </div>
+
+                  {!leadershipEnabled ? (
+                    <div className="text-sm text-muted-foreground py-4 text-center border-2 border-dashed rounded-lg bg-muted/20">
+                      <Award className="w-8 h-8 mx-auto mb-2 opacity-20" />
+                      <p>Not currently in the leadership programme.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4 pt-2">
+                      <Separator />
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="leadership-title">Leadership Level</Label>
+                        <Input
+                          id="leadership-title"
+                          placeholder="e.g. Junior Leader, Senior Leader"
+                          value={leadershipTitle}
+                          onChange={(e) => setLeadershipTitle(e.target.value)}
+                          data-testid="input-leadership-title"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="leadership-mentor">Mentor (optional)</Label>
+                        <Select value={leadershipMentorId} onValueChange={setLeadershipMentorId}>
+                          <SelectTrigger id="leadership-mentor" data-testid="select-leadership-mentor">
+                            <SelectValue placeholder="Select a mentor..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="">No mentor</SelectItem>
+                            {staffList.map((staff) => (
+                              <SelectItem key={staff.id} value={staff.id}>
+                                {staff.firstName} {staff.lastName}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="leadership-start-date">Start Date</Label>
+                        <Input
+                          id="leadership-start-date"
+                          type="date"
+                          value={leadershipStartDate}
+                          onChange={(e) => setLeadershipStartDate(e.target.value)}
+                          data-testid="input-leadership-start-date"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="leadership-notes">Notes (optional)</Label>
+                        <Textarea
+                          id="leadership-notes"
+                          placeholder="Additional notes about this student's leadership role..."
+                          value={leadershipNotes}
+                          onChange={(e) => setLeadershipNotes(e.target.value)}
+                          data-testid="input-leadership-notes"
+                        />
+                      </div>
+
+                      <Button
+                        onClick={handleEnableLeadership}
+                        disabled={savingLeadership}
+                        className="w-full"
+                        data-testid="button-save-leadership"
+                      >
+                        {savingLeadership && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                        Save Leadership
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Disable Leadership Confirmation Dialog */}
+          <Dialog open={isDisableLeadershipOpen} onOpenChange={setIsDisableLeadershipOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Remove from Leadership Programme</DialogTitle>
+                <DialogDescription>
+                  Are you sure you want to remove {student?.firstName} from the leadership programme? 
+                  This will archive their leadership record but not delete it.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsDisableLeadershipOpen(false)}>
+                  Cancel
+                </Button>
+                <Button 
+                  variant="destructive" 
+                  onClick={handleDisableLeadership}
+                  disabled={savingLeadership}
+                  data-testid="button-confirm-disable-leadership"
+                >
+                  {savingLeadership && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  Remove from Programme
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
           {/* Attendance Log */}
           <Card className="md:col-span-2">

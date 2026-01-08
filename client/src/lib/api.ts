@@ -1208,3 +1208,76 @@ export const roleLabelsApi = {
     return roleLabelsApi.updateBulk([{ roleKey, displayName }]);
   },
 };
+
+// Leadership Members
+export interface LeadershipMember {
+  id: string;
+  userId: string;
+  memberType: string;
+  staffMemberId: string | null;
+  studentId: string | null;
+  title: string | null;
+  status: string;
+  mentorStaffId: string | null;
+  startDate: string | null;
+  notes: string | null;
+  sortOrder: number;
+  isActive: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface StaffMember {
+  id: string;
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  role: string;
+  isActive: number;
+  locations: string[];
+}
+
+export const leadershipApi = {
+  getStudentLeadership: async (studentId: string): Promise<LeadershipMember | null> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/leadership`);
+    if (!res.ok) throw new Error("Failed to fetch leadership status");
+    return res.json();
+  },
+  enableLeadership: async (studentId: string, data: {
+    leadershipLevelId?: string;
+    mentorStaffId?: string;
+    startDate?: string;
+    notes?: string;
+  }): Promise<LeadershipMember> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/leadership/enable`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Failed to enable leadership" }));
+      throw new Error(error.message);
+    }
+    return res.json();
+  },
+  disableLeadership: async (studentId: string): Promise<LeadershipMember> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/leadership/disable`, {
+      method: "POST",
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Failed to disable leadership" }));
+      throw new Error(error.message);
+    }
+    return res.json();
+  },
+};
+
+export const staffApi = {
+  getAll: async (): Promise<StaffMember[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/staff`);
+    if (!res.ok) throw new Error("Failed to fetch staff members");
+    return res.json();
+  },
+};
