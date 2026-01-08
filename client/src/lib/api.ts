@@ -1018,6 +1018,63 @@ export const stylesApi = {
   },
 };
 
+// Student Styles (cross-training support)
+export interface StudentStyle {
+  id: string;
+  studentId: string;
+  styleId: string;
+  beltSystemId: string | null;
+  beltRankId: string | null;
+  isPrimary: number;
+  startedAt: string | null;
+  notes: string | null;
+  beltColor: string | null;
+  beltName: string | null;
+  stripeCount: number | null;
+  lastPromotedAt: string | null;
+}
+
+export const studentStylesApi = {
+  getByStudent: async (studentId: string): Promise<StudentStyle[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/styles`);
+    if (!res.ok) throw new Error("Failed to fetch student styles");
+    return res.json();
+  },
+  create: async (studentId: string, data: Partial<StudentStyle>): Promise<StudentStyle> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/styles`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to add style to student");
+    return res.json();
+  },
+  update: async (studentId: string, styleRecordId: string, data: Partial<StudentStyle>): Promise<StudentStyle> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/styles/${styleRecordId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update student style");
+    return res.json();
+  },
+  delete: async (studentId: string, styleRecordId: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/styles/${styleRecordId}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to remove style from student");
+  },
+  setPrimary: async (studentId: string, styleRecordId: string, styleId: string): Promise<StudentStyle> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/styles/${styleRecordId}/primary`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ styleId }),
+    });
+    if (!res.ok) throw new Error("Failed to set primary style");
+    return res.json();
+  },
+};
+
 // Belt Systems
 export interface BeltSystem {
   id: string;

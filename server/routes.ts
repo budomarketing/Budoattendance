@@ -159,11 +159,14 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/students/:studentId/styles/:styleId/primary", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+  app.post("/api/students/:studentId/styles/:styleRecordId/primary", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const body = req.body;
-      const style = await storage.setPrimaryStudentStyle(userId, req.params.studentId, body.styleId);
+      const studentStyle = await storage.getStudentStyle(userId, req.params.styleRecordId);
+      if (!studentStyle) {
+        return res.status(404).json({ message: "Student style not found" });
+      }
+      const style = await storage.setPrimaryStudentStyle(userId, req.params.studentId, studentStyle.styleId);
       res.json(style);
     } catch (error) {
       res.status(500).json({ message: "Failed to set primary style" });

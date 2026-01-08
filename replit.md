@@ -162,6 +162,30 @@ The Student Portal (formerly Parent Portal) provides parents and students with a
 - `client/src/pages/parent-portal.tsx`: Main Student Portal component with login and dashboard
 - `server/routes.ts`: Parent portal API endpoints with token verification
 
+## Student Cross-Training (Multiple Styles)
+
+Students can train in multiple martial arts styles, each with their own belt progression.
+
+### Features
+- **Multiple Styles**: Assign students to multiple martial arts styles (e.g., Karate, Kickboxing)
+- **Per-Style Belt Tracking**: Each style has its own belt system and current belt rank
+- **Primary Style**: Designate one style as the student's primary discipline
+- **Profile Display**: Styles and belts shown in student profile with visual belt colours
+
+### Implementation Files
+- `shared/schema.ts`: student_styles table definition
+- `server/storage.ts`: CRUD methods for student styles
+- `server/routes.ts`: API endpoints under /api/students/:studentId/styles
+- `client/src/lib/api.ts`: studentStylesApi for frontend
+- `client/src/pages/student-details.tsx`: Styles & Belts section in profile card
+
+### API Routes
+- `GET /api/students/:studentId/styles`: List all styles for a student
+- `POST /api/students/:studentId/styles`: Add a style to a student
+- `PATCH /api/students/:studentId/styles/:styleId`: Update student style
+- `DELETE /api/students/:studentId/styles/:styleId`: Remove style from student
+- `POST /api/students/:studentId/styles/:styleRecordId/primary`: Set as primary style
+
 ## Database Backups
 
 Automated database backup system that exports PostgreSQL data to object storage.
