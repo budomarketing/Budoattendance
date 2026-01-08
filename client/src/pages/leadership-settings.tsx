@@ -438,7 +438,7 @@ export default function LeadershipSettings() {
         </div>
 
         <Tabs defaultValue="levels" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="flex flex-wrap gap-1">
             <TabsTrigger value="levels" data-testid="tab-levels">
               <Layers className="h-4 w-4 mr-2" />
               Levels
@@ -449,7 +449,7 @@ export default function LeadershipSettings() {
             </TabsTrigger>
             <TabsTrigger value="training" data-testid="tab-training">
               <BookOpen className="h-4 w-4 mr-2" />
-              Training Library
+              Training
             </TabsTrigger>
             <TabsTrigger value="mentors" data-testid="tab-mentors">
               <Users className="h-4 w-4 mr-2" />
