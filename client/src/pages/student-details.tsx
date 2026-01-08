@@ -39,6 +39,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { BeltBadge } from "@/components/belt-badge";
 import { useStore } from "@/lib/store";
 import { useUpload } from "@/hooks/use-upload";
+import { useSchoolFeatures } from "@/hooks/use-school-features";
 
 const studentSchema = z.object({
   firstName: z.string().min(2, "First name is required"),
@@ -78,6 +79,7 @@ export default function StudentDetails() {
   // Use saved belt ranks if available, otherwise fall back to defaults
   const availableBelts = beltRanks.length > 0 ? beltRanks : MOCK_BELTS;
   const { toast } = useToast();
+  const { isLeadershipEnabled } = useSchoolFeatures();
   const [isEnrollOpen, setIsEnrollOpen] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState("");
@@ -1519,7 +1521,9 @@ export default function StudentDetails() {
             </CardContent>
           </Card>
 
-          {/* Leadership Card */}
+          {/* Leadership Card - only shown when feature is enabled */}
+          {isLeadershipEnabled && (
+          <>
           <Card data-testid="card-leadership">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -1783,6 +1787,8 @@ export default function StudentDetails() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+          </>
+          )}
 
           {/* Attendance Log */}
           <Card className="md:col-span-2">
