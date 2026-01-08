@@ -12,6 +12,9 @@ interface BeltBadgeProps {
 
 export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, className = "", children }: BeltBadgeProps) {
   const getBeltColorClass = (c: string) => {
+    if (c.startsWith('#')) {
+      return 'border-zinc-400 text-zinc-900';
+    }
     switch(c.toLowerCase()) {
       case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
       case 'brown': return 'bg-amber-900 border-amber-800 text-white';
@@ -26,18 +29,21 @@ export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, clas
     }
   };
 
-  const getColorBg = (c: string) => {
+  const getColorStyle = (c: string): { className?: string; style?: React.CSSProperties } => {
+    if (c.startsWith('#')) {
+      return { style: { backgroundColor: c } };
+    }
     switch(c.toLowerCase()) {
-      case 'black': return 'bg-zinc-900';
-      case 'brown': return 'bg-amber-900';
-      case 'blue': return 'bg-blue-600';
-      case 'green': return 'bg-green-600';
-      case 'orange': return 'bg-orange-500';
-      case 'yellow': return 'bg-yellow-400';
-      case 'white': return 'bg-white';
-      case 'purple': return 'bg-purple-600';
-      case 'red': return 'bg-red-600';
-      default: return 'bg-zinc-400';
+      case 'black': return { className: 'bg-zinc-900' };
+      case 'brown': return { className: 'bg-amber-900' };
+      case 'blue': return { className: 'bg-blue-600' };
+      case 'green': return { className: 'bg-green-600' };
+      case 'orange': return { className: 'bg-orange-500' };
+      case 'yellow': return { className: 'bg-yellow-400' };
+      case 'white': return { className: 'bg-white' };
+      case 'purple': return { className: 'bg-purple-600' };
+      case 'red': return { className: 'bg-red-600' };
+      default: return { className: 'bg-zinc-400' };
     }
   };
 
@@ -74,12 +80,12 @@ export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, clas
     >
       {isSplitBelt && (
         <div className="absolute inset-0 flex flex-col pointer-events-none">
-          <div className={`flex-1 ${getColorBg(color)}`} />
-          <div className={`flex-1 ${getColorBg(secondaryColor)}`} />
+          <div className={`flex-1 ${getColorStyle(color).className || ''}`} style={getColorStyle(color).style} />
+          <div className={`flex-1 ${getColorStyle(secondaryColor).className || ''}`} style={getColorStyle(secondaryColor).style} />
         </div>
       )}
       {!isSplitBelt && (
-        <div className={`absolute inset-0 ${getColorBg(color)} pointer-events-none`} />
+        <div className={`absolute inset-0 ${getColorStyle(color).className || ''} pointer-events-none`} style={getColorStyle(color).style} />
       )}
       <span className="relative z-10">{children}</span>
       {stripe && (
