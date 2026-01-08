@@ -3470,6 +3470,103 @@ export async function registerRoutes(
     }
   });
 
+  // Parent portal - get training assignments for a student
+  app.get("/api/parent-portal/training/:studentId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      // Get training assignments for this student
+      const assignments = await storage.getStudentTrainingAssignments(schoolId, studentId);
+      
+      // Get training items for each assignment
+      const trainingItems = await storage.getTrainingItems(schoolId);
+      
+      // Enrich assignments with training item details
+      const enrichedAssignments = assignments.map(assignment => {
+        const item = trainingItems.find(t => t.id === assignment.trainingItemId);
+        return {
+          ...assignment,
+          trainingItem: item || null
+        };
+      });
+      
+      res.json(enrichedAssignments);
+    } catch (error) {
+      console.error("Error fetching training assignments:", error);
+      res.status(500).json({ message: "Failed to fetch training assignments" });
+    }
+  });
+
+  // Parent portal - mark training as viewed
+  app.post("/api/parent-portal/training/:assignmentId/viewed", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { assignmentId } = req.params;
+      
+      // Get the assignment first
+      const assignment = await storage.getTrainingAssignment(schoolId, assignmentId);
+      if (!assignment) {
+        return res.status(404).json({ message: "Assignment not found" });
+      }
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === assignment.studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      // Only update if not already viewed or completed
+      if (assignment.status === "assigned") {
+        const updated = await storage.markTrainingViewed(schoolId, assignmentId);
+        res.json(updated);
+      } else {
+        res.json(assignment);
+      }
+    } catch (error) {
+      console.error("Error marking training viewed:", error);
+      res.status(500).json({ message: "Failed to update training status" });
+    }
+  });
+
+  // Parent portal - mark training as completed
+  app.post("/api/parent-portal/training/:assignmentId/completed", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { assignmentId } = req.params;
+      
+      // Get the assignment first
+      const assignment = await storage.getTrainingAssignment(schoolId, assignmentId);
+      if (!assignment) {
+        return res.status(404).json({ message: "Assignment not found" });
+      }
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === assignment.studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const updated = await storage.markTrainingCompleted(schoolId, assignmentId);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error marking training completed:", error);
+      res.status(500).json({ message: "Failed to update training status" });
+    }
+  });
+
   // ==========================================
   // Leadership Levels Endpoints
   // ==========================================

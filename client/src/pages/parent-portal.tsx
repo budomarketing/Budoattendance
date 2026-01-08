@@ -27,7 +27,12 @@ import {
   ExternalLink as ExternalLinkIcon,
   Link as LinkIcon,
   Download,
-  Smartphone
+  Smartphone,
+  BookOpen,
+  FileText,
+  Video,
+  Clock,
+  Eye
 } from "lucide-react";
 
 interface ParentUser {
@@ -87,6 +92,27 @@ interface ExternalLink {
   name: string;
   url: string;
   description: string | null;
+}
+
+interface TrainingItem {
+  id: string;
+  title: string;
+  description: string | null;
+  contentType: string;
+  contentUrl: string | null;
+  contentText: string | null;
+}
+
+interface TrainingAssignment {
+  id: string;
+  studentId: string;
+  trainingItemId: string | null;
+  customTitle: string | null;
+  customMessage: string | null;
+  dueDate: string | null;
+  status: string;
+  assignedAt: string | null;
+  trainingItem: TrainingItem | null;
 }
 
 const PRIORITY_CONFIG = {
@@ -224,6 +250,8 @@ function ParentDashboard({
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [school, setSchool] = useState<SchoolProfile | null>(null);
   const [externalLinks, setExternalLinks] = useState<ExternalLink[]>([]);
+  const [trainingAssignments, setTrainingAssignments] = useState<TrainingAssignment[]>([]);
+  const [trainingLoading, setTrainingLoading] = useState(false);
   const [selectedChild, setSelectedChild] = useState<string | null>(null);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
@@ -340,6 +368,87 @@ function ParentDashboard({
   const getTotalPoints = (awards: StudentData['awards']) => {
     return awards.reduce((sum, a) => sum + a.pointsAwarded, 0);
   };
+
+  const fetchTrainingAssignments = async (studentId: string) => {
+    setTrainingLoading(true);
+    try {
+      const response = await fetch(`/api/parent-portal/training/${studentId}`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setTrainingAssignments(data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch training:", error);
+    } finally {
+      setTrainingLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedChild) {
+      fetchTrainingAssignments(selectedChild);
+    }
+  }, [selectedChild]);
+
+  const markTrainingViewed = async (assignmentId: string) => {
+    try {
+      await fetch(`/api/parent-portal/training/${assignmentId}/viewed`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (selectedChild) {
+        fetchTrainingAssignments(selectedChild);
+      }
+    } catch (error) {
+      console.error("Failed to mark training viewed:", error);
+    }
+  };
+
+  const markTrainingCompleted = async (assignmentId: string) => {
+    try {
+      const response = await fetch(`/api/parent-portal/training/${assignmentId}/completed`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (response.ok) {
+        toast({
+          title: "Training Completed",
+          description: "Well done! Training marked as complete.",
+        });
+        if (selectedChild) {
+          fetchTrainingAssignments(selectedChild);
+        }
+      }
+    } catch (error) {
+      console.error("Failed to mark training completed:", error);
+    }
+  };
+
+  const getContentIcon = (contentType: string) => {
+    switch (contentType) {
+      case 'video':
+        return <Video className="w-5 h-5" />;
+      case 'file':
+        return <FileText className="w-5 h-5" />;
+      default:
+        return <BookOpen className="w-5 h-5" />;
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'completed':
+        return <Badge variant="default" className="bg-green-500"><CheckCircle className="w-3 h-3 mr-1" />Completed</Badge>;
+      case 'viewed':
+        return <Badge variant="secondary"><Eye className="w-3 h-3 mr-1" />Viewed</Badge>;
+      default:
+        return <Badge variant="outline"><Clock className="w-3 h-3 mr-1" />New</Badge>;
+    }
+  };
+
+  const pendingTrainingCount = trainingAssignments.filter(t => t.status !== 'completed').length;
 
   if (loading) {
     return (
@@ -465,6 +574,13 @@ function ParentDashboard({
                     Announcements
                     {announcements.length > 0 && (
                       <Badge variant="secondary" className="ml-2">{announcements.length}</Badge>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="training" data-testid="tab-training">
+                    <BookOpen className="w-4 h-4 mr-2" />
+                    Training
+                    {pendingTrainingCount > 0 && (
+                      <Badge variant="destructive" className="ml-2">{pendingTrainingCount}</Badge>
                     )}
                   </TabsTrigger>
                 </TabsList>
@@ -745,6 +861,101 @@ function ParentDashboard({
                                 <p className="text-xs text-muted-foreground mt-3">
                                   Published: {formatDate(announcement.publishedAt)}
                                 </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                {/* Training Tab */}
+                <TabsContent value="training">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <BookOpen className="w-5 h-5" />
+                        Training Assignments
+                      </CardTitle>
+                      <CardDescription>Training materials assigned to {currentChild.student.firstName}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {trainingLoading ? (
+                        <div className="flex items-center justify-center py-8">
+                          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                        </div>
+                      ) : trainingAssignments.length === 0 ? (
+                        <div className="text-center py-8 text-muted-foreground">
+                          <BookOpen className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                          <p>No training assignments yet</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          {trainingAssignments.map((assignment) => {
+                            const title = assignment.customTitle || assignment.trainingItem?.title || 'Training';
+                            const description = assignment.customMessage || assignment.trainingItem?.description;
+                            const contentType = assignment.trainingItem?.contentType || 'link';
+                            const contentUrl = assignment.trainingItem?.contentUrl;
+                            
+                            return (
+                              <div 
+                                key={assignment.id} 
+                                className={`border rounded-lg p-4 ${assignment.status === 'completed' ? 'bg-muted/30' : ''}`}
+                                data-testid={`training-assignment-${assignment.id}`}
+                              >
+                                <div className="flex items-start justify-between gap-4">
+                                  <div className="flex items-start gap-3 flex-1">
+                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                                      assignment.status === 'completed' ? 'bg-green-500/10 text-green-500' : 'bg-primary/10 text-primary'
+                                    }`}>
+                                      {getContentIcon(contentType)}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <h4 className="font-medium">{title}</h4>
+                                        {getStatusBadge(assignment.status)}
+                                      </div>
+                                      {description && (
+                                        <p className="text-sm text-muted-foreground mt-1">{description}</p>
+                                      )}
+                                      <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                                        {assignment.assignedAt && (
+                                          <span>Assigned: {formatDate(assignment.assignedAt)}</span>
+                                        )}
+                                        {assignment.dueDate && (
+                                          <span className="text-amber-600">Due: {formatDate(assignment.dueDate)}</span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2 flex-shrink-0">
+                                    {contentUrl && (
+                                      <Button 
+                                        size="sm" 
+                                        variant="outline"
+                                        onClick={() => {
+                                          markTrainingViewed(assignment.id);
+                                          window.open(contentUrl, '_blank');
+                                        }}
+                                        data-testid={`button-view-training-${assignment.id}`}
+                                      >
+                                        <ExternalLinkIcon className="w-4 h-4 mr-1" />
+                                        View
+                                      </Button>
+                                    )}
+                                    {assignment.status !== 'completed' && (
+                                      <Button 
+                                        size="sm"
+                                        onClick={() => markTrainingCompleted(assignment.id)}
+                                        data-testid={`button-complete-training-${assignment.id}`}
+                                      >
+                                        <CheckCircle className="w-4 h-4 mr-1" />
+                                        Complete
+                                      </Button>
+                                    )}
+                                  </div>
+                                </div>
                               </div>
                             );
                           })}
