@@ -173,6 +173,66 @@ export async function registerRoutes(
     }
   });
 
+  // Student Instructors (cross-training instructor assignments)
+  app.get("/api/students/:studentId/instructors", isAuthenticated, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const instructors = await storage.getStudentInstructors(userId, req.params.studentId);
+      res.json(instructors);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch student instructors" });
+    }
+  });
+
+  app.post("/api/students/:studentId/instructors", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const instructor = await storage.createStudentInstructor(userId, {
+        ...body,
+        studentId: req.params.studentId,
+      });
+      res.status(201).json(instructor);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to add instructor to student" });
+    }
+  });
+
+  app.patch("/api/students/:studentId/instructors/:instructorId", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const instructor = await storage.updateStudentInstructor(userId, req.params.instructorId, body);
+      res.json(instructor);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update student instructor" });
+    }
+  });
+
+  app.delete("/api/students/:studentId/instructors/:instructorId", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteStudentInstructor(userId, req.params.instructorId);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to remove instructor from student" });
+    }
+  });
+
+  app.post("/api/students/:studentId/instructors/:instructorRecordId/primary", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const studentInstructor = await storage.getStudentInstructor(userId, req.params.instructorRecordId);
+      if (!studentInstructor) {
+        return res.status(404).json({ message: "Student instructor not found" });
+      }
+      const instructor = await storage.setPrimaryStudentInstructor(userId, req.params.studentId, req.params.instructorRecordId);
+      res.json(instructor);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to set primary instructor" });
+    }
+  });
+
   // Classes
   app.get("/api/classes", isAuthenticated, async (req, res) => {
     try {
