@@ -98,6 +98,20 @@ interface TenantWithOos extends TenantInfo {
   oosSettings: OosSettings | null;
 }
 
+interface SchoolFeature {
+  id: string;
+  userId: string;
+  featureKey: string;
+  enabled: number;
+  updatedAt: string | null;
+  updatedByUserId: string | null;
+}
+
+const FEATURE_LABELS: Record<string, string> = {
+  feature_leadership_module: "Leadership Module",
+  feature_student_training_inbox: "Student Training Inbox",
+};
+
 export default function MasterDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -105,6 +119,9 @@ export default function MasterDashboard() {
   const [userSearchTerm, setUserSearchTerm] = useState("");
   const [statusAction, setStatusAction] = useState<{ tenant: TenantInfo; newStatus: 'active' | 'suspended' } | null>(null);
   const [superadminAction, setSuperadminAction] = useState<{ user: UserInfo; newStatus: boolean } | null>(null);
+  const [selectedSchoolId, setSelectedSchoolId] = useState<string>("");
+  const [featureSearchTerm, setFeatureSearchTerm] = useState("");
+  const [featureToggleConfirm, setFeatureToggleConfirm] = useState<{ featureKey: string; featureLabel: string; newState: boolean } | null>(null);
 
   const { data: tenants = [], isLoading, error } = useQuery<TenantInfo[]>({
     queryKey: ["/api/admin/tenants"],
@@ -177,6 +194,41 @@ export default function MasterDashboard() {
         description: "Could not update OOS settings. Please try again.",
         variant: "destructive",
       });
+    },
+  });
+
+  const { data: schoolFeatures = [], isLoading: isLoadingFeatures, refetch: refetchFeatures } = useQuery<SchoolFeature[]>({
+    queryKey: ["/api/super-admin/schools", selectedSchoolId, "features"],
+    queryFn: async () => {
+      if (!selectedSchoolId) return [];
+      const res = await apiRequest("GET", `/api/super-admin/schools/${selectedSchoolId}/features`);
+      return res.json();
+    },
+    enabled: !!selectedSchoolId,
+  });
+
+  const updateSchoolFeatureMutation = useMutation({
+    mutationFn: async ({ feature_key, enabled }: { feature_key: string; enabled: boolean }) => {
+      const res = await apiRequest("PUT", `/api/super-admin/schools/${selectedSchoolId}/features`, { feature_key, enabled });
+      return res.json();
+    },
+    onSuccess: () => {
+      refetchFeatures();
+      toast({
+        title: "Feature Updated",
+        description: featureToggleConfirm?.newState 
+          ? "Feature has been enabled for this school."
+          : "Feature has been disabled for this school.",
+      });
+      setFeatureToggleConfirm(null);
+    },
+    onError: () => {
+      toast({
+        title: "Update Failed",
+        description: "Could not update feature setting. Please try again.",
+        variant: "destructive",
+      });
+      setFeatureToggleConfirm(null);
     },
   });
 
@@ -253,6 +305,32 @@ export default function MasterDashboard() {
       });
     },
   });
+
+  const filteredTenantsForFeatures = tenants.filter((tenant) => {
+    if (!featureSearchTerm) return true;
+    const searchLower = featureSearchTerm.toLowerCase();
+    return (
+      tenant.email.toLowerCase().includes(searchLower) ||
+      tenant.name?.toLowerCase().includes(searchLower) ||
+      tenant.schoolName?.toLowerCase().includes(searchLower)
+    );
+  });
+
+  const getFeatureStatus = (featureKey: string): boolean => {
+    const feature = schoolFeatures.find(f => f.featureKey === featureKey);
+    return feature ? feature.enabled === 1 : true;
+  };
+
+  const handleFeatureToggle = (featureKey: string, featureLabel: string, currentState: boolean) => {
+    const newState = !currentState;
+    if (!newState) {
+      setFeatureToggleConfirm({ featureKey, featureLabel, newState });
+    } else {
+      updateSchoolFeatureMutation.mutate({ feature_key: featureKey, enabled: true });
+    }
+  };
+
+  const selectedSchool = tenants.find(t => t.id === selectedSchoolId);
 
   const filteredTenants = tenants.filter((tenant) => {
     const searchLower = searchTerm.toLowerCase();
@@ -367,17 +445,21 @@ export default function MasterDashboard() {
         </div>
 
         <Tabs defaultValue="schools" className="w-full">
-          <TabsList className="grid w-full grid-cols-4 max-w-2xl">
+          <TabsList className="grid w-full grid-cols-5 max-w-3xl">
             <TabsTrigger value="schools" data-testid="tab-schools">
               <Building2 className="h-4 w-4 mr-2" />
               Schools
+            </TabsTrigger>
+            <TabsTrigger value="features" data-testid="tab-features">
+              <Settings2 className="h-4 w-4 mr-2" />
+              Features
             </TabsTrigger>
             <TabsTrigger value="oos" data-testid="tab-oos">
               <Brain className="h-4 w-4 mr-2" />
               OOS
             </TabsTrigger>
             <TabsTrigger value="plans" data-testid="tab-plans">
-              <Settings2 className="h-4 w-4 mr-2" />
+              <Gauge className="h-4 w-4 mr-2" />
               Plans
             </TabsTrigger>
             <TabsTrigger value="superadmins" data-testid="tab-superadmins">
@@ -520,6 +602,118 @@ export default function MasterDashboard() {
                     ))}
                   </div>
                 )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="features" className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>School Feature Toggles</CardTitle>
+                <CardDescription>
+                  Enable or disable features for individual schools
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-6 md:grid-cols-2">
+                  <div>
+                    <label className="text-sm font-medium mb-2 block">Select School</label>
+                    <div className="relative mb-4">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        data-testid="input-search-schools-features"
+                        placeholder="Search schools..."
+                        value={featureSearchTerm}
+                        onChange={(e) => setFeatureSearchTerm(e.target.value)}
+                        className="pl-9"
+                      />
+                    </div>
+                    <div className="border rounded-lg max-h-80 overflow-y-auto">
+                      {isLoading ? (
+                        <div className="flex items-center justify-center py-8">
+                          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                        </div>
+                      ) : filteredTenantsForFeatures.length === 0 ? (
+                        <div className="text-center py-8 text-muted-foreground">
+                          <Building2 className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                          <p className="text-sm">No schools found</p>
+                        </div>
+                      ) : (
+                        filteredTenantsForFeatures.map((tenant) => (
+                          <div
+                            key={tenant.id}
+                            data-testid={`school-feature-row-${tenant.id}`}
+                            className={`p-3 border-b last:border-b-0 cursor-pointer hover:bg-muted/50 transition-colors ${
+                              selectedSchoolId === tenant.id ? 'bg-primary/10 border-l-4 border-l-primary' : ''
+                            }`}
+                            onClick={() => setSelectedSchoolId(tenant.id)}
+                          >
+                            <p className="font-medium text-sm">
+                              {tenant.schoolName || tenant.name || 'Unnamed School'}
+                            </p>
+                            <p className="text-xs text-muted-foreground">{tenant.email}</p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    {!selectedSchoolId ? (
+                      <div className="flex flex-col items-center justify-center h-full py-12 text-muted-foreground">
+                        <Settings2 className="w-12 h-12 mb-4 opacity-30" />
+                        <p>Select a school to manage features</p>
+                      </div>
+                    ) : (
+                      <div>
+                        <div className="mb-4 p-3 bg-muted/50 rounded-lg">
+                          <h3 className="font-semibold" data-testid="text-selected-school-name">
+                            {selectedSchool?.schoolName || selectedSchool?.name || 'Unnamed School'}
+                          </h3>
+                          <p className="text-sm text-muted-foreground">{selectedSchool?.email}</p>
+                        </div>
+
+                        <h4 className="font-medium mb-4">School Features</h4>
+
+                        {isLoadingFeatures ? (
+                          <div className="flex items-center justify-center py-8">
+                            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                          </div>
+                        ) : (
+                          <div className="space-y-4">
+                            {Object.entries(FEATURE_LABELS).map(([featureKey, featureLabel]) => {
+                              const isEnabled = getFeatureStatus(featureKey);
+                              return (
+                                <div
+                                  key={featureKey}
+                                  className="flex items-center justify-between p-4 border rounded-lg"
+                                  data-testid={`feature-toggle-${featureKey}`}
+                                >
+                                  <div>
+                                    <p className="font-medium">{featureLabel}</p>
+                                    <p className="text-sm text-muted-foreground">
+                                      {isEnabled ? (
+                                        <Badge variant="default" className="bg-green-500">Enabled</Badge>
+                                      ) : (
+                                        <Badge variant="secondary">Disabled</Badge>
+                                      )}
+                                    </p>
+                                  </div>
+                                  <Switch
+                                    checked={isEnabled}
+                                    onCheckedChange={() => handleFeatureToggle(featureKey, featureLabel, isEnabled)}
+                                    disabled={updateSchoolFeatureMutation.isPending}
+                                    data-testid={`switch-${featureKey}`}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
@@ -900,6 +1094,38 @@ export default function MasterDashboard() {
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : null}
               {statusAction?.newStatus === 'suspended' ? 'Suspend' : 'Reactivate'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!featureToggleConfirm} onOpenChange={(open) => !open && setFeatureToggleConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Disable {featureToggleConfirm?.featureLabel}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Turning this off will hide the feature and restrict access. No data will be deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (featureToggleConfirm) {
+                  updateSchoolFeatureMutation.mutate({
+                    feature_key: featureToggleConfirm.featureKey,
+                    enabled: false,
+                  });
+                }
+              }}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              {updateSchoolFeatureMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Disable Feature
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
