@@ -3412,6 +3412,27 @@ export async function registerRoutes(
   // Student Leadership Endpoints
   // ==========================================
 
+  // Leadership summary (counts for dashboard widget)
+  app.get("/api/leadership/summary", isAuthenticated, requireSchoolFeature("feature_leadership_module"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const members = await storage.getLeadershipMembers(userId);
+      const activeMembers = members.filter(m => m.status === "active");
+      const staffCount = activeMembers.filter(m => m.memberType === "staff").length;
+      const studentCount = activeMembers.filter(m => m.memberType === "student").length;
+      const uniqueTitles = new Set(activeMembers.map(m => m.title).filter(Boolean));
+      res.json({
+        totalActive: activeMembers.length,
+        staffCount,
+        studentCount,
+        levelsCount: uniqueTitles.size,
+      });
+    } catch (error) {
+      console.error("Error fetching leadership summary:", error);
+      res.status(500).json({ message: "Failed to fetch leadership summary" });
+    }
+  });
+
   // Get student leadership status
   app.get("/api/students/:id/leadership", isAuthenticated, requireSchoolFeature("feature_leadership_module"), async (req, res) => {
     try {

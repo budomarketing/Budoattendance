@@ -1239,7 +1239,22 @@ export interface StaffMember {
   locations: string[];
 }
 
+export interface LeadershipSummary {
+  totalActive: number;
+  staffCount: number;
+  studentCount: number;
+  levelsCount: number;
+}
+
 export const leadershipApi = {
+  getSummary: async (): Promise<LeadershipSummary | null> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership/summary`);
+    if (!res.ok) {
+      if (res.status === 403) return null; // Feature disabled
+      throw new Error("Failed to fetch leadership summary");
+    }
+    return res.json();
+  },
   getStudentLeadership: async (studentId: string): Promise<LeadershipMember | null> => {
     const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/leadership`);
     if (!res.ok) throw new Error("Failed to fetch leadership status");

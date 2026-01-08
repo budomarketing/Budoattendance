@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { format } from "date-fns";
@@ -13,9 +13,10 @@ import { Separator } from "@/components/ui/separator";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useRoleLabels } from "@/hooks/use-role-labels";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useSchoolFeatures } from "@/hooks/use-school-features";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { studentsApi, classesApi, attendanceApi, type Student } from "@/lib/api";
+import { studentsApi, classesApi, attendanceApi, leadershipApi, type Student, type LeadershipSummary } from "@/lib/api";
 import { 
   Crown, 
   Users, 
@@ -222,10 +223,25 @@ export default function OwnerDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { can } = usePermissions();
+  const { features } = useSchoolFeatures();
   const { labelsMap, isLoading: labelsLoading, updateLabel, isUpdating } = useRoleLabels();
   const [editingRole, setEditingRole] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [expandedPlaybook, setExpandedPlaybook] = useState<string | null>(null);
+  const [leadershipSummary, setLeadershipSummary] = useState<LeadershipSummary | null>(null);
+  const [leadershipLoading, setLeadershipLoading] = useState(false);
+
+  const isLeadershipEnabled = features.feature_leadership_module;
+
+  useEffect(() => {
+    if (isLeadershipEnabled) {
+      setLeadershipLoading(true);
+      leadershipApi.getSummary()
+        .then(setLeadershipSummary)
+        .catch(() => setLeadershipSummary(null))
+        .finally(() => setLeadershipLoading(false));
+    }
+  }, [isLeadershipEnabled]);
 
   const { data: students = [] } = useQuery<Student[]>({
     queryKey: ["students"],
@@ -971,6 +987,48 @@ export default function OwnerDashboard() {
               <CardHeader><CardTitle>Preview</CardTitle></CardHeader>
               <CardContent><div className="flex flex-wrap gap-2">{ROLE_ORDER.map(roleKey => <Badge key={roleKey} variant="outline" className="text-sm">{labelsMap[roleKey] || roleKey}</Badge>)}</div></CardContent>
             </Card>
+
+            {isLeadershipEnabled && (
+              <Card data-testid="card-leadership-setup">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><Award className="h-5 w-5" />Leadership Setup</CardTitle>
+                  <CardDescription>Manage your leadership programme members and levels.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {leadershipLoading ? (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Loading...
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="p-4 rounded-lg bg-muted/50">
+                          <div className="text-2xl font-bold" data-testid="stat-leadership-members">
+                            {leadershipSummary?.totalActive ?? 0}
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            Active members ({leadershipSummary?.staffCount ?? 0} staff, {leadershipSummary?.studentCount ?? 0} students)
+                          </p>
+                        </div>
+                        <div className="p-4 rounded-lg bg-muted/50">
+                          <div className="text-2xl font-bold" data-testid="stat-leadership-levels">
+                            {leadershipSummary?.levelsCount ?? 0}
+                          </div>
+                          <p className="text-sm text-muted-foreground">Leadership levels</p>
+                        </div>
+                      </div>
+                      <Button asChild className="w-full" data-testid="button-open-leadership-setup">
+                        <Link href="/leadership-setup">
+                          <Award className="h-4 w-4 mr-2" />
+                          Open Leadership Setup
+                        </Link>
+                      </Button>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
         </Tabs>
       </div>
