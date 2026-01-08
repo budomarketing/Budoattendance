@@ -113,6 +113,63 @@ export async function registerRoutes(
     }
   });
 
+  // Student Styles (cross-training support)
+  app.get("/api/students/:studentId/styles", isAuthenticated, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const styles = await storage.getStudentStyles(userId, req.params.studentId);
+      res.json(styles);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch student styles" });
+    }
+  });
+
+  app.post("/api/students/:studentId/styles", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const style = await storage.createStudentStyle(userId, {
+        ...body,
+        studentId: req.params.studentId,
+      });
+      res.status(201).json(style);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to add style to student" });
+    }
+  });
+
+  app.patch("/api/students/:studentId/styles/:styleId", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const style = await storage.updateStudentStyle(userId, req.params.styleId, body);
+      res.json(style);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update student style" });
+    }
+  });
+
+  app.delete("/api/students/:studentId/styles/:styleId", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteStudentStyle(userId, req.params.styleId);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to remove style from student" });
+    }
+  });
+
+  app.post("/api/students/:studentId/styles/:styleId/primary", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = req.body;
+      const style = await storage.setPrimaryStudentStyle(userId, req.params.studentId, body.styleId);
+      res.json(style);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to set primary style" });
+    }
+  });
+
   // Classes
   app.get("/api/classes", isAuthenticated, async (req, res) => {
     try {
