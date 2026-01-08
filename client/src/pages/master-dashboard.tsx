@@ -22,7 +22,10 @@ import {
   UserCog,
   Gauge,
   Settings2,
-  Brain
+  Brain,
+  Check,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 import {
   Select,
@@ -112,6 +115,66 @@ const FEATURE_LABELS: Record<string, string> = {
   feature_student_training_inbox: "Student Training Inbox",
 };
 
+const PLAN_FEATURE_LABELS: Record<string, string> = {
+  "attendance.log": "Attendance Logging",
+  "belt_history.view": "View Belt History",
+  "belt_history.edit": "Edit Belt History",
+  "dashboard.basic": "Basic Dashboard",
+  "belt_requirements": "Belt Requirements",
+  "workshops.tracking": "Workshop Tracking",
+  "grading_ready.flag": "Grading Ready Flags",
+  "instructor_override": "Instructor Override",
+  "eligibility_report": "Eligibility Reports",
+  "progress_bars": "Progress Bars",
+  "missed_class_alerts": "Missed Class Alerts",
+  "attendance_trend_warnings": "Attendance Trend Warnings",
+  "monthly_readiness_report": "Monthly Readiness Reports",
+  "coaching_flags": "Coaching Flags",
+  "multi_programme_tracking": "Multi-Programme Tracking",
+  "exports.advanced": "Advanced Exports",
+  "oos.full": "Owner Operating System",
+};
+
+const PLAN_FEATURES: Record<PlanName, string[]> = {
+  starter: [
+    "attendance.log",
+    "belt_history.view",
+    "belt_history.edit",
+    "dashboard.basic",
+  ],
+  pro: [
+    "attendance.log",
+    "belt_history.view",
+    "belt_history.edit",
+    "dashboard.basic",
+    "belt_requirements",
+    "workshops.tracking",
+    "grading_ready.flag",
+    "instructor_override",
+    "eligibility_report",
+    "progress_bars",
+  ],
+  elite: [
+    "attendance.log",
+    "belt_history.view",
+    "belt_history.edit",
+    "dashboard.basic",
+    "belt_requirements",
+    "workshops.tracking",
+    "grading_ready.flag",
+    "instructor_override",
+    "eligibility_report",
+    "progress_bars",
+    "missed_class_alerts",
+    "attendance_trend_warnings",
+    "monthly_readiness_report",
+    "coaching_flags",
+    "multi_programme_tracking",
+    "exports.advanced",
+    "oos.full",
+  ],
+};
+
 export default function MasterDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -122,6 +185,7 @@ export default function MasterDashboard() {
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>("");
   const [featureSearchTerm, setFeatureSearchTerm] = useState("");
   const [featureToggleConfirm, setFeatureToggleConfirm] = useState<{ featureKey: string; featureLabel: string; newState: boolean } | null>(null);
+  const [expandedPlan, setExpandedPlan] = useState<PlanName | null>(null);
 
   const { data: tenants = [], isLoading, error } = useQuery<TenantInfo[]>({
     queryKey: ["/api/admin/tenants"],
@@ -861,7 +925,7 @@ export default function MasterDashboard() {
                   Plan Availability
                 </CardTitle>
                 <CardDescription>
-                  Control which subscription plans are available across the platform. Disabling a plan will hide its features from all tenants.
+                  Control which subscription plans are available across the platform. Disabling a plan will hide its features from all tenants. Click on a plan to see included features.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -870,66 +934,165 @@ export default function MasterDashboard() {
                     <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
                   </div>
                 ) : (
-                  <div className="space-y-6">
-                    <div className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="space-y-1">
-                        <h3 className="font-semibold flex items-center gap-2">
-                          Starter Plan
-                          <Badge variant="secondary">Attendance Only</Badge>
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                          Basic attendance tracking, student management, and class scheduling.
-                        </p>
+                  <div className="space-y-4">
+                    {/* Starter Plan */}
+                    <div className="border rounded-lg overflow-hidden">
+                      <div 
+                        className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50 transition-colors"
+                        onClick={() => setExpandedPlan(expandedPlan === 'starter' ? null : 'starter')}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="space-y-1">
+                            <h3 className="font-semibold flex items-center gap-2">
+                              Starter Plan
+                              <Badge variant="secondary">Attendance Only</Badge>
+                            </h3>
+                            <p className="text-sm text-muted-foreground">
+                              Basic attendance tracking, student management, and class scheduling.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-8 px-2"
+                            onClick={(e) => { e.stopPropagation(); setExpandedPlan(expandedPlan === 'starter' ? null : 'starter'); }}
+                          >
+                            {expandedPlan === 'starter' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                            <span className="ml-1 text-xs">{PLAN_FEATURES.starter.length} features</span>
+                          </Button>
+                          <Switch
+                            data-testid="switch-starter-plan"
+                            checked={appSettings?.starterPlanEnabled === 1}
+                            onClick={(e) => e.stopPropagation()}
+                            onCheckedChange={(checked) => {
+                              updateAppSettingsMutation.mutate({ starterPlanEnabled: checked ? 1 : 0 });
+                            }}
+                          />
+                        </div>
                       </div>
-                      <Switch
-                        data-testid="switch-starter-plan"
-                        checked={appSettings?.starterPlanEnabled === 1}
-                        onCheckedChange={(checked) => {
-                          updateAppSettingsMutation.mutate({ starterPlanEnabled: checked ? 1 : 0 });
-                        }}
-                      />
+                      {expandedPlan === 'starter' && (
+                        <div className="border-t bg-muted/30 p-4">
+                          <h4 className="text-sm font-medium mb-3">Included Features:</h4>
+                          <div className="grid grid-cols-2 gap-2">
+                            {PLAN_FEATURES.starter.map((feature) => (
+                              <div key={feature} className="flex items-center gap-2 text-sm">
+                                <Check className="h-4 w-4 text-green-500" />
+                                <span>{PLAN_FEATURE_LABELS[feature] || feature}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="space-y-1">
-                        <h3 className="font-semibold flex items-center gap-2">
-                          Pro Plan
-                          <Badge variant="default" className="bg-blue-500">Progress & Grading</Badge>
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                          Belt progress tracking, grading readiness, requirements management, and workshops.
-                        </p>
+                    {/* Pro Plan */}
+                    <div className="border rounded-lg overflow-hidden">
+                      <div 
+                        className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50 transition-colors"
+                        onClick={() => setExpandedPlan(expandedPlan === 'pro' ? null : 'pro')}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="space-y-1">
+                            <h3 className="font-semibold flex items-center gap-2">
+                              Pro Plan
+                              <Badge variant="default" className="bg-blue-500">Progress & Grading</Badge>
+                            </h3>
+                            <p className="text-sm text-muted-foreground">
+                              Belt progress tracking, grading readiness, requirements management, and workshops.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-8 px-2"
+                            onClick={(e) => { e.stopPropagation(); setExpandedPlan(expandedPlan === 'pro' ? null : 'pro'); }}
+                          >
+                            {expandedPlan === 'pro' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                            <span className="ml-1 text-xs">{PLAN_FEATURES.pro.length} features</span>
+                          </Button>
+                          <Switch
+                            data-testid="switch-pro-plan"
+                            checked={appSettings?.proPlanEnabled === 1}
+                            onClick={(e) => e.stopPropagation()}
+                            onCheckedChange={(checked) => {
+                              updateAppSettingsMutation.mutate({ proPlanEnabled: checked ? 1 : 0 });
+                            }}
+                          />
+                        </div>
                       </div>
-                      <Switch
-                        data-testid="switch-pro-plan"
-                        checked={appSettings?.proPlanEnabled === 1}
-                        onCheckedChange={(checked) => {
-                          updateAppSettingsMutation.mutate({ proPlanEnabled: checked ? 1 : 0 });
-                        }}
-                      />
+                      {expandedPlan === 'pro' && (
+                        <div className="border-t bg-muted/30 p-4">
+                          <h4 className="text-sm font-medium mb-3">Included Features:</h4>
+                          <div className="grid grid-cols-2 gap-2">
+                            {PLAN_FEATURES.pro.map((feature) => (
+                              <div key={feature} className="flex items-center gap-2 text-sm">
+                                <Check className="h-4 w-4 text-green-500" />
+                                <span>{PLAN_FEATURE_LABELS[feature] || feature}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="space-y-1">
-                        <h3 className="font-semibold flex items-center gap-2">
-                          Elite Plan
-                          <Badge variant="default" className="bg-purple-500">Retention & Insights</Badge>
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                          Owner Operating System (OOS), advanced analytics, retention insights, and automated playbooks.
-                        </p>
+                    {/* Elite Plan */}
+                    <div className="border rounded-lg overflow-hidden">
+                      <div 
+                        className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50 transition-colors"
+                        onClick={() => setExpandedPlan(expandedPlan === 'elite' ? null : 'elite')}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="space-y-1">
+                            <h3 className="font-semibold flex items-center gap-2">
+                              Elite Plan
+                              <Badge variant="default" className="bg-purple-500">Retention & Insights</Badge>
+                            </h3>
+                            <p className="text-sm text-muted-foreground">
+                              Owner Operating System (OOS), advanced analytics, retention insights, and automated playbooks.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-8 px-2"
+                            onClick={(e) => { e.stopPropagation(); setExpandedPlan(expandedPlan === 'elite' ? null : 'elite'); }}
+                          >
+                            {expandedPlan === 'elite' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                            <span className="ml-1 text-xs">{PLAN_FEATURES.elite.length} features</span>
+                          </Button>
+                          <Switch
+                            data-testid="switch-elite-plan"
+                            checked={appSettings?.elitePlanEnabled === 1}
+                            onClick={(e) => e.stopPropagation()}
+                            onCheckedChange={(checked) => {
+                              updateAppSettingsMutation.mutate({ elitePlanEnabled: checked ? 1 : 0 });
+                            }}
+                          />
+                        </div>
                       </div>
-                      <Switch
-                        data-testid="switch-elite-plan"
-                        checked={appSettings?.elitePlanEnabled === 1}
-                        onCheckedChange={(checked) => {
-                          updateAppSettingsMutation.mutate({ elitePlanEnabled: checked ? 1 : 0 });
-                        }}
-                      />
+                      {expandedPlan === 'elite' && (
+                        <div className="border-t bg-muted/30 p-4">
+                          <h4 className="text-sm font-medium mb-3">Included Features:</h4>
+                          <div className="grid grid-cols-2 gap-2">
+                            {PLAN_FEATURES.elite.map((feature) => (
+                              <div key={feature} className="flex items-center gap-2 text-sm">
+                                <Check className="h-4 w-4 text-green-500" />
+                                <span>{PLAN_FEATURE_LABELS[feature] || feature}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {appSettings?.updatedAt && (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-muted-foreground mt-4">
                         Last updated: {format(new Date(appSettings.updatedAt), 'MMM d, yyyy h:mm a')}
                       </p>
                     )}
