@@ -22,7 +22,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./replit_integrations/auth";
-import { requirePermission } from "./middleware/permissions";
+import { requirePermission, requireAnyPermission } from "./middleware/permissions";
 import { requireSchoolFeature } from "./middleware/schoolFeatures";
 import { sendStaffCredentialsEmail } from "./email";
 
@@ -1320,6 +1320,68 @@ export async function registerRoutes(
       res.json(labels);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch role labels" });
+    }
+  });
+
+  // Leadership Settings (rules for leadership programme)
+  app.get("/api/schools/me/leadership-settings", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const settings = await storage.getTenantSettings(userId);
+      res.json({
+        allowStudentMembers: settings?.leadershipAllowStudentMembers !== undefined 
+          ? settings.leadershipAllowStudentMembers === 1 
+          : true,
+        requireMentorForStudents: settings?.leadershipRequireMentorForStudents !== undefined 
+          ? settings.leadershipRequireMentorForStudents === 1 
+          : false,
+        requireOwnerApproval: settings?.leadershipRequireOwnerApproval !== undefined 
+          ? settings.leadershipRequireOwnerApproval === 1 
+          : true,
+        managePermission: settings?.leadershipManagePermission || "owner_manager",
+      });
+    } catch (error) {
+      console.error("Failed to fetch leadership settings:", error);
+      res.status(500).json({ message: "Failed to fetch leadership settings" });
+    }
+  });
+
+  app.put("/api/schools/me/leadership-settings", isAuthenticated, requireAnyPermission(["owner.dashboard", "settings.manage"]), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { allowStudentMembers, requireMentorForStudents, requireOwnerApproval, managePermission } = req.body;
+      
+      const validPermissions = ["owner", "owner_manager", "senior_staff"];
+      if (managePermission && !validPermissions.includes(managePermission)) {
+        return res.status(400).json({ message: "Invalid managePermission value" });
+      }
+      
+      const updateData: Record<string, any> = {};
+      if (typeof allowStudentMembers === "boolean") {
+        updateData.leadershipAllowStudentMembers = allowStudentMembers ? 1 : 0;
+      }
+      if (typeof requireMentorForStudents === "boolean") {
+        updateData.leadershipRequireMentorForStudents = requireMentorForStudents ? 1 : 0;
+      }
+      if (typeof requireOwnerApproval === "boolean") {
+        updateData.leadershipRequireOwnerApproval = requireOwnerApproval ? 1 : 0;
+      }
+      if (managePermission) {
+        updateData.leadershipManagePermission = managePermission;
+      }
+      
+      await storage.createOrUpdateTenantSettings(userId, updateData);
+      
+      const settings = await storage.getTenantSettings(userId);
+      res.json({
+        allowStudentMembers: settings?.leadershipAllowStudentMembers === 1,
+        requireMentorForStudents: settings?.leadershipRequireMentorForStudents === 1,
+        requireOwnerApproval: settings?.leadershipRequireOwnerApproval === 1,
+        managePermission: settings?.leadershipManagePermission || "owner_manager",
+      });
+    } catch (error) {
+      console.error("Failed to update leadership settings:", error);
+      res.status(500).json({ message: "Failed to update leadership settings" });
     }
   });
 
