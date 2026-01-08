@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { leadershipLevelsApi, leadershipMembersApi, trainingItemsApi, staffApi, apiRequest, type LeadershipLevel, type LeadershipMember, type TrainingItem } from "@/lib/api";
+import { leadershipLevelsApi, leadershipMembersApi, trainingItemsApi, staffApi, apiRequest, type LeadershipLevel, type LeadershipMember, type TrainingItem, type StaffMember } from "@/lib/api";
 import { 
   Award, 
   ArrowLeft, 
@@ -32,15 +32,6 @@ import {
   Link as LinkIcon,
   Upload
 } from "lucide-react";
-
-interface StaffMember {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  role: string;
-  isActive: number;
-}
 
 interface Responsibility {
   id: string;
@@ -140,7 +131,7 @@ export default function LeadershipSettings() {
   const loadMentors = async () => {
     try {
       const data = await staffApi.getAll();
-      setMentors(data.filter((s: StaffMember) => s.isActive === 1));
+      setMentors(data.filter((s: StaffMember) => s.status === "active"));
     } catch (error) {
       console.error("Failed to load mentors:", error);
     } finally {

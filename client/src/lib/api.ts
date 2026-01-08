@@ -1252,7 +1252,7 @@ export interface StaffMember {
   email: string;
   phone: string | null;
   role: string;
-  isActive: number;
+  status: string;
   locations: string[];
 }
 
