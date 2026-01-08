@@ -2789,6 +2789,61 @@ export async function registerRoutes(
     }
   });
 
+  // ===== Database Backup Endpoints (Super Admin) =====
+  
+  // Trigger manual backup
+  app.post("/api/admin/backup", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const { execSync } = await import('child_process');
+      console.log('Manual backup triggered by super admin');
+      
+      execSync('npx tsx scripts/backup-database.ts', {
+        stdio: 'inherit',
+        env: process.env,
+      });
+      
+      res.json({ success: true, message: 'Backup completed successfully' });
+    } catch (error) {
+      console.error('Manual backup failed:', error);
+      res.status(500).json({ message: 'Backup failed' });
+    }
+  });
+
+  // List available backups
+  app.get("/api/admin/backups", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const { ObjectStorageService } = await import('./replit_integrations/object_storage/objectStorage');
+      const objectStorage = new ObjectStorageService();
+      const privateDir = objectStorage.getPrivateObjectDir();
+      
+      const bucketMatch = privateDir.match(/^\/([^/]+)\//);
+      if (!bucketMatch) {
+        return res.status(500).json({ message: 'Could not determine bucket ID' });
+      }
+      
+      const { objectStorageClient } = await import('./replit_integrations/object_storage/objectStorage');
+      const bucket = objectStorageClient.bucket(bucketMatch[1]);
+      const [files] = await bucket.getFiles({ prefix: '.private/backups' });
+      
+      const backups = await Promise.all(files.map(async (file: any) => {
+        const [metadata] = await file.getMetadata();
+        return {
+          name: file.name.split('/').pop(),
+          path: file.name,
+          size: metadata.size,
+          createdAt: metadata.timeCreated,
+        };
+      }));
+      
+      backups.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      
+      res.json(backups);
+    } catch (error) {
+      console.error('Failed to list backups:', error);
+      res.status(500).json({ message: 'Failed to list backups' });
+    }
+  });
+
   // ===== Super Admin: School Features Management =====
   
   // Get all features for a specific school

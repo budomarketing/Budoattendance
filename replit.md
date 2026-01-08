@@ -162,6 +162,34 @@ The Student Portal (formerly Parent Portal) provides parents and students with a
 - `client/src/pages/parent-portal.tsx`: Main Student Portal component with login and dashboard
 - `server/routes.ts`: Parent portal API endpoints with token verification
 
+## Database Backups
+
+Automated database backup system that exports PostgreSQL data to object storage.
+
+### Features
+- **Automated Hourly Backups**: Scheduler runs pg_dump every hour
+- **Compressed Storage**: Backups are gzip compressed to save space
+- **48-Hour Retention**: Old backups are automatically cleaned up
+- **Object Storage**: Backups stored in `.private/backups/` directory
+- **Super Admin Controls**: Manual trigger and backup listing endpoints
+
+### Implementation Files
+- `scripts/backup-database.ts`: Main backup script using pg_dump
+- `scripts/backup-scheduler.ts`: Hourly scheduler using setInterval
+
+### API Routes (Super Admin only)
+- `POST /api/admin/backup`: Trigger manual backup
+- `GET /api/admin/backups`: List available backups
+
+### Manual Commands
+- Run single backup: `npx tsx scripts/backup-database.ts`
+- Start scheduler: `npx tsx scripts/backup-scheduler.ts`
+
+### Restore Procedure
+1. Download backup file from object storage (`.private/backups/`)
+2. Decompress: `gunzip backup-TIMESTAMP.sql.gz`
+3. Restore: `psql $DATABASE_URL < backup-TIMESTAMP.sql`
+
 ## Owner Operating System
 
 The Owner Operating System (OOS) provides school owners and managers with a centralised command centre for managing their martial arts school operations.
