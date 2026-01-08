@@ -180,6 +180,7 @@ export default function StudentDetails() {
       fetchStyles();
       fetchStudentStyles();
       fetchStudentInstructors();
+      fetchStaffList();
     }
   }, [studentId]);
 
