@@ -1565,3 +1565,97 @@ export const myTrainingApi = {
     return res.json();
   },
 };
+
+// Leadership Documents
+export interface LeadershipDocument {
+  id: string;
+  userId: string;
+  title: string;
+  description: string | null;
+  fileType: string;
+  fileName: string;
+  filePath: string;
+  fileSize: number | null;
+  mimeType: string | null;
+  levelId: string | null;
+  accessLevel: string;
+  isActive: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+  uploadedByUserId: string | null;
+}
+
+export const leadershipDocumentsApi = {
+  getAll: async (levelId?: string): Promise<LeadershipDocument[]> => {
+    const url = levelId 
+      ? `${API_BASE}/leadership-documents?levelId=${levelId}` 
+      : `${API_BASE}/leadership-documents`;
+    const res = await fetchWithCredentials(url);
+    if (!res.ok) throw new Error("Failed to fetch leadership documents");
+    return res.json();
+  },
+
+  get: async (id: string): Promise<LeadershipDocument> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership-documents/${id}`);
+    if (!res.ok) throw new Error("Failed to fetch document");
+    return res.json();
+  },
+
+  requestUploadUrl: async (data: { fileName: string; contentType: string; fileSize?: number }): Promise<{
+    uploadURL: string;
+    objectPath: string;
+    metadata: { fileName: string; contentType: string; fileSize?: number };
+  }> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership-documents/upload-url`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to get upload URL");
+    return res.json();
+  },
+
+  create: async (data: {
+    title: string;
+    description?: string;
+    fileType: string;
+    fileName: string;
+    filePath: string;
+    fileSize?: number;
+    mimeType?: string;
+    levelId?: string;
+    accessLevel?: string;
+  }): Promise<LeadershipDocument> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership-documents`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Failed to create document" }));
+      throw new Error(error.message);
+    }
+    return res.json();
+  },
+
+  update: async (id: string, data: Partial<Omit<LeadershipDocument, 'id' | 'userId' | 'createdAt'>>): Promise<LeadershipDocument> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership-documents/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update document");
+    return res.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/leadership-documents/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete document");
+  },
+
+  getDownloadUrl: (id: string): string => {
+    return `${API_BASE}/leadership-documents/${id}/download`;
+  },
+};

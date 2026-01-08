@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import Layout from "@/components/layout";
@@ -10,8 +10,10 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { leadershipApi, studentsApi, staffApi, apiRequest, type LeadershipSummary, type Student } from "@/lib/api";
+import { leadershipApi, studentsApi, staffApi, apiRequest, leadershipDocumentsApi, type LeadershipSummary, type Student, type LeadershipDocument } from "@/lib/api";
 import { 
   Award, 
   ArrowLeft, 
@@ -22,7 +24,15 @@ import {
   Loader2,
   ChevronRight,
   Settings,
-  Shield
+  Shield,
+  FileText,
+  Upload,
+  Trash2,
+  Download,
+  Video,
+  Image,
+  File,
+  Plus
 } from "lucide-react";
 
 interface LeadershipSettings {
@@ -41,12 +51,107 @@ interface StaffMember {
   isActive: number;
 }
 
+function getFileTypeIcon(fileType: string) {
+  switch (fileType) {
+    case 'pdf': return <FileText className="h-5 w-5 text-red-500" />;
+    case 'video': return <Video className="h-5 w-5 text-blue-500" />;
+    case 'image': return <Image className="h-5 w-5 text-green-500" />;
+    default: return <File className="h-5 w-5 text-gray-500" />;
+  }
+}
+
+function getFileType(mimeType: string): string {
+  if (mimeType.startsWith('video/')) return 'video';
+  if (mimeType.startsWith('image/')) return 'image';
+  if (mimeType === 'application/pdf') return 'pdf';
+  return 'document';
+}
+
+function formatFileSize(bytes: number | null): string {
+  if (!bytes) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export default function LeadershipSetup() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
   const [leadershipSummary, setLeadershipSummary] = useState<LeadershipSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
+  const [uploadTitle, setUploadTitle] = useState("");
+  const [uploadDescription, setUploadDescription] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { data: documents = [], isLoading: documentsLoading } = useQuery<LeadershipDocument[]>({
+    queryKey: ["leadership-documents"],
+    queryFn: () => leadershipDocumentsApi.getAll(),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => leadershipDocumentsApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["leadership-documents"] });
+      toast({ title: "Document deleted", description: "The document has been removed" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete document", variant: "destructive" });
+    },
+  });
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSelectedFile(file);
+      if (!uploadTitle) {
+        setUploadTitle(file.name.replace(/\.[^/.]+$/, ""));
+      }
+    }
+  };
+
+  const handleUpload = async () => {
+    if (!selectedFile || !uploadTitle) return;
+
+    setIsUploading(true);
+    try {
+      const { uploadURL, objectPath } = await leadershipDocumentsApi.requestUploadUrl({
+        fileName: selectedFile.name,
+        contentType: selectedFile.type,
+        fileSize: selectedFile.size,
+      });
+
+      await fetch(uploadURL, {
+        method: 'PUT',
+        body: selectedFile,
+        headers: { 'Content-Type': selectedFile.type },
+      });
+
+      await leadershipDocumentsApi.create({
+        title: uploadTitle,
+        description: uploadDescription || undefined,
+        fileType: getFileType(selectedFile.type),
+        fileName: selectedFile.name,
+        filePath: objectPath,
+        fileSize: selectedFile.size,
+        mimeType: selectedFile.type,
+      });
+
+      queryClient.invalidateQueries({ queryKey: ["leadership-documents"] });
+      toast({ title: "Document uploaded", description: "The document has been added successfully" });
+      setIsUploadDialogOpen(false);
+      setUploadTitle("");
+      setUploadDescription("");
+      setSelectedFile(null);
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to upload document", variant: "destructive" });
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
   const { data: students = [] } = useQuery<Student[]>({
     queryKey: ["students"],
@@ -280,6 +385,166 @@ export default function LeadershipSetup() {
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="h-5 w-5" />
+                  Training Documents
+                </CardTitle>
+                <CardDescription>
+                  Upload PDFs, videos, and other resources for leadership training.
+                </CardDescription>
+              </div>
+              <Dialog open={isUploadDialogOpen} onOpenChange={setIsUploadDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-upload-document">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Upload Document
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Upload Training Document</DialogTitle>
+                    <DialogDescription>
+                      Add a new document to share with leadership members.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="file">File</Label>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        id="file"
+                        className="hidden"
+                        onChange={handleFileSelect}
+                        accept=".pdf,.mp4,.mov,.avi,.jpg,.jpeg,.png,.gif,.doc,.docx"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="w-full"
+                        data-testid="button-select-file"
+                      >
+                        <Upload className="h-4 w-4 mr-2" />
+                        {selectedFile ? selectedFile.name : "Select file..."}
+                      </Button>
+                      {selectedFile && (
+                        <p className="text-xs text-muted-foreground">
+                          {formatFileSize(selectedFile.size)}
+                        </p>
+                      )}
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="title">Title</Label>
+                      <Input
+                        id="title"
+                        value={uploadTitle}
+                        onChange={(e) => setUploadTitle(e.target.value)}
+                        placeholder="Document title"
+                        data-testid="input-document-title"
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="description">Description (optional)</Label>
+                      <Textarea
+                        id="description"
+                        value={uploadDescription}
+                        onChange={(e) => setUploadDescription(e.target.value)}
+                        placeholder="Brief description of the document"
+                        data-testid="input-document-description"
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsUploadDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleUpload}
+                      disabled={!selectedFile || !uploadTitle || isUploading}
+                      data-testid="button-confirm-upload"
+                    >
+                      {isUploading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Uploading...
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="h-4 w-4 mr-2" />
+                          Upload
+                        </>
+                      )}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {documentsLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              </div>
+            ) : documents.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <FileText className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                <p>No documents uploaded yet</p>
+                <p className="text-sm">Upload PDFs, videos, or other resources for your leadership team</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {documents.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50"
+                    data-testid={`document-row-${doc.id}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      {getFileTypeIcon(doc.fileType)}
+                      <div>
+                        <div className="font-medium">{doc.title}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {doc.fileName} {doc.fileSize && `• ${formatFileSize(doc.fileSize)}`}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        asChild
+                        data-testid={`button-download-${doc.id}`}
+                      >
+                        <a
+                          href={leadershipDocumentsApi.getDownloadUrl(doc.id)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <Download className="h-4 w-4" />
+                        </a>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => deleteMutation.mutate(doc.id)}
+                        disabled={deleteMutation.isPending}
+                        data-testid={`button-delete-${doc.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </CardContent>
