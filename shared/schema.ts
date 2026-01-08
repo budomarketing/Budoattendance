@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, unique } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -927,3 +927,56 @@ export type FeatureName =
   | "multi_programme_tracking"
   | "exports.advanced"
   | "oos.full";
+
+// ============================================
+// DYNAMIC PLAN MANAGEMENT TABLES
+// ============================================
+
+// Features Catalog - master list of all available features
+export const featuresCatalog = pgTable("features_catalog", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  featureKey: varchar("feature_key", { length: 100 }).notNull().unique(),
+  label: text("label").notNull(),
+  description: text("description"),
+  category: text("category").default("general"), // "core" | "progression" | "insights" | "admin"
+  sortOrder: integer("sort_order").default(0),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertFeaturesCatalogSchema = createInsertSchema(featuresCatalog).omit({ id: true, createdAt: true });
+export type InsertFeaturesCatalog = z.infer<typeof insertFeaturesCatalogSchema>;
+export type FeatureCatalogItem = typeof featuresCatalog.$inferSelect;
+
+// Subscription Plans - customizable plan definitions
+export const subscriptionPlans = pgTable("subscription_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 100 }).notNull(),
+  slug: varchar("slug", { length: 50 }).notNull().unique(), // "starter", "pro", "elite", or custom
+  description: text("description"),
+  badgeLabel: varchar("badge_label", { length: 50 }), // "Attendance Only", "Progress & Grading"
+  badgeColor: varchar("badge_color", { length: 50 }).default("bg-gray-500"),
+  isActive: integer("is_active").default(1), // 0=disabled, 1=enabled
+  isDefault: integer("is_default").default(0), // 1=assigned to new tenants
+  sortOrder: integer("sort_order").default(0),
+  createdBy: varchar("created_by"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertSubscriptionPlanSchema = createInsertSchema(subscriptionPlans).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertSubscriptionPlan = z.infer<typeof insertSubscriptionPlanSchema>;
+export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
+
+// Plan Features - many-to-many relationship between plans and features
+export const planFeatures = pgTable("plan_features", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  planId: varchar("plan_id").notNull().references(() => subscriptionPlans.id, { onDelete: "cascade" }),
+  featureKey: varchar("feature_key", { length: 100 }).notNull(),
+  isEnabled: integer("is_enabled").default(1), // 0=disabled, 1=enabled
+}, (table) => [
+  unique("plan_feature_unique").on(table.planId, table.featureKey),
+]);
+
+export const insertPlanFeatureSchema = createInsertSchema(planFeatures).omit({ id: true });
+export type InsertPlanFeature = z.infer<typeof insertPlanFeatureSchema>;
+export type PlanFeature = typeof planFeatures.$inferSelect;
