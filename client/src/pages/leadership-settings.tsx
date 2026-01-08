@@ -6,11 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { leadershipLevelsApi, type LeadershipLevel } from "@/lib/api";
+import { leadershipLevelsApi, trainingItemsApi, staffApi, apiRequest, type LeadershipLevel, type TrainingItem } from "@/lib/api";
 import { 
   Award, 
   ArrowLeft, 
@@ -22,8 +24,23 @@ import {
   Loader2,
   GripVertical,
   ClipboardList,
-  Layers
+  Layers,
+  BookOpen,
+  Users,
+  FileText,
+  Video,
+  Link as LinkIcon,
+  Upload
 } from "lucide-react";
+
+interface StaffMember {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: string;
+  isActive: number;
+}
 
 interface Responsibility {
   id: string;
@@ -63,12 +80,29 @@ export default function LeadershipSettings() {
   const [responsibilities, setResponsibilities] = useState<Responsibility[]>([]);
   const [showAddResponsibilityDialog, setShowAddResponsibilityDialog] = useState(false);
   const [editingResponsibility, setEditingResponsibility] = useState<Responsibility | null>(null);
+
+  const [trainingItems, setTrainingItems] = useState<TrainingItem[]>([]);
+  const [trainingLoading, setTrainingLoading] = useState(true);
+  const [showAddTrainingDialog, setShowAddTrainingDialog] = useState(false);
+  const [editingTrainingItem, setEditingTrainingItem] = useState<TrainingItem | null>(null);
+  const [archivingTrainingItem, setArchivingTrainingItem] = useState<TrainingItem | null>(null);
+  const [trainingFormTitle, setTrainingFormTitle] = useState("");
+  const [trainingFormDescription, setTrainingFormDescription] = useState("");
+  const [trainingFormContentType, setTrainingFormContentType] = useState<string>("link");
+  const [trainingFormContentUrl, setTrainingFormContentUrl] = useState("");
+  const [trainingFormContentText, setTrainingFormContentText] = useState("");
+  const [uploadingFile, setUploadingFile] = useState(false);
+
+  const [mentors, setMentors] = useState<StaffMember[]>([]);
+  const [mentorsLoading, setMentorsLoading] = useState(true);
   const [archivingResponsibility, setArchivingResponsibility] = useState<Responsibility | null>(null);
   const [respFormName, setRespFormName] = useState("");
   const [respFormDescription, setRespFormDescription] = useState("");
 
   useEffect(() => {
     loadLevels();
+    loadTrainingItems();
+    loadMentors();
     setResponsibilities(loadResponsibilitiesFromStorage().filter(r => r.isActive === 1));
   }, []);
 
@@ -80,6 +114,28 @@ export default function LeadershipSettings() {
       toast({ title: "Error", description: "Failed to load leadership levels", variant: "destructive" });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadTrainingItems = async () => {
+    try {
+      const data = await trainingItemsApi.getAll();
+      setTrainingItems(data.filter(t => t.isActive === 1));
+    } catch (error) {
+      console.error("Failed to load training items:", error);
+    } finally {
+      setTrainingLoading(false);
+    }
+  };
+
+  const loadMentors = async () => {
+    try {
+      const data = await staffApi.getAll();
+      setMentors(data.filter((s: StaffMember) => s.isActive === 1));
+    } catch (error) {
+      console.error("Failed to load mentors:", error);
+    } finally {
+      setMentorsLoading(false);
     }
   };
 
@@ -234,6 +290,131 @@ export default function LeadershipSettings() {
     setRespFormDescription("");
   };
 
+  const handleAddTrainingItem = async () => {
+    if (!trainingFormTitle.trim()) return;
+    setSaving(true);
+    try {
+      await apiRequest("POST", "/api/training-items", {
+        title: trainingFormTitle.trim(),
+        description: trainingFormDescription.trim() || undefined,
+        contentType: trainingFormContentType,
+        contentUrl: trainingFormContentUrl.trim() || undefined,
+        contentText: trainingFormContentText.trim() || undefined,
+      });
+      toast({ title: "Success", description: "Training item created" });
+      setShowAddTrainingDialog(false);
+      resetTrainingForm();
+      loadTrainingItems();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to create training item", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleEditTrainingItem = async () => {
+    if (!editingTrainingItem || !trainingFormTitle.trim()) return;
+    setSaving(true);
+    try {
+      await apiRequest("PUT", `/api/training-items/${editingTrainingItem.id}`, {
+        title: trainingFormTitle.trim(),
+        description: trainingFormDescription.trim() || undefined,
+        contentType: trainingFormContentType,
+        contentUrl: trainingFormContentUrl.trim() || undefined,
+        contentText: trainingFormContentText.trim() || undefined,
+      });
+      toast({ title: "Success", description: "Training item updated" });
+      setEditingTrainingItem(null);
+      resetTrainingForm();
+      loadTrainingItems();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to update training item", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleArchiveTrainingItem = async () => {
+    if (!archivingTrainingItem) return;
+    setSaving(true);
+    try {
+      await apiRequest("POST", `/api/training-items/${archivingTrainingItem.id}/archive`, {});
+      toast({ title: "Success", description: "Training item archived" });
+      setArchivingTrainingItem(null);
+      loadTrainingItems();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to archive training item", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openEditTrainingDialog = (item: TrainingItem) => {
+    setTrainingFormTitle(item.title);
+    setTrainingFormDescription(item.description || "");
+    setTrainingFormContentType(item.contentType);
+    setTrainingFormContentUrl(item.contentUrl || "");
+    setTrainingFormContentText(item.contentText || "");
+    setEditingTrainingItem(item);
+  };
+
+  const resetTrainingForm = () => {
+    setTrainingFormTitle("");
+    setTrainingFormDescription("");
+    setTrainingFormContentType("link");
+    setTrainingFormContentUrl("");
+    setTrainingFormContentText("");
+  };
+
+  const closeTrainingDialogs = () => {
+    setShowAddTrainingDialog(false);
+    setEditingTrainingItem(null);
+    resetTrainingForm();
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setUploadingFile(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      
+      const response = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      
+      if (!response.ok) throw new Error("Upload failed");
+      
+      const data = await response.json();
+      setTrainingFormContentUrl(data.url);
+      
+      if (file.type.includes("video")) {
+        setTrainingFormContentType("video");
+      } else if (file.type.includes("pdf")) {
+        setTrainingFormContentType("file");
+      }
+      
+      toast({ title: "Success", description: "File uploaded successfully" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to upload file", variant: "destructive" });
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const getContentTypeIcon = (type: string) => {
+    switch (type) {
+      case "video": return <Video className="h-4 w-4" />;
+      case "file": return <FileText className="h-4 w-4" />;
+      case "text": return <ClipboardList className="h-4 w-4" />;
+      default: return <LinkIcon className="h-4 w-4" />;
+    }
+  };
+
   return (
     <Layout>
       <div className="container mx-auto py-6 space-y-6">
@@ -257,7 +438,7 @@ export default function LeadershipSettings() {
         </div>
 
         <Tabs defaultValue="levels" className="space-y-6">
-          <TabsList>
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="levels" data-testid="tab-levels">
               <Layers className="h-4 w-4 mr-2" />
               Levels
@@ -265,6 +446,14 @@ export default function LeadershipSettings() {
             <TabsTrigger value="responsibilities" data-testid="tab-responsibilities">
               <ClipboardList className="h-4 w-4 mr-2" />
               Responsibilities
+            </TabsTrigger>
+            <TabsTrigger value="training" data-testid="tab-training">
+              <BookOpen className="h-4 w-4 mr-2" />
+              Training Library
+            </TabsTrigger>
+            <TabsTrigger value="mentors" data-testid="tab-mentors">
+              <Users className="h-4 w-4 mr-2" />
+              Mentors
             </TabsTrigger>
           </TabsList>
 
@@ -412,6 +601,123 @@ export default function LeadershipSettings() {
                             <Archive className="h-4 w-4" />
                           </Button>
                         </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="training" className="space-y-4">
+            <div className="flex justify-end">
+              <Button onClick={() => setShowAddTrainingDialog(true)} data-testid="button-add-training">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Training Item
+              </Button>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Training Library</CardTitle>
+                <CardDescription>
+                  Create training content (PDFs, videos, links) that can be assigned to leadership members.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {trainingLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : trainingItems.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                    <p>No training items yet.</p>
+                    <p className="text-sm">Click "Add Training Item" to create your first one.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {trainingItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center gap-3 p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
+                        data-testid={`row-training-${item.id}`}
+                      >
+                        <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                          {getContentTypeIcon(item.contentType)}
+                        </div>
+                        <div className="flex-1">
+                          <div className="font-medium">{item.title}</div>
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <Badge variant="outline" className="text-xs">
+                              {item.contentType}
+                            </Badge>
+                            {item.description && <span>{item.description}</span>}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditTrainingDialog(item)}
+                            data-testid={`button-edit-training-${item.id}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setArchivingTrainingItem(item)}
+                            data-testid={`button-archive-training-${item.id}`}
+                          >
+                            <Archive className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="mentors" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Available Mentors</CardTitle>
+                <CardDescription>
+                  Staff members who can be assigned as mentors to leadership members.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {mentorsLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : mentors.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Users className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                    <p>No staff members available.</p>
+                    <p className="text-sm">Add staff members in the Staff section to assign as mentors.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {mentors.map((member) => (
+                      <div
+                        key={member.id}
+                        className="flex items-center gap-3 p-4 rounded-lg border bg-card"
+                        data-testid={`row-mentor-${member.id}`}
+                      >
+                        <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                          <Users className="h-5 w-5 text-primary" />
+                        </div>
+                        <div className="flex-1">
+                          <div className="font-medium">{member.firstName} {member.lastName}</div>
+                          <div className="text-sm text-muted-foreground">{member.email}</div>
+                        </div>
+                        <Badge variant="outline" className="capitalize">
+                          {member.role.replace('_', ' ')}
+                        </Badge>
                       </div>
                     ))}
                   </div>
@@ -596,6 +902,209 @@ export default function LeadershipSettings() {
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction onClick={handleArchiveResponsibility} data-testid="button-confirm-archive-responsibility">
+                Archive
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <Dialog open={showAddTrainingDialog} onOpenChange={(open) => !open && closeTrainingDialogs()}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add Training Item</DialogTitle>
+              <DialogDescription>Create a new training resource for your leadership programme.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="training-title">Title</Label>
+                <Input
+                  id="training-title"
+                  placeholder="e.g. Leadership Fundamentals"
+                  value={trainingFormTitle}
+                  onChange={(e) => setTrainingFormTitle(e.target.value)}
+                  data-testid="input-training-title"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="training-description">Description (optional)</Label>
+                <Textarea
+                  id="training-description"
+                  placeholder="Describe this training item..."
+                  value={trainingFormDescription}
+                  onChange={(e) => setTrainingFormDescription(e.target.value)}
+                  data-testid="input-training-description"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Content Type</Label>
+                <Select value={trainingFormContentType} onValueChange={setTrainingFormContentType}>
+                  <SelectTrigger data-testid="select-content-type">
+                    <SelectValue placeholder="Select content type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="link">Link</SelectItem>
+                    <SelectItem value="file">File (PDF)</SelectItem>
+                    <SelectItem value="video">Video</SelectItem>
+                    <SelectItem value="text">Text</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {trainingFormContentType === "text" ? (
+                <div className="space-y-2">
+                  <Label htmlFor="training-content-text">Content</Label>
+                  <Textarea
+                    id="training-content-text"
+                    placeholder="Enter your training content..."
+                    value={trainingFormContentText}
+                    onChange={(e) => setTrainingFormContentText(e.target.value)}
+                    rows={6}
+                    data-testid="input-training-content-text"
+                  />
+                </div>
+              ) : trainingFormContentType === "link" ? (
+                <div className="space-y-2">
+                  <Label htmlFor="training-content-url">URL</Label>
+                  <Input
+                    id="training-content-url"
+                    placeholder="https://..."
+                    value={trainingFormContentUrl}
+                    onChange={(e) => setTrainingFormContentUrl(e.target.value)}
+                    data-testid="input-training-content-url"
+                  />
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label>Upload File</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="file"
+                      accept={trainingFormContentType === "video" ? "video/*" : ".pdf"}
+                      onChange={handleFileUpload}
+                      disabled={uploadingFile}
+                      data-testid="input-file-upload"
+                    />
+                    {uploadingFile && <Loader2 className="h-4 w-4 animate-spin" />}
+                  </div>
+                  {trainingFormContentUrl && (
+                    <p className="text-sm text-muted-foreground">
+                      File uploaded: {trainingFormContentUrl.split('/').pop()}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={closeTrainingDialogs}>Cancel</Button>
+              <Button onClick={handleAddTrainingItem} disabled={!trainingFormTitle.trim() || saving} data-testid="button-save-training">
+                {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Create Training Item
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!editingTrainingItem} onOpenChange={(open) => !open && closeTrainingDialogs()}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Training Item</DialogTitle>
+              <DialogDescription>Update the training resource details.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-training-title">Title</Label>
+                <Input
+                  id="edit-training-title"
+                  value={trainingFormTitle}
+                  onChange={(e) => setTrainingFormTitle(e.target.value)}
+                  data-testid="input-edit-training-title"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-training-description">Description (optional)</Label>
+                <Textarea
+                  id="edit-training-description"
+                  value={trainingFormDescription}
+                  onChange={(e) => setTrainingFormDescription(e.target.value)}
+                  data-testid="input-edit-training-description"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Content Type</Label>
+                <Select value={trainingFormContentType} onValueChange={setTrainingFormContentType}>
+                  <SelectTrigger data-testid="select-edit-content-type">
+                    <SelectValue placeholder="Select content type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="link">Link</SelectItem>
+                    <SelectItem value="file">File (PDF)</SelectItem>
+                    <SelectItem value="video">Video</SelectItem>
+                    <SelectItem value="text">Text</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {trainingFormContentType === "text" ? (
+                <div className="space-y-2">
+                  <Label htmlFor="edit-training-content-text">Content</Label>
+                  <Textarea
+                    id="edit-training-content-text"
+                    value={trainingFormContentText}
+                    onChange={(e) => setTrainingFormContentText(e.target.value)}
+                    rows={6}
+                    data-testid="input-edit-training-content-text"
+                  />
+                </div>
+              ) : trainingFormContentType === "link" ? (
+                <div className="space-y-2">
+                  <Label htmlFor="edit-training-content-url">URL</Label>
+                  <Input
+                    id="edit-training-content-url"
+                    value={trainingFormContentUrl}
+                    onChange={(e) => setTrainingFormContentUrl(e.target.value)}
+                    data-testid="input-edit-training-content-url"
+                  />
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label>Upload File</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="file"
+                      accept={trainingFormContentType === "video" ? "video/*" : ".pdf"}
+                      onChange={handleFileUpload}
+                      disabled={uploadingFile}
+                      data-testid="input-edit-file-upload"
+                    />
+                    {uploadingFile && <Loader2 className="h-4 w-4 animate-spin" />}
+                  </div>
+                  {trainingFormContentUrl && (
+                    <p className="text-sm text-muted-foreground">
+                      Current file: {trainingFormContentUrl.split('/').pop()}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={closeTrainingDialogs}>Cancel</Button>
+              <Button onClick={handleEditTrainingItem} disabled={!trainingFormTitle.trim() || saving} data-testid="button-update-training">
+                {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Update Training Item
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <AlertDialog open={!!archivingTrainingItem} onOpenChange={(open) => !open && setArchivingTrainingItem(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Archive Training Item</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to archive "{archivingTrainingItem?.title}"? This training item will no longer appear in the library.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleArchiveTrainingItem} data-testid="button-confirm-archive-training">
                 Archive
               </AlertDialogAction>
             </AlertDialogFooter>
