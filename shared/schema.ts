@@ -608,6 +608,10 @@ export const tenantSettings = pgTable("tenant_settings", {
   oosDailyDigestEnabled: integer("oos_daily_digest_enabled").notNull().default(0),
   oosEnabledAt: text("oos_enabled_at"), // ISO timestamp when OOS was enabled
   oosEnabledBy: varchar("oos_enabled_by"), // Superadmin user id who enabled it
+  leadershipAllowStudentMembers: integer("leadership_allow_student_members").notNull().default(1), // 1=true, 0=false
+  leadershipRequireMentorForStudents: integer("leadership_require_mentor_for_students").notNull().default(0), // 1=true, 0=false
+  leadershipRequireOwnerApproval: integer("leadership_require_owner_approval").notNull().default(1), // 1=true, 0=false
+  leadershipManagePermission: text("leadership_manage_permission").notNull().default("owner_manager"), // "owner" | "owner_manager" | "senior_staff"
 });
 
 export const insertTenantSettingsSchema = createInsertSchema(tenantSettings).omit({ id: true });
