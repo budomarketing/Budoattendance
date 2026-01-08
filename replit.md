@@ -46,6 +46,7 @@ Key entities include:
 - Award Settings (accumulation period configuration: weekly/monthly/quarterly/yearly)
 - Programmes (fee structures with billing type: monthly/weekly/annual/one-time, amounts stored in pence/cents)
 - Student Programmes (programme enrollments with GoCardless mandate/subscription IDs for payment tracking)
+- Student Styles (cross-training support: tracks multiple martial arts style enrollments per student, each with separate belt system and rank)
 
 ### Shared Code
 The `shared/` directory contains code used by both frontend and backend:
