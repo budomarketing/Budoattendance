@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap } from "lucide-react";
-import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember } from "@/lib/api";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -111,6 +111,15 @@ export default function StudentDetails() {
   const [leadershipNotes, setLeadershipNotes] = useState("");
   const [savingLeadership, setSavingLeadership] = useState(false);
   const [isDisableLeadershipOpen, setIsDisableLeadershipOpen] = useState(false);
+  
+  const [trainingItems, setTrainingItems] = useState<TrainingItem[]>([]);
+  const [trainingAssignments, setTrainingAssignments] = useState<TrainingAssignment[]>([]);
+  const [loadingTraining, setLoadingTraining] = useState(false);
+  const [isAssignTrainingOpen, setIsAssignTrainingOpen] = useState(false);
+  const [selectedTrainingItemId, setSelectedTrainingItemId] = useState("");
+  const [assignmentCustomMessage, setAssignmentCustomMessage] = useState("");
+  const [assignmentDueDate, setAssignmentDueDate] = useState("");
+  const [assigningTraining, setAssigningTraining] = useState(false);
   
   const [stylesList, setStylesList] = useState<Style[]>([]);
   const [beltSystemsList, setBeltSystemsList] = useState<BeltSystem[]>([]);
@@ -240,6 +249,79 @@ export default function StudentDetails() {
     } else {
       setIsDisableLeadershipOpen(true);
     }
+  };
+
+  const fetchTrainingData = async () => {
+    if (!studentId) return;
+    setLoadingTraining(true);
+    try {
+      const [items, assignments] = await Promise.all([
+        trainingItemsApi.getAll(),
+        trainingAssignmentsApi.getForStudent(studentId),
+      ]);
+      setTrainingItems(items);
+      setTrainingAssignments(assignments);
+    } catch (error) {
+      console.error("Failed to fetch training data:", error);
+    } finally {
+      setLoadingTraining(false);
+    }
+  };
+
+  useEffect(() => {
+    if (leadershipEnabled && studentId) {
+      fetchTrainingData();
+    }
+  }, [leadershipEnabled, studentId]);
+
+  const handleAssignTraining = async () => {
+    if (!studentId || !selectedTrainingItemId) return;
+    setAssigningTraining(true);
+    try {
+      const newAssignment = await trainingAssignmentsApi.assign(studentId, {
+        trainingItemId: selectedTrainingItemId,
+        customMessage: assignmentCustomMessage || undefined,
+        dueDate: assignmentDueDate || undefined,
+      });
+      setTrainingAssignments(prev => [newAssignment, ...prev]);
+      setIsAssignTrainingOpen(false);
+      setSelectedTrainingItemId("");
+      setAssignmentCustomMessage("");
+      setAssignmentDueDate("");
+      toast({
+        title: "Training assigned",
+        description: "Training has been assigned to the student.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to assign training",
+        variant: "destructive",
+      });
+    } finally {
+      setAssigningTraining(false);
+    }
+  };
+
+  const getTrainingStatusBadge = (status: string) => {
+    switch (status) {
+      case 'completed':
+        return <Badge className="bg-green-500">Completed</Badge>;
+      case 'viewed':
+        return <Badge className="bg-blue-500">Viewed</Badge>;
+      case 'assigned':
+        return <Badge variant="secondary">Assigned</Badge>;
+      case 'archived':
+        return <Badge variant="outline">Archived</Badge>;
+      default:
+        return <Badge variant="secondary">{status}</Badge>;
+    }
+  };
+
+  const getTrainingTitle = (assignment: TrainingAssignment) => {
+    if (assignment.customTitle) return assignment.customTitle;
+    const item = trainingItems.find(i => i.id === assignment.trainingItemId);
+    return item?.title || "Unknown training";
   };
 
   useEffect(() => {
@@ -1543,6 +1625,137 @@ export default function StudentDetails() {
               )}
             </CardContent>
           </Card>
+
+          {/* Leadership Training Card - visible only when leadership is ON */}
+          {leadershipEnabled && (
+            <Card data-testid="card-leadership-training">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <GraduationCap className="w-5 h-5" />
+                      Leadership Training
+                    </CardTitle>
+                    <CardDescription>
+                      Assigned training for this leadership member
+                    </CardDescription>
+                  </div>
+                  <Dialog open={isAssignTrainingOpen} onOpenChange={setIsAssignTrainingOpen}>
+                    <DialogTrigger asChild>
+                      <Button size="sm" data-testid="button-assign-training">
+                        <PlusCircle className="w-4 h-4 mr-2" />
+                        Assign Training
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Assign Training</DialogTitle>
+                        <DialogDescription>
+                          Select training from the library to assign to {student?.firstName}.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="training-item">Training Item</Label>
+                          <Select value={selectedTrainingItemId} onValueChange={setSelectedTrainingItemId}>
+                            <SelectTrigger id="training-item" data-testid="select-training-item">
+                              <SelectValue placeholder="Select training..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {trainingItems.map((item) => (
+                                <SelectItem key={item.id} value={item.id}>
+                                  {item.title}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="custom-message">Custom Message (optional)</Label>
+                          <Textarea
+                            id="custom-message"
+                            placeholder="Add a personal message for the student..."
+                            value={assignmentCustomMessage}
+                            onChange={(e) => setAssignmentCustomMessage(e.target.value)}
+                            data-testid="input-training-message"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="due-date">Due Date (optional)</Label>
+                          <Input
+                            id="due-date"
+                            type="date"
+                            value={assignmentDueDate}
+                            onChange={(e) => setAssignmentDueDate(e.target.value)}
+                            data-testid="input-training-due-date"
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsAssignTrainingOpen(false)}>
+                          Cancel
+                        </Button>
+                        <Button
+                          onClick={handleAssignTraining}
+                          disabled={!selectedTrainingItemId || assigningTraining}
+                          data-testid="button-confirm-assign-training"
+                        >
+                          {assigningTraining && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                          Assign
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {loadingTraining ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : trainingAssignments.length === 0 ? (
+                  <div className="text-sm text-muted-foreground py-6 text-center border-2 border-dashed rounded-lg bg-muted/20">
+                    <GraduationCap className="w-8 h-8 mx-auto mb-2 opacity-20" />
+                    <p>No training assigned yet.</p>
+                    <p className="text-xs mt-1">Click "Assign Training" to get started.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {trainingAssignments.slice(0, 5).map((assignment) => (
+                      <div
+                        key={assignment.id}
+                        className="flex items-center justify-between p-3 border rounded-lg"
+                        data-testid={`training-assignment-${assignment.id}`}
+                      >
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate">{getTrainingTitle(assignment)}</p>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                            {assignment.assignedAt && (
+                              <span>Assigned: {new Date(assignment.assignedAt).toLocaleDateString()}</span>
+                            )}
+                            {assignment.dueDate && (
+                              <span className="text-amber-600">Due: {new Date(assignment.dueDate).toLocaleDateString()}</span>
+                            )}
+                            {assignment.completedAt && (
+                              <span className="text-green-600">Completed: {new Date(assignment.completedAt).toLocaleDateString()}</span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="ml-2">
+                          {getTrainingStatusBadge(assignment.status)}
+                        </div>
+                      </div>
+                    ))}
+                    {trainingAssignments.length > 5 && (
+                      <p className="text-xs text-muted-foreground text-center pt-2">
+                        +{trainingAssignments.length - 5} more assignments
+                      </p>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           {/* Disable Leadership Confirmation Dialog */}
           <Dialog open={isDisableLeadershipOpen} onOpenChange={setIsDisableLeadershipOpen}>

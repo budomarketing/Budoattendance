@@ -1281,3 +1281,66 @@ export const staffApi = {
     return res.json();
   },
 };
+
+// Training Items (Content Library)
+export interface TrainingItem {
+  id: string;
+  userId: string;
+  title: string;
+  description: string | null;
+  contentType: string;
+  contentUrl: string | null;
+  contentText: string | null;
+  isActive: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+  createdByUserId: string | null;
+}
+
+export interface TrainingAssignment {
+  id: string;
+  userId: string;
+  studentId: string;
+  trainingItemId: string | null;
+  customTitle: string | null;
+  customMessage: string | null;
+  dueDate: string | null;
+  status: string;
+  assignedAt: string | null;
+  assignedByUserId: string | null;
+  viewedAt: string | null;
+  completedAt: string | null;
+}
+
+export const trainingItemsApi = {
+  getAll: async (includeArchived: boolean = false): Promise<TrainingItem[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/training-items${includeArchived ? '?includeArchived=true' : ''}`);
+    if (!res.ok) throw new Error("Failed to fetch training items");
+    return res.json();
+  },
+};
+
+export const trainingAssignmentsApi = {
+  getForStudent: async (studentId: string): Promise<TrainingAssignment[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/training`);
+    if (!res.ok) throw new Error("Failed to fetch training assignments");
+    return res.json();
+  },
+  assign: async (studentId: string, data: {
+    trainingItemId?: string;
+    customTitle?: string;
+    customMessage?: string;
+    dueDate?: string;
+  }): Promise<TrainingAssignment> => {
+    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/training/assign`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Failed to assign training" }));
+      throw new Error(error.message);
+    }
+    return res.json();
+  },
+};
