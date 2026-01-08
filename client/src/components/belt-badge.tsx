@@ -41,18 +41,21 @@ export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, clas
     }
   };
 
-  const getStripeColorClass = (c: string) => {
+  const getStripeColorStyle = (c: string): { className?: string; style?: React.CSSProperties } => {
+    if (c.startsWith('#')) {
+      return { style: { backgroundColor: c } };
+    }
     switch(c.toLowerCase()) {
-      case 'black': return 'bg-zinc-900';
-      case 'white': return 'bg-white';
-      case 'yellow': return 'bg-yellow-400';
-      case 'red': return 'bg-red-600';
-      case 'blue': return 'bg-blue-600';
-      case 'green': return 'bg-green-600';
-      case 'orange': return 'bg-orange-500';
-      case 'purple': return 'bg-purple-600';
-      case 'brown': return 'bg-amber-900';
-      default: return 'bg-zinc-400';
+      case 'black': return { className: 'bg-zinc-900' };
+      case 'white': return { className: 'bg-white' };
+      case 'yellow': return { className: 'bg-yellow-400' };
+      case 'red': return { className: 'bg-red-600' };
+      case 'blue': return { className: 'bg-blue-600' };
+      case 'green': return { className: 'bg-green-600' };
+      case 'orange': return { className: 'bg-orange-500' };
+      case 'purple': return { className: 'bg-purple-600' };
+      case 'brown': return { className: 'bg-amber-900' };
+      default: return { className: 'bg-zinc-400' };
     }
   };
 
@@ -81,17 +84,24 @@ export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, clas
       <span className="relative z-10">{children}</span>
       {stripe && (
         <div className="absolute inset-0 flex items-center pointer-events-none z-[5]">
-          <div className={`w-full h-1.5 ${getStripeColorClass(stripe)} opacity-90`} />
+          <div 
+            className={`w-full h-1.5 opacity-90 ${getStripeColorStyle(stripe).className || ''}`}
+            style={getStripeColorStyle(stripe).style}
+          />
         </div>
       )}
       {stripes.length > 0 && (
         <div className="absolute right-1 inset-y-0 flex items-center gap-0.5 pointer-events-none z-[5]">
-          {stripes.map((_, i) => (
-            <div 
-              key={i} 
-              className={`h-3/4 w-0.5 ${stripe ? getStripeColorClass(stripe) : 'bg-white'} opacity-90 rounded-sm`} 
-            />
-          ))}
+          {stripes.map((_, i) => {
+            const stripeStyle = stripe ? getStripeColorStyle(stripe) : { className: 'bg-white' };
+            return (
+              <div 
+                key={i} 
+                className={`h-3/4 w-0.5 opacity-90 rounded-sm ${stripeStyle.className || ''}`}
+                style={stripeStyle.style}
+              />
+            );
+          })}
         </div>
       )}
     </Badge>
