@@ -479,9 +479,20 @@ export default function Classes() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Instructor</FormLabel>
-                        <FormControl>
-                          <Input placeholder="e.g. Sensei Tanaka" {...field} />
-                        </FormControl>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select instructor" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {activeStaff.map(staff => (
+                              <SelectItem key={staff.id} value={`${staff.firstName} ${staff.lastName}`}>
+                                {staff.firstName} {staff.lastName}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -643,9 +654,20 @@ export default function Classes() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Instructor</FormLabel>
-                        <FormControl>
-                          <Input placeholder="e.g. Sensei Tanaka" {...field} />
-                        </FormControl>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select instructor" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {activeStaff.map(staff => (
+                              <SelectItem key={staff.id} value={`${staff.firstName} ${staff.lastName}`}>
+                                {staff.firstName} {staff.lastName}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                         <FormMessage />
                       </FormItem>
                     )}
