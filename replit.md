@@ -133,6 +133,35 @@ The `shared/` directory contains code used by both frontend and backend:
 - `GET /api/admin/app-settings`: Returns global plan settings (superadmin only)
 - `PATCH /api/admin/app-settings`: Update global plan toggles (superadmin only)
 
+## Student Portal
+
+The Student Portal (formerly Parent Portal) provides parents and students with access to view progress, attendance, awards, announcements, and training assignments.
+
+### Features
+- **Overview**: Student profile, attendance summary, awards summary, recent announcements
+- **Attendance**: Full attendance history with present/absent status
+- **Awards**: Complete awards and points earned list
+- **Announcements**: School announcements with priority indicators
+- **Training**: Training assignments from the leadership programme with view/complete actions
+
+### Routes
+- Both `/student-portal` and `/parent-portal` routes are supported for backward compatibility
+- Separate authentication from main app (uses parentToken in localStorage)
+
+### API Routes
+- `POST /api/parent-portal/login`: Parent authentication with email, password, and school ID
+- `GET /api/parent-portal/children`: Get linked students' data (attendance, awards, belt ranks)
+- `GET /api/parent-portal/announcements`: Get active school announcements
+- `GET /api/parent-portal/school`: Get school profile information
+- `GET /api/parent-portal/links`: Get external links for the portal
+- `GET /api/parent-portal/training/:studentId`: Get training assignments for a student
+- `POST /api/parent-portal/training/:assignmentId/viewed`: Mark training as viewed
+- `POST /api/parent-portal/training/:assignmentId/completed`: Mark training as completed
+
+### Implementation Files
+- `client/src/pages/parent-portal.tsx`: Main Student Portal component with login and dashboard
+- `server/routes.ts`: Parent portal API endpoints with token verification
+
 ## Owner Operating System
 
 The Owner Operating System (OOS) provides school owners and managers with a centralised command centre for managing their martial arts school operations.
