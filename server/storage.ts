@@ -29,7 +29,6 @@ import {
   announcements,
   styles,
   beltSystems,
-  studentStyles,
   promotionHistory,
   roleLabels,
   leaveRequests,
@@ -119,8 +118,6 @@ import {
   type InsertStyle,
   type BeltSystem,
   type InsertBeltSystem,
-  type StudentStyle,
-  type InsertStudentStyle,
   type PromotionHistory,
   type InsertPromotionHistory,
   type RoleLabel,
@@ -404,14 +401,6 @@ export interface IStorage {
   // Belt Ranks by Belt System
   getBeltRanksBySystem(userId: string, beltSystemId: string): Promise<BeltRank[]>;
   getNextBeltRank(userId: string, beltSystemId: string, currentBeltId: string): Promise<BeltRank | undefined>;
-
-  // Student Styles (cross-training support)
-  getStudentStyles(userId: string, studentId: string): Promise<StudentStyle[]>;
-  getStudentStyle(userId: string, id: string): Promise<StudentStyle | undefined>;
-  createStudentStyle(userId: string, data: Omit<InsertStudentStyle, 'userId'>): Promise<StudentStyle>;
-  updateStudentStyle(userId: string, id: string, data: Partial<Omit<InsertStudentStyle, 'userId'>>): Promise<StudentStyle>;
-  deleteStudentStyle(userId: string, id: string): Promise<void>;
-  setPrimaryStudentStyle(userId: string, studentId: string, styleId: string): Promise<StudentStyle>;
 
   // Promotion History
   getPromotionHistory(userId: string, studentId?: string, eventId?: string): Promise<PromotionHistory[]>;
@@ -2117,47 +2106,6 @@ export class DatabaseStorage implements IStorage {
       return undefined;
     }
     return beltsInSystem[currentIndex + 1];
-  }
-
-  // Student Styles (cross-training support)
-  async getStudentStyles(userId: string, studentId: string): Promise<StudentStyle[]> {
-    return db.select().from(studentStyles)
-      .where(and(eq(studentStyles.userId, userId), eq(studentStyles.studentId, studentId)));
-  }
-
-  async getStudentStyle(userId: string, id: string): Promise<StudentStyle | undefined> {
-    const [style] = await db.select().from(studentStyles)
-      .where(and(eq(studentStyles.id, id), eq(studentStyles.userId, userId)));
-    return style;
-  }
-
-  async createStudentStyle(userId: string, data: Omit<InsertStudentStyle, 'userId'>): Promise<StudentStyle> {
-    const sanitized = sanitizeData(data as any);
-    const [created] = await db.insert(studentStyles).values({ ...sanitized, userId }).returning();
-    return created;
-  }
-
-  async updateStudentStyle(userId: string, id: string, data: Partial<Omit<InsertStudentStyle, 'userId'>>): Promise<StudentStyle> {
-    const sanitized = sanitizeData(data as any);
-    const [updated] = await db.update(studentStyles).set(sanitized)
-      .where(and(eq(studentStyles.id, id), eq(studentStyles.userId, userId))).returning();
-    return updated;
-  }
-
-  async deleteStudentStyle(userId: string, id: string): Promise<void> {
-    await db.delete(studentStyles)
-      .where(and(eq(studentStyles.id, id), eq(studentStyles.userId, userId)));
-  }
-
-  async setPrimaryStudentStyle(userId: string, studentId: string, styleId: string): Promise<StudentStyle> {
-    // First, unset all other styles as non-primary for this student
-    await db.update(studentStyles).set({ isPrimary: 0 })
-      .where(and(eq(studentStyles.userId, userId), eq(studentStyles.studentId, studentId)));
-    
-    // Set the specified style as primary
-    const [updated] = await db.update(studentStyles).set({ isPrimary: 1 })
-      .where(and(eq(studentStyles.userId, userId), eq(studentStyles.studentId, studentId), eq(studentStyles.styleId, styleId))).returning();
-    return updated;
   }
 
   // Promotion History

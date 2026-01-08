@@ -1117,65 +1117,6 @@ export const beltSystemsApi = {
   },
 };
 
-// Student Styles (cross-training support)
-export interface StudentStyle {
-  id: string;
-  userId: string;
-  studentId: string;
-  styleId: string;
-  beltSystemId: string | null;
-  beltRankId: string | null;
-  isPrimary: number;
-  startedAt: string | null;
-  notes: string | null;
-  createdAt: string | null;
-  updatedAt: string | null;
-}
-
-export const studentStylesApi = {
-  getByStudent: async (studentId: string): Promise<StudentStyle[]> => {
-    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/styles`);
-    if (!res.ok) throw new Error("Failed to fetch student styles");
-    return res.json();
-  },
-  get: async (id: string): Promise<StudentStyle> => {
-    const res = await fetchWithCredentials(`${API_BASE}/student-styles/${id}`);
-    if (!res.ok) throw new Error("Failed to fetch student style");
-    return res.json();
-  },
-  create: async (studentId: string, data: { styleId: string; beltSystemId?: string | null; beltRankId?: string | null; isPrimary?: number; notes?: string | null }): Promise<StudentStyle> => {
-    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/styles`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) throw new Error("Failed to add style to student");
-    return res.json();
-  },
-  update: async (id: string, data: Partial<Omit<StudentStyle, 'id' | 'userId' | 'studentId' | 'createdAt' | 'updatedAt'>>): Promise<StudentStyle> => {
-    const res = await fetchWithCredentials(`${API_BASE}/student-styles/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) throw new Error("Failed to update student style");
-    return res.json();
-  },
-  delete: async (id: string): Promise<void> => {
-    const res = await fetchWithCredentials(`${API_BASE}/student-styles/${id}`, {
-      method: "DELETE",
-    });
-    if (!res.ok) throw new Error("Failed to remove style from student");
-  },
-  setPrimary: async (studentId: string, styleId: string): Promise<StudentStyle> => {
-    const res = await fetchWithCredentials(`${API_BASE}/students/${studentId}/styles/${styleId}/set-primary`, {
-      method: "POST",
-    });
-    if (!res.ok) throw new Error("Failed to set primary style");
-    return res.json();
-  },
-};
-
 // Promotion History
 export interface PromotionHistory {
   id: string;
