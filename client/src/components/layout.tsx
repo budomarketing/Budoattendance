@@ -49,7 +49,7 @@ export default function Layout({ children }: LayoutProps) {
     ? `${user.firstName} ${user.lastName}`
     : user?.email || "User";
 
-  const { can } = usePermissions();
+  const { can, role } = usePermissions();
 
   const navigation: { name: string; href: string; icon: any; permission: Permission }[] = [
     { name: t('nav.dashboard'), href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
