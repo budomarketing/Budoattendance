@@ -142,6 +142,9 @@ import {
   studentStyles,
   type StudentStyle,
   type InsertStudentStyle,
+  type StudentInstructor,
+  type InsertStudentInstructor,
+  studentInstructors,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -415,6 +418,14 @@ export interface IStorage {
   updateStudentStyle(userId: string, id: string, data: Partial<Omit<InsertStudentStyle, 'userId'>>): Promise<StudentStyle>;
   deleteStudentStyle(userId: string, id: string): Promise<void>;
   setPrimaryStudentStyle(userId: string, studentId: string, styleId: string): Promise<StudentStyle>;
+
+  // Student Instructors (cross-training instructor assignments)
+  getStudentInstructors(userId: string, studentId: string): Promise<StudentInstructor[]>;
+  getStudentInstructor(userId: string, id: string): Promise<StudentInstructor | undefined>;
+  createStudentInstructor(userId: string, data: Omit<InsertStudentInstructor, 'userId'>): Promise<StudentInstructor>;
+  updateStudentInstructor(userId: string, id: string, data: Partial<Omit<InsertStudentInstructor, 'userId'>>): Promise<StudentInstructor>;
+  deleteStudentInstructor(userId: string, id: string): Promise<void>;
+  setPrimaryStudentInstructor(userId: string, studentId: string, instructorRecordId: string): Promise<StudentInstructor>;
 
   // Promotion History
   getPromotionHistory(userId: string, studentId?: string, eventId?: string): Promise<PromotionHistory[]>;
@@ -2164,6 +2175,45 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(studentStyles.userId, userId), eq(studentStyles.studentId, studentId)));
     const [updated] = await db.update(studentStyles).set({ isPrimary: 1 })
       .where(and(eq(studentStyles.userId, userId), eq(studentStyles.studentId, studentId), eq(studentStyles.styleId, styleId)))
+      .returning();
+    return updated;
+  }
+
+  // Student Instructors
+  async getStudentInstructors(userId: string, studentId: string): Promise<StudentInstructor[]> {
+    return db.select().from(studentInstructors)
+      .where(and(eq(studentInstructors.userId, userId), eq(studentInstructors.studentId, studentId)));
+  }
+
+  async getStudentInstructor(userId: string, id: string): Promise<StudentInstructor | undefined> {
+    const [instructor] = await db.select().from(studentInstructors)
+      .where(and(eq(studentInstructors.id, id), eq(studentInstructors.userId, userId)));
+    return instructor;
+  }
+
+  async createStudentInstructor(userId: string, data: Omit<InsertStudentInstructor, 'userId'>): Promise<StudentInstructor> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(studentInstructors).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateStudentInstructor(userId: string, id: string, data: Partial<Omit<InsertStudentInstructor, 'userId'>>): Promise<StudentInstructor> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(studentInstructors).set(sanitized)
+      .where(and(eq(studentInstructors.id, id), eq(studentInstructors.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteStudentInstructor(userId: string, id: string): Promise<void> {
+    await db.delete(studentInstructors).where(and(eq(studentInstructors.id, id), eq(studentInstructors.userId, userId)));
+  }
+
+  async setPrimaryStudentInstructor(userId: string, studentId: string, instructorRecordId: string): Promise<StudentInstructor> {
+    await db.update(studentInstructors).set({ isPrimary: 0 })
+      .where(and(eq(studentInstructors.userId, userId), eq(studentInstructors.studentId, studentId)));
+    const [updated] = await db.update(studentInstructors).set({ isPrimary: 1 })
+      .where(and(eq(studentInstructors.id, instructorRecordId), eq(studentInstructors.userId, userId)))
       .returning();
     return updated;
   }
