@@ -67,7 +67,6 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   ],
   manager: [
     'dashboard.view',
-    'owner_dashboard.view',
     'students.view',
     'students.manage',
     'classes.view',
