@@ -218,7 +218,7 @@ function AppContent() {
     return <CheckIn />;
   }
 
-  if (location.startsWith("/parent-portal")) {
+  if (location.startsWith("/parent-portal") || location.startsWith("/student-portal")) {
     return <ParentPortal />;
   }
 

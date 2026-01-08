@@ -302,7 +302,7 @@ export default function ParentsPage() {
       <div className="p-6">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Parent Portal Access</h1>
+            <h1 className="text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Student Portal Access</h1>
             <p className="text-muted-foreground mt-1">Manage parent accounts for viewing student progress</p>
           </div>
           {can("students.manage") && (
@@ -315,19 +315,19 @@ export default function ParentsPage() {
 
         <Alert className="mb-6 bg-primary/5 border-primary/20">
           <Info className="h-4 w-4" />
-          <AlertTitle className="font-semibold">Parent Portal Access Information</AlertTitle>
+          <AlertTitle className="font-semibold">Student Portal Access Information</AlertTitle>
           <AlertDescription className="mt-2 space-y-2">
             <p>Parents can access the portal using the following details:</p>
             <div className="flex flex-wrap gap-4 mt-3">
               <div className="flex items-center gap-2 bg-background rounded-md px-3 py-2 border">
                 <span className="text-muted-foreground text-sm">Portal URL:</span>
-                <code className="font-mono text-sm font-medium">{window.location.origin}/parent-portal</code>
+                <code className="font-mono text-sm font-medium">{window.location.origin}/student-portal</code>
                 <Button
                   variant="ghost"
                   size="sm"
                   className="h-6 w-6 p-0"
                   onClick={() => {
-                    navigator.clipboard.writeText(`${window.location.origin}/parent-portal`);
+                    navigator.clipboard.writeText(`${window.location.origin}/student-portal`);
                     toast({ title: "Copied!", description: "Portal URL copied to clipboard" });
                   }}
                   data-testid="button-copy-portal-url"

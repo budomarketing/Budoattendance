@@ -256,7 +256,7 @@ function ParentDashboard({
     if (outcome === 'accepted') {
       toast({
         title: "App Installed",
-        description: "The Parent Portal has been added to your device",
+        description: "The Student Portal has been added to your device",
       });
     }
     
@@ -363,7 +363,7 @@ function ParentDashboard({
               </div>
             )}
             <div>
-              <h1 className="font-oswald font-bold text-lg">{school?.schoolName || 'Parent Portal'}</h1>
+              <h1 className="font-oswald font-bold text-lg">{school?.schoolName || 'Student Portal'}</h1>
               <p className="text-sm text-muted-foreground">
                 Welcome, {user.firstName || user.email}
               </p>
@@ -382,7 +382,7 @@ function ParentDashboard({
             <div className="flex items-center gap-3">
               <Smartphone className="w-5 h-5 flex-shrink-0" />
               <p className="text-sm">
-                Install the Parent Portal app for quick access from your home screen
+                Install the Student Portal app for quick access from your home screen
               </p>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
