@@ -2846,6 +2846,37 @@ export async function registerRoutes(
     }
   });
 
+  // Get tenant's school profile for admin editing
+  app.get("/api/admin/tenants/:id/profile", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const profile = await storage.getSchoolProfile(req.params.id);
+      res.json(profile || { userId: req.params.id, schoolName: "", contactEmail: "", phoneNumber: "", address: "", currency: "GBP" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch school profile" });
+    }
+  });
+
+  // Update tenant's school profile (for superadmin to set school name, contact info, etc.)
+  app.patch("/api/admin/tenants/:id/profile", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const { schoolName, contactEmail, phoneNumber, address, currency } = req.body;
+      const targetUserId = req.params.id;
+      
+      const profile = await storage.updateSchoolProfile(targetUserId, {
+        schoolName: schoolName || "",
+        contactEmail: contactEmail || "",
+        phoneNumber: phoneNumber || "",
+        address: address || "",
+        currency: currency || "GBP",
+      });
+      
+      res.json(profile);
+    } catch (error) {
+      console.error("Failed to update school profile:", error);
+      res.status(500).json({ message: "Failed to update school profile" });
+    }
+  });
+
   // Check if current user is superadmin
   app.get("/api/admin/check-superadmin", isAuthenticated, async (req, res) => {
     const user = req.user as any;

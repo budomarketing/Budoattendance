@@ -159,6 +159,15 @@ export default function MasterDashboard() {
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
   const [planFormData, setPlanFormData] = useState({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", features: [] as string[] });
   const [deletePlanConfirm, setDeletePlanConfirm] = useState<SubscriptionPlan | null>(null);
+  const [editSchoolDialogOpen, setEditSchoolDialogOpen] = useState(false);
+  const [editingSchool, setEditingSchool] = useState<TenantInfo | null>(null);
+  const [schoolProfileForm, setSchoolProfileForm] = useState({
+    schoolName: "",
+    contactEmail: "",
+    phoneNumber: "",
+    address: "",
+    currency: "GBP",
+  });
 
   const { data: tenants = [], isLoading, error } = useQuery<TenantInfo[]>({
     queryKey: ["/api/admin/tenants"],
