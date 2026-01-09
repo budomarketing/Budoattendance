@@ -44,6 +44,7 @@ export default function Layout({ children }: LayoutProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [portalAdminOpen, setPortalAdminOpen] = useState(false);
   const [gradingTestingOpen, setGradingTestingOpen] = useState(false);
+  const [studentsOpen, setStudentsOpen] = useState(false);
   const { schoolProfile, externalLinks } = useStore();
   const { user, logout } = useAuth();
   const { t } = useTranslation();
@@ -60,13 +61,10 @@ export default function Layout({ children }: LayoutProps) {
   const navigation: { name: string; href: string; icon: any; permission: Permission }[] = [
     { name: t('nav.dashboard'), href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
     { name: t('nav.ownerDashboard', 'Owner Dashboard'), href: "/owner-dashboard", icon: Crown, permission: "owner_dashboard.view" },
-    { name: t('nav.students'), href: "/students", icon: Users, permission: "students.view" },
     { name: t('nav.attendance', 'Attendance'), href: "/classes", icon: Calendar, permission: "classes.view" },
     { name: t('nav.locations'), href: "/schools", icon: Globe, permission: "schools.view" },
     { name: t('nav.staff'), href: "/users", icon: UserCog, permission: "staff.view" },
     { name: t('nav.reports'), href: "/reports", icon: FileText, permission: "reports.view" },
-    { name: t('nav.starRankings'), href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
-    { name: t('nav.pendingRewards'), href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
     { name: t('nav.settings'), href: "/settings", icon: Settings, permission: "settings.view" },
   ];
 
@@ -80,6 +78,12 @@ export default function Layout({ children }: LayoutProps) {
     { name: t('nav.bulkPromotions', 'Bulk Promotions'), href: "/bulk-promotions", icon: ArrowUpCircle, permission: "belt_ranks.manage" },
   ];
 
+  const studentsItems: { name: string; href: string; icon: any; permission: Permission }[] = [
+    { name: t('nav.students'), href: "/students", icon: Users, permission: "students.view" },
+    { name: t('nav.starRankings'), href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
+    { name: t('nav.pendingRewards'), href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
+  ];
+
   const filteredPortalAdminItems = portalAdminItems.filter(item => can(item.permission));
   const showPortalAdmin = filteredPortalAdminItems.length > 0;
   const isPortalAdminActive = location === "/parents" || location === "/announcements";
@@ -87,6 +91,10 @@ export default function Layout({ children }: LayoutProps) {
   const filteredGradingTestingItems = gradingTestingItems.filter(item => can(item.permission));
   const showGradingTesting = filteredGradingTestingItems.length > 0;
   const isGradingTestingActive = location === "/testing-candidates" || location === "/bulk-promotions";
+
+  const filteredStudentsItems = studentsItems.filter(item => can(item.permission));
+  const showStudents = filteredStudentsItems.length > 0;
+  const isStudentsActive = location === "/students" || location === "/leaderboard" || location === "/pending-rewards" || location.startsWith("/students/");
 
   const filteredNavigation = navigation.filter(item => can(item.permission));
 
@@ -118,6 +126,43 @@ export default function Layout({ children }: LayoutProps) {
               {t('nav.masterDashboard')}
             </div>
           </Link>
+        )}
+
+        {showStudents && (
+          <Collapsible open={studentsOpen || isStudentsActive} onOpenChange={setStudentsOpen}>
+            <CollapsibleTrigger asChild>
+              <div
+                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                  isStudentsActive
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
+                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                }`}
+              >
+                <Users className={`w-5 h-5 ${isStudentsActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                <span className="flex-1">{t('nav.students')}</span>
+                {(studentsOpen || isStudentsActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </div>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pl-4 space-y-1 mt-1">
+              {filteredStudentsItems.map((item) => {
+                const isActive = location === item.href;
+                return (
+                  <Link key={item.name} href={item.href}>
+                    <div
+                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                        isActive
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
+                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                      }`}
+                    >
+                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                      {item.name}
+                    </div>
+                  </Link>
+                );
+              })}
+            </CollapsibleContent>
+          </Collapsible>
         )}
         
         {filteredNavigation.map((item) => {
