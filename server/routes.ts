@@ -22,6 +22,7 @@ import {
   insertAssessmentQuestionSchema,
   insertAssessmentInstanceSchema,
   insertAssessmentResponseSchema,
+  insertSchoolProfileSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -2859,19 +2860,31 @@ export async function registerRoutes(
   // Update tenant's school profile (for superadmin to set school name, contact info, etc.)
   app.patch("/api/admin/tenants/:id/profile", isAuthenticated, requireSuperadmin, async (req, res) => {
     try {
-      const { schoolName, contactEmail, phoneNumber, address, currency } = req.body;
       const targetUserId = req.params.id;
       
+      // Verify tenant exists before updating
+      const tenant = await storage.getTenantById(targetUserId);
+      if (!tenant) {
+        return res.status(404).json({ message: "Tenant not found" });
+      }
+      
+      // Validate request body with Zod
+      const profileSchema = insertSchoolProfileSchema.omit({ userId: true }).partial();
+      const validatedData = profileSchema.parse(req.body);
+      
       const profile = await storage.updateSchoolProfile(targetUserId, {
-        schoolName: schoolName || "",
-        contactEmail: contactEmail || "",
-        phoneNumber: phoneNumber || "",
-        address: address || "",
-        currency: currency || "GBP",
+        schoolName: validatedData.schoolName ?? "",
+        contactEmail: validatedData.contactEmail ?? "",
+        phoneNumber: validatedData.phoneNumber ?? "",
+        address: validatedData.address ?? "",
+        currency: validatedData.currency ?? "USD",
       });
       
       res.json(profile);
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid request data", errors: error.errors });
+      }
       console.error("Failed to update school profile:", error);
       res.status(500).json({ message: "Failed to update school profile" });
     }

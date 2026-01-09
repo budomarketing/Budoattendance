@@ -166,7 +166,7 @@ export default function MasterDashboard() {
     contactEmail: "",
     phoneNumber: "",
     address: "",
-    currency: "GBP",
+    currency: "USD",
   });
 
   const { data: tenants = [], isLoading, error } = useQuery<TenantInfo[]>({
@@ -432,6 +432,53 @@ export default function MasterDashboard() {
       });
     },
   });
+
+  const updateSchoolProfileMutation = useMutation({
+    mutationFn: async ({ id, profile }: { id: string; profile: typeof schoolProfileForm }) => {
+      const res = await apiRequest("PATCH", `/api/admin/tenants/${id}/profile`, profile);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants"] });
+      setEditSchoolDialogOpen(false);
+      setEditingSchool(null);
+      toast({
+        title: "School Profile Updated",
+        description: "The school details have been saved.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update Failed",
+        description: "Could not update school profile. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const openEditSchoolDialog = async (tenant: TenantInfo) => {
+    setEditingSchool(tenant);
+    try {
+      const res = await apiRequest("GET", `/api/admin/tenants/${tenant.id}/profile`);
+      const profile = await res.json();
+      setSchoolProfileForm({
+        schoolName: profile.schoolName || "",
+        contactEmail: profile.contactEmail || "",
+        phoneNumber: profile.phoneNumber || "",
+        address: profile.address || "",
+        currency: profile.currency || "USD",
+      });
+    } catch {
+      setSchoolProfileForm({
+        schoolName: tenant.schoolName || "",
+        contactEmail: "",
+        phoneNumber: "",
+        address: "",
+        currency: "USD",
+      });
+    }
+    setEditSchoolDialogOpen(true);
+  };
 
   const filteredTenantsForFeatures = tenants.filter((tenant) => {
     if (!featureSearchTerm) return true;
@@ -701,6 +748,15 @@ export default function MasterDashboard() {
                               </SelectItem>
                             </SelectContent>
                           </Select>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            data-testid={`button-edit-${tenant.id}`}
+                            onClick={() => openEditSchoolDialog(tenant)}
+                          >
+                            <Pencil className="h-4 w-4 mr-1" />
+                            Edit
+                          </Button>
                           {tenant.status === 'active' ? (
                             <Button
                               variant="outline"
@@ -1429,6 +1485,100 @@ export default function MasterDashboard() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={editSchoolDialogOpen} onOpenChange={(open) => { if (!open) { setEditSchoolDialogOpen(false); setEditingSchool(null); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit School Details</DialogTitle>
+            <DialogDescription>
+              Update the school profile information for {editingSchool?.email}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="schoolName">School Name</Label>
+              <Input
+                id="schoolName"
+                data-testid="input-school-name"
+                value={schoolProfileForm.schoolName}
+                onChange={(e) => setSchoolProfileForm(prev => ({ ...prev, schoolName: e.target.value }))}
+                placeholder="Enter school name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="contactEmail">Contact Email</Label>
+              <Input
+                id="contactEmail"
+                data-testid="input-contact-email"
+                type="email"
+                value={schoolProfileForm.contactEmail}
+                onChange={(e) => setSchoolProfileForm(prev => ({ ...prev, contactEmail: e.target.value }))}
+                placeholder="contact@school.com"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="phoneNumber">Phone Number</Label>
+              <Input
+                id="phoneNumber"
+                data-testid="input-phone-number"
+                value={schoolProfileForm.phoneNumber}
+                onChange={(e) => setSchoolProfileForm(prev => ({ ...prev, phoneNumber: e.target.value }))}
+                placeholder="+44 7XXX XXXXXX"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="address">Address</Label>
+              <Input
+                id="address"
+                data-testid="input-address"
+                value={schoolProfileForm.address}
+                onChange={(e) => setSchoolProfileForm(prev => ({ ...prev, address: e.target.value }))}
+                placeholder="School address"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="currency">Currency</Label>
+              <Select
+                value={schoolProfileForm.currency}
+                onValueChange={(value) => setSchoolProfileForm(prev => ({ ...prev, currency: value }))}
+              >
+                <SelectTrigger data-testid="select-currency">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="GBP">GBP (£)</SelectItem>
+                  <SelectItem value="USD">USD ($)</SelectItem>
+                  <SelectItem value="EUR">EUR (€)</SelectItem>
+                  <SelectItem value="AUD">AUD ($)</SelectItem>
+                  <SelectItem value="CAD">CAD ($)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setEditSchoolDialogOpen(false); setEditingSchool(null); }}>
+              Cancel
+            </Button>
+            <Button
+              data-testid="button-save-school"
+              onClick={() => {
+                if (editingSchool) {
+                  updateSchoolProfileMutation.mutate({
+                    id: editingSchool.id,
+                    profile: schoolProfileForm,
+                  });
+                }
+              }}
+              disabled={updateSchoolProfileMutation.isPending}
+            >
+              {updateSchoolProfileMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }
