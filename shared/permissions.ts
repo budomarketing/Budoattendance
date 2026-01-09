@@ -34,7 +34,8 @@ export type Permission =
   | 'billing.view'
   | 'billing.manage'
   | 'master_dashboard.view'
-  | 'master_dashboard.manage';
+  | 'master_dashboard.manage'
+  | 'oos.full';
 
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   owner: [
@@ -64,6 +65,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'belt_ranks.manage',
     'billing.view',
     'billing.manage',
+    'oos.full',
   ],
   manager: [
     'dashboard.view',
