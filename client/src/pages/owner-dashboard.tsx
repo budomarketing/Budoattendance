@@ -54,6 +54,7 @@ import {
   ListCheck,
   MessageSquare
 } from "lucide-react";
+import { StaffAssessments } from "@/components/staff-assessments";
 
 interface StaffMember {
   id: string;
@@ -478,6 +479,10 @@ export default function OwnerDashboard() {
               <TrendingUp className="h-4 w-4 mr-2" />
               Health
             </TabsTrigger>
+            <TabsTrigger value="assessments" data-testid="tab-assessments">
+              <ClipboardCheck className="h-4 w-4 mr-2" />
+              Assessments
+            </TabsTrigger>
             {isFullOos && (
               <TabsTrigger value="playbooks" data-testid="tab-playbooks">
                 <BookOpen className="h-4 w-4 mr-2" />
@@ -869,6 +874,11 @@ export default function OwnerDashboard() {
               <Card><CardHeader><CardTitle>Class Utilisation</CardTitle></CardHeader><CardContent><div className="text-4xl font-bold text-purple-600">{classes.length > 0 ? Math.round(classes.reduce((sum, c) => sum + (c.enrolled / c.capacity) * 100, 0) / classes.length) : 0}%</div><p className="text-muted-foreground text-sm mt-1">Average capacity used</p></CardContent></Card>
               <Card><CardHeader><CardTitle>Staff Ratio</CardTitle></CardHeader><CardContent><div className="text-4xl font-bold text-green-600">1:{staff.length > 0 ? Math.round(activeStudents.length / staff.length) : 0}</div><p className="text-muted-foreground text-sm mt-1">Staff to student ratio</p></CardContent></Card>
             </div>
+          </TabsContent>
+
+          {/* STAFF ASSESSMENTS TAB */}
+          <TabsContent value="assessments" className="space-y-4">
+            <StaffAssessments />
           </TabsContent>
 
           {/* PLAYBOOKS TAB (from owner-playbooks) */}

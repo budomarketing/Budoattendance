@@ -17,6 +17,11 @@ import {
   insertAnnouncementSchema,
   insertLeaveRequestSchema,
   insertStaffScheduleSchema,
+  insertAssessmentTemplateSchema,
+  insertAssessmentCategorySchema,
+  insertAssessmentQuestionSchema,
+  insertAssessmentInstanceSchema,
+  insertAssessmentResponseSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -4739,6 +4744,365 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error marking training completed:", error);
       res.status(500).json({ message: "Failed to mark training as completed" });
+    }
+  });
+
+  // ==========================================
+  // Staff Assessment System (Owner Dashboard)
+  // ==========================================
+
+  // Assessment Templates
+  app.get("/api/assessment-templates", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const templates = await storage.getAssessmentTemplates(userId);
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching assessment templates:", error);
+      res.status(500).json({ message: "Failed to fetch assessment templates" });
+    }
+  });
+
+  app.get("/api/assessment-templates/:id", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const template = await storage.getAssessmentTemplate(userId, req.params.id);
+      if (!template) {
+        return res.status(404).json({ message: "Assessment template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      console.error("Error fetching assessment template:", error);
+      res.status(500).json({ message: "Failed to fetch assessment template" });
+    }
+  });
+
+  app.post("/api/assessment-templates", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAssessmentTemplateSchema.omit({ userId: true }).parse(body);
+      const template = await storage.createAssessmentTemplate(userId, data);
+      res.status(201).json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid template data", errors: error.errors });
+      }
+      console.error("Error creating assessment template:", error);
+      res.status(500).json({ message: "Failed to create assessment template" });
+    }
+  });
+
+  app.patch("/api/assessment-templates/:id", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAssessmentTemplateSchema.omit({ userId: true }).partial().parse(body);
+      const template = await storage.updateAssessmentTemplate(userId, req.params.id, data);
+      res.json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid template data", errors: error.errors });
+      }
+      console.error("Error updating assessment template:", error);
+      res.status(500).json({ message: "Failed to update assessment template" });
+    }
+  });
+
+  app.delete("/api/assessment-templates/:id", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteAssessmentTemplate(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting assessment template:", error);
+      res.status(500).json({ message: "Failed to delete assessment template" });
+    }
+  });
+
+  // Assessment Categories
+  app.get("/api/assessment-templates/:templateId/categories", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const categories = await storage.getAssessmentCategories(userId, req.params.templateId);
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching assessment categories:", error);
+      res.status(500).json({ message: "Failed to fetch assessment categories" });
+    }
+  });
+
+  app.post("/api/assessment-templates/:templateId/categories", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAssessmentCategorySchema.omit({ userId: true, templateId: true }).parse(body);
+      const category = await storage.createAssessmentCategory(userId, { ...data, templateId: req.params.templateId });
+      res.status(201).json(category);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid category data", errors: error.errors });
+      }
+      console.error("Error creating assessment category:", error);
+      res.status(500).json({ message: "Failed to create assessment category" });
+    }
+  });
+
+  app.patch("/api/assessment-categories/:id", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAssessmentCategorySchema.omit({ userId: true, templateId: true }).partial().parse(body);
+      const category = await storage.updateAssessmentCategory(userId, req.params.id, data);
+      res.json(category);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid category data", errors: error.errors });
+      }
+      console.error("Error updating assessment category:", error);
+      res.status(500).json({ message: "Failed to update assessment category" });
+    }
+  });
+
+  app.delete("/api/assessment-categories/:id", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteAssessmentCategory(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting assessment category:", error);
+      res.status(500).json({ message: "Failed to delete assessment category" });
+    }
+  });
+
+  // Assessment Questions
+  app.get("/api/assessment-categories/:categoryId/questions", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const questions = await storage.getAssessmentQuestions(userId, req.params.categoryId);
+      res.json(questions);
+    } catch (error) {
+      console.error("Error fetching assessment questions:", error);
+      res.status(500).json({ message: "Failed to fetch assessment questions" });
+    }
+  });
+
+  app.get("/api/assessment-templates/:templateId/questions", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const questions = await storage.getAssessmentQuestionsByTemplate(userId, req.params.templateId);
+      res.json(questions);
+    } catch (error) {
+      console.error("Error fetching assessment questions:", error);
+      res.status(500).json({ message: "Failed to fetch assessment questions" });
+    }
+  });
+
+  app.post("/api/assessment-categories/:categoryId/questions", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAssessmentQuestionSchema.omit({ userId: true, categoryId: true }).parse(body);
+      const question = await storage.createAssessmentQuestion(userId, { ...data, categoryId: req.params.categoryId });
+      res.status(201).json(question);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid question data", errors: error.errors });
+      }
+      console.error("Error creating assessment question:", error);
+      res.status(500).json({ message: "Failed to create assessment question" });
+    }
+  });
+
+  app.patch("/api/assessment-questions/:id", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAssessmentQuestionSchema.omit({ userId: true, categoryId: true }).partial().parse(body);
+      const question = await storage.updateAssessmentQuestion(userId, req.params.id, data);
+      res.json(question);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid question data", errors: error.errors });
+      }
+      console.error("Error updating assessment question:", error);
+      res.status(500).json({ message: "Failed to update assessment question" });
+    }
+  });
+
+  app.delete("/api/assessment-questions/:id", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteAssessmentQuestion(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting assessment question:", error);
+      res.status(500).json({ message: "Failed to delete assessment question" });
+    }
+  });
+
+  // Assessment Instances
+  app.get("/api/assessment-instances", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { staffMemberId, status } = req.query;
+      const instances = await storage.getAssessmentInstances(
+        userId,
+        staffMemberId as string | undefined,
+        status as string | undefined
+      );
+      res.json(instances);
+    } catch (error) {
+      console.error("Error fetching assessment instances:", error);
+      res.status(500).json({ message: "Failed to fetch assessment instances" });
+    }
+  });
+
+  app.get("/api/assessment-instances/:id", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const instance = await storage.getAssessmentInstance(userId, req.params.id);
+      if (!instance) {
+        return res.status(404).json({ message: "Assessment instance not found" });
+      }
+      res.json(instance);
+    } catch (error) {
+      console.error("Error fetching assessment instance:", error);
+      res.status(500).json({ message: "Failed to fetch assessment instance" });
+    }
+  });
+
+  app.post("/api/assessment-instances", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAssessmentInstanceSchema.omit({ userId: true }).parse(body);
+      const instance = await storage.createAssessmentInstance(userId, data);
+      res.status(201).json(instance);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid assessment data", errors: error.errors });
+      }
+      console.error("Error creating assessment instance:", error);
+      res.status(500).json({ message: "Failed to create assessment instance" });
+    }
+  });
+
+  app.patch("/api/assessment-instances/:id", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAssessmentInstanceSchema.omit({ userId: true, templateId: true, staffMemberId: true }).partial().parse(body);
+      const instance = await storage.updateAssessmentInstance(userId, req.params.id, data);
+      res.json(instance);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid assessment data", errors: error.errors });
+      }
+      console.error("Error updating assessment instance:", error);
+      res.status(500).json({ message: "Failed to update assessment instance" });
+    }
+  });
+
+  app.post("/api/assessment-instances/:id/complete", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { overallScore, notes } = req.body;
+      const instance = await storage.completeAssessment(userId, req.params.id, overallScore, notes);
+      res.json(instance);
+    } catch (error) {
+      console.error("Error completing assessment:", error);
+      res.status(500).json({ message: "Failed to complete assessment" });
+    }
+  });
+
+  app.post("/api/assessment-instances/:id/acknowledge", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const instance = await storage.acknowledgeAssessment(userId, req.params.id);
+      res.json(instance);
+    } catch (error) {
+      console.error("Error acknowledging assessment:", error);
+      res.status(500).json({ message: "Failed to acknowledge assessment" });
+    }
+  });
+
+  app.delete("/api/assessment-instances/:id", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteAssessmentInstance(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting assessment instance:", error);
+      res.status(500).json({ message: "Failed to delete assessment instance" });
+    }
+  });
+
+  // Assessment Responses
+  app.get("/api/assessment-instances/:instanceId/responses", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const responses = await storage.getAssessmentResponses(userId, req.params.instanceId);
+      res.json(responses);
+    } catch (error) {
+      console.error("Error fetching assessment responses:", error);
+      res.status(500).json({ message: "Failed to fetch assessment responses" });
+    }
+  });
+
+  app.post("/api/assessment-instances/:instanceId/responses", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAssessmentResponseSchema.omit({ userId: true, instanceId: true }).parse(body);
+      const response = await storage.createAssessmentResponse(userId, { ...data, instanceId: req.params.instanceId });
+      res.status(201).json(response);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid response data", errors: error.errors });
+      }
+      console.error("Error creating assessment response:", error);
+      res.status(500).json({ message: "Failed to create assessment response" });
+    }
+  });
+
+  app.post("/api/assessment-instances/:instanceId/responses/batch", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { responses } = req.body;
+      if (!Array.isArray(responses)) {
+        return res.status(400).json({ message: "Responses must be an array" });
+      }
+      const responseSchema = insertAssessmentResponseSchema.omit({ userId: true, instanceId: true });
+      const validatedResponses = responses.map((r: any) => {
+        const sanitized = sanitizeBody(r);
+        const validated = responseSchema.parse(sanitized);
+        return { ...validated, instanceId: req.params.instanceId };
+      });
+      const created = await storage.createAssessmentResponsesBatch(userId, validatedResponses);
+      res.status(201).json(created);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid response data", errors: error.errors });
+      }
+      console.error("Error creating assessment responses:", error);
+      res.status(500).json({ message: "Failed to create assessment responses" });
+    }
+  });
+
+  app.patch("/api/assessment-responses/:id", isAuthenticated, requirePermission("oos.full"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const data = insertAssessmentResponseSchema.omit({ userId: true, instanceId: true, questionId: true }).partial().parse(body);
+      const response = await storage.updateAssessmentResponse(userId, req.params.id, data);
+      res.json(response);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid response data", errors: error.errors });
+      }
+      console.error("Error updating assessment response:", error);
+      res.status(500).json({ message: "Failed to update assessment response" });
     }
   });
 

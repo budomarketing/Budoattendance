@@ -154,6 +154,21 @@ import {
   type InsertSubscriptionPlan,
   type PlanFeature,
   type InsertPlanFeature,
+  assessmentTemplates,
+  assessmentCategories,
+  assessmentQuestions,
+  assessmentInstances,
+  assessmentResponses,
+  type AssessmentTemplate,
+  type InsertAssessmentTemplate,
+  type AssessmentCategory,
+  type InsertAssessmentCategory,
+  type AssessmentQuestion,
+  type InsertAssessmentQuestion,
+  type AssessmentInstance,
+  type InsertAssessmentInstance,
+  type AssessmentResponse,
+  type InsertAssessmentResponse,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -512,6 +527,41 @@ export interface IStorage {
 
   // Seed plans and features from hardcoded data
   seedPlansAndFeatures(): Promise<void>;
+
+  // Staff Assessment Templates
+  getAssessmentTemplates(userId: string): Promise<AssessmentTemplate[]>;
+  getAssessmentTemplate(userId: string, id: string): Promise<AssessmentTemplate | undefined>;
+  createAssessmentTemplate(userId: string, data: Omit<InsertAssessmentTemplate, 'userId'>): Promise<AssessmentTemplate>;
+  updateAssessmentTemplate(userId: string, id: string, data: Partial<Omit<InsertAssessmentTemplate, 'userId'>>): Promise<AssessmentTemplate>;
+  deleteAssessmentTemplate(userId: string, id: string): Promise<void>;
+
+  // Assessment Categories
+  getAssessmentCategories(userId: string, templateId: string): Promise<AssessmentCategory[]>;
+  createAssessmentCategory(userId: string, data: Omit<InsertAssessmentCategory, 'userId'>): Promise<AssessmentCategory>;
+  updateAssessmentCategory(userId: string, id: string, data: Partial<Omit<InsertAssessmentCategory, 'userId'>>): Promise<AssessmentCategory>;
+  deleteAssessmentCategory(userId: string, id: string): Promise<void>;
+
+  // Assessment Questions
+  getAssessmentQuestions(userId: string, categoryId: string): Promise<AssessmentQuestion[]>;
+  getAssessmentQuestionsByTemplate(userId: string, templateId: string): Promise<AssessmentQuestion[]>;
+  createAssessmentQuestion(userId: string, data: Omit<InsertAssessmentQuestion, 'userId'>): Promise<AssessmentQuestion>;
+  updateAssessmentQuestion(userId: string, id: string, data: Partial<Omit<InsertAssessmentQuestion, 'userId'>>): Promise<AssessmentQuestion>;
+  deleteAssessmentQuestion(userId: string, id: string): Promise<void>;
+
+  // Assessment Instances
+  getAssessmentInstances(userId: string, staffMemberId?: string, status?: string): Promise<AssessmentInstance[]>;
+  getAssessmentInstance(userId: string, id: string): Promise<AssessmentInstance | undefined>;
+  createAssessmentInstance(userId: string, data: Omit<InsertAssessmentInstance, 'userId'>): Promise<AssessmentInstance>;
+  updateAssessmentInstance(userId: string, id: string, data: Partial<Omit<InsertAssessmentInstance, 'userId'>>): Promise<AssessmentInstance>;
+  completeAssessment(userId: string, id: string, overallScore: number, notes?: string): Promise<AssessmentInstance>;
+  acknowledgeAssessment(userId: string, id: string): Promise<AssessmentInstance>;
+  deleteAssessmentInstance(userId: string, id: string): Promise<void>;
+
+  // Assessment Responses
+  getAssessmentResponses(userId: string, instanceId: string): Promise<AssessmentResponse[]>;
+  createAssessmentResponse(userId: string, data: Omit<InsertAssessmentResponse, 'userId'>): Promise<AssessmentResponse>;
+  createAssessmentResponsesBatch(userId: string, responses: Omit<InsertAssessmentResponse, 'userId'>[]): Promise<AssessmentResponse[]>;
+  updateAssessmentResponse(userId: string, id: string, data: Partial<Omit<InsertAssessmentResponse, 'userId'>>): Promise<AssessmentResponse>;
 }
 
 // Tenant info for master dashboard
@@ -2749,6 +2799,190 @@ export class DatabaseStorage implements IStorage {
         await db.insert(planFeatures).values({ planId: plan.id, featureKey, isEnabled: 1 });
       }
     }
+  }
+
+  // Staff Assessment Templates
+  async getAssessmentTemplates(userId: string): Promise<AssessmentTemplate[]> {
+    return db.select().from(assessmentTemplates).where(eq(assessmentTemplates.userId, userId));
+  }
+
+  async getAssessmentTemplate(userId: string, id: string): Promise<AssessmentTemplate | undefined> {
+    const [template] = await db.select().from(assessmentTemplates).where(
+      and(eq(assessmentTemplates.id, id), eq(assessmentTemplates.userId, userId))
+    );
+    return template;
+  }
+
+  async createAssessmentTemplate(userId: string, data: Omit<InsertAssessmentTemplate, 'userId'>): Promise<AssessmentTemplate> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(assessmentTemplates).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateAssessmentTemplate(userId: string, id: string, data: Partial<Omit<InsertAssessmentTemplate, 'userId'>>): Promise<AssessmentTemplate> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(assessmentTemplates)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(assessmentTemplates.id, id), eq(assessmentTemplates.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteAssessmentTemplate(userId: string, id: string): Promise<void> {
+    await db.delete(assessmentTemplates).where(
+      and(eq(assessmentTemplates.id, id), eq(assessmentTemplates.userId, userId))
+    );
+  }
+
+  // Assessment Categories
+  async getAssessmentCategories(userId: string, templateId: string): Promise<AssessmentCategory[]> {
+    return db.select().from(assessmentCategories)
+      .where(and(eq(assessmentCategories.userId, userId), eq(assessmentCategories.templateId, templateId)))
+      .orderBy(asc(assessmentCategories.sortOrder));
+  }
+
+  async createAssessmentCategory(userId: string, data: Omit<InsertAssessmentCategory, 'userId'>): Promise<AssessmentCategory> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(assessmentCategories).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateAssessmentCategory(userId: string, id: string, data: Partial<Omit<InsertAssessmentCategory, 'userId'>>): Promise<AssessmentCategory> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(assessmentCategories)
+      .set(sanitized)
+      .where(and(eq(assessmentCategories.id, id), eq(assessmentCategories.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteAssessmentCategory(userId: string, id: string): Promise<void> {
+    await db.delete(assessmentCategories).where(
+      and(eq(assessmentCategories.id, id), eq(assessmentCategories.userId, userId))
+    );
+  }
+
+  // Assessment Questions
+  async getAssessmentQuestions(userId: string, categoryId: string): Promise<AssessmentQuestion[]> {
+    return db.select().from(assessmentQuestions)
+      .where(and(eq(assessmentQuestions.userId, userId), eq(assessmentQuestions.categoryId, categoryId)))
+      .orderBy(asc(assessmentQuestions.sortOrder));
+  }
+
+  async getAssessmentQuestionsByTemplate(userId: string, templateId: string): Promise<AssessmentQuestion[]> {
+    const categories = await this.getAssessmentCategories(userId, templateId);
+    const categoryIds = categories.map(c => c.id);
+    if (categoryIds.length === 0) return [];
+    const allQuestions: AssessmentQuestion[] = [];
+    for (const catId of categoryIds) {
+      const questions = await this.getAssessmentQuestions(userId, catId);
+      allQuestions.push(...questions);
+    }
+    return allQuestions;
+  }
+
+  async createAssessmentQuestion(userId: string, data: Omit<InsertAssessmentQuestion, 'userId'>): Promise<AssessmentQuestion> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(assessmentQuestions).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateAssessmentQuestion(userId: string, id: string, data: Partial<Omit<InsertAssessmentQuestion, 'userId'>>): Promise<AssessmentQuestion> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(assessmentQuestions)
+      .set(sanitized)
+      .where(and(eq(assessmentQuestions.id, id), eq(assessmentQuestions.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteAssessmentQuestion(userId: string, id: string): Promise<void> {
+    await db.delete(assessmentQuestions).where(
+      and(eq(assessmentQuestions.id, id), eq(assessmentQuestions.userId, userId))
+    );
+  }
+
+  // Assessment Instances
+  async getAssessmentInstances(userId: string, staffMemberId?: string, status?: string): Promise<AssessmentInstance[]> {
+    let query = db.select().from(assessmentInstances).where(eq(assessmentInstances.userId, userId));
+    const results = await query;
+    return results.filter(instance => {
+      if (staffMemberId && instance.staffMemberId !== staffMemberId) return false;
+      if (status && instance.status !== status) return false;
+      return true;
+    });
+  }
+
+  async getAssessmentInstance(userId: string, id: string): Promise<AssessmentInstance | undefined> {
+    const [instance] = await db.select().from(assessmentInstances).where(
+      and(eq(assessmentInstances.id, id), eq(assessmentInstances.userId, userId))
+    );
+    return instance;
+  }
+
+  async createAssessmentInstance(userId: string, data: Omit<InsertAssessmentInstance, 'userId'>): Promise<AssessmentInstance> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(assessmentInstances).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateAssessmentInstance(userId: string, id: string, data: Partial<Omit<InsertAssessmentInstance, 'userId'>>): Promise<AssessmentInstance> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(assessmentInstances)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(assessmentInstances.id, id), eq(assessmentInstances.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async completeAssessment(userId: string, id: string, overallScore: number, notes?: string): Promise<AssessmentInstance> {
+    const [updated] = await db.update(assessmentInstances)
+      .set({ status: "completed", overallScore, notes, completedAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
+      .where(and(eq(assessmentInstances.id, id), eq(assessmentInstances.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async acknowledgeAssessment(userId: string, id: string): Promise<AssessmentInstance> {
+    const [updated] = await db.update(assessmentInstances)
+      .set({ status: "acknowledged", acknowledgedAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
+      .where(and(eq(assessmentInstances.id, id), eq(assessmentInstances.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteAssessmentInstance(userId: string, id: string): Promise<void> {
+    await db.delete(assessmentInstances).where(
+      and(eq(assessmentInstances.id, id), eq(assessmentInstances.userId, userId))
+    );
+  }
+
+  // Assessment Responses
+  async getAssessmentResponses(userId: string, instanceId: string): Promise<AssessmentResponse[]> {
+    return db.select().from(assessmentResponses)
+      .where(and(eq(assessmentResponses.userId, userId), eq(assessmentResponses.instanceId, instanceId)));
+  }
+
+  async createAssessmentResponse(userId: string, data: Omit<InsertAssessmentResponse, 'userId'>): Promise<AssessmentResponse> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(assessmentResponses).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async createAssessmentResponsesBatch(userId: string, responses: Omit<InsertAssessmentResponse, 'userId'>[]): Promise<AssessmentResponse[]> {
+    if (responses.length === 0) return [];
+    const sanitizedResponses = responses.map(r => ({ ...sanitizeData(r as any), userId }));
+    const created = await db.insert(assessmentResponses).values(sanitizedResponses).returning();
+    return created;
+  }
+
+  async updateAssessmentResponse(userId: string, id: string, data: Partial<Omit<InsertAssessmentResponse, 'userId'>>): Promise<AssessmentResponse> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(assessmentResponses)
+      .set(sanitized)
+      .where(and(eq(assessmentResponses.id, id), eq(assessmentResponses.userId, userId)))
+      .returning();
+    return updated;
   }
 }
 
