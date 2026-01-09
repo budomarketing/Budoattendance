@@ -2,24 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
 type PlanName = "starter" | "pro" | "elite";
-type FeatureName =
-  | "attendance.log"
-  | "belt_history.view"
-  | "belt_history.edit"
-  | "dashboard.basic"
-  | "belt_requirements"
-  | "workshops.tracking"
-  | "grading_ready.flag"
-  | "instructor_override"
-  | "eligibility_report"
-  | "progress_bars"
-  | "missed_class_alerts"
-  | "attendance_trend_warnings"
-  | "monthly_readiness_report"
-  | "coaching_flags"
-  | "multi_programme_tracking"
-  | "exports.advanced"
-  | "oos.full";
 
 interface PlanSettingsResponse {
   id?: string;
@@ -28,50 +10,10 @@ interface PlanSettingsResponse {
   elitePlanEnabled: number;
   updatedAt?: string | null;
   updatedBy?: string | null;
-  userPlan: PlanName;
-  effectivePlan: PlanName;
+  userPlan: string;
+  effectivePlan: string;
+  features: string[];
 }
-
-// Feature to plan mapping
-const PLAN_FEATURES: Record<PlanName, FeatureName[]> = {
-  starter: [
-    "attendance.log",
-    "belt_history.view",
-    "belt_history.edit",
-    "dashboard.basic",
-  ],
-  pro: [
-    "attendance.log",
-    "belt_history.view",
-    "belt_history.edit",
-    "dashboard.basic",
-    "belt_requirements",
-    "workshops.tracking",
-    "grading_ready.flag",
-    "instructor_override",
-    "eligibility_report",
-    "progress_bars",
-  ],
-  elite: [
-    "attendance.log",
-    "belt_history.view",
-    "belt_history.edit",
-    "dashboard.basic",
-    "belt_requirements",
-    "workshops.tracking",
-    "grading_ready.flag",
-    "instructor_override",
-    "eligibility_report",
-    "progress_bars",
-    "missed_class_alerts",
-    "attendance_trend_warnings",
-    "monthly_readiness_report",
-    "coaching_flags",
-    "multi_programme_tracking",
-    "exports.advanced",
-    "oos.full",
-  ],
-};
 
 const PLAN_HIERARCHY: PlanName[] = ["starter", "pro", "elite"];
 
@@ -97,15 +39,14 @@ export function usePlanFeatures() {
       const res = await apiRequest("GET", "/api/plan-settings");
       return res.json();
     },
-    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
+    staleTime: 5 * 60 * 1000,
   });
   
-  // Use server-provided plan info (default to starter for new school owners)
-  const userPlan: PlanName = planSettings?.userPlan || "starter";
-  const effectivePlan: PlanName = planSettings?.effectivePlan || "starter";
+  const userPlan = (planSettings?.userPlan || "starter") as PlanName;
+  const effectivePlan = (planSettings?.effectivePlan || "starter") as PlanName;
+  const features = planSettings?.features || [];
   
-  const hasFeature = (feature: FeatureName): boolean => {
-    const features = PLAN_FEATURES[effectivePlan];
+  const hasFeature = (feature: string): boolean => {
     return features.includes(feature);
   };
   
@@ -122,6 +63,7 @@ export function usePlanFeatures() {
     isLoading,
     userPlan,
     effectivePlan,
+    features,
     hasFeature,
     hasPlan,
     isDowngraded,

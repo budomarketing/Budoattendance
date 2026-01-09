@@ -2899,20 +2899,32 @@ export async function registerRoutes(
       const tenantSettings = await storage.getTenantSettings(userId);
       
       // Get user's assigned plan (default to starter for new school owners)
-      const userPlan = (tenantSettings?.plan as "starter" | "pro" | "elite") || "starter";
+      const userPlanSlug = (tenantSettings?.plan as string) || "starter";
       
       // Import plan helpers
       const { getEffectivePlan, isPlanEnabled } = await import("@shared/planPermissions");
       
       // Calculate effective plan based on global settings
-      const effectivePlan = getEffectivePlan(appSettings, userPlan);
+      const effectivePlanSlug = getEffectivePlan(appSettings, userPlanSlug as "starter" | "pro" | "elite");
+      
+      // Get features from database for the effective plan
+      let planFeatures: string[] = [];
+      const dbPlan = await storage.getSubscriptionPlanBySlug(effectivePlanSlug);
+      if (dbPlan) {
+        planFeatures = dbPlan.features;
+      } else {
+        // Fallback to hardcoded starter features if no DB plan exists
+        planFeatures = ["attendance.log", "belt_history.view", "belt_history.edit", "dashboard.basic"];
+      }
       
       res.json({
         ...(appSettings || { starterPlanEnabled: 1, proPlanEnabled: 1, elitePlanEnabled: 1 }),
-        userPlan,
-        effectivePlan,
+        userPlan: userPlanSlug,
+        effectivePlan: effectivePlanSlug,
+        features: planFeatures,
       });
     } catch (error) {
+      console.error("Error fetching plan settings:", error);
       res.status(500).json({ message: "Failed to fetch plan settings" });
     }
   });
