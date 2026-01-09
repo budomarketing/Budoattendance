@@ -108,8 +108,12 @@ export function StaffAssessments() {
   const [isTemplateDialogOpen, setIsTemplateDialogOpen] = useState(false);
   const [isAssessDialogOpen, setIsAssessDialogOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<Partial<AssessmentTemplate>>({});
-  const [newCategory, setNewCategory] = useState({ name: "", description: "" });
-  const [newQuestion, setNewQuestion] = useState({ question: "", categoryId: "", questionType: "rating" });
+  const [newCategory, setNewCategory] = useState({ name: "", description: "", weight: 100 });
+  const [editingCategory, setEditingCategory] = useState<AssessmentCategory | null>(null);
+  const [newQuestion, setNewQuestion] = useState({ question: "", categoryId: "", questionType: "rating", minRating: 1, maxRating: 5, weight: 100 });
+  const [editingQuestion, setEditingQuestion] = useState<AssessmentQuestion | null>(null);
+  const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
+  const [isQuestionDialogOpen, setIsQuestionDialogOpen] = useState(false);
   const [selectedStaffId, setSelectedStaffId] = useState("");
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
 
@@ -200,15 +204,29 @@ export function StaffAssessments() {
   });
 
   const createCategoryMutation = useMutation({
-    mutationFn: async (data: { name: string; description: string }) => {
+    mutationFn: async (data: { name: string; description: string; weight: number }) => {
       if (!selectedTemplate) return;
       const res = await apiRequest("POST", `/api/assessment-templates/${selectedTemplate.id}/categories`, data);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/assessment-templates", selectedTemplate?.id, "categories"] });
-      setNewCategory({ name: "", description: "" });
-      toast({ title: "Category Added" });
+      setNewCategory({ name: "", description: "", weight: 100 });
+      setIsCategoryDialogOpen(false);
+      toast({ title: "Section Added" });
+    },
+  });
+
+  const updateCategoryMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<AssessmentCategory> }) => {
+      const res = await apiRequest("PATCH", `/api/assessment-categories/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/assessment-templates", selectedTemplate?.id, "categories"] });
+      setEditingCategory(null);
+      setIsCategoryDialogOpen(false);
+      toast({ title: "Section Updated" });
     },
   });
 
@@ -224,17 +242,34 @@ export function StaffAssessments() {
   });
 
   const createQuestionMutation = useMutation({
-    mutationFn: async (data: { question: string; categoryId: string; questionType: string }) => {
+    mutationFn: async (data: { question: string; categoryId: string; questionType: string; minRating: number; maxRating: number; weight: number }) => {
       const res = await apiRequest("POST", `/api/assessment-categories/${data.categoryId}/questions`, {
         question: data.question,
         questionType: data.questionType,
+        minRating: data.minRating,
+        maxRating: data.maxRating,
+        weight: data.weight,
       });
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/assessment-templates", selectedTemplate?.id, "questions"] });
-      setNewQuestion({ question: "", categoryId: "", questionType: "rating" });
+      setNewQuestion({ question: "", categoryId: "", questionType: "rating", minRating: 1, maxRating: 5, weight: 100 });
+      setIsQuestionDialogOpen(false);
       toast({ title: "Question Added" });
+    },
+  });
+
+  const updateQuestionMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<AssessmentQuestion> }) => {
+      const res = await apiRequest("PATCH", `/api/assessment-questions/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/assessment-templates", selectedTemplate?.id, "questions"] });
+      setEditingQuestion(null);
+      setIsQuestionDialogOpen(false);
+      toast({ title: "Question Updated" });
     },
   });
 
@@ -274,14 +309,67 @@ export function StaffAssessments() {
     }
   };
 
-  const handleAddCategory = () => {
+  const handleSaveCategory = () => {
     if (!newCategory.name) return;
-    createCategoryMutation.mutate(newCategory);
+    if (editingCategory) {
+      updateCategoryMutation.mutate({ id: editingCategory.id, data: { name: newCategory.name, description: newCategory.description, weight: newCategory.weight } });
+    } else {
+      createCategoryMutation.mutate(newCategory);
+    }
   };
 
-  const handleAddQuestion = () => {
+  const handleSaveQuestion = () => {
     if (!newQuestion.question || !newQuestion.categoryId) return;
-    createQuestionMutation.mutate(newQuestion);
+    if (editingQuestion) {
+      updateQuestionMutation.mutate({ 
+        id: editingQuestion.id, 
+        data: { 
+          question: newQuestion.question, 
+          questionType: newQuestion.questionType,
+          minRating: newQuestion.minRating,
+          maxRating: newQuestion.maxRating,
+          weight: newQuestion.weight,
+        } 
+      });
+    } else {
+      createQuestionMutation.mutate(newQuestion);
+    }
+  };
+
+  const openCategoryDialog = (category?: AssessmentCategory) => {
+    if (category) {
+      setEditingCategory(category);
+      setNewCategory({ name: category.name, description: category.description || "", weight: category.weight });
+    } else {
+      setEditingCategory(null);
+      setNewCategory({ name: "", description: "", weight: 100 });
+    }
+    setIsCategoryDialogOpen(true);
+  };
+
+  const openQuestionDialog = (question?: AssessmentQuestion, defaultCategoryId?: string) => {
+    if (question) {
+      setEditingQuestion(question);
+      setNewQuestion({ 
+        question: question.question, 
+        categoryId: question.categoryId, 
+        questionType: question.questionType,
+        minRating: question.minRating,
+        maxRating: question.maxRating,
+        weight: question.weight,
+      });
+    } else {
+      setEditingQuestion(null);
+      setNewQuestion({ 
+        question: "", 
+        categoryId: defaultCategoryId || categories[0]?.id || "", 
+        questionType: "rating", 
+        minRating: 1, 
+        maxRating: 5, 
+        weight: 100 
+      });
+    }
+    setIsQuestionDialogOpen(true);
   };
 
   const handleStartAssessment = () => {
@@ -590,97 +678,61 @@ export function StaffAssessments() {
                     <Separator />
 
                     <div>
-                      <h4 className="font-medium mb-2">Categories</h4>
-                      <div className="space-y-2 mb-3">
-                        {categories.map(cat => (
-                          <div key={cat.id} className="flex items-center justify-between p-2 border rounded">
-                            <span>{cat.name}</span>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => deleteCategoryMutation.mutate(cat.id)}
-                            >
-                              <Trash2 className="h-4 w-4 text-red-500" />
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="flex gap-2">
-                        <Input
-                          placeholder="Category name"
-                          value={newCategory.name}
-                          onChange={e => setNewCategory({ ...newCategory, name: e.target.value })}
-                          className="flex-1"
-                          data-testid="input-category-name"
-                        />
-                        <Button size="sm" onClick={handleAddCategory} data-testid="btn-add-category">
-                          <Plus className="h-4 w-4" />
+                      <div className="flex items-center justify-between mb-2">
+                        <h4 className="font-medium">Sections</h4>
+                        <Button size="sm" variant="outline" onClick={() => openCategoryDialog()} data-testid="btn-add-section">
+                          <Plus className="h-4 w-4 mr-1" />
+                          Add Section
                         </Button>
                       </div>
-                    </div>
-
-                    <Separator />
-
-                    <div>
-                      <h4 className="font-medium mb-2">Questions</h4>
-                      <div className="space-y-2 mb-3 max-h-40 overflow-y-auto">
-                        {questions.map(q => (
-                          <div key={q.id} className="flex items-center justify-between p-2 border rounded text-sm">
-                            <div className="flex-1">
-                              <p>{q.question}</p>
-                              <p className="text-xs text-muted-foreground">{q.questionType} • {categories.find(c => c.id === q.categoryId)?.name || "Unknown"}</p>
-                            </div>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => deleteQuestionMutation.mutate(q.id)}
-                            >
-                              <Trash2 className="h-4 w-4 text-red-500" />
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
-                      {categories.length > 0 && (
-                        <div className="space-y-2">
-                          <Input
-                            placeholder="Question text"
-                            value={newQuestion.question}
-                            onChange={e => setNewQuestion({ ...newQuestion, question: e.target.value })}
-                            data-testid="input-question-text"
-                          />
-                          <div className="flex gap-2">
-                            <Select
-                              value={newQuestion.categoryId}
-                              onValueChange={value => setNewQuestion({ ...newQuestion, categoryId: value })}
-                            >
-                              <SelectTrigger className="flex-1" data-testid="select-question-category">
-                                <SelectValue placeholder="Category" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {categories.map(cat => (
-                                  <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                      <div className="space-y-2">
+                        {categories.length === 0 ? (
+                          <p className="text-sm text-muted-foreground text-center py-4">No sections yet. Add one to start building your template.</p>
+                        ) : (
+                          categories.map(cat => (
+                            <div key={cat.id} className="border rounded-lg p-3 space-y-2" data-testid={`section-${cat.id}`}>
+                              <div className="flex items-center justify-between">
+                                <div>
+                                  <p className="font-medium">{cat.name}</p>
+                                  <p className="text-xs text-muted-foreground">Weight: {cat.weight}%</p>
+                                </div>
+                                <div className="flex gap-1">
+                                  <Button variant="ghost" size="sm" onClick={() => openCategoryDialog(cat)} data-testid={`btn-edit-section-${cat.id}`}>
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button variant="ghost" size="sm" onClick={() => deleteCategoryMutation.mutate(cat.id)} data-testid={`btn-delete-section-${cat.id}`}>
+                                    <Trash2 className="h-4 w-4 text-red-500" />
+                                  </Button>
+                                </div>
+                              </div>
+                              <div className="pl-3 border-l-2 border-muted space-y-1">
+                                {questions.filter(q => q.categoryId === cat.id).map(q => (
+                                  <div key={q.id} className="flex items-center justify-between py-1 text-sm" data-testid={`question-${q.id}`}>
+                                    <div className="flex-1">
+                                      <p>{q.question}</p>
+                                      <p className="text-xs text-muted-foreground">
+                                        {q.questionType === "rating" ? `Score: ${q.minRating}-${q.maxRating}` : q.questionType} • Weight: {q.weight}%
+                                      </p>
+                                    </div>
+                                    <div className="flex gap-1">
+                                      <Button variant="ghost" size="sm" onClick={() => openQuestionDialog(q)} data-testid={`btn-edit-question-${q.id}`}>
+                                        <Pencil className="h-3 w-3" />
+                                      </Button>
+                                      <Button variant="ghost" size="sm" onClick={() => deleteQuestionMutation.mutate(q.id)} data-testid={`btn-delete-question-${q.id}`}>
+                                        <Trash2 className="h-3 w-3 text-red-500" />
+                                      </Button>
+                                    </div>
+                                  </div>
                                 ))}
-                              </SelectContent>
-                            </Select>
-                            <Select
-                              value={newQuestion.questionType}
-                              onValueChange={value => setNewQuestion({ ...newQuestion, questionType: value })}
-                            >
-                              <SelectTrigger className="w-32" data-testid="select-question-type">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="rating">Rating</SelectItem>
-                                <SelectItem value="text">Text</SelectItem>
-                                <SelectItem value="yes_no">Yes/No</SelectItem>
-                              </SelectContent>
-                            </Select>
-                            <Button size="sm" onClick={handleAddQuestion} data-testid="btn-add-question">
-                              <Plus className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      )}
+                                <Button variant="ghost" size="sm" className="w-full justify-start text-muted-foreground" onClick={() => openQuestionDialog(undefined, cat.id)} data-testid={`btn-add-question-${cat.id}`}>
+                                  <Plus className="h-3 w-3 mr-1" />
+                                  Add Question
+                                </Button>
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -689,6 +741,156 @@ export function StaffAssessments() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={isCategoryDialogOpen} onOpenChange={setIsCategoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingCategory ? "Edit Section" : "Add Section"}</DialogTitle>
+            <DialogDescription>Sections group related questions together</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="section-name">Section Name</Label>
+              <Input
+                id="section-name"
+                value={newCategory.name}
+                onChange={e => setNewCategory({ ...newCategory, name: e.target.value })}
+                placeholder="e.g., Teaching Skills, Professionalism"
+                data-testid="input-section-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="section-desc">Description (Optional)</Label>
+              <Textarea
+                id="section-desc"
+                value={newCategory.description}
+                onChange={e => setNewCategory({ ...newCategory, description: e.target.value })}
+                placeholder="Brief description of what this section evaluates..."
+                data-testid="input-section-desc"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="section-weight">Weight (%)</Label>
+              <p className="text-xs text-muted-foreground">How much this section contributes to the overall score</p>
+              <Input
+                id="section-weight"
+                type="number"
+                min="0"
+                max="100"
+                value={newCategory.weight}
+                onChange={e => setNewCategory({ ...newCategory, weight: parseInt(e.target.value) || 0 })}
+                data-testid="input-section-weight"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsCategoryDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveCategory} data-testid="btn-save-section">
+              {editingCategory ? "Save Changes" : "Add Section"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isQuestionDialogOpen} onOpenChange={setIsQuestionDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingQuestion ? "Edit Question" : "Add Question"}</DialogTitle>
+            <DialogDescription>Configure the question and its scoring</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="question-text">Question</Label>
+              <Textarea
+                id="question-text"
+                value={newQuestion.question}
+                onChange={e => setNewQuestion({ ...newQuestion, question: e.target.value })}
+                placeholder="e.g., How well does the instructor demonstrate techniques?"
+                data-testid="input-question-text"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Section</Label>
+              <Select
+                value={newQuestion.categoryId}
+                onValueChange={value => setNewQuestion({ ...newQuestion, categoryId: value })}
+              >
+                <SelectTrigger data-testid="select-question-section">
+                  <SelectValue placeholder="Select a section" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.map(cat => (
+                    <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Question Type</Label>
+              <Select
+                value={newQuestion.questionType}
+                onValueChange={value => setNewQuestion({ ...newQuestion, questionType: value })}
+              >
+                <SelectTrigger data-testid="select-question-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="rating">Rating Scale</SelectItem>
+                  <SelectItem value="text">Text Response</SelectItem>
+                  <SelectItem value="yes_no">Yes/No</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {newQuestion.questionType === "rating" && (
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="min-score">Minimum Score</Label>
+                  <Input
+                    id="min-score"
+                    type="number"
+                    min="0"
+                    max="10"
+                    value={newQuestion.minRating}
+                    onChange={e => setNewQuestion({ ...newQuestion, minRating: parseInt(e.target.value) || 0 })}
+                    data-testid="input-min-score"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="max-score">Maximum Score</Label>
+                  <Input
+                    id="max-score"
+                    type="number"
+                    min="1"
+                    max="10"
+                    value={newQuestion.maxRating}
+                    onChange={e => setNewQuestion({ ...newQuestion, maxRating: parseInt(e.target.value) || 5 })}
+                    data-testid="input-max-score"
+                  />
+                </div>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="question-weight">Weight (%)</Label>
+              <p className="text-xs text-muted-foreground">How much this question contributes to the section score</p>
+              <Input
+                id="question-weight"
+                type="number"
+                min="0"
+                max="100"
+                value={newQuestion.weight}
+                onChange={e => setNewQuestion({ ...newQuestion, weight: parseInt(e.target.value) || 0 })}
+                data-testid="input-question-weight"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsQuestionDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveQuestion} data-testid="btn-save-question">
+              {editingQuestion ? "Save Changes" : "Add Question"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
