@@ -644,7 +644,7 @@ export default function BulkPromotions() {
 
               <Button 
                 className="w-full" 
-                variant="secondary"
+                variant="default"
                 disabled={selectedStudents.size === 0 || beltRanks.length === 0}
                 onClick={() => setBulkNextBeltOpen(true)}
                 data-testid="button-promote-next"
@@ -653,7 +653,12 @@ export default function BulkPromotions() {
                 Promote All to Next Belt
               </Button>
               <p className="text-xs text-muted-foreground mt-2 text-center">
-                Each student will advance to their next belt in sequence
+                {beltRanks.length === 0 
+                  ? "Select a style and belt system first" 
+                  : selectedStudents.size === 0 
+                    ? "Select students to promote"
+                    : "Each student will advance to their next belt in sequence"
+                }
               </p>
             </CardContent>
           </Card>
