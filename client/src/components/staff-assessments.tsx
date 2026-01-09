@@ -116,6 +116,10 @@ export function StaffAssessments() {
   const [isQuestionDialogOpen, setIsQuestionDialogOpen] = useState(false);
   const [selectedStaffId, setSelectedStaffId] = useState("");
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
+  const [selectedInstance, setSelectedInstance] = useState<AssessmentInstance | null>(null);
+  const [isFillingDialogOpen, setIsFillingDialogOpen] = useState(false);
+  const [assessmentResponses, setAssessmentResponses] = useState<Record<string, number | string>>({});
+  const [assessmentNotes, setAssessmentNotes] = useState("");
 
   const { data: templates = [], isLoading: templatesLoading } = useQuery<AssessmentTemplate[]>({
     queryKey: ["/api/assessment-templates"],
@@ -164,6 +168,28 @@ export function StaffAssessments() {
       return res.json();
     },
     enabled: !!selectedTemplate,
+  });
+
+  const { data: fillingCategories = [] } = useQuery<AssessmentCategory[]>({
+    queryKey: ["/api/assessment-templates", selectedInstance?.templateId, "categories", "filling"],
+    queryFn: async () => {
+      if (!selectedInstance) return [];
+      const res = await apiRequest("GET", `/api/assessment-templates/${selectedInstance.templateId}/categories`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedInstance,
+  });
+
+  const { data: fillingQuestions = [] } = useQuery<AssessmentQuestion[]>({
+    queryKey: ["/api/assessment-templates", selectedInstance?.templateId, "questions", "filling"],
+    queryFn: async () => {
+      if (!selectedInstance) return [];
+      const res = await apiRequest("GET", `/api/assessment-templates/${selectedInstance.templateId}/questions`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedInstance,
   });
 
   const createTemplateMutation = useMutation({
@@ -297,6 +323,31 @@ export function StaffAssessments() {
     },
   });
 
+  const saveResponsesMutation = useMutation({
+    mutationFn: async (data: { instanceId: string; responses: Array<{ questionId: string; rating: number; comment?: string }> }) => {
+      const res = await apiRequest("POST", `/api/assessment-instances/${data.instanceId}/responses/batch`, { responses: data.responses });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/assessment-instances"] });
+    },
+  });
+
+  const completeAssessmentMutation = useMutation({
+    mutationFn: async (data: { instanceId: string; notes?: string }) => {
+      const res = await apiRequest("POST", `/api/assessment-instances/${data.instanceId}/complete`, { notes: data.notes });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/assessment-instances"] });
+      setIsFillingDialogOpen(false);
+      setSelectedInstance(null);
+      setAssessmentResponses({});
+      setAssessmentNotes("");
+      toast({ title: "Assessment Completed", description: "The assessment has been saved and marked complete." });
+    },
+  });
+
   const handleSaveTemplate = () => {
     if (!editingTemplate.name) {
       toast({ title: "Error", description: "Template name is required", variant: "destructive" });
@@ -378,6 +429,30 @@ export function StaffAssessments() {
       return;
     }
     createInstanceMutation.mutate({ templateId: selectedTemplateId, staffMemberId: selectedStaffId });
+  };
+
+  const openAssessmentFilling = (instance: AssessmentInstance) => {
+    setSelectedInstance(instance);
+    setAssessmentResponses({});
+    setAssessmentNotes(instance.notes || "");
+    setIsFillingDialogOpen(true);
+  };
+
+  const handleCompleteAssessment = async () => {
+    if (!selectedInstance) return;
+    
+    const responses = fillingQuestions
+      .filter(q => q.questionType === "rating" && assessmentResponses[q.id] !== undefined)
+      .map(q => ({
+        questionId: q.id,
+        rating: Number(assessmentResponses[q.id]),
+      }));
+    
+    if (responses.length > 0) {
+      await saveResponsesMutation.mutateAsync({ instanceId: selectedInstance.id, responses });
+    }
+    
+    completeAssessmentMutation.mutate({ instanceId: selectedInstance.id, notes: assessmentNotes });
   };
 
   const getStaffName = (staffId: string) => {
@@ -509,7 +584,12 @@ export function StaffAssessments() {
               ) : (
                 <div className="space-y-3">
                   {instances.map(instance => (
-                    <div key={instance.id} className="flex items-center justify-between border rounded-lg p-3" data-testid={`assessment-${instance.id}`}>
+                    <div 
+                      key={instance.id} 
+                      className="flex items-center justify-between border rounded-lg p-3 cursor-pointer hover:bg-muted/50 transition-colors" 
+                      data-testid={`assessment-${instance.id}`}
+                      onClick={() => openAssessmentFilling(instance)}
+                    >
                       <div className="flex items-center gap-3">
                         <Users className="h-5 w-5 text-muted-foreground" />
                         <div>
@@ -527,9 +607,7 @@ export function StaffAssessments() {
                         <Badge className={statusColors[instance.status] || ""}>
                           {instance.status.replace("_", " ")}
                         </Badge>
-                        <Button variant="ghost" size="sm" data-testid={`btn-view-${instance.id}`}>
-                          <ChevronRight className="h-4 w-4" />
-                        </Button>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </div>
                     </div>
                   ))}
@@ -888,6 +966,110 @@ export function StaffAssessments() {
             <Button onClick={handleSaveQuestion} data-testid="btn-save-question">
               {editingQuestion ? "Save Changes" : "Add Question"}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isFillingDialogOpen} onOpenChange={setIsFillingDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged" 
+                ? "View Assessment" 
+                : "Complete Assessment"}
+            </DialogTitle>
+            <DialogDescription>
+              {selectedInstance && (
+                <>
+                  <span className="font-medium">{getStaffName(selectedInstance.staffMemberId)}</span>
+                  {" - "}
+                  {getTemplateName(selectedInstance.templateId)}
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-6 py-4">
+            {fillingCategories.length === 0 ? (
+              <p className="text-muted-foreground text-center py-4">No sections defined for this template.</p>
+            ) : (
+              fillingCategories.map(cat => (
+                <div key={cat.id} className="space-y-3">
+                  <div className="border-b pb-2">
+                    <h4 className="font-medium">{cat.name}</h4>
+                    {cat.description && <p className="text-sm text-muted-foreground">{cat.description}</p>}
+                  </div>
+                  <div className="space-y-4 pl-2">
+                    {fillingQuestions.filter(q => q.categoryId === cat.id).map(q => (
+                      <div key={q.id} className="space-y-2" data-testid={`fill-question-${q.id}`}>
+                        <Label className="text-sm">{q.question}</Label>
+                        {q.questionType === "rating" ? (
+                          <div className="flex items-center gap-2">
+                            <Input
+                              type="number"
+                              min={q.minRating}
+                              max={q.maxRating}
+                              value={assessmentResponses[q.id] || ""}
+                              onChange={e => setAssessmentResponses(prev => ({ ...prev, [q.id]: parseInt(e.target.value) || 0 }))}
+                              className="w-20"
+                              disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
+                              data-testid={`input-score-${q.id}`}
+                            />
+                            <span className="text-sm text-muted-foreground">
+                              (Score: {q.minRating} - {q.maxRating})
+                            </span>
+                          </div>
+                        ) : q.questionType === "yes_no" ? (
+                          <Select
+                            value={String(assessmentResponses[q.id] || "")}
+                            onValueChange={value => setAssessmentResponses(prev => ({ ...prev, [q.id]: value }))}
+                            disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
+                          >
+                            <SelectTrigger className="w-32">
+                              <SelectValue placeholder="Select..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="yes">Yes</SelectItem>
+                              <SelectItem value="no">No</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Textarea
+                            value={String(assessmentResponses[q.id] || "")}
+                            onChange={e => setAssessmentResponses(prev => ({ ...prev, [q.id]: e.target.value }))}
+                            placeholder="Enter response..."
+                            disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+            <div className="space-y-2 pt-4 border-t">
+              <Label>Notes</Label>
+              <Textarea
+                value={assessmentNotes}
+                onChange={e => setAssessmentNotes(e.target.value)}
+                placeholder="Add any additional notes or feedback..."
+                disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
+                data-testid="input-assessment-notes"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsFillingDialogOpen(false)}>
+              {selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged" ? "Close" : "Cancel"}
+            </Button>
+            {selectedInstance?.status !== "completed" && selectedInstance?.status !== "acknowledged" && (
+              <Button 
+                onClick={handleCompleteAssessment} 
+                disabled={completeAssessmentMutation.isPending || saveResponsesMutation.isPending}
+                data-testid="btn-complete-assessment"
+              >
+                {completeAssessmentMutation.isPending ? "Saving..." : "Complete Assessment"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
