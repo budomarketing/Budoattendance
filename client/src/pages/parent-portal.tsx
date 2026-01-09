@@ -32,8 +32,15 @@ import {
   FileText,
   Video,
   Clock,
-  Eye
+  Eye,
+  Upload,
+  Image,
+  Trash2,
+  Plus
 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 
 interface ParentUser {
   id: string;
@@ -113,6 +120,21 @@ interface TrainingAssignment {
   status: string;
   assignedAt: string | null;
   trainingItem: TrainingItem | null;
+}
+
+interface StudentUpload {
+  id: string;
+  studentId: string;
+  title: string;
+  description: string | null;
+  category: 'document' | 'video' | 'picture';
+  fileName: string;
+  filePath: string;
+  fileSize: number | null;
+  mimeType: string | null;
+  uploadedBy: string;
+  uploadedByType: 'student' | 'parent' | 'staff';
+  createdAt: string | null;
 }
 
 interface LeadershipDocument {
@@ -266,6 +288,14 @@ function ParentDashboard({
   const [trainingLoading, setTrainingLoading] = useState(false);
   const [leadershipDocuments, setLeadershipDocuments] = useState<LeadershipDocument[]>([]);
   const [documentsLoading, setDocumentsLoading] = useState(false);
+  const [studentUploads, setStudentUploads] = useState<StudentUpload[]>([]);
+  const [uploadsLoading, setUploadsLoading] = useState(false);
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadDescription, setUploadDescription] = useState('');
+  const [uploadCategory, setUploadCategory] = useState<'document' | 'video' | 'picture'>('document');
+  const [isUploading, setIsUploading] = useState(false);
   const [selectedChild, setSelectedChild] = useState<string | null>(null);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
@@ -417,10 +447,167 @@ function ParentDashboard({
     }
   };
 
+  const fetchStudentUploads = async (studentId: string) => {
+    setUploadsLoading(true);
+    try {
+      const response = await fetch(`/api/parent-portal/uploads/${studentId}`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setStudentUploads(data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch uploads:", error);
+    } finally {
+      setUploadsLoading(false);
+    }
+  };
+
+  const handleFileUpload = async () => {
+    if (!uploadFile || !uploadTitle || !selectedChild) return;
+    
+    setIsUploading(true);
+    try {
+      // Get signed upload URL
+      const signedUrlResponse = await fetch(`/api/parent-portal/uploads/${selectedChild}/signed-url`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          fileName: uploadFile.name,
+          contentType: uploadFile.type,
+        }),
+      });
+      
+      if (!signedUrlResponse.ok) {
+        throw new Error('Failed to get upload URL');
+      }
+      
+      const { signedUrl, filePath } = await signedUrlResponse.json();
+      
+      // Upload file to object storage
+      const uploadResponse = await fetch(signedUrl, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': uploadFile.type,
+        },
+        body: uploadFile,
+      });
+      
+      if (!uploadResponse.ok) {
+        throw new Error('Failed to upload file');
+      }
+      
+      // Create upload metadata record
+      const metadataResponse = await fetch(`/api/parent-portal/uploads/${selectedChild}`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: uploadTitle,
+          description: uploadDescription || null,
+          category: uploadCategory,
+          fileName: uploadFile.name,
+          filePath,
+          fileSize: uploadFile.size,
+          mimeType: uploadFile.type,
+        }),
+      });
+      
+      if (!metadataResponse.ok) {
+        throw new Error('Failed to save upload record');
+      }
+      
+      toast({
+        title: "Upload Successful",
+        description: "Your file has been uploaded successfully.",
+      });
+      
+      // Reset form and refresh list
+      setUploadDialogOpen(false);
+      setUploadFile(null);
+      setUploadTitle('');
+      setUploadDescription('');
+      setUploadCategory('document');
+      fetchStudentUploads(selectedChild);
+    } catch (error) {
+      console.error("Upload failed:", error);
+      toast({
+        title: "Upload Failed",
+        description: "There was an error uploading your file. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleDeleteUpload = async (uploadId: string) => {
+    if (!selectedChild) return;
+    
+    try {
+      const response = await fetch(`/api/parent-portal/uploads/${selectedChild}/${uploadId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      
+      if (response.ok) {
+        toast({
+          title: "Upload Deleted",
+          description: "The file has been removed.",
+        });
+        fetchStudentUploads(selectedChild);
+      }
+    } catch (error) {
+      console.error("Delete failed:", error);
+      toast({
+        title: "Delete Failed",
+        description: "There was an error deleting the file.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDownloadUpload = async (uploadId: string, fileName: string) => {
+    if (!selectedChild) return;
+    
+    try {
+      const response = await fetch(`/api/parent-portal/uploads/${selectedChild}/${uploadId}/download`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      
+      if (response.ok) {
+        const { downloadUrl } = await response.json();
+        window.open(downloadUrl, '_blank');
+      }
+    } catch (error) {
+      console.error("Download failed:", error);
+      toast({
+        title: "Download Failed",
+        description: "There was an error downloading the file.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const getUploadCategoryIcon = (category: string) => {
+    switch (category) {
+      case 'video': return <Video className="w-4 h-4 text-purple-500" />;
+      case 'picture': return <Image className="w-4 h-4 text-blue-500" />;
+      default: return <FileText className="w-4 h-4 text-gray-500" />;
+    }
+  };
+
   useEffect(() => {
     if (selectedChild) {
       fetchTrainingAssignments(selectedChild);
       fetchLeadershipDocuments(selectedChild);
+      fetchStudentUploads(selectedChild);
     }
   }, [selectedChild]);
 
@@ -661,6 +848,10 @@ function ParentDashboard({
                     {pendingTrainingCount > 0 && (
                       <Badge variant="destructive" className="ml-2">{pendingTrainingCount}</Badge>
                     )}
+                  </TabsTrigger>
+                  <TabsTrigger value="uploads" data-testid="tab-uploads">
+                    <Upload className="w-4 h-4 mr-2" />
+                    My Uploads
                   </TabsTrigger>
                 </TabsList>
 
@@ -1098,6 +1289,176 @@ function ParentDashboard({
                       </CardContent>
                     </Card>
                   )}
+                </TabsContent>
+
+                {/* Uploads Tab */}
+                <TabsContent value="uploads">
+                  <Card>
+                    <CardHeader>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <CardTitle className="flex items-center gap-2">
+                            <Upload className="w-5 h-5" />
+                            My Uploads
+                          </CardTitle>
+                          <CardDescription>
+                            Upload documents, videos, and pictures to share with your school
+                          </CardDescription>
+                        </div>
+                        <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
+                          <DialogTrigger asChild>
+                            <Button data-testid="button-new-upload">
+                              <Plus className="w-4 h-4 mr-2" />
+                              Upload File
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent>
+                            <DialogHeader>
+                              <DialogTitle>Upload File</DialogTitle>
+                              <DialogDescription>
+                                Upload a document, video, or picture to share with your school.
+                              </DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-4 py-4">
+                              <div className="space-y-2">
+                                <Label htmlFor="upload-title">Title *</Label>
+                                <Input
+                                  id="upload-title"
+                                  value={uploadTitle}
+                                  onChange={(e) => setUploadTitle(e.target.value)}
+                                  placeholder="Enter a title for your upload"
+                                  data-testid="input-upload-title"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="upload-category">Category *</Label>
+                                <Select value={uploadCategory} onValueChange={(v: 'document' | 'video' | 'picture') => setUploadCategory(v)}>
+                                  <SelectTrigger data-testid="select-upload-category">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="document">Document</SelectItem>
+                                    <SelectItem value="video">Video</SelectItem>
+                                    <SelectItem value="picture">Picture</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="upload-description">Description (optional)</Label>
+                                <Textarea
+                                  id="upload-description"
+                                  value={uploadDescription}
+                                  onChange={(e) => setUploadDescription(e.target.value)}
+                                  placeholder="Add a description..."
+                                  rows={3}
+                                  data-testid="input-upload-description"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="upload-file">File *</Label>
+                                <Input
+                                  id="upload-file"
+                                  type="file"
+                                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                                  data-testid="input-upload-file"
+                                />
+                                {uploadFile && (
+                                  <p className="text-sm text-muted-foreground">
+                                    Selected: {uploadFile.name} ({formatFileSize(uploadFile.size)})
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                            <DialogFooter>
+                              <Button
+                                variant="outline"
+                                onClick={() => setUploadDialogOpen(false)}
+                                disabled={isUploading}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                onClick={handleFileUpload}
+                                disabled={!uploadFile || !uploadTitle || isUploading}
+                                data-testid="button-submit-upload"
+                              >
+                                {isUploading ? (
+                                  <>
+                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                    Uploading...
+                                  </>
+                                ) : (
+                                  <>
+                                    <Upload className="w-4 h-4 mr-2" />
+                                    Upload
+                                  </>
+                                )}
+                              </Button>
+                            </DialogFooter>
+                          </DialogContent>
+                        </Dialog>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      {uploadsLoading ? (
+                        <div className="text-center py-8">
+                          <Loader2 className="w-8 h-8 mx-auto mb-4 animate-spin text-muted-foreground" />
+                          <p className="text-muted-foreground">Loading uploads...</p>
+                        </div>
+                      ) : studentUploads.length === 0 ? (
+                        <div className="text-center py-8 text-muted-foreground">
+                          <Upload className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                          <p>No uploads yet</p>
+                          <p className="text-sm mt-2">Click "Upload File" to add your first upload</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {studentUploads.map((upload) => (
+                            <div
+                              key={upload.id}
+                              className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50"
+                              data-testid={`upload-${upload.id}`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                  {getUploadCategoryIcon(upload.category)}
+                                </div>
+                                <div>
+                                  <h4 className="font-medium">{upload.title}</h4>
+                                  {upload.description && (
+                                    <p className="text-sm text-muted-foreground">{upload.description}</p>
+                                  )}
+                                  <p className="text-xs text-muted-foreground">
+                                    {upload.fileName} {upload.fileSize && `• ${formatFileSize(upload.fileSize)}`}
+                                    {upload.createdAt && ` • ${formatDate(upload.createdAt)}`}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleDownloadUpload(upload.id, upload.fileName)}
+                                  data-testid={`button-download-upload-${upload.id}`}
+                                >
+                                  <Download className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleDeleteUpload(upload.id)}
+                                  className="text-destructive hover:text-destructive"
+                                  data-testid={`button-delete-upload-${upload.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
                 </TabsContent>
               </Tabs>
             )}
