@@ -43,6 +43,7 @@ export default function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [portalAdminOpen, setPortalAdminOpen] = useState(false);
+  const [gradingTestingOpen, setGradingTestingOpen] = useState(false);
   const { schoolProfile, externalLinks } = useStore();
   const { user, logout } = useAuth();
   const { t } = useTranslation();
@@ -65,9 +66,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: t('nav.staff'), href: "/users", icon: UserCog, permission: "staff.view" },
     { name: t('nav.reports'), href: "/reports", icon: FileText, permission: "reports.view" },
     { name: t('nav.starRankings'), href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
-    { name: t('nav.testingCandidates'), href: "/testing-candidates", icon: ClipboardCheck, permission: "students.view" },
     { name: t('nav.pendingRewards'), href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
-    { name: t('nav.bulkPromotions', 'Bulk Promotions'), href: "/bulk-promotions", icon: ArrowUpCircle, permission: "belt_ranks.manage" },
     { name: t('nav.settings'), href: "/settings", icon: Settings, permission: "settings.view" },
   ];
 
@@ -76,9 +75,18 @@ export default function Layout({ children }: LayoutProps) {
     { name: t('nav.announcements'), href: "/announcements", icon: Megaphone, permission: "settings.view" },
   ];
 
+  const gradingTestingItems: { name: string; href: string; icon: any; permission: Permission }[] = [
+    { name: t('nav.testingCandidates'), href: "/testing-candidates", icon: ClipboardCheck, permission: "students.view" },
+    { name: t('nav.bulkPromotions', 'Bulk Promotions'), href: "/bulk-promotions", icon: ArrowUpCircle, permission: "belt_ranks.manage" },
+  ];
+
   const filteredPortalAdminItems = portalAdminItems.filter(item => can(item.permission));
   const showPortalAdmin = filteredPortalAdminItems.length > 0;
   const isPortalAdminActive = location === "/parents" || location === "/announcements";
+
+  const filteredGradingTestingItems = gradingTestingItems.filter(item => can(item.permission));
+  const showGradingTesting = filteredGradingTestingItems.length > 0;
+  const isGradingTestingActive = location === "/testing-candidates" || location === "/bulk-promotions";
 
   const filteredNavigation = navigation.filter(item => can(item.permission));
 
@@ -129,6 +137,43 @@ export default function Layout({ children }: LayoutProps) {
             </Link>
           );
         })}
+
+        {showGradingTesting && (
+          <Collapsible open={gradingTestingOpen || isGradingTestingActive} onOpenChange={setGradingTestingOpen}>
+            <CollapsibleTrigger asChild>
+              <div
+                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                  isGradingTestingActive
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
+                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                }`}
+              >
+                <ClipboardCheck className={`w-5 h-5 ${isGradingTestingActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                <span className="flex-1">{t('nav.gradingTesting', 'Grading/Testing')}</span>
+                {(gradingTestingOpen || isGradingTestingActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </div>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pl-4 space-y-1 mt-1">
+              {filteredGradingTestingItems.map((item) => {
+                const isActive = location === item.href;
+                return (
+                  <Link key={item.name} href={item.href}>
+                    <div
+                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                        isActive
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
+                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                      }`}
+                    >
+                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                      {item.name}
+                    </div>
+                  </Link>
+                );
+              })}
+            </CollapsibleContent>
+          </Collapsible>
+        )}
 
         {showPortalAdmin && (
           <Collapsible open={portalAdminOpen || isPortalAdminActive} onOpenChange={setPortalAdminOpen}>
