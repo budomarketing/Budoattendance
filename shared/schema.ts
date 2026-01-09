@@ -1070,3 +1070,28 @@ export const assessmentResponses = pgTable("assessment_responses", {
 export const insertAssessmentResponseSchema = createInsertSchema(assessmentResponses).omit({ id: true, createdAt: true });
 export type InsertAssessmentResponse = z.infer<typeof insertAssessmentResponseSchema>;
 export type AssessmentResponse = typeof assessmentResponses.$inferSelect;
+
+// ============================================
+// STUDENT UPLOADS (Documents, Videos, Pictures uploaded by students via portal)
+// ============================================
+
+export const studentUploads = pgTable("student_uploads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (school_id/tenant)
+  studentId: varchar("student_id").notNull(), // FK to students
+  title: text("title").notNull(),
+  description: text("description"),
+  category: varchar("category", { length: 50 }).notNull(), // "document" | "video" | "picture"
+  fileName: text("file_name").notNull(),
+  filePath: text("file_path").notNull(), // Object storage path
+  fileSize: integer("file_size"), // Size in bytes
+  mimeType: text("mime_type"),
+  uploadedBy: varchar("uploaded_by"), // Who uploaded (parent/student portal user or staff id)
+  uploadedByType: varchar("uploaded_by_type", { length: 20 }).default("student"), // "student" | "parent" | "staff"
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertStudentUploadSchema = createInsertSchema(studentUploads).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertStudentUpload = z.infer<typeof insertStudentUploadSchema>;
+export type StudentUpload = typeof studentUploads.$inferSelect;
