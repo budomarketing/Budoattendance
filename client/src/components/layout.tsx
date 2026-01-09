@@ -18,9 +18,13 @@ import {
   Megaphone,
   ClipboardCheck,
   ArrowUpCircle,
-  Crown
+  Crown,
+  ChevronDown,
+  ChevronUp,
+  GraduationCap
 } from "lucide-react";
 import { useState } from "react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Button } from "@/components/ui/button";
@@ -38,6 +42,7 @@ interface LayoutProps {
 export default function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [portalAdminOpen, setPortalAdminOpen] = useState(false);
   const { schoolProfile, externalLinks } = useStore();
   const { user, logout } = useAuth();
   const { t } = useTranslation();
@@ -58,8 +63,6 @@ export default function Layout({ children }: LayoutProps) {
     { name: t('nav.attendance', 'Attendance'), href: "/classes", icon: Calendar, permission: "classes.view" },
     { name: t('nav.locations'), href: "/schools", icon: Globe, permission: "schools.view" },
     { name: t('nav.staff'), href: "/users", icon: UserCog, permission: "staff.view" },
-    { name: t('nav.parents'), href: "/parents", icon: UserPlus, permission: "students.view" },
-    { name: t('nav.announcements'), href: "/announcements", icon: Megaphone, permission: "settings.view" },
     { name: t('nav.reports'), href: "/reports", icon: FileText, permission: "reports.view" },
     { name: t('nav.starRankings'), href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
     { name: t('nav.testingCandidates'), href: "/testing-candidates", icon: ClipboardCheck, permission: "students.view" },
@@ -67,6 +70,15 @@ export default function Layout({ children }: LayoutProps) {
     { name: t('nav.bulkPromotions', 'Bulk Promotions'), href: "/bulk-promotions", icon: ArrowUpCircle, permission: "belt_ranks.manage" },
     { name: t('nav.settings'), href: "/settings", icon: Settings, permission: "settings.view" },
   ];
+
+  const portalAdminItems: { name: string; href: string; icon: any; permission: Permission }[] = [
+    { name: t('nav.parents'), href: "/parents", icon: UserPlus, permission: "students.view" },
+    { name: t('nav.announcements'), href: "/announcements", icon: Megaphone, permission: "settings.view" },
+  ];
+
+  const filteredPortalAdminItems = portalAdminItems.filter(item => can(item.permission));
+  const showPortalAdmin = filteredPortalAdminItems.length > 0;
+  const isPortalAdminActive = location === "/parents" || location === "/announcements";
 
   const filteredNavigation = navigation.filter(item => can(item.permission));
 
@@ -117,6 +129,43 @@ export default function Layout({ children }: LayoutProps) {
             </Link>
           );
         })}
+
+        {showPortalAdmin && (
+          <Collapsible open={portalAdminOpen || isPortalAdminActive} onOpenChange={setPortalAdminOpen}>
+            <CollapsibleTrigger asChild>
+              <div
+                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                  isPortalAdminActive
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
+                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                }`}
+              >
+                <GraduationCap className={`w-5 h-5 ${isPortalAdminActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                <span className="flex-1">{t('nav.studentPortalAdmin', 'Student Portal Admin')}</span>
+                {(portalAdminOpen || isPortalAdminActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </div>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pl-4 space-y-1 mt-1">
+              {filteredPortalAdminItems.map((item) => {
+                const isActive = location === item.href;
+                return (
+                  <Link key={item.name} href={item.href}>
+                    <div
+                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                        isActive
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
+                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                      }`}
+                    >
+                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                      {item.name}
+                    </div>
+                  </Link>
+                );
+              })}
+            </CollapsibleContent>
+          </Collapsible>
+        )}
         
         {externalLinks.length > 0 && (
           <>
