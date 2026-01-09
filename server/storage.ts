@@ -137,6 +137,9 @@ import {
   type InsertTrainingAssignment,
   type LeadershipDocument,
   type InsertLeadershipDocument,
+  studentUploads,
+  type StudentUpload,
+  type InsertStudentUpload,
   type SchoolFeature,
   type InsertSchoolFeature,
   studentStyles,
@@ -497,6 +500,12 @@ export interface IStorage {
   createLeadershipDocument(userId: string, data: Omit<InsertLeadershipDocument, 'userId'>): Promise<LeadershipDocument>;
   updateLeadershipDocument(userId: string, id: string, data: Partial<Omit<InsertLeadershipDocument, 'userId'>>): Promise<LeadershipDocument>;
   deleteLeadershipDocument(userId: string, id: string): Promise<void>;
+
+  // Student Uploads
+  getStudentUploads(userId: string, studentId: string): Promise<StudentUpload[]>;
+  getStudentUpload(userId: string, id: string): Promise<StudentUpload | undefined>;
+  createStudentUpload(userId: string, data: Omit<InsertStudentUpload, 'userId'>): Promise<StudentUpload>;
+  deleteStudentUpload(userId: string, id: string): Promise<void>;
 
   // School Features
   getSchoolFeatures(userId: string): Promise<SchoolFeature[]>;
@@ -2619,6 +2628,30 @@ export class DatabaseStorage implements IStorage {
     await db.update(leadershipDocuments)
       .set({ isActive: 0 })
       .where(and(eq(leadershipDocuments.id, id), eq(leadershipDocuments.userId, userId)));
+  }
+
+  // Student Uploads
+  async getStudentUploads(userId: string, studentId: string): Promise<StudentUpload[]> {
+    return db.select().from(studentUploads)
+      .where(and(eq(studentUploads.userId, userId), eq(studentUploads.studentId, studentId)))
+      .orderBy(desc(studentUploads.createdAt));
+  }
+
+  async getStudentUpload(userId: string, id: string): Promise<StudentUpload | undefined> {
+    const [upload] = await db.select().from(studentUploads)
+      .where(and(eq(studentUploads.id, id), eq(studentUploads.userId, userId)));
+    return upload;
+  }
+
+  async createStudentUpload(userId: string, data: Omit<InsertStudentUpload, 'userId'>): Promise<StudentUpload> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(studentUploads).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async deleteStudentUpload(userId: string, id: string): Promise<void> {
+    await db.delete(studentUploads)
+      .where(and(eq(studentUploads.id, id), eq(studentUploads.userId, userId)));
   }
 
   // School Features

@@ -4119,6 +4119,180 @@ export async function registerRoutes(
     }
   });
 
+  // Parent portal - get student uploads
+  app.get("/api/parent-portal/uploads/:studentId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const uploads = await storage.getStudentUploads(schoolId, studentId);
+      res.json(uploads);
+    } catch (error) {
+      console.error("Error fetching student uploads:", error);
+      res.status(500).json({ message: "Failed to fetch uploads" });
+    }
+  });
+
+  // Parent portal - create student upload metadata
+  app.post("/api/parent-portal/uploads/:studentId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const { title, description, category, fileName, filePath, fileSize, mimeType } = req.body;
+      
+      if (!title || !category || !fileName || !filePath) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+      
+      const upload = await storage.createStudentUpload(schoolId, {
+        studentId,
+        title,
+        description: description || null,
+        category,
+        fileName,
+        filePath,
+        fileSize: fileSize || null,
+        mimeType: mimeType || null,
+        uploadedBy: parentId,
+        uploadedByType: 'parent',
+      });
+      
+      res.json(upload);
+    } catch (error) {
+      console.error("Error creating student upload:", error);
+      res.status(500).json({ message: "Failed to create upload" });
+    }
+  });
+
+  // Parent portal - delete student upload
+  app.delete("/api/parent-portal/uploads/:studentId/:uploadId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId, uploadId } = req.params;
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      // Verify the upload exists and belongs to this student
+      const upload = await storage.getStudentUpload(schoolId, uploadId);
+      if (!upload || upload.studentId !== studentId) {
+        return res.status(404).json({ message: "Upload not found" });
+      }
+      
+      // Delete from object storage
+      try {
+        const bucket = client.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
+        const file = bucket.file(upload.filePath);
+        await file.delete();
+      } catch (e) {
+        console.error("Error deleting file from storage:", e);
+      }
+      
+      await storage.deleteStudentUpload(schoolId, uploadId);
+      res.json({ message: "Upload deleted" });
+    } catch (error) {
+      console.error("Error deleting student upload:", error);
+      res.status(500).json({ message: "Failed to delete upload" });
+    }
+  });
+
+  // Parent portal - get signed upload URL
+  app.post("/api/parent-portal/uploads/:studentId/signed-url", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const { fileName, contentType } = req.body;
+      
+      if (!fileName || !contentType) {
+        return res.status(400).json({ message: "fileName and contentType are required" });
+      }
+      
+      // Generate unique file path
+      const timestamp = Date.now();
+      const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.-]/g, '_');
+      const filePath = `student-uploads/${schoolId}/${studentId}/${timestamp}-${sanitizedFileName}`;
+      
+      const bucket = client.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
+      const file = bucket.file(filePath);
+      
+      const [signedUrl] = await file.getSignedUrl({
+        action: 'write',
+        expires: Date.now() + 15 * 60 * 1000, // 15 minutes
+        contentType,
+      });
+      
+      res.json({ signedUrl, filePath });
+    } catch (error) {
+      console.error("Error generating signed upload URL:", error);
+      res.status(500).json({ message: "Failed to generate upload URL" });
+    }
+  });
+
+  // Parent portal - get signed download URL for upload
+  app.get("/api/parent-portal/uploads/:studentId/:uploadId/download", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId, uploadId } = req.params;
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const upload = await storage.getStudentUpload(schoolId, uploadId);
+      if (!upload || upload.studentId !== studentId) {
+        return res.status(404).json({ message: "Upload not found" });
+      }
+      
+      const bucket = client.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
+      const file = bucket.file(upload.filePath);
+      
+      const [signedUrl] = await file.getSignedUrl({
+        action: 'read',
+        expires: Date.now() + 60 * 60 * 1000, // 1 hour
+      });
+      
+      res.json({ downloadUrl: signedUrl, fileName: upload.fileName });
+    } catch (error) {
+      console.error("Error generating download URL:", error);
+      res.status(500).json({ message: "Failed to generate download URL" });
+    }
+  });
+
   // ==========================================
   // Leadership Levels Endpoints
   // ==========================================
