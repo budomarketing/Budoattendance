@@ -1333,11 +1333,17 @@ export async function registerRoutes(
 
       const createdPromotions = await storage.createBulkPromotions(userId, promotionRecords);
 
-      // Update each student's current belt
+      // Get all belt ranks to look up belt colors
+      const allBeltRanks = await storage.getBeltRanks(userId);
+      const beltRankMap = new Map(allBeltRanks.map(br => [br.id, br]));
+
+      // Update each student's current belt including belt color
       for (const promo of studentPromotions) {
+        const targetBelt = beltRankMap.get(promo.toBeltId);
         await storage.updateStudent(userId, promo.studentId, {
           currentBeltId: promo.toBeltId,
           rank: promo.toBeltName,
+          beltColor: targetBelt?.color || promo.toBeltName,
           lastPromotedAt: promotedAt,
         });
       }

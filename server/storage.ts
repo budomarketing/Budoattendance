@@ -2347,8 +2347,14 @@ export class DatabaseStorage implements IStorage {
       .where(eq(promotionHistory.id, historyId));
 
     if (original.studentId && original.fromBeltId) {
+      // Look up the belt color from the from belt
+      const [fromBelt] = await db.select().from(beltRanks)
+        .where(and(eq(beltRanks.id, original.fromBeltId), eq(beltRanks.userId, userId)));
+      
       await db.update(students).set({ 
         currentBeltId: original.fromBeltId,
+        rank: original.fromBeltName || fromBelt?.name || 'Unknown',
+        beltColor: fromBelt?.color || original.fromBeltName || 'Unknown',
         lastPromotedAt: null
       }).where(eq(students.id, original.studentId));
     }
