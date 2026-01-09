@@ -50,6 +50,14 @@ export default function BulkPromotions() {
   const [promotionHistory, setPromotionHistory] = useState<any[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
+  // Individual promotion state
+  const [individualPromotion, setIndividualPromotion] = useState<{
+    student: StudentData;
+    nextBelt: BeltRank;
+  } | null>(null);
+  const [individualNotes, setIndividualNotes] = useState("");
+  const [promotingIndividual, setPromotingIndividual] = useState(false);
+
   useEffect(() => {
     loadInitialData();
   }, []);
@@ -248,6 +256,59 @@ export default function BulkPromotions() {
     return belt?.name || "Unknown";
   };
 
+  const handleIndividualPromote = async () => {
+    if (!individualPromotion) return;
+
+    const { student, nextBelt } = individualPromotion;
+    const currentBelt = student.currentBeltId ? beltRanks.find(b => b.id === student.currentBeltId) : null;
+
+    setPromotingIndividual(true);
+    try {
+      const studentPromotions: StudentPromotion[] = [{
+        studentId: student.id,
+        fromBeltId: student.currentBeltId || null,
+        toBeltId: nextBelt.id,
+        fromBeltName: currentBelt?.name || null,
+        toBeltName: nextBelt.name,
+        styleId: filterStyle !== "all" ? filterStyle : student.styleId || undefined,
+        beltSystemId: filterBeltSystem !== "all" ? filterBeltSystem : student.beltSystemId || undefined
+      }];
+
+      await promotionsApi.bulkPromote(studentPromotions, individualNotes);
+
+      toast({ 
+        title: "Promotion Successful", 
+        description: `${student.firstName} ${student.lastName} has been promoted to ${nextBelt.name}.` 
+      });
+
+      setIndividualPromotion(null);
+      setIndividualNotes("");
+      await loadInitialData();
+    } catch (error: any) {
+      toast({ 
+        title: "Promotion Failed", 
+        description: error.message || "Failed to promote student", 
+        variant: "destructive" 
+      });
+    } finally {
+      setPromotingIndividual(false);
+    }
+  };
+
+  const openIndividualPromote = (student: StudentData) => {
+    const nextBelt = getNextBelt(student.currentBeltId ?? null);
+    if (!nextBelt) {
+      toast({ 
+        title: "Cannot Promote", 
+        description: "This student is already at the highest belt rank or no belt system is selected.", 
+        variant: "destructive" 
+      });
+      return;
+    }
+    setIndividualPromotion({ student, nextBelt });
+    setIndividualNotes("");
+  };
+
   const targetBelt = beltRanks.find(b => b.id === targetBeltId);
 
   return (
@@ -385,6 +446,7 @@ export default function BulkPromotions() {
                         <TableHead>Name</TableHead>
                         <TableHead>Current Belt</TableHead>
                         <TableHead>Style</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -413,6 +475,18 @@ export default function BulkPromotions() {
                           </TableCell>
                           <TableCell>
                             {styles.find(s => s.id === student.styleId)?.name || "Not assigned"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openIndividualPromote(student)}
+                              disabled={beltRanks.length === 0 || !getNextBelt(student.currentBeltId ?? null)}
+                              data-testid={`button-promote-${student.id}`}
+                            >
+                              <ArrowUp className="w-3 h-3 mr-1" />
+                              Promote
+                            </Button>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -572,6 +646,64 @@ export default function BulkPromotions() {
             </Button>
             <Button onClick={handlePromote} disabled={promoting} data-testid="button-confirm-promote">
               {promoting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ArrowUp className="w-4 h-4 mr-2" />}
+              Confirm Promotion
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!individualPromotion} onOpenChange={(open) => { if (!open) setIndividualPromotion(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Promote Student</DialogTitle>
+            <DialogDescription>
+              Confirm promotion for {individualPromotion?.student.firstName} {individualPromotion?.student.lastName}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div className="flex items-center gap-4 p-4 bg-muted rounded-lg">
+              <div className="flex-1">
+                <p className="text-sm text-muted-foreground">Current Belt</p>
+                <Badge 
+                  variant="outline" 
+                  style={{ 
+                    backgroundColor: individualPromotion?.student.beltColor || '#e5e5e5',
+                    color: individualPromotion?.student.beltColor === 'white' || individualPromotion?.student.beltColor === 'yellow' ? '#000' : '#fff'
+                  }}
+                >
+                  {individualPromotion?.student.rank || "Unranked"}
+                </Badge>
+              </div>
+              <ArrowUp className="w-5 h-5 text-green-500" />
+              <div className="flex-1">
+                <p className="text-sm text-muted-foreground">Promoting To</p>
+                <Badge 
+                  variant="outline" 
+                  style={{ 
+                    backgroundColor: individualPromotion?.nextBelt.color || '#e5e5e5',
+                    color: individualPromotion?.nextBelt.color === 'white' || individualPromotion?.nextBelt.color === 'yellow' ? '#000' : '#fff'
+                  }}
+                >
+                  {individualPromotion?.nextBelt.name}
+                </Badge>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Notes (optional)</Label>
+              <Input
+                placeholder="Promotion notes..."
+                value={individualNotes}
+                onChange={(e) => setIndividualNotes(e.target.value)}
+                data-testid="input-individual-notes"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIndividualPromotion(null)}>
+              Cancel
+            </Button>
+            <Button onClick={handleIndividualPromote} disabled={promotingIndividual} data-testid="button-confirm-individual">
+              {promotingIndividual ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ArrowUp className="w-4 h-4 mr-2" />}
               Confirm Promotion
             </Button>
           </DialogFooter>
