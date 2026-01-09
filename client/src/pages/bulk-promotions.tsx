@@ -58,6 +58,11 @@ export default function BulkPromotions() {
   const [individualNotes, setIndividualNotes] = useState("");
   const [promotingIndividual, setPromotingIndividual] = useState(false);
 
+  // Bulk next belt promotion state
+  const [bulkNextBeltOpen, setBulkNextBeltOpen] = useState(false);
+  const [bulkNextBeltNotes, setBulkNextBeltNotes] = useState("");
+  const [promotingBulkNext, setPromotingBulkNext] = useState(false);
+
   useEffect(() => {
     loadInitialData();
   }, []);
@@ -75,6 +80,7 @@ export default function BulkPromotions() {
       setFilterBeltSystem("all");
       setFilterCurrentBelt("all");
     }
+    setSelectedStudents(new Set());
   }, [filterStyle]);
 
   useEffect(() => {
@@ -84,6 +90,7 @@ export default function BulkPromotions() {
       setBeltRanks([]);
       setFilterCurrentBelt("all");
     }
+    setSelectedStudents(new Set());
   }, [filterBeltSystem]);
 
   const loadInitialData = async () => {
@@ -183,6 +190,74 @@ export default function BulkPromotions() {
     const currentIndex = beltRanks.findIndex(b => b.id === currentBeltId);
     if (currentIndex === -1 || currentIndex >= beltRanks.length - 1) return null;
     return beltRanks[currentIndex + 1];
+  };
+
+  const getEligibleForNextBelt = (): { student: StudentData; currentBelt: BeltRank | null; nextBelt: BeltRank }[] => {
+    const eligible: { student: StudentData; currentBelt: BeltRank | null; nextBelt: BeltRank }[] = [];
+    selectedStudents.forEach(studentId => {
+      const student = students.find(s => s.id === studentId);
+      if (!student) return;
+      const currentBelt = student.currentBeltId ? beltRanks.find(b => b.id === student.currentBeltId) || null : null;
+      const nextBelt = getNextBelt(student.currentBeltId ?? null);
+      if (nextBelt) {
+        eligible.push({ student, currentBelt, nextBelt });
+      }
+    });
+    return eligible;
+  };
+
+  const getIneligibleStudents = (): StudentData[] => {
+    const ineligible: StudentData[] = [];
+    selectedStudents.forEach(studentId => {
+      const student = students.find(s => s.id === studentId);
+      if (!student) return;
+      const nextBelt = getNextBelt(student.currentBeltId ?? null);
+      if (!nextBelt) {
+        ineligible.push(student);
+      }
+    });
+    return ineligible;
+  };
+
+  const handleBulkNextBeltPromote = async () => {
+    const eligible = getEligibleForNextBelt();
+    if (eligible.length === 0) {
+      toast({ title: "No Eligible Students", description: "None of the selected students can be promoted to a next belt.", variant: "destructive" });
+      return;
+    }
+
+    setPromotingBulkNext(true);
+    try {
+      const studentPromotions: StudentPromotion[] = eligible.map(({ student, currentBelt, nextBelt }) => ({
+        studentId: student.id,
+        fromBeltId: student.currentBeltId || null,
+        toBeltId: nextBelt.id,
+        fromBeltName: currentBelt?.name || null,
+        toBeltName: nextBelt.name,
+        styleId: filterStyle !== "all" ? filterStyle : student.styleId || undefined,
+        beltSystemId: filterBeltSystem !== "all" ? filterBeltSystem : student.beltSystemId || undefined
+      }));
+
+      await promotionsApi.bulkPromote(studentPromotions, bulkNextBeltNotes);
+
+      toast({ 
+        title: "Promotion Successful", 
+        description: `${eligible.length} student(s) have been promoted to their next belt.` 
+      });
+
+      setBulkNextBeltOpen(false);
+      setSelectedStudents(new Set());
+      setBulkNextBeltNotes("");
+      await loadInitialData();
+    } catch (error: any) {
+      toast({ 
+        title: "Promotion Failed", 
+        description: error.message || "Failed to promote students", 
+        variant: "destructive" 
+      });
+    } finally {
+      setPromotingBulkNext(false);
+    }
   };
 
   const handlePromote = async () => {
@@ -555,8 +630,31 @@ export default function BulkPromotions() {
                 data-testid="button-promote"
               >
                 <ArrowUp className="w-4 h-4 mr-2" />
-                Promote {selectedStudents.size} Student{selectedStudents.size !== 1 ? 's' : ''}
+                Promote to Selected Belt
               </Button>
+
+              <div className="relative my-4">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-background px-2 text-muted-foreground">Or</span>
+                </div>
+              </div>
+
+              <Button 
+                className="w-full" 
+                variant="secondary"
+                disabled={selectedStudents.size === 0 || beltRanks.length === 0}
+                onClick={() => setBulkNextBeltOpen(true)}
+                data-testid="button-promote-next"
+              >
+                <ArrowUp className="w-4 h-4 mr-2" />
+                Promote All to Next Belt
+              </Button>
+              <p className="text-xs text-muted-foreground mt-2 text-center">
+                Each student will advance to their next belt in sequence
+              </p>
             </CardContent>
           </Card>
 
@@ -705,6 +803,110 @@ export default function BulkPromotions() {
             <Button onClick={handleIndividualPromote} disabled={promotingIndividual} data-testid="button-confirm-individual">
               {promotingIndividual ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ArrowUp className="w-4 h-4 mr-2" />}
               Confirm Promotion
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={bulkNextBeltOpen} onOpenChange={setBulkNextBeltOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Promote All to Next Belt</DialogTitle>
+            <DialogDescription>
+              Each selected student will be promoted to their next belt in the sequence.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            {getEligibleForNextBelt().length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 text-green-500" />
+                  <span className="font-medium">{getEligibleForNextBelt().length} student(s) will be promoted:</span>
+                </div>
+                <div className="max-h-48 overflow-y-auto border rounded-lg">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Student</TableHead>
+                        <TableHead>Current Belt</TableHead>
+                        <TableHead></TableHead>
+                        <TableHead>Next Belt</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {getEligibleForNextBelt().map(({ student, currentBelt, nextBelt }) => (
+                        <TableRow key={student.id}>
+                          <TableCell className="font-medium">
+                            {student.firstName} {student.lastName}
+                          </TableCell>
+                          <TableCell>
+                            <Badge 
+                              variant="outline"
+                              style={{ 
+                                backgroundColor: currentBelt?.color || '#e5e5e5',
+                                color: currentBelt?.color === 'white' || currentBelt?.color === 'yellow' ? '#000' : '#fff'
+                              }}
+                            >
+                              {currentBelt?.name || "Unranked"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <ArrowUp className="w-4 h-4 text-green-500" />
+                          </TableCell>
+                          <TableCell>
+                            <Badge 
+                              variant="outline"
+                              style={{ 
+                                backgroundColor: nextBelt.color || '#e5e5e5',
+                                color: nextBelt.color === 'white' || nextBelt.color === 'yellow' ? '#000' : '#fff'
+                              }}
+                            >
+                              {nextBelt.name}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            )}
+
+            {getIneligibleStudents().length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-500" />
+                  <span className="font-medium text-amber-600">{getIneligibleStudents().length} student(s) cannot be promoted:</span>
+                </div>
+                <div className="text-sm text-muted-foreground pl-6">
+                  {getIneligibleStudents().map(s => (
+                    <p key={s.id}>{s.firstName} {s.lastName} - already at highest belt</p>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label>Notes (optional)</Label>
+              <Input
+                placeholder="Promotion notes..."
+                value={bulkNextBeltNotes}
+                onChange={(e) => setBulkNextBeltNotes(e.target.value)}
+                data-testid="input-bulk-next-notes"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBulkNextBeltOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleBulkNextBeltPromote} 
+              disabled={promotingBulkNext || getEligibleForNextBelt().length === 0} 
+              data-testid="button-confirm-bulk-next"
+            >
+              {promotingBulkNext ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ArrowUp className="w-4 h-4 mr-2" />}
+              Promote {getEligibleForNextBelt().length} Student{getEligibleForNextBelt().length !== 1 ? 's' : ''}
             </Button>
           </DialogFooter>
         </DialogContent>
