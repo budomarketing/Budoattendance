@@ -45,6 +45,7 @@ export default function Layout({ children }: LayoutProps) {
   const [portalAdminOpen, setPortalAdminOpen] = useState(false);
   const [gradingTestingOpen, setGradingTestingOpen] = useState(false);
   const [studentsOpen, setStudentsOpen] = useState(false);
+  const [dashboardOpen, setDashboardOpen] = useState(false);
   const { schoolProfile, externalLinks } = useStore();
   const { user, logout } = useAuth();
   const { t } = useTranslation();
@@ -59,13 +60,16 @@ export default function Layout({ children }: LayoutProps) {
   const { can, role } = usePermissions();
 
   const navigation: { name: string; href: string; icon: any; permission: Permission }[] = [
-    { name: t('nav.dashboard'), href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
     { name: t('nav.ownerDashboard', 'Owner Dashboard'), href: "/owner-dashboard", icon: Crown, permission: "owner_dashboard.view" },
     { name: t('nav.attendance', 'Attendance'), href: "/classes", icon: Calendar, permission: "classes.view" },
-    { name: t('nav.locations'), href: "/schools", icon: Globe, permission: "schools.view" },
+    { name: t('nav.settings'), href: "/settings", icon: Settings, permission: "settings.view" },
+  ];
+
+  const dashboardItems: { name: string; href: string; icon: any; permission: Permission }[] = [
+    { name: t('nav.dashboard'), href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
     { name: t('nav.staff'), href: "/users", icon: UserCog, permission: "staff.view" },
     { name: t('nav.reports'), href: "/reports", icon: FileText, permission: "reports.view" },
-    { name: t('nav.settings'), href: "/settings", icon: Settings, permission: "settings.view" },
+    { name: t('nav.locations'), href: "/schools", icon: Globe, permission: "schools.view" },
   ];
 
   const portalAdminItems: { name: string; href: string; icon: any; permission: Permission }[] = [
@@ -95,6 +99,10 @@ export default function Layout({ children }: LayoutProps) {
   const filteredStudentsItems = studentsItems.filter(item => can(item.permission));
   const showStudents = filteredStudentsItems.length > 0;
   const isStudentsActive = location === "/students" || location === "/leaderboard" || location === "/pending-rewards" || location.startsWith("/students/");
+
+  const filteredDashboardItems = dashboardItems.filter(item => can(item.permission));
+  const showDashboard = filteredDashboardItems.length > 0;
+  const isDashboardActive = location === "/dashboard" || location === "/users" || location === "/reports" || location === "/schools";
 
   const filteredNavigation = navigation.filter(item => can(item.permission));
 
@@ -126,6 +134,43 @@ export default function Layout({ children }: LayoutProps) {
               {t('nav.masterDashboard')}
             </div>
           </Link>
+        )}
+
+        {showDashboard && (
+          <Collapsible open={dashboardOpen || isDashboardActive} onOpenChange={setDashboardOpen}>
+            <CollapsibleTrigger asChild>
+              <div
+                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                  isDashboardActive
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
+                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                }`}
+              >
+                <LayoutDashboard className={`w-5 h-5 ${isDashboardActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                <span className="flex-1">{t('nav.dashboard')}</span>
+                {(dashboardOpen || isDashboardActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </div>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pl-4 space-y-1 mt-1">
+              {filteredDashboardItems.map((item) => {
+                const isActive = location === item.href;
+                return (
+                  <Link key={item.name} href={item.href}>
+                    <div
+                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                        isActive
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
+                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                      }`}
+                    >
+                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                      {item.name}
+                    </div>
+                  </Link>
+                );
+              })}
+            </CollapsibleContent>
+          </Collapsible>
         )}
 
         {showStudents && (
