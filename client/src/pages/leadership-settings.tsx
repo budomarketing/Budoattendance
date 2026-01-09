@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { leadershipLevelsApi, leadershipMembersApi, trainingItemsApi, staffApi, apiRequest, type LeadershipLevel, type LeadershipMember, type TrainingItem, type StaffMember } from "@/lib/api";
+import { leadershipLevelsApi, leadershipMembersApi, trainingItemsApi, staffApi, studentsApi, apiRequest, type LeadershipLevel, type LeadershipMember, type TrainingItem, type StaffMember, type Student } from "@/lib/api";
 import { 
   Award, 
   ArrowLeft, 
@@ -86,6 +86,7 @@ export default function LeadershipSettings() {
 
   const [mentors, setMentors] = useState<StaffMember[]>([]);
   const [mentorsLoading, setMentorsLoading] = useState(true);
+  const [students, setStudents] = useState<Student[]>([]);
   const [leadershipMembers, setLeadershipMembers] = useState<LeadershipMember[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
   const [assigningMentor, setAssigningMentor] = useState<LeadershipMember | null>(null);
@@ -102,6 +103,7 @@ export default function LeadershipSettings() {
     loadLevels();
     loadTrainingItems();
     loadMentors();
+    loadStudents();
     loadLeadershipMembers();
     setResponsibilities(loadResponsibilitiesFromStorage().filter(r => r.isActive === 1));
   }, []);
@@ -136,6 +138,15 @@ export default function LeadershipSettings() {
       console.error("Failed to load mentors:", error);
     } finally {
       setMentorsLoading(false);
+    }
+  };
+
+  const loadStudents = async () => {
+    try {
+      const data = await studentsApi.getAll();
+      setStudents(data.filter((s: Student) => s.status === "active"));
+    } catch (error) {
+      console.error("Failed to load students:", error);
     }
   };
 
@@ -176,6 +187,22 @@ export default function LeadershipSettings() {
     if (!staffMemberId) return null;
     const staff = mentors.find(m => m.id === staffMemberId);
     return staff ? `${staff.firstName} ${staff.lastName}` : null;
+  };
+
+  const getStudentName = (studentId: string | null) => {
+    if (!studentId) return null;
+    const student = students.find(s => s.id === studentId);
+    return student ? `${student.firstName} ${student.lastName}` : null;
+  };
+
+  const getMemberDisplayName = (member: LeadershipMember) => {
+    if (member.memberType === "student" && member.studentId) {
+      return getStudentName(member.studentId) || member.title || "Student Leader";
+    }
+    if (member.staffMemberId) {
+      return getStaffName(member.staffMemberId) || member.title || "Leader";
+    }
+    return member.title || "Leader";
   };
 
   const handleAddMember = async () => {
@@ -801,7 +828,7 @@ export default function LeadershipSettings() {
                         </div>
                         <div className="flex-1">
                           <div className="font-medium">
-                            {member.staffMemberId ? getStaffName(member.staffMemberId) : member.title || "Leader"}
+                            {getMemberDisplayName(member)}
                           </div>
                           <div className="flex items-center gap-2 text-sm text-muted-foreground">
                             <Badge variant="outline" className="text-xs capitalize">
@@ -1277,7 +1304,7 @@ export default function LeadershipSettings() {
             <DialogHeader>
               <DialogTitle>Assign Mentor</DialogTitle>
               <DialogDescription>
-                Select a staff member to be the mentor for {assigningMentor?.staffMemberId ? getStaffName(assigningMentor.staffMemberId) : assigningMentor?.title || "this leader"}.
+                Select a staff member to be the mentor for {assigningMentor ? getMemberDisplayName(assigningMentor) : "this leader"}.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
@@ -1389,7 +1416,7 @@ export default function LeadershipSettings() {
             <AlertDialogHeader>
               <AlertDialogTitle>Remove from Leadership</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to remove {archivingMember?.staffMemberId ? getStaffName(archivingMember.staffMemberId) : "this member"} from the leadership programme?
+                Are you sure you want to remove {archivingMember ? getMemberDisplayName(archivingMember) : "this member"} from the leadership programme?
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
