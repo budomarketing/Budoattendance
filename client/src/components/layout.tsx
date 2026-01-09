@@ -32,6 +32,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useStore } from "@/lib/store";
 import { useAuth } from "@/hooks/use-auth";
 import { usePermissions } from "@/hooks/use-permissions";
+import { usePlanFeatures } from "@/hooks/use-plan-features";
 import type { Permission } from "@shared/permissions";
 import { useTranslation } from "react-i18next";
 
@@ -58,53 +59,59 @@ export default function Layout({ children }: LayoutProps) {
     : user?.email || "User";
 
   const { can, role } = usePermissions();
+  const { hasFeature } = usePlanFeatures();
 
-  const navigation: { name: string; href: string; icon: any; permission: Permission }[] = [
-    { name: t('nav.ownerDashboard', 'Owner Dashboard'), href: "/owner-dashboard", icon: Crown, permission: "owner_dashboard.view" },
-    { name: t('nav.attendance', 'Attendance'), href: "/classes", icon: Calendar, permission: "classes.view" },
+  type NavItem = { name: string; href: string; icon: any; permission: Permission; feature?: string };
+
+  const navigation: NavItem[] = [
+    { name: t('nav.ownerDashboard', 'Owner Dashboard'), href: "/owner-dashboard", icon: Crown, permission: "owner_dashboard.view", feature: "oos.full" },
+    { name: t('nav.attendance', 'Attendance'), href: "/classes", icon: Calendar, permission: "classes.view", feature: "attendance.log" },
     { name: t('nav.settings'), href: "/settings", icon: Settings, permission: "settings.view" },
   ];
 
-  const dashboardItems: { name: string; href: string; icon: any; permission: Permission }[] = [
-    { name: t('nav.dashboard'), href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
+  const dashboardItems: NavItem[] = [
+    { name: t('nav.dashboard'), href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view", feature: "dashboard.basic" },
     { name: t('nav.staff'), href: "/users", icon: UserCog, permission: "staff.view" },
-    { name: t('nav.reports'), href: "/reports", icon: FileText, permission: "reports.view" },
+    { name: t('nav.reports'), href: "/reports", icon: FileText, permission: "reports.view", feature: "eligibility_report" },
     { name: t('nav.locations'), href: "/schools", icon: Globe, permission: "schools.view" },
   ];
 
-  const portalAdminItems: { name: string; href: string; icon: any; permission: Permission }[] = [
+  const portalAdminItems: NavItem[] = [
     { name: t('nav.parents'), href: "/parents", icon: UserPlus, permission: "students.view" },
     { name: t('nav.announcements'), href: "/announcements", icon: Megaphone, permission: "settings.view" },
   ];
 
-  const gradingTestingItems: { name: string; href: string; icon: any; permission: Permission }[] = [
-    { name: t('nav.testingCandidates'), href: "/testing-candidates", icon: ClipboardCheck, permission: "students.view" },
-    { name: t('nav.bulkPromotions', 'Bulk Promotions'), href: "/bulk-promotions", icon: ArrowUpCircle, permission: "belt_ranks.manage" },
+  const gradingTestingItems: NavItem[] = [
+    { name: t('nav.testingCandidates'), href: "/testing-candidates", icon: ClipboardCheck, permission: "students.view", feature: "grading_ready.flag" },
+    { name: t('nav.bulkPromotions', 'Bulk Promotions'), href: "/bulk-promotions", icon: ArrowUpCircle, permission: "belt_ranks.manage", feature: "belt_requirements" },
   ];
 
-  const studentsItems: { name: string; href: string; icon: any; permission: Permission }[] = [
+  const studentsItems: NavItem[] = [
     { name: t('nav.students'), href: "/students", icon: Users, permission: "students.view" },
     { name: t('nav.starRankings'), href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
     { name: t('nav.pendingRewards'), href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
   ];
 
-  const filteredPortalAdminItems = portalAdminItems.filter(item => can(item.permission));
+  const filterByPermissionAndFeature = (items: NavItem[]) => 
+    items.filter(item => can(item.permission) && (!item.feature || hasFeature(item.feature)));
+
+  const filteredPortalAdminItems = filterByPermissionAndFeature(portalAdminItems);
   const showPortalAdmin = filteredPortalAdminItems.length > 0;
   const isPortalAdminActive = location === "/parents" || location === "/announcements";
 
-  const filteredGradingTestingItems = gradingTestingItems.filter(item => can(item.permission));
+  const filteredGradingTestingItems = filterByPermissionAndFeature(gradingTestingItems);
   const showGradingTesting = filteredGradingTestingItems.length > 0;
   const isGradingTestingActive = location === "/testing-candidates" || location === "/bulk-promotions";
 
-  const filteredStudentsItems = studentsItems.filter(item => can(item.permission));
+  const filteredStudentsItems = filterByPermissionAndFeature(studentsItems);
   const showStudents = filteredStudentsItems.length > 0;
   const isStudentsActive = location === "/students" || location === "/leaderboard" || location === "/pending-rewards" || location.startsWith("/students/");
 
-  const filteredDashboardItems = dashboardItems.filter(item => can(item.permission));
+  const filteredDashboardItems = filterByPermissionAndFeature(dashboardItems);
   const showDashboard = filteredDashboardItems.length > 0;
   const isDashboardActive = location === "/dashboard" || location === "/users" || location === "/reports" || location === "/schools";
 
-  const filteredNavigation = navigation.filter(item => can(item.permission));
+  const filteredNavigation = filterByPermissionAndFeature(navigation);
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-sidebar text-sidebar-foreground border-r border-sidebar-border">

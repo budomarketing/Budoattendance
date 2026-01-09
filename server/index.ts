@@ -5,6 +5,7 @@ import { createServer } from "http";
 import { ensureUserOwnerIdColumn } from "./db";
 import { seedSystemPlaybooks } from "./oos/playbooks-seed";
 import { startBackupScheduler } from "./backup-scheduler";
+import { storage } from "./storage";
 
 const app = express();
 const httpServer = createServer(app);
@@ -71,6 +72,13 @@ app.use((req, res, next) => {
     await seedSystemPlaybooks();
   } catch (error) {
     console.log("Note: Could not seed playbooks (table may not exist yet)");
+  }
+  
+  // Seed subscription plans and features if not already present
+  try {
+    await storage.seedPlansAndFeatures();
+  } catch (error) {
+    console.log("Note: Could not seed plans (table may not exist yet)");
   }
   
   await registerRoutes(httpServer, app);
