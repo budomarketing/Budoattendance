@@ -980,3 +980,93 @@ export const planFeatures = pgTable("plan_features", {
 export const insertPlanFeatureSchema = createInsertSchema(planFeatures).omit({ id: true });
 export type InsertPlanFeature = z.infer<typeof insertPlanFeatureSchema>;
 export type PlanFeature = typeof planFeatures.$inferSelect;
+
+// ============================================
+// STAFF ASSESSMENT SYSTEM
+// ============================================
+
+// Assessment Templates - customizable assessment definitions
+export const assessmentTemplates = pgTable("assessment_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (school_id)
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description"),
+  frequency: varchar("frequency", { length: 50 }).default("monthly"), // "weekly", "monthly", "quarterly", "annually", "ad_hoc"
+  isActive: integer("is_active").default(1),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertAssessmentTemplateSchema = createInsertSchema(assessmentTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAssessmentTemplate = z.infer<typeof insertAssessmentTemplateSchema>;
+export type AssessmentTemplate = typeof assessmentTemplates.$inferSelect;
+
+// Assessment Categories - sections within a template
+export const assessmentCategories = pgTable("assessment_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (school_id)
+  templateId: varchar("template_id").notNull().references(() => assessmentTemplates.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description"),
+  weight: integer("weight").default(100), // Percentage weight for scoring
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const insertAssessmentCategorySchema = createInsertSchema(assessmentCategories).omit({ id: true });
+export type InsertAssessmentCategory = z.infer<typeof insertAssessmentCategorySchema>;
+export type AssessmentCategory = typeof assessmentCategories.$inferSelect;
+
+// Assessment Questions - individual questions within a category
+export const assessmentQuestions = pgTable("assessment_questions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (school_id)
+  categoryId: varchar("category_id").notNull().references(() => assessmentCategories.id, { onDelete: "cascade" }),
+  question: text("question").notNull(),
+  questionType: varchar("question_type", { length: 50 }).default("rating"), // "rating", "text", "yes_no", "scale"
+  minRating: integer("min_rating").default(1),
+  maxRating: integer("max_rating").default(5),
+  weight: integer("weight").default(100), // Percentage weight within category
+  sortOrder: integer("sort_order").default(0),
+  isRequired: integer("is_required").default(1),
+});
+
+export const insertAssessmentQuestionSchema = createInsertSchema(assessmentQuestions).omit({ id: true });
+export type InsertAssessmentQuestion = z.infer<typeof insertAssessmentQuestionSchema>;
+export type AssessmentQuestion = typeof assessmentQuestions.$inferSelect;
+
+// Assessment Instances - individual assessments given to staff
+export const assessmentInstances = pgTable("assessment_instances", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (school_id)
+  templateId: varchar("template_id").notNull().references(() => assessmentTemplates.id, { onDelete: "cascade" }),
+  staffMemberId: varchar("staff_member_id").notNull(), // FK to staffMembers
+  assessorId: varchar("assessor_id"), // User who performed the assessment
+  status: varchar("status", { length: 50 }).default("pending"), // "pending", "in_progress", "completed", "acknowledged"
+  dueDate: text("due_date"),
+  completedAt: text("completed_at"),
+  acknowledgedAt: text("acknowledged_at"),
+  overallScore: integer("overall_score"), // Calculated score 0-100
+  notes: text("notes"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertAssessmentInstanceSchema = createInsertSchema(assessmentInstances).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAssessmentInstance = z.infer<typeof insertAssessmentInstanceSchema>;
+export type AssessmentInstance = typeof assessmentInstances.$inferSelect;
+
+// Assessment Responses - answers to questions in an assessment instance
+export const assessmentResponses = pgTable("assessment_responses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (school_id)
+  instanceId: varchar("instance_id").notNull().references(() => assessmentInstances.id, { onDelete: "cascade" }),
+  questionId: varchar("question_id").notNull().references(() => assessmentQuestions.id, { onDelete: "cascade" }),
+  ratingValue: integer("rating_value"), // For rating/scale questions
+  textValue: text("text_value"), // For text questions
+  booleanValue: integer("boolean_value"), // For yes/no questions (1=yes, 0=no)
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertAssessmentResponseSchema = createInsertSchema(assessmentResponses).omit({ id: true, createdAt: true });
+export type InsertAssessmentResponse = z.infer<typeof insertAssessmentResponseSchema>;
+export type AssessmentResponse = typeof assessmentResponses.$inferSelect;
