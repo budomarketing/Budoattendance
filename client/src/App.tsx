@@ -97,7 +97,7 @@ function AuthenticatedRouter() {
           <Redirect to="/dashboard" />
         </Route>
         <Route path="/dashboard">
-          <ProtectedRoute permission="dashboard.view">
+          <ProtectedRoute permission="dashboard.view" feature="dashboard.basic">
             <Dashboard />
           </ProtectedRoute>
         </Route>
@@ -112,7 +112,7 @@ function AuthenticatedRouter() {
           </ProtectedRoute>
         </Route>
         <Route path="/classes">
-          <ProtectedRoute permission="classes.view">
+          <ProtectedRoute permission="classes.view" feature="attendance.log">
             <Classes />
           </ProtectedRoute>
         </Route>
@@ -127,7 +127,7 @@ function AuthenticatedRouter() {
           </ProtectedRoute>
         </Route>
         <Route path="/reports">
-          <ProtectedRoute permission="reports.view">
+          <ProtectedRoute permission="reports.view" feature="eligibility_report">
             <Reports />
           </ProtectedRoute>
         </Route>
@@ -142,7 +142,7 @@ function AuthenticatedRouter() {
           </ProtectedRoute>
         </Route>
         <Route path="/testing-candidates">
-          <ProtectedRoute permission="students.view">
+          <ProtectedRoute permission="students.view" feature="grading_ready.flag">
             <TestingCandidates />
           </ProtectedRoute>
         </Route>
@@ -152,7 +152,7 @@ function AuthenticatedRouter() {
           </ProtectedRoute>
         </Route>
         <Route path="/bulk-promotions">
-          <ProtectedRoute permission="belt_ranks.manage">
+          <ProtectedRoute permission="belt_ranks.manage" feature="belt_requirements">
             <BulkPromotions />
           </ProtectedRoute>
         </Route>
@@ -172,7 +172,7 @@ function AuthenticatedRouter() {
           </ProtectedRoute>
         </Route>
         <Route path="/owner-dashboard">
-          <ProtectedRoute permission="owner_dashboard.view">
+          <ProtectedRoute permission="owner_dashboard.view" feature="oos.full">
             <OwnerDashboard />
           </ProtectedRoute>
         </Route>
