@@ -152,12 +152,14 @@ export default function BulkPromotions() {
       );
     }
 
+    // Style filter: show students with this style OR students with no style assigned
     if (filterStyle !== "all") {
-      result = result.filter(s => s.styleId === filterStyle);
+      result = result.filter(s => s.styleId === filterStyle || !s.styleId);
     }
 
+    // Belt system filter: show students with this belt system OR students with no belt system assigned
     if (filterBeltSystem !== "all") {
-      result = result.filter(s => s.beltSystemId === filterBeltSystem);
+      result = result.filter(s => s.beltSystemId === filterBeltSystem || !s.beltSystemId);
     }
 
     if (filterCurrentBelt !== "all") {
