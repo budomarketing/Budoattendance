@@ -187,6 +187,7 @@ export const schoolProfile = pgTable("school_profile", {
   phoneNumber: text("phone_number").default(""),
   address: text("address").default(""),
   currency: text("currency").default("USD"),
+  logoUrl: text("logo_url"),
 });
 
 export const insertSchoolProfileSchema = createInsertSchema(schoolProfile).omit({ id: true });
@@ -1153,13 +1154,15 @@ export const instructors = pgTable("instructors", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   phone: varchar("phone"),
-  staffMemberId: varchar("staff_member_id"), // Optional link to staff_members table
-  status: varchar("status").default("active"), // active, inactive
-  lastLogin: text("last_login"),
+  bio: text("bio"),
+  specialties: text("specialties").array(), // Array of specialty areas
+  linkedStaffId: varchar("linked_staff_id"), // Optional link to staff_members table
+  isActive: integer("is_active").default(1), // 1 = active, 0 = inactive
+  lastLoginAt: text("last_login_at"),
   createdAt: text("created_at").default(sql`now()`),
 });
 
-export const insertInstructorSchema = createInsertSchema(instructors).omit({ id: true, createdAt: true, lastLogin: true });
+export const insertInstructorSchema = createInsertSchema(instructors).omit({ id: true, createdAt: true });
 export type InsertInstructor = z.infer<typeof insertInstructorSchema>;
 export type Instructor = typeof instructors.$inferSelect;
 
@@ -1196,7 +1199,7 @@ export const instructorMessages = pgTable("instructor_messages", {
   content: text("content").notNull(),
   priority: varchar("priority").default("normal"), // low, normal, high, urgent
   targetInstructors: text("target_instructors").array(), // Specific instructor IDs (null = all)
-  isRead: integer("is_read").default(0),
+  readBy: text("read_by").array(), // Array of instructor IDs who have read this message
   publishedAt: text("published_at"),
   expiresAt: text("expires_at"),
   createdBy: varchar("created_by"),

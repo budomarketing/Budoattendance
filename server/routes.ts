@@ -5920,7 +5920,7 @@ export async function registerRoutes(
         bio: bio || null,
         specialties: specialties || [],
         linkedStaffId: linkedStaffId || null,
-        isActive: true
+        isActive: 1
       });
       
       const { password: _, ...safeInstructor } = created;

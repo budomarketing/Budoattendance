@@ -1,0 +1,699 @@
+import { useState, useEffect } from "react";
+import { Switch, Route, useLocation } from "wouter";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useToast } from "@/hooks/use-toast";
+import { 
+  Loader2, 
+  LogOut, 
+  FileText,
+  Calendar,
+  MessageSquare,
+  User,
+  AlertTriangle,
+  AlertCircle,
+  Info,
+  Bell,
+  School,
+  Download,
+  Eye,
+  Clock,
+  Check,
+  Key
+} from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { format } from "date-fns";
+
+interface InstructorUser {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string | null;
+  bio: string | null;
+  specialties: string[] | null;
+  schoolId: string;
+}
+
+interface ClassPlan {
+  id: string;
+  title: string;
+  description: string | null;
+  category: string | null;
+  fileName: string | null;
+  filePath: string | null;
+  content: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+interface InstructorMessage {
+  id: string;
+  title: string;
+  content: string;
+  priority: string | null;
+  publishedAt: string | null;
+  expiresAt: string | null;
+  readBy: string[] | null;
+}
+
+interface SchoolInfo {
+  name: string;
+  logoUrl?: string | null;
+}
+
+const PRIORITY_CONFIG = {
+  low: { label: 'Low', icon: Info, color: 'text-muted-foreground' },
+  normal: { label: 'Normal', icon: Bell, color: 'text-foreground' },
+  high: { label: 'High', icon: AlertCircle, color: 'text-amber-500' },
+  urgent: { label: 'Urgent', icon: AlertTriangle, color: 'text-destructive' },
+};
+
+function InstructorLogin({ onLogin }: { onLogin: (data: any) => void }) {
+  const { toast } = useToast();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [schoolId, setSchoolId] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!email || !password || !schoolId) {
+      toast({
+        title: "Error",
+        description: "Please fill in all fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch('/api/instructor-portal/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, schoolId }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Login failed');
+      }
+
+      const data = await response.json();
+      localStorage.setItem('instructorToken', data.token);
+      localStorage.setItem('instructorSchoolId', data.schoolId);
+      onLogin(data);
+    } catch (error: any) {
+      toast({
+        title: "Login Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center">
+          <div className="flex justify-center mb-4">
+            <div className="w-16 h-16 bg-indigo-600 rounded-full flex items-center justify-center">
+              <User className="w-8 h-8 text-white" />
+            </div>
+          </div>
+          <CardTitle className="text-2xl">Instructor Portal</CardTitle>
+          <CardDescription>Sign in to access your class plans and messages</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="schoolId">School ID</Label>
+              <Input
+                id="schoolId"
+                placeholder="Enter your school ID"
+                value={schoolId}
+                onChange={(e) => setSchoolId(e.target.value)}
+                data-testid="input-school-id"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="Enter your email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                data-testid="input-email"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                data-testid="input-password"
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={loading} data-testid="button-login">
+              {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Sign In
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function InstructorDashboard({ instructor, token, onLogout }: { 
+  instructor: InstructorUser; 
+  token: string;
+  onLogout: () => void;
+}) {
+  const { toast } = useToast();
+  const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
+  const [classPlans, setClassPlans] = useState<ClassPlan[]>([]);
+  const [messages, setMessages] = useState<InstructorMessage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedPlan, setSelectedPlan] = useState<ClassPlan | null>(null);
+  const [showPasswordDialog, setShowPasswordDialog] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [passwordLoading, setPasswordLoading] = useState(false);
+
+  const authHeaders = {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [schoolRes, plansRes, messagesRes] = await Promise.all([
+        fetch('/api/instructor-portal/school', { headers: authHeaders }),
+        fetch('/api/instructor-portal/class-plans', { headers: authHeaders }),
+        fetch('/api/instructor-portal/messages', { headers: authHeaders }),
+      ]);
+
+      if (schoolRes.ok) {
+        setSchoolInfo(await schoolRes.json());
+      }
+      if (plansRes.ok) {
+        setClassPlans(await plansRes.json());
+      }
+      if (messagesRes.ok) {
+        setMessages(await messagesRes.json());
+      }
+    } catch (error) {
+      console.error("Error loading data:", error);
+      toast({
+        title: "Error",
+        description: "Failed to load data",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMarkMessageRead = async (messageId: string) => {
+    try {
+      await fetch(`/api/instructor-portal/messages/${messageId}/read`, {
+        method: 'POST',
+        headers: authHeaders,
+      });
+      setMessages(prev => prev.map(msg => {
+        if (msg.id === messageId) {
+          const readBy = msg.readBy || [];
+          if (!readBy.includes(instructor.id)) {
+            return { ...msg, readBy: [...readBy, instructor.id] };
+          }
+        }
+        return msg;
+      }));
+    } catch (error) {
+      console.error("Error marking message read:", error);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      toast({
+        title: "Error",
+        description: "Passwords do not match",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (passwordForm.newPassword.length < 6) {
+      toast({
+        title: "Error",
+        description: "Password must be at least 6 characters",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setPasswordLoading(true);
+    try {
+      const response = await fetch('/api/instructor-portal/password', {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword,
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to update password');
+      }
+
+      toast({
+        title: "Success",
+        description: "Password updated successfully",
+      });
+      setShowPasswordDialog(false);
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
+
+  const unreadMessages = messages.filter(msg => !msg.readBy?.includes(instructor.id));
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <header className="bg-white border-b sticky top-0 z-10">
+        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {schoolInfo?.logoUrl ? (
+              <img src={schoolInfo.logoUrl} alt="School logo" className="w-10 h-10 rounded-lg object-cover" />
+            ) : (
+              <div className="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center">
+                <School className="w-5 h-5 text-white" />
+              </div>
+            )}
+            <div>
+              <h1 className="font-semibold text-lg">{schoolInfo?.name || 'Instructor Portal'}</h1>
+              <p className="text-sm text-muted-foreground">
+                Welcome, {instructor.firstName || instructor.email}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Dialog open={showPasswordDialog} onOpenChange={setShowPasswordDialog}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm" data-testid="button-change-password">
+                  <Key className="w-4 h-4 mr-2" />
+                  Change Password
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Change Password</DialogTitle>
+                  <DialogDescription>Enter your current password and choose a new one</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleChangePassword} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Current Password</Label>
+                    <Input
+                      type="password"
+                      value={passwordForm.currentPassword}
+                      onChange={(e) => setPasswordForm(p => ({ ...p, currentPassword: e.target.value }))}
+                      data-testid="input-current-password"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>New Password</Label>
+                    <Input
+                      type="password"
+                      value={passwordForm.newPassword}
+                      onChange={(e) => setPasswordForm(p => ({ ...p, newPassword: e.target.value }))}
+                      data-testid="input-new-password"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Confirm New Password</Label>
+                    <Input
+                      type="password"
+                      value={passwordForm.confirmPassword}
+                      onChange={(e) => setPasswordForm(p => ({ ...p, confirmPassword: e.target.value }))}
+                      data-testid="input-confirm-password"
+                    />
+                  </div>
+                  <DialogFooter>
+                    <Button type="submit" disabled={passwordLoading} data-testid="button-save-password">
+                      {passwordLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                      Update Password
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+            <Button variant="ghost" size="sm" onClick={onLogout} data-testid="button-logout">
+              <LogOut className="w-4 h-4 mr-2" />
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 py-6">
+        <Tabs defaultValue="plans" className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="plans" className="gap-2" data-testid="tab-plans">
+              <FileText className="w-4 h-4" />
+              Class Plans ({classPlans.length})
+            </TabsTrigger>
+            <TabsTrigger value="messages" className="gap-2" data-testid="tab-messages">
+              <MessageSquare className="w-4 h-4" />
+              Messages
+              {unreadMessages.length > 0 && (
+                <Badge variant="destructive" className="ml-1">{unreadMessages.length}</Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="profile" className="gap-2" data-testid="tab-profile">
+              <User className="w-4 h-4" />
+              Profile
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="plans" className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {classPlans.length === 0 ? (
+                <Card className="col-span-full">
+                  <CardContent className="py-12 text-center text-muted-foreground">
+                    <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p>No class plans available</p>
+                  </CardContent>
+                </Card>
+              ) : (
+                classPlans.map(plan => (
+                  <Card key={plan.id} className="hover:shadow-md transition-shadow">
+                    <CardHeader>
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <CardTitle className="text-lg">{plan.title}</CardTitle>
+                          {plan.category && (
+                            <Badge variant="secondary" className="mt-1">{plan.category}</Badge>
+                          )}
+                        </div>
+                        <FileText className="w-5 h-5 text-indigo-600" />
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      {plan.description && (
+                        <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
+                          {plan.description}
+                        </p>
+                      )}
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {plan.updatedAt ? format(new Date(plan.updatedAt), 'dd MMM yyyy') : 'N/A'}
+                        </span>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => setSelectedPlan(plan)}
+                          data-testid={`button-view-plan-${plan.id}`}
+                        >
+                          <Eye className="w-4 h-4 mr-1" />
+                          View
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="messages" className="space-y-4">
+            {messages.length === 0 ? (
+              <Card>
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  <MessageSquare className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                  <p>No messages</p>
+                </CardContent>
+              </Card>
+            ) : (
+              messages.map(msg => {
+                const isRead = msg.readBy?.includes(instructor.id);
+                const priority = PRIORITY_CONFIG[(msg.priority as keyof typeof PRIORITY_CONFIG) || 'normal'];
+                const PriorityIcon = priority.icon;
+
+                return (
+                  <Card 
+                    key={msg.id} 
+                    className={`${!isRead ? 'border-indigo-200 bg-indigo-50/50' : ''}`}
+                  >
+                    <CardHeader>
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <PriorityIcon className={`w-4 h-4 ${priority.color}`} />
+                            <CardTitle className="text-lg">{msg.title}</CardTitle>
+                            {!isRead && <Badge>New</Badge>}
+                          </div>
+                          {msg.publishedAt && (
+                            <CardDescription className="mt-1">
+                              {format(new Date(msg.publishedAt), 'dd MMM yyyy, HH:mm')}
+                            </CardDescription>
+                          )}
+                        </div>
+                        {!isRead && (
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => handleMarkMessageRead(msg.id)}
+                            data-testid={`button-mark-read-${msg.id}`}
+                          >
+                            <Check className="w-4 h-4 mr-1" />
+                            Mark Read
+                          </Button>
+                        )}
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="prose prose-sm max-w-none whitespace-pre-wrap">
+                        {msg.content}
+                      </div>
+                      {msg.expiresAt && (
+                        <p className="text-xs text-muted-foreground mt-4">
+                          Expires: {format(new Date(msg.expiresAt), 'dd MMM yyyy')}
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })
+            )}
+          </TabsContent>
+
+          <TabsContent value="profile">
+            <Card>
+              <CardHeader>
+                <CardTitle>Profile Information</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center gap-4">
+                  <Avatar className="w-20 h-20">
+                    <AvatarFallback className="text-2xl bg-indigo-100 text-indigo-600">
+                      {(instructor.firstName?.[0] || instructor.email[0]).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <h3 className="text-xl font-semibold">
+                      {instructor.firstName} {instructor.lastName}
+                    </h3>
+                    <p className="text-muted-foreground">{instructor.email}</p>
+                  </div>
+                </div>
+                <div className="grid gap-4 md:grid-cols-2 pt-4 border-t">
+                  <div>
+                    <Label className="text-muted-foreground">Phone</Label>
+                    <p className="font-medium">{instructor.phone || 'Not provided'}</p>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Specialties</Label>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {instructor.specialties?.length ? (
+                        instructor.specialties.map((s, i) => (
+                          <Badge key={i} variant="secondary">{s}</Badge>
+                        ))
+                      ) : (
+                        <p className="text-muted-foreground">None listed</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                {instructor.bio && (
+                  <div className="pt-4 border-t">
+                    <Label className="text-muted-foreground">Bio</Label>
+                    <p className="mt-1">{instructor.bio}</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </main>
+
+      <Dialog open={!!selectedPlan} onOpenChange={(open) => !open && setSelectedPlan(null)}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          {selectedPlan && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{selectedPlan.title}</DialogTitle>
+                {selectedPlan.category && (
+                  <Badge variant="secondary">{selectedPlan.category}</Badge>
+                )}
+              </DialogHeader>
+              <div className="space-y-4">
+                {selectedPlan.description && (
+                  <div>
+                    <Label className="text-muted-foreground">Description</Label>
+                    <p className="mt-1">{selectedPlan.description}</p>
+                  </div>
+                )}
+                {selectedPlan.content && (
+                  <div>
+                    <Label className="text-muted-foreground">Content</Label>
+                    <div className="mt-1 p-4 bg-muted rounded-lg whitespace-pre-wrap">
+                      {selectedPlan.content}
+                    </div>
+                  </div>
+                )}
+                {selectedPlan.fileName && (
+                  <div className="flex items-center justify-between p-4 border rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <FileText className="w-8 h-8 text-indigo-600" />
+                      <div>
+                        <p className="font-medium">{selectedPlan.fileName}</p>
+                        <p className="text-sm text-muted-foreground">Attached file</p>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm">
+                      <Download className="w-4 h-4 mr-2" />
+                      Download
+                    </Button>
+                  </div>
+                )}
+                <div className="text-xs text-muted-foreground pt-4 border-t">
+                  Last updated: {selectedPlan.updatedAt ? format(new Date(selectedPlan.updatedAt), 'dd MMMM yyyy, HH:mm') : 'Unknown'}
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export default function InstructorPortal() {
+  const [, setLocation] = useLocation();
+  const [instructor, setInstructor] = useState<InstructorUser | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const savedToken = localStorage.getItem('instructorToken');
+    if (savedToken) {
+      validateToken(savedToken);
+    } else {
+      setLoading(false);
+    }
+  }, []);
+
+  const validateToken = async (savedToken: string) => {
+    try {
+      const response = await fetch('/api/instructor-portal/profile', {
+        headers: { 'Authorization': `Bearer ${savedToken}` },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setInstructor(data);
+        setToken(savedToken);
+      } else {
+        localStorage.removeItem('instructorToken');
+        localStorage.removeItem('instructorSchoolId');
+      }
+    } catch (error) {
+      console.error("Token validation error:", error);
+      localStorage.removeItem('instructorToken');
+      localStorage.removeItem('instructorSchoolId');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogin = (data: any) => {
+    setInstructor({ ...data.instructor, schoolId: data.schoolId });
+    setToken(data.token);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('instructorToken');
+    localStorage.removeItem('instructorSchoolId');
+    setInstructor(null);
+    setToken(null);
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
+      </div>
+    );
+  }
+
+  if (!instructor || !token) {
+    return <InstructorLogin onLogin={handleLogin} />;
+  }
+
+  return (
+    <InstructorDashboard 
+      instructor={instructor} 
+      token={token} 
+      onLogout={handleLogout} 
+    />
+  );
+}

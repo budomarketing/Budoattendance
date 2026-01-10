@@ -25,6 +25,7 @@ import MasterDashboard from "@/pages/master-dashboard";
 import Parents from "@/pages/parents";
 import Announcements from "@/pages/announcements";
 import ParentPortal from "@/pages/parent-portal";
+import InstructorPortal from "@/pages/instructor-portal";
 import OwnerDashboard from "@/pages/owner-dashboard";
 import StaffLeave from "@/pages/staff-leave";
 import PlanRestricted from "@/pages/plan-restricted";
@@ -226,6 +227,10 @@ function AppContent() {
 
   if (location.startsWith("/parent-portal") || location.startsWith("/student-portal")) {
     return <ParentPortal />;
+  }
+
+  if (location.startsWith("/instructor-portal")) {
+    return <InstructorPortal />;
   }
 
   if (isLoading) {
