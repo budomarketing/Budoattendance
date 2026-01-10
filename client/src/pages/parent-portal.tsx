@@ -349,6 +349,7 @@ function ParentDashboard({
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [badgesLoading, setBadgesLoading] = useState(false);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [showInstallDialog, setShowInstallDialog] = useState(false);
 
   const token = localStorage.getItem('parentToken');
 
@@ -370,20 +371,22 @@ function ParentDashboard({
   }, []);
 
   const handleInstallClick = async () => {
-    if (!deferredPrompt) return;
-    
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    
-    if (outcome === 'accepted') {
-      toast({
-        title: "App Installed",
-        description: "The Student Portal has been added to your device",
-      });
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      
+      if (outcome === 'accepted') {
+        toast({
+          title: "App Installed",
+          description: "The Student Portal has been added to your device",
+        });
+      }
+      
+      setDeferredPrompt(null);
+      setShowInstallBanner(false);
+    } else {
+      setShowInstallDialog(true);
     }
-    
-    setDeferredPrompt(null);
-    setShowInstallBanner(false);
   };
 
   const dismissInstallBanner = () => {
@@ -883,6 +886,60 @@ function ParentDashboard({
           </div>
         </div>
       </header>
+
+      {/* Install App Instructions Dialog */}
+      <Dialog open={showInstallDialog} onOpenChange={setShowInstallDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Smartphone className="w-5 h-5" />
+              Install Student Portal
+            </DialogTitle>
+            <DialogDescription>
+              Add this app to your home screen for quick access
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-3">
+              <h4 className="font-medium flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-xs">🍎</span>
+                iPhone / iPad (Safari)
+              </h4>
+              <ol className="list-decimal list-inside text-sm text-muted-foreground space-y-1 ml-8">
+                <li>Tap the <strong>Share</strong> button (square with arrow)</li>
+                <li>Scroll down and tap <strong>"Add to Home Screen"</strong></li>
+                <li>Tap <strong>"Add"</strong> to confirm</li>
+              </ol>
+            </div>
+            <div className="space-y-3">
+              <h4 className="font-medium flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-xs">🤖</span>
+                Android (Chrome)
+              </h4>
+              <ol className="list-decimal list-inside text-sm text-muted-foreground space-y-1 ml-8">
+                <li>Tap the <strong>menu</strong> button (three dots)</li>
+                <li>Tap <strong>"Add to Home screen"</strong></li>
+                <li>Tap <strong>"Add"</strong> to confirm</li>
+              </ol>
+            </div>
+            <div className="space-y-3">
+              <h4 className="font-medium flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-xs">💻</span>
+                Desktop (Chrome/Edge)
+              </h4>
+              <ol className="list-decimal list-inside text-sm text-muted-foreground space-y-1 ml-8">
+                <li>Click the <strong>install icon</strong> in the address bar</li>
+                <li>Or click menu → <strong>"Install app"</strong></li>
+              </ol>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setShowInstallDialog(false)}>
+              Got it
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {showInstallBanner && (
         <div className="bg-primary text-primary-foreground">
