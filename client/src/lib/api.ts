@@ -804,6 +804,7 @@ export interface TestingCandidate {
   rank: string;
   beltColor: string;
   school: string;
+  photoUrl?: string | null;
   eligibilityOverride?: number;
   overrideReason?: string | null;
   nextBelt: {

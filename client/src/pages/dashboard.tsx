@@ -2,6 +2,7 @@
 import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Users, Calendar, Trophy, Activity, ArrowUpRight, ArrowDownRight, AlertTriangle, Download, Smartphone, Share } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -326,11 +327,12 @@ export default function Dashboard() {
                 <Link key={student.id} href={`/students/${student.id}`}>
                   <div className="flex items-center justify-between p-3 rounded-lg bg-background hover:bg-secondary/50 transition-colors cursor-pointer border border-border">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center">
-                        <span className="text-sm font-medium">
+                      <Avatar className="w-10 h-10">
+                        <AvatarImage src={student.photoUrl || undefined} alt={`${student.firstName} ${student.lastName}`} />
+                        <AvatarFallback className="text-sm font-medium">
                           {student.firstName[0]}{student.lastName[0]}
-                        </span>
-                      </div>
+                        </AvatarFallback>
+                      </Avatar>
                       <div>
                         <p className="font-medium">{student.firstName} {student.lastName}</p>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">

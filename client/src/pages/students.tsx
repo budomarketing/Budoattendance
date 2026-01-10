@@ -34,6 +34,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Student, MOCK_BELTS } from "@/lib/mock-data";
 import { Search, Plus, Filter, MoreHorizontal, UserPlus, X, Upload, FileSpreadsheet, Loader2, Download, Trash2 } from "lucide-react";
@@ -802,14 +803,22 @@ export default function Students() {
                     onClick={() => setLocation(`/students/${student.id}`)}
                   >
                     <TableCell className="font-medium">
-                      <div className="flex flex-col">
-                        <span className="text-base flex items-center gap-2">
-                          {student.firstName} {student.lastName}
-                          {student.role && student.role !== 'Student' && (
-                            <Badge variant="secondary" className="text-[10px] h-4 px-1">{student.role}</Badge>
-                          )}
-                        </span>
-                        <span className="text-xs text-muted-foreground">{student.email}</span>
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-9 w-9 border">
+                          <AvatarImage src={student.photoUrl || undefined} alt={`${student.firstName} ${student.lastName}`} />
+                          <AvatarFallback className="text-xs font-medium">
+                            {student.firstName[0]}{student.lastName[0]}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex flex-col">
+                          <span className="text-base flex items-center gap-2">
+                            {student.firstName} {student.lastName}
+                            {student.role && student.role !== 'Student' && (
+                              <Badge variant="secondary" className="text-[10px] h-4 px-1">{student.role}</Badge>
+                            )}
+                          </span>
+                          <span className="text-xs text-muted-foreground">{student.email}</span>
+                        </div>
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">

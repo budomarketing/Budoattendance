@@ -1017,6 +1017,7 @@ export default function Classes() {
                                     <div key={student.id} className="flex items-center justify-between p-3">
                                       <div className="flex items-center gap-3">
                                         <Avatar className="h-8 w-8 border">
+                                          <AvatarImage src={student.photoUrl || undefined} alt={`${student.firstName} ${student.lastName}`} />
                                           <AvatarFallback className="text-xs">
                                             {student.firstName[0]}{student.lastName[0]}
                                           </AvatarFallback>
@@ -1215,6 +1216,7 @@ export default function Classes() {
                                   >
                                     <div className="flex items-center gap-3">
                                       <Avatar className="h-9 w-9 border border-border">
+                                        <AvatarImage src={student.photoUrl || undefined} alt={`${student.firstName} ${student.lastName}`} />
                                         <AvatarFallback className="bg-muted w-full h-full flex items-center justify-center font-bold text-xs">
                                           {student.firstName[0]}{student.lastName[0]}
                                         </AvatarFallback>
