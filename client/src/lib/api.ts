@@ -745,7 +745,7 @@ export const beltRanksApi = {
   },
   update: async (id: string, data: Partial<Omit<BeltRank, 'id'>>): Promise<BeltRank> => {
     const res = await fetchWithCredentials(`${API_BASE}/belt-ranks/${id}`, {
-      method: "PUT",
+      method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
