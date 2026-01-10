@@ -623,11 +623,11 @@ export default function Classes() {
                     name="recurrence"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Duration</FormLabel>
+                        <FormLabel>Recurrence</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="select-recurrence">
-                              <SelectValue placeholder="Select duration" />
+                              <SelectValue placeholder="Select recurrence" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -835,11 +835,11 @@ export default function Classes() {
                     name="recurrence"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Duration</FormLabel>
+                        <FormLabel>Recurrence</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="edit-select-recurrence">
-                              <SelectValue placeholder="Select duration" />
+                              <SelectValue placeholder="Select recurrence" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>

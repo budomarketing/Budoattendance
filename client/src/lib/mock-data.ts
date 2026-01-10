@@ -30,6 +30,8 @@ export interface ClassSession {
   studentIds: string[]; // List of enrolled student IDs
   location: string;
   level: string;
+  classType?: string; // training, 1to1, belt_test, workshop, seminar
+  recurrence?: string; // one_off, weekly, monthly, quarterly, yearly
 }
 
 export interface AttendanceRecord {
