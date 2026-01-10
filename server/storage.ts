@@ -178,6 +178,15 @@ import {
   type InsertBadge,
   type StudentBadge,
   type InsertStudentBadge,
+  instructors,
+  classPlans,
+  instructorMessages,
+  type Instructor,
+  type InsertInstructor,
+  type ClassPlan,
+  type InsertClassPlan,
+  type InstructorMessage,
+  type InsertInstructorMessage,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -593,6 +602,29 @@ export interface IStorage {
 
   // Leaderboard
   getLeaderboard(userId: string, limit?: number): Promise<{ studentId: string; studentName: string; photoUrl: string | null; totalPoints: number; badgeCount: number }[]>;
+
+  // Instructors
+  getInstructors(userId: string): Promise<Instructor[]>;
+  getInstructor(userId: string, id: string): Promise<Instructor | undefined>;
+  getInstructorByEmail(userId: string, email: string): Promise<Instructor | undefined>;
+  createInstructor(userId: string, data: Omit<InsertInstructor, 'userId'>): Promise<Instructor>;
+  updateInstructor(userId: string, id: string, data: Partial<Omit<InsertInstructor, 'userId'>>): Promise<Instructor>;
+  deleteInstructor(userId: string, id: string): Promise<void>;
+
+  // Class Plans
+  getClassPlans(userId: string): Promise<ClassPlan[]>;
+  getClassPlan(userId: string, id: string): Promise<ClassPlan | undefined>;
+  getClassPlansForInstructor(userId: string, instructorId: string): Promise<ClassPlan[]>;
+  createClassPlan(userId: string, data: Omit<InsertClassPlan, 'userId'>): Promise<ClassPlan>;
+  updateClassPlan(userId: string, id: string, data: Partial<Omit<InsertClassPlan, 'userId'>>): Promise<ClassPlan>;
+  deleteClassPlan(userId: string, id: string): Promise<void>;
+
+  // Instructor Messages
+  getInstructorMessages(userId: string): Promise<InstructorMessage[]>;
+  getInstructorMessagesForInstructor(userId: string, instructorId: string): Promise<InstructorMessage[]>;
+  createInstructorMessage(userId: string, data: Omit<InsertInstructorMessage, 'userId'>): Promise<InstructorMessage>;
+  updateInstructorMessage(userId: string, id: string, data: Partial<Omit<InsertInstructorMessage, 'userId'>>): Promise<InstructorMessage>;
+  deleteInstructorMessage(userId: string, id: string): Promise<void>;
 }
 
 // Tenant info for master dashboard
@@ -3119,6 +3151,122 @@ export class DatabaseStorage implements IStorage {
     return studentStats
       .sort((a, b) => b.totalPoints - a.totalPoints)
       .slice(0, limit);
+  }
+
+  // Instructors
+  async getInstructors(userId: string): Promise<Instructor[]> {
+    return db.select().from(instructors).where(eq(instructors.userId, userId));
+  }
+
+  async getInstructor(userId: string, id: string): Promise<Instructor | undefined> {
+    const [instructor] = await db.select().from(instructors)
+      .where(and(eq(instructors.id, id), eq(instructors.userId, userId)));
+    return instructor;
+  }
+
+  async getInstructorByEmail(userId: string, email: string): Promise<Instructor | undefined> {
+    const [instructor] = await db.select().from(instructors)
+      .where(and(eq(instructors.email, email), eq(instructors.userId, userId)));
+    return instructor;
+  }
+
+  async createInstructor(userId: string, data: Omit<InsertInstructor, 'userId'>): Promise<Instructor> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(instructors).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateInstructor(userId: string, id: string, data: Partial<Omit<InsertInstructor, 'userId'>>): Promise<Instructor> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(instructors)
+      .set(sanitized)
+      .where(and(eq(instructors.id, id), eq(instructors.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteInstructor(userId: string, id: string): Promise<void> {
+    await db.delete(instructors).where(and(eq(instructors.id, id), eq(instructors.userId, userId)));
+  }
+
+  // Class Plans
+  async getClassPlans(userId: string): Promise<ClassPlan[]> {
+    return db.select().from(classPlans).where(eq(classPlans.userId, userId));
+  }
+
+  async getClassPlan(userId: string, id: string): Promise<ClassPlan | undefined> {
+    const [plan] = await db.select().from(classPlans)
+      .where(and(eq(classPlans.id, id), eq(classPlans.userId, userId)));
+    return plan;
+  }
+
+  async getClassPlansForInstructor(userId: string, instructorId: string): Promise<ClassPlan[]> {
+    const allPlans = await db.select().from(classPlans)
+      .where(and(eq(classPlans.userId, userId), eq(classPlans.isPublished, 1)));
+    
+    // Filter plans that target this instructor or have no target (all instructors)
+    return allPlans.filter(plan => {
+      if (!plan.targetInstructors || plan.targetInstructors.length === 0) {
+        return true; // Plan is for all instructors
+      }
+      return plan.targetInstructors.includes(instructorId);
+    });
+  }
+
+  async createClassPlan(userId: string, data: Omit<InsertClassPlan, 'userId'>): Promise<ClassPlan> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(classPlans).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateClassPlan(userId: string, id: string, data: Partial<Omit<InsertClassPlan, 'userId'>>): Promise<ClassPlan> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(classPlans)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(classPlans.id, id), eq(classPlans.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteClassPlan(userId: string, id: string): Promise<void> {
+    await db.delete(classPlans).where(and(eq(classPlans.id, id), eq(classPlans.userId, userId)));
+  }
+
+  // Instructor Messages
+  async getInstructorMessages(userId: string): Promise<InstructorMessage[]> {
+    return db.select().from(instructorMessages).where(eq(instructorMessages.userId, userId));
+  }
+
+  async getInstructorMessagesForInstructor(userId: string, instructorId: string): Promise<InstructorMessage[]> {
+    const allMessages = await db.select().from(instructorMessages)
+      .where(eq(instructorMessages.userId, userId));
+    
+    // Filter messages that target this instructor or have no target (all instructors)
+    return allMessages.filter(msg => {
+      if (!msg.targetInstructors || msg.targetInstructors.length === 0) {
+        return true; // Message is for all instructors
+      }
+      return msg.targetInstructors.includes(instructorId);
+    });
+  }
+
+  async createInstructorMessage(userId: string, data: Omit<InsertInstructorMessage, 'userId'>): Promise<InstructorMessage> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(instructorMessages).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateInstructorMessage(userId: string, id: string, data: Partial<Omit<InsertInstructorMessage, 'userId'>>): Promise<InstructorMessage> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(instructorMessages)
+      .set(sanitized)
+      .where(and(eq(instructorMessages.id, id), eq(instructorMessages.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteInstructorMessage(userId: string, id: string): Promise<void> {
+    await db.delete(instructorMessages).where(and(eq(instructorMessages.id, id), eq(instructorMessages.userId, userId)));
   }
 }
 
