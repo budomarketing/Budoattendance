@@ -2979,10 +2979,13 @@ export default function Settings() {
                             <SelectItem value="none">None</SelectItem>
                             <SelectItem value="white">White</SelectItem>
                             <SelectItem value="yellow">Yellow</SelectItem>
-                            <SelectItem value="black">Black</SelectItem>
-                            <SelectItem value="red">Red</SelectItem>
-                            <SelectItem value="blue">Blue</SelectItem>
+                            <SelectItem value="orange">Orange</SelectItem>
                             <SelectItem value="green">Green</SelectItem>
+                            <SelectItem value="blue">Blue</SelectItem>
+                            <SelectItem value="purple">Purple</SelectItem>
+                            <SelectItem value="brown">Brown</SelectItem>
+                            <SelectItem value="red">Red</SelectItem>
+                            <SelectItem value="black">Black</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -3084,10 +3087,13 @@ export default function Settings() {
                             <SelectItem value="none">None</SelectItem>
                             <SelectItem value="white">White</SelectItem>
                             <SelectItem value="yellow">Yellow</SelectItem>
-                            <SelectItem value="black">Black</SelectItem>
-                            <SelectItem value="red">Red</SelectItem>
-                            <SelectItem value="blue">Blue</SelectItem>
+                            <SelectItem value="orange">Orange</SelectItem>
                             <SelectItem value="green">Green</SelectItem>
+                            <SelectItem value="blue">Blue</SelectItem>
+                            <SelectItem value="purple">Purple</SelectItem>
+                            <SelectItem value="brown">Brown</SelectItem>
+                            <SelectItem value="red">Red</SelectItem>
+                            <SelectItem value="black">Black</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
