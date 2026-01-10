@@ -929,7 +929,8 @@ export type FeatureName =
   | "coaching_flags"
   | "multi_programme_tracking"
   | "exports.advanced"
-  | "oos.full";
+  | "oos.full"
+  | "instructor_portal";
 
 // ============================================
 // DYNAMIC PLAN MANAGEMENT TABLES

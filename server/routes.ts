@@ -30,6 +30,7 @@ import { registerObjectStorageRoutes } from "./replit_integrations/object_storag
 import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./replit_integrations/auth";
 import { requirePermission, requireAnyPermission } from "./middleware/permissions";
 import { requireSchoolFeature } from "./middleware/schoolFeatures";
+import { requirePlanFeature } from "./middleware/planGating";
 import { sendStaffCredentialsEmail } from "./email";
 
 // Helper to get userId from authenticated request
@@ -5875,10 +5876,11 @@ export async function registerRoutes(
 
   // =====================
   // ADMIN INSTRUCTOR MANAGEMENT API
+  // (Elite plan only - instructor_portal feature)
   // =====================
 
   // Get all instructors (admin)
-  app.get("/api/instructors", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+  app.get("/api/instructors", isAuthenticated, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const instructorsList = await storage.getInstructors(userId);
@@ -5892,7 +5894,7 @@ export async function registerRoutes(
   });
 
   // Create instructor (admin)
-  app.post("/api/instructors", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+  app.post("/api/instructors", isAuthenticated, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -5932,7 +5934,7 @@ export async function registerRoutes(
   });
 
   // Update instructor (admin)
-  app.patch("/api/instructors/:id", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+  app.patch("/api/instructors/:id", isAuthenticated, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const { id } = req.params;
@@ -5953,7 +5955,7 @@ export async function registerRoutes(
   });
 
   // Delete instructor (admin)
-  app.delete("/api/instructors/:id", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+  app.delete("/api/instructors/:id", isAuthenticated, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const { id } = req.params;
@@ -5966,7 +5968,7 @@ export async function registerRoutes(
   });
 
   // Get all class plans (admin)
-  app.get("/api/class-plans", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
+  app.get("/api/class-plans", isAuthenticated, requirePermission("classes.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const plans = await storage.getClassPlans(userId);
@@ -5978,7 +5980,7 @@ export async function registerRoutes(
   });
 
   // Get single class plan (admin)
-  app.get("/api/class-plans/:id", isAuthenticated, requirePermission("classes.view"), async (req, res) => {
+  app.get("/api/class-plans/:id", isAuthenticated, requirePermission("classes.view"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const { id } = req.params;
@@ -5994,7 +5996,7 @@ export async function registerRoutes(
   });
 
   // Create class plan (admin)
-  app.post("/api/class-plans", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
+  app.post("/api/class-plans", isAuthenticated, requirePermission("classes.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -6008,7 +6010,7 @@ export async function registerRoutes(
   });
 
   // Update class plan (admin)
-  app.patch("/api/class-plans/:id", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
+  app.patch("/api/class-plans/:id", isAuthenticated, requirePermission("classes.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const { id } = req.params;
@@ -6023,7 +6025,7 @@ export async function registerRoutes(
   });
 
   // Delete class plan (admin)
-  app.delete("/api/class-plans/:id", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
+  app.delete("/api/class-plans/:id", isAuthenticated, requirePermission("classes.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const { id } = req.params;
@@ -6036,7 +6038,7 @@ export async function registerRoutes(
   });
 
   // Request upload URL for class plan PDF
-  app.post("/api/class-plans/upload-url", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
+  app.post("/api/class-plans/upload-url", isAuthenticated, requirePermission("classes.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const { name, size, contentType } = req.body;
       
@@ -6097,7 +6099,7 @@ export async function registerRoutes(
   });
 
   // Get all instructor messages (admin)
-  app.get("/api/instructor-messages", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+  app.get("/api/instructor-messages", isAuthenticated, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const messages = await storage.getInstructorMessages(userId);
@@ -6109,7 +6111,7 @@ export async function registerRoutes(
   });
 
   // Create instructor message (admin)
-  app.post("/api/instructor-messages", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+  app.post("/api/instructor-messages", isAuthenticated, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
@@ -6123,7 +6125,7 @@ export async function registerRoutes(
   });
 
   // Update instructor message (admin)
-  app.patch("/api/instructor-messages/:id", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+  app.patch("/api/instructor-messages/:id", isAuthenticated, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const { id } = req.params;
@@ -6138,7 +6140,7 @@ export async function registerRoutes(
   });
 
   // Delete instructor message (admin)
-  app.delete("/api/instructor-messages/:id", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+  app.delete("/api/instructor-messages/:id", isAuthenticated, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const { id } = req.params;

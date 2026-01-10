@@ -43,6 +43,7 @@ const PLAN_FEATURES: Record<PlanName, FeatureName[]> = {
     "multi_programme_tracking",
     "exports.advanced",
     "oos.full",
+    "instructor_portal",
   ],
 };
 
