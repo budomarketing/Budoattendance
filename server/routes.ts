@@ -4386,17 +4386,27 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Access denied" });
       }
       
-      const limit = parseInt(req.query.limit as string) || 10;
-      const leaderboard = await storage.getLeaderboard(schoolId, limit);
+      const limit = parseInt(req.query.limit as string) || 20;
+      // Get full leaderboard to find current student's rank
+      const fullLeaderboard = await storage.getLeaderboard(schoolId, 1000);
       
-      // Mark which entry is the current student
-      const leaderboardWithCurrent = leaderboard.map((entry, index) => ({
+      // Add ranks and find current student
+      const rankedLeaderboard = fullLeaderboard.map((entry, index) => ({
         ...entry,
         rank: index + 1,
         isCurrentStudent: entry.studentId === studentId,
       }));
       
-      res.json(leaderboardWithCurrent);
+      // Get top entries
+      let result = rankedLeaderboard.slice(0, limit);
+      
+      // If current student isn't in top results, add them at the end
+      const currentStudentEntry = rankedLeaderboard.find(e => e.studentId === studentId);
+      if (currentStudentEntry && !result.some(e => e.studentId === studentId)) {
+        result.push(currentStudentEntry);
+      }
+      
+      res.json(result);
     } catch (error) {
       console.error("Error fetching leaderboard:", error);
       res.status(500).json({ message: "Failed to fetch leaderboard" });

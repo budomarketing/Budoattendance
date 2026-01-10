@@ -62,7 +62,10 @@ interface StudentData {
     id: string;
     firstName: string;
     lastName: string;
-    beltRank: string | null;
+    rank: string | null;
+    beltColor: string | null;
+    beltStripe: string | null;
+    stripeCount: number | null;
     photoUrl: string | null;
     status: string | null;
   };
@@ -1006,7 +1009,10 @@ function ParentDashboard({
                               {currentChild.student.firstName} {currentChild.student.lastName}
                             </h3>
                             <p className="text-muted-foreground">
-                              Belt: {currentChild.student.beltRank || 'Not assigned'}
+                              Belt: {currentChild.student.beltColor || currentChild.student.rank || 'Not assigned'}
+                              {currentChild.student.stripeCount && currentChild.student.stripeCount > 0 && (
+                                <span> ({currentChild.student.stripeCount} stripe{currentChild.student.stripeCount > 1 ? 's' : ''})</span>
+                              )}
                             </p>
                             <Badge variant={currentChild.student.status === 'active' ? 'default' : 'secondary'}>
                               {currentChild.student.status || 'active'}
