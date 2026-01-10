@@ -23,7 +23,11 @@ import {
   Link,
   Upload,
   File,
-  X
+  X,
+  Copy,
+  ExternalLink,
+  Smartphone,
+  Info
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -97,6 +101,7 @@ const PRIORITIES = [
 export default function InstructorManagement() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [showPortalInfo, setShowPortalInfo] = useState(false);
 
   const { data: instructors = [], isLoading: loadingInstructors } = useQuery<Instructor[]>({
     queryKey: ['/api/instructors'],
@@ -110,11 +115,110 @@ export default function InstructorManagement() {
     queryKey: ['/api/instructor-messages'],
   });
 
+  const { data: authUser } = useQuery<{ id: string }>({
+    queryKey: ['/api/auth/user'],
+  });
+
+  const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/instructor-portal` : '/instructor-portal';
+  const schoolId = authUser?.id || '';
+
+  const copyToClipboard = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    toast({ title: "Copied!", description: `${label} copied to clipboard` });
+  };
+
   return (
     <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Instructor Management</h1>
-        <p className="text-muted-foreground">Manage instructors, class plans, and messages</p>
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Instructor Management</h1>
+          <p className="text-muted-foreground">Manage instructors, class plans, and messages</p>
+        </div>
+        <Dialog open={showPortalInfo} onOpenChange={setShowPortalInfo}>
+          <DialogTrigger asChild>
+            <Button variant="outline" data-testid="button-portal-info">
+              <Smartphone className="w-4 h-4 mr-2" />
+              Portal Login Details
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Instructor Portal Login Details</DialogTitle>
+              <DialogDescription>
+                Share these details with your instructors so they can access their portal
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="p-4 bg-muted rounded-lg space-y-3">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Portal URL</Label>
+                  <div className="flex items-center gap-2 mt-1">
+                    <code className="flex-1 px-3 py-2 bg-background rounded border text-sm break-all">
+                      {portalUrl}
+                    </code>
+                    <Button 
+                      variant="ghost" 
+                      size="icon"
+                      onClick={() => copyToClipboard(portalUrl, 'Portal URL')}
+                    >
+                      <Copy className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">School ID</Label>
+                  <div className="flex items-center gap-2 mt-1">
+                    <code className="flex-1 px-3 py-2 bg-background rounded border text-sm font-mono">
+                      {schoolId || 'Loading...'}
+                    </code>
+                    <Button 
+                      variant="ghost" 
+                      size="icon"
+                      onClick={() => copyToClipboard(schoolId, 'School ID')}
+                      disabled={!schoolId}
+                    >
+                      <Copy className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="p-4 border rounded-lg space-y-2">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <Info className="w-4 h-4 text-blue-500" />
+                  Instructions for Instructors
+                </div>
+                <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
+                  <li>Visit the Portal URL above on your phone or computer</li>
+                  <li>Enter the School ID shown above</li>
+                  <li>Enter your email address and password</li>
+                  <li>Tap "Install" to add the app to your home screen</li>
+                </ol>
+              </div>
+              
+              <div className="flex gap-2">
+                <Button 
+                  variant="outline" 
+                  className="flex-1"
+                  onClick={() => window.open(portalUrl, '_blank')}
+                >
+                  <ExternalLink className="w-4 h-4 mr-2" />
+                  Open Portal
+                </Button>
+                <Button 
+                  className="flex-1"
+                  onClick={() => {
+                    const text = `Instructor Portal Login\n\nURL: ${portalUrl}\nSchool ID: ${schoolId}\n\nUse your email and password to log in.`;
+                    copyToClipboard(text, 'Login details');
+                  }}
+                >
+                  <Copy className="w-4 h-4 mr-2" />
+                  Copy All Details
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
 
       <Tabs defaultValue="instructors" className="space-y-4">
