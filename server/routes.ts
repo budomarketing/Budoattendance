@@ -4418,7 +4418,7 @@ export async function registerRoutes(
   // ==========================================
 
   // Get all badges
-  app.get("/api/admin/badges", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/badges", isAuthenticated, requirePermission("students.view"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const badgesList = await storage.getBadges(userId);
@@ -4430,7 +4430,7 @@ export async function registerRoutes(
   });
 
   // Get single badge
-  app.get("/api/admin/badges/:id", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/badges/:id", isAuthenticated, requirePermission("students.view"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const badge = await storage.getBadge(userId, req.params.id);
@@ -4545,7 +4545,7 @@ export async function registerRoutes(
   });
 
   // Get badges awarded to a student
-  app.get("/api/admin/students/:studentId/badges", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/students/:studentId/badges", isAuthenticated, requirePermission("students.view"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const { studentId } = req.params;
@@ -4586,7 +4586,7 @@ export async function registerRoutes(
   });
 
   // Get all awarded badges with student info (for badge management view)
-  app.get("/api/admin/badges/:badgeId/awards", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/badges/:badgeId/awards", isAuthenticated, requirePermission("students.view"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const { badgeId } = req.params;
