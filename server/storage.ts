@@ -2895,6 +2895,29 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  // Ensure a feature is added to the elite plan (for migrations)
+  async ensureEliteFeature(featureKey: string): Promise<void> {
+    // Find elite plan
+    const [elitePlan] = await db.select().from(subscriptionPlans).where(eq(subscriptionPlans.slug, "elite"));
+    if (!elitePlan) return;
+
+    // Check if feature already exists for this plan
+    const existing = await db.select().from(planFeatures)
+      .where(and(eq(planFeatures.planId, elitePlan.id), eq(planFeatures.featureKey, featureKey)));
+    if (existing.length > 0) return;
+
+    // Add the feature
+    await db.insert(planFeatures).values({ planId: elitePlan.id, featureKey, isEnabled: 1 });
+    console.log(`Added ${featureKey} feature to Elite plan`);
+    
+    // Also ensure it's in the features catalog
+    await db.insert(featuresCatalog).values({ 
+      featureKey, 
+      label: featureKey.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '), 
+      category: "admin" 
+    }).onConflictDoNothing();
+  }
+
   // Staff Assessment Templates
   async getAssessmentTemplates(userId: string): Promise<AssessmentTemplate[]> {
     return db.select().from(assessmentTemplates).where(eq(assessmentTemplates.userId, userId));

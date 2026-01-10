@@ -81,6 +81,13 @@ app.use((req, res, next) => {
     console.log("Note: Could not seed plans (table may not exist yet)");
   }
   
+  // Ensure instructor_portal feature is added to elite plan (migration for existing installs)
+  try {
+    await storage.ensureEliteFeature("instructor_portal");
+  } catch (error) {
+    console.log("Note: Could not ensure instructor_portal feature");
+  }
+  
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
