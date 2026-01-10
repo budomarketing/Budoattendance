@@ -614,13 +614,30 @@ function InstructorDashboard({ instructor, token, onLogout }: {
                     <Button 
                       variant="outline" 
                       size="sm"
-                      onClick={() => {
-                        const link = document.createElement('a');
-                        link.href = `/api/instructor-portal/class-plans/${selectedPlan.id}/download`;
-                        link.setAttribute('download', selectedPlan.fileName || 'class-plan.pdf');
-                        document.body.appendChild(link);
-                        link.click();
-                        document.body.removeChild(link);
+                      onClick={async () => {
+                        try {
+                          const response = await fetch(`/api/instructor-portal/class-plans/${selectedPlan.id}/download`, {
+                            headers: { 'Authorization': `Bearer ${token}` },
+                          });
+                          if (!response.ok) {
+                            throw new Error('Download failed');
+                          }
+                          const blob = await response.blob();
+                          const url = window.URL.createObjectURL(blob);
+                          const link = document.createElement('a');
+                          link.href = url;
+                          link.setAttribute('download', selectedPlan.fileName || 'class-plan.pdf');
+                          document.body.appendChild(link);
+                          link.click();
+                          document.body.removeChild(link);
+                          window.URL.revokeObjectURL(url);
+                        } catch (error) {
+                          toast({
+                            title: "Error",
+                            description: "Failed to download file",
+                            variant: "destructive",
+                          });
+                        }
                       }}
                       data-testid="button-download-pdf"
                     >
