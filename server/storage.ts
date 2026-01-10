@@ -172,6 +172,12 @@ import {
   type InsertAssessmentInstance,
   type AssessmentResponse,
   type InsertAssessmentResponse,
+  badges,
+  studentBadges,
+  type Badge,
+  type InsertBadge,
+  type StudentBadge,
+  type InsertStudentBadge,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -571,6 +577,22 @@ export interface IStorage {
   createAssessmentResponse(userId: string, data: Omit<InsertAssessmentResponse, 'userId'>): Promise<AssessmentResponse>;
   createAssessmentResponsesBatch(userId: string, responses: Omit<InsertAssessmentResponse, 'userId'>[]): Promise<AssessmentResponse[]>;
   updateAssessmentResponse(userId: string, id: string, data: Partial<Omit<InsertAssessmentResponse, 'userId'>>): Promise<AssessmentResponse>;
+
+  // Gamification Badges
+  getBadges(userId: string): Promise<Badge[]>;
+  getBadge(userId: string, id: string): Promise<Badge | undefined>;
+  createBadge(userId: string, data: Omit<InsertBadge, 'userId'>): Promise<Badge>;
+  updateBadge(userId: string, id: string, data: Partial<Omit<InsertBadge, 'userId'>>): Promise<Badge>;
+  deleteBadge(userId: string, id: string): Promise<void>;
+
+  // Student Badges
+  getStudentBadges(userId: string, studentId: string): Promise<StudentBadge[]>;
+  getAllStudentBadges(userId: string): Promise<StudentBadge[]>;
+  awardBadge(userId: string, data: Omit<InsertStudentBadge, 'userId'>): Promise<StudentBadge>;
+  deleteStudentBadge(userId: string, id: string): Promise<void>;
+
+  // Leaderboard
+  getLeaderboard(userId: string, limit?: number): Promise<{ studentId: string; studentName: string; photoUrl: string | null; totalPoints: number; badgeCount: number }[]>;
 }
 
 // Tenant info for master dashboard
@@ -3022,6 +3044,81 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(assessmentResponses.id, id), eq(assessmentResponses.userId, userId)))
       .returning();
     return updated;
+  }
+
+  // Gamification Badges
+  async getBadges(userId: string): Promise<Badge[]> {
+    return db.select().from(badges).where(eq(badges.userId, userId)).orderBy(asc(badges.sortOrder));
+  }
+
+  async getBadge(userId: string, id: string): Promise<Badge | undefined> {
+    const [badge] = await db.select().from(badges)
+      .where(and(eq(badges.id, id), eq(badges.userId, userId)));
+    return badge;
+  }
+
+  async createBadge(userId: string, data: Omit<InsertBadge, 'userId'>): Promise<Badge> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(badges).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateBadge(userId: string, id: string, data: Partial<Omit<InsertBadge, 'userId'>>): Promise<Badge> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(badges)
+      .set(sanitized)
+      .where(and(eq(badges.id, id), eq(badges.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteBadge(userId: string, id: string): Promise<void> {
+    await db.delete(badges).where(and(eq(badges.id, id), eq(badges.userId, userId)));
+  }
+
+  // Student Badges
+  async getStudentBadges(userId: string, studentId: string): Promise<StudentBadge[]> {
+    return db.select().from(studentBadges)
+      .where(and(eq(studentBadges.userId, userId), eq(studentBadges.studentId, studentId)));
+  }
+
+  async getAllStudentBadges(userId: string): Promise<StudentBadge[]> {
+    return db.select().from(studentBadges).where(eq(studentBadges.userId, userId));
+  }
+
+  async awardBadge(userId: string, data: Omit<InsertStudentBadge, 'userId'>): Promise<StudentBadge> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(studentBadges).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async deleteStudentBadge(userId: string, id: string): Promise<void> {
+    await db.delete(studentBadges).where(and(eq(studentBadges.id, id), eq(studentBadges.userId, userId)));
+  }
+
+  // Leaderboard
+  async getLeaderboard(userId: string, limit: number = 10): Promise<{ studentId: string; studentName: string; photoUrl: string | null; totalPoints: number; badgeCount: number }[]> {
+    const allStudents = await db.select().from(students).where(eq(students.userId, userId));
+    const allAwards = await db.select().from(studentAwards).where(eq(studentAwards.userId, userId));
+    const allBadges = await db.select().from(studentBadges).where(eq(studentBadges.userId, userId));
+    
+    const studentStats = allStudents.map(student => {
+      const studentAwardsFiltered = allAwards.filter(a => a.studentId === student.id);
+      const totalPoints = studentAwardsFiltered.reduce((sum, a) => sum + (a.pointsAwarded || 0), 0);
+      const badgeCount = allBadges.filter(b => b.studentId === student.id).length;
+      
+      return {
+        studentId: student.id,
+        studentName: `${student.firstName} ${student.lastName}`,
+        photoUrl: student.photoUrl,
+        totalPoints,
+        badgeCount
+      };
+    });
+    
+    return studentStats
+      .sort((a, b) => b.totalPoints - a.totalPoints)
+      .slice(0, limit);
   }
 }
 
