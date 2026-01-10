@@ -4102,7 +4102,8 @@ export async function registerRoutes(
       }
       
       // Generate signed download URL from object storage
-      const bucket = client.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
+      const { objectStorageClient } = await import('./replit_integrations/object_storage/objectStorage');
+      const bucket = objectStorageClient.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
       const file = bucket.file(doc.filePath);
       
       const [signedUrl] = await file.getSignedUrl({
@@ -4203,7 +4204,8 @@ export async function registerRoutes(
       
       // Delete from object storage
       try {
-        const bucket = client.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
+        const { objectStorageClient } = await import('./replit_integrations/object_storage/objectStorage');
+        const bucket = objectStorageClient.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
         const file = bucket.file(upload.filePath);
         await file.delete();
       } catch (e) {
@@ -4243,7 +4245,8 @@ export async function registerRoutes(
       const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.-]/g, '_');
       const filePath = `student-uploads/${schoolId}/${studentId}/${timestamp}-${sanitizedFileName}`;
       
-      const bucket = client.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
+      const { objectStorageClient } = await import('./replit_integrations/object_storage/objectStorage');
+      const bucket = objectStorageClient.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
       const file = bucket.file(filePath);
       
       const [signedUrl] = await file.getSignedUrl({
@@ -4278,7 +4281,8 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Upload not found" });
       }
       
-      const bucket = client.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
+      const { objectStorageClient } = await import('./replit_integrations/object_storage/objectStorage');
+      const bucket = objectStorageClient.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
       const file = bucket.file(upload.filePath);
       
       const [signedUrl] = await file.getSignedUrl({
