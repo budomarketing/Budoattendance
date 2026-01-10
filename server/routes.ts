@@ -6035,6 +6035,67 @@ export async function registerRoutes(
     }
   });
 
+  // Request upload URL for class plan PDF
+  app.post("/api/class-plans/upload-url", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const { name, size, contentType } = req.body;
+      
+      if (!name) {
+        return res.status(400).json({ error: "Missing required field: name" });
+      }
+
+      const { ObjectStorageService } = await import("./replit_integrations/object_storage/objectStorage");
+      const objectStorageService = new ObjectStorageService();
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+
+      res.json({
+        uploadURL,
+        objectPath,
+        metadata: { name, size, contentType },
+      });
+    } catch (error) {
+      console.error("Error generating upload URL:", error);
+      res.status(500).json({ error: "Failed to generate upload URL" });
+    }
+  });
+
+  // Serve class plan files (instructor portal)
+  app.get("/api/instructor-portal/class-plans/:planId/download", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: instructorId } = req.instructorUser;
+      const { planId } = req.params;
+      
+      const plan = await storage.getClassPlan(schoolId, planId);
+      if (!plan) {
+        return res.status(404).json({ message: "Class plan not found" });
+      }
+      
+      if (plan.targetInstructors && plan.targetInstructors.length > 0) {
+        if (!plan.targetInstructors.includes(instructorId)) {
+          return res.status(403).json({ message: "Access denied" });
+        }
+      }
+      
+      if (!plan.filePath) {
+        return res.status(404).json({ message: "No file attached to this plan" });
+      }
+
+      const { ObjectStorageService, ObjectNotFoundError } = await import("./replit_integrations/object_storage/objectStorage");
+      const objectStorageService = new ObjectStorageService();
+      const objectFile = await objectStorageService.getObjectEntityFile(plan.filePath);
+      
+      res.setHeader('Content-Disposition', `attachment; filename="${plan.fileName || 'class-plan.pdf'}"`);
+      await objectStorageService.downloadObject(objectFile, res);
+    } catch (error: any) {
+      console.error("Error downloading class plan file:", error);
+      if (error?.name === "ObjectNotFoundError") {
+        return res.status(404).json({ message: "File not found" });
+      }
+      res.status(500).json({ message: "Failed to download file" });
+    }
+  });
+
   // Get all instructor messages (admin)
   app.get("/api/instructor-messages", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
     try {

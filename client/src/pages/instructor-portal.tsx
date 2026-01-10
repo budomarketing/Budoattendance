@@ -602,18 +602,30 @@ function InstructorDashboard({ instructor, token, onLogout }: {
                     </div>
                   </div>
                 )}
-                {selectedPlan.fileName && (
+                {selectedPlan.fileName && selectedPlan.filePath && (
                   <div className="flex items-center justify-between p-4 border rounded-lg">
                     <div className="flex items-center gap-3">
-                      <FileText className="w-8 h-8 text-indigo-600" />
+                      <FileText className="w-8 h-8 text-red-500" />
                       <div>
                         <p className="font-medium">{selectedPlan.fileName}</p>
-                        <p className="text-sm text-muted-foreground">Attached file</p>
+                        <p className="text-sm text-muted-foreground">PDF Document</p>
                       </div>
                     </div>
-                    <Button variant="outline" size="sm">
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => {
+                        const link = document.createElement('a');
+                        link.href = `/api/instructor-portal/class-plans/${selectedPlan.id}/download`;
+                        link.setAttribute('download', selectedPlan.fileName || 'class-plan.pdf');
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                      }}
+                      data-testid="button-download-pdf"
+                    >
                       <Download className="w-4 h-4 mr-2" />
-                      Download
+                      Download PDF
                     </Button>
                   </div>
                 )}

@@ -20,7 +20,10 @@ import {
   EyeOff,
   Send,
   UserPlus,
-  Link
+  Link,
+  Upload,
+  File,
+  X
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -584,6 +587,8 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
   const queryClient = useQueryClient();
   const [showDialog, setShowDialog] = useState(false);
   const [editingPlan, setEditingPlan] = useState<ClassPlan | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -591,6 +596,10 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
     content: '',
     targetInstructors: [] as string[],
     isPublished: 1,
+    fileName: '',
+    filePath: '',
+    fileSize: 0,
+    mimeType: '',
   });
 
   const createMutation = useMutation({
@@ -656,7 +665,8 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
   });
 
   const resetForm = () => {
-    setForm({ title: '', description: '', category: 'general', content: '', targetInstructors: [], isPublished: 1 });
+    setForm({ title: '', description: '', category: 'general', content: '', targetInstructors: [], isPublished: 1, fileName: '', filePath: '', fileSize: 0, mimeType: '' });
+    setSelectedFile(null);
   };
 
   const handleEdit = (plan: ClassPlan) => {
@@ -668,16 +678,79 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
       content: plan.content || '',
       targetInstructors: plan.targetInstructors || [],
       isPublished: plan.isPublished || 1,
+      fileName: '',
+      filePath: '',
+      fileSize: 0,
+      mimeType: '',
     });
+    setSelectedFile(null);
     setShowDialog(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.type !== 'application/pdf') {
+        toast({ title: "Error", description: "Only PDF files are allowed", variant: "destructive" });
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        toast({ title: "Error", description: "File must be smaller than 10MB", variant: "destructive" });
+        return;
+      }
+      setSelectedFile(file);
+    }
+  };
+
+  const uploadFile = async (file: File): Promise<{ filePath: string; fileName: string; fileSize: number; mimeType: string }> => {
+    const urlRes = await fetch('/api/class-plans/upload-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+    });
+    
+    if (!urlRes.ok) throw new Error('Failed to get upload URL');
+    const { uploadURL, objectPath } = await urlRes.json();
+    
+    const uploadRes = await fetch(uploadURL, {
+      method: 'PUT',
+      body: file,
+      headers: { 'Content-Type': file.type },
+    });
+    
+    if (!uploadRes.ok) throw new Error('Failed to upload file');
+    
+    return {
+      filePath: objectPath,
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: file.type,
+    };
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingPlan) {
-      updateMutation.mutate({ id: editingPlan.id, data: form });
-    } else {
-      createMutation.mutate({ ...form, publishedAt: new Date().toISOString() });
+    
+    try {
+      let fileData = {};
+      
+      if (selectedFile) {
+        setUploading(true);
+        fileData = await uploadFile(selectedFile);
+      }
+      
+      const data = { ...form, ...fileData };
+      
+      if (editingPlan) {
+        updateMutation.mutate({ id: editingPlan.id, data });
+      } else {
+        createMutation.mutate({ ...data, publishedAt: new Date().toISOString() });
+      }
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to upload file", variant: "destructive" });
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -792,10 +865,53 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
                   )}
                 </div>
               </div>
+              <div className="space-y-2">
+                <Label>PDF File (optional)</Label>
+                <div className="border-2 border-dashed rounded-lg p-4">
+                  {selectedFile ? (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <File className="w-5 h-5 text-red-500" />
+                        <span className="text-sm font-medium">{selectedFile.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          ({(selectedFile.size / 1024).toFixed(1)} KB)
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedFile(null)}
+                      >
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center cursor-pointer py-4">
+                      <Upload className="w-8 h-8 text-muted-foreground mb-2" />
+                      <span className="text-sm text-muted-foreground">
+                        Click to upload PDF (max 10MB)
+                      </span>
+                      <input
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        onChange={handleFileChange}
+                        className="hidden"
+                        data-testid="input-file-upload"
+                      />
+                    </label>
+                  )}
+                </div>
+                {editingPlan && (editingPlan as any).fileName && !selectedFile && (
+                  <p className="text-sm text-muted-foreground">
+                    Current file: {(editingPlan as any).fileName}
+                  </p>
+                )}
+              </div>
               <DialogFooter>
-                <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-plan">
-                  {(createMutation.isPending || updateMutation.isPending) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                  {editingPlan ? 'Update' : 'Create'}
+                <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending || uploading} data-testid="button-save-plan">
+                  {(createMutation.isPending || updateMutation.isPending || uploading) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  {uploading ? 'Uploading...' : editingPlan ? 'Update' : 'Create'}
                 </Button>
               </DialogFooter>
             </form>
