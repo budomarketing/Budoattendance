@@ -4534,7 +4534,9 @@ export async function registerRoutes(
       const awarded = await storage.awardBadge(userId, {
         studentId,
         badgeId,
+        badgeName: badge.name,
         earnedAt: new Date().toISOString(),
+        note: note || null,
       });
       
       res.json(awarded);
