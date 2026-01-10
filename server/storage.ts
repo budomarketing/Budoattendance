@@ -1065,6 +1065,12 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  async updateBeltRankById(id: string, data: Partial<Omit<InsertBeltRank, 'userId'>>): Promise<BeltRank> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(beltRanks).set(sanitized).where(eq(beltRanks.id, id)).returning();
+    return updated;
+  }
+
   async deleteBeltRank(userId: string, id: string): Promise<void> {
     await db.delete(beltRanks).where(
       and(eq(beltRanks.id, id), eq(beltRanks.userId, userId))

@@ -939,9 +939,12 @@ export async function registerRoutes(
 
   app.patch("/api/belt-ranks/:id", isAuthenticated, requirePermission("belt_ranks.manage"), async (req, res) => {
     try {
+      const user = req.user as any;
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
-      const rank = await storage.updateBeltRank(userId, req.params.id, body);
+      const rank = user?.isSuperadmin 
+        ? await storage.updateBeltRankById(req.params.id, body)
+        : await storage.updateBeltRank(userId, req.params.id, body);
       res.json(rank);
     } catch (error) {
       console.error("Failed to update belt rank:", error);
