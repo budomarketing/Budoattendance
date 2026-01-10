@@ -38,7 +38,25 @@ const classSchema = z.object({
   capacity: z.coerce.number().min(1, "Capacity must be at least 1"),
   location: z.string().min(2, "Location is required"),
   level: z.string().min(1, "Level is required"),
+  classType: z.string().default('training'),
+  recurrence: z.string().default('weekly'),
 });
+
+const CLASS_TYPES = [
+  { value: 'training', label: 'Training' },
+  { value: '1to1', label: '1-to-1' },
+  { value: 'belt_test', label: 'Belt Test' },
+  { value: 'workshop', label: 'Workshop' },
+  { value: 'seminar', label: 'Seminar' },
+];
+
+const RECURRENCE_OPTIONS = [
+  { value: 'one_off', label: 'One Off Class' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'quarterly', label: 'Quarterly' },
+  { value: 'yearly', label: 'Yearly' },
+];
 
 type ClassFormValues = z.infer<typeof classSchema>;
 
@@ -144,6 +162,8 @@ export default function Classes() {
       capacity: 20,
       location: "Main Dojo",
       level: "All Levels",
+      classType: "training",
+      recurrence: "weekly",
     },
   });
 
@@ -158,6 +178,8 @@ export default function Classes() {
       capacity: 20,
       location: "Main Dojo",
       level: "All Levels",
+      classType: "training",
+      recurrence: "weekly",
     },
   });
 
@@ -232,6 +254,8 @@ export default function Classes() {
       capacity: session.capacity,
       location: session.location,
       level: session.level,
+      classType: session.classType || 'training',
+      recurrence: session.recurrence || 'weekly',
     });
     setIsEditClassOpen(true);
   };
@@ -570,6 +594,54 @@ export default function Classes() {
                       </FormItem>
                     )}
                   />
+                  <FormField
+                    control={form.control}
+                    name="classType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Class Type</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-class-type">
+                              <SelectValue placeholder="Select class type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {CLASS_TYPES.map((type) => (
+                              <SelectItem key={type.value} value={type.value}>
+                                {type.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="recurrence"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Duration</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-recurrence">
+                              <SelectValue placeholder="Select duration" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {RECURRENCE_OPTIONS.map((opt) => (
+                              <SelectItem key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 </div>
 
                 <FormField
@@ -728,6 +800,54 @@ export default function Classes() {
                             <SelectItem value="Intermediate">Intermediate</SelectItem>
                             <SelectItem value="Advanced">Advanced</SelectItem>
                             <SelectItem value="Kids (5-12)">Kids (5-12)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="classType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Class Type</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="edit-select-class-type">
+                              <SelectValue placeholder="Select class type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {CLASS_TYPES.map((type) => (
+                              <SelectItem key={type.value} value={type.value}>
+                                {type.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="recurrence"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Duration</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="edit-select-recurrence">
+                              <SelectValue placeholder="Select duration" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {RECURRENCE_OPTIONS.map((opt) => (
+                              <SelectItem key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                         <FormMessage />

@@ -66,6 +66,8 @@ export const classes = pgTable("classes", {
   enrolled: integer("enrolled").notNull().default(0),
   location: text("location").notNull(),
   level: text("level").notNull(),
+  classType: text("class_type").notNull().default('training'), // training, 1to1, belt_test, workshop, seminar
+  recurrence: text("recurrence").notNull().default('weekly'), // one_off, weekly, monthly, quarterly, yearly
 });
 
 export const insertClassSchema = createInsertSchema(classes).omit({ id: true, enrolled: true });
