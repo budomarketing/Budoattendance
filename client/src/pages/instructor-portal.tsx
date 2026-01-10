@@ -24,7 +24,9 @@ import {
   Eye,
   Clock,
   Check,
-  Key
+  Key,
+  Smartphone,
+  X
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { format } from "date-fns";
@@ -628,10 +630,14 @@ function InstructorDashboard({ instructor, token, onLogout }: {
 }
 
 export default function InstructorPortal() {
+  const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [instructor, setInstructor] = useState<InstructorUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [showInstallBanner, setShowInstallBanner] = useState(false);
+  const [showInstallDialog, setShowInstallDialog] = useState(false);
 
   useEffect(() => {
     const savedToken = localStorage.getItem('instructorToken');
@@ -641,6 +647,94 @@ export default function InstructorPortal() {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    document.title = "Instructor Portal - Budo Attendance";
+    
+    const existingManifest = document.querySelector('link[rel="manifest"]');
+    const originalHref = existingManifest?.getAttribute('href') || '/manifest.json';
+    
+    if (existingManifest) {
+      existingManifest.setAttribute('href', '/manifest-instructor-portal.json');
+    } else {
+      const manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = '/manifest-instructor-portal.json';
+      document.head.appendChild(manifestLink);
+    }
+    
+    let themeColor = document.querySelector('meta[name="theme-color"]');
+    const originalThemeColor = themeColor?.getAttribute('content') || '#dc2626';
+    if (themeColor) {
+      themeColor.setAttribute('content', '#1e40af');
+    }
+    
+    let appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+    const originalAppleIcon = appleIcon?.getAttribute('href');
+    if (appleIcon) {
+      appleIcon.setAttribute('href', '/instructor-portal-icon.png');
+    } else {
+      const newAppleIcon = document.createElement('link');
+      newAppleIcon.rel = 'apple-touch-icon';
+      newAppleIcon.href = '/instructor-portal-icon.png';
+      document.head.appendChild(newAppleIcon);
+    }
+    
+    return () => {
+      document.title = "Budo Attendance";
+      const manifest = document.querySelector('link[rel="manifest"]');
+      if (manifest) {
+        manifest.setAttribute('href', originalHref);
+      }
+      if (themeColor) {
+        themeColor.setAttribute('content', originalThemeColor);
+      }
+      if (appleIcon && originalAppleIcon) {
+        appleIcon.setAttribute('href', originalAppleIcon);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      const dismissed = localStorage.getItem('instructor-pwa-install-dismissed');
+      if (!dismissed) {
+        setShowInstallBanner(true);
+      }
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      
+      if (outcome === 'accepted') {
+        toast({
+          title: "App Installed",
+          description: "The Instructor Portal has been added to your device",
+        });
+      }
+      
+      setDeferredPrompt(null);
+      setShowInstallBanner(false);
+    } else {
+      setShowInstallDialog(true);
+    }
+  };
+
+  const dismissInstallBanner = () => {
+    setShowInstallBanner(false);
+    localStorage.setItem('instructor-pwa-install-dismissed', 'true');
+  };
 
   const validateToken = async (savedToken: string) => {
     try {
@@ -686,14 +780,144 @@ export default function InstructorPortal() {
   }
 
   if (!instructor || !token) {
-    return <InstructorLogin onLogin={handleLogin} />;
+    return (
+      <>
+        <InstructorLogin onLogin={handleLogin} />
+        
+        {showInstallBanner && (
+          <div className="fixed bottom-0 left-0 right-0 bg-indigo-600 text-white p-4 flex items-center justify-between z-50">
+            <div className="flex items-center gap-3">
+              <Smartphone className="w-6 h-6" />
+              <div>
+                <p className="font-medium">Install Instructor Portal</p>
+                <p className="text-sm opacity-90">Add to your home screen for quick access</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="secondary" 
+                size="sm" 
+                onClick={handleInstallClick}
+                data-testid="button-install-pwa"
+              >
+                Install
+              </Button>
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                onClick={dismissInstallBanner}
+                className="text-white hover:bg-indigo-700"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+        
+        <Dialog open={showInstallDialog} onOpenChange={setShowInstallDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Install Instructor Portal</DialogTitle>
+              <DialogDescription>
+                Add the Instructor Portal to your home screen for quick access to class plans and messages.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <h4 className="font-medium">On iOS (Safari):</h4>
+                <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
+                  <li>Tap the Share button at the bottom of the screen</li>
+                  <li>Scroll down and tap "Add to Home Screen"</li>
+                  <li>Tap "Add" in the top right corner</li>
+                </ol>
+              </div>
+              <div className="space-y-2">
+                <h4 className="font-medium">On Android (Chrome):</h4>
+                <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
+                  <li>Tap the menu button (three dots)</li>
+                  <li>Tap "Add to Home screen"</li>
+                  <li>Tap "Add" to confirm</li>
+                </ol>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button onClick={() => setShowInstallDialog(false)}>Got it</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
   }
 
   return (
-    <InstructorDashboard 
-      instructor={instructor} 
-      token={token} 
-      onLogout={handleLogout} 
-    />
+    <>
+      <InstructorDashboard 
+        instructor={instructor} 
+        token={token} 
+        onLogout={handleLogout} 
+      />
+      
+      {showInstallBanner && (
+        <div className="fixed bottom-0 left-0 right-0 bg-indigo-600 text-white p-4 flex items-center justify-between z-50">
+          <div className="flex items-center gap-3">
+            <Smartphone className="w-6 h-6" />
+            <div>
+              <p className="font-medium">Install Instructor Portal</p>
+              <p className="text-sm opacity-90">Add to your home screen for quick access</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="secondary" 
+              size="sm" 
+              onClick={handleInstallClick}
+              data-testid="button-install-pwa-logged-in"
+            >
+              Install
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              onClick={dismissInstallBanner}
+              className="text-white hover:bg-indigo-700"
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+      
+      <Dialog open={showInstallDialog} onOpenChange={setShowInstallDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Install Instructor Portal</DialogTitle>
+            <DialogDescription>
+              Add the Instructor Portal to your home screen for quick access to class plans and messages.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <h4 className="font-medium">On iOS (Safari):</h4>
+              <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
+                <li>Tap the Share button at the bottom of the screen</li>
+                <li>Scroll down and tap "Add to Home Screen"</li>
+                <li>Tap "Add" in the top right corner</li>
+              </ol>
+            </div>
+            <div className="space-y-2">
+              <h4 className="font-medium">On Android (Chrome):</h4>
+              <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
+                <li>Tap the menu button (three dots)</li>
+                <li>Tap "Add to Home screen"</li>
+                <li>Tap "Add" to confirm</li>
+              </ol>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setShowInstallDialog(false)}>Got it</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

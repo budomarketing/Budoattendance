@@ -18,7 +18,9 @@ import {
   MessageSquare,
   Eye,
   EyeOff,
-  Send
+  Send,
+  UserPlus,
+  Link
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -61,6 +63,16 @@ interface InstructorMessage {
   publishedAt: string | null;
   expiresAt: string | null;
   createdAt: string | null;
+}
+
+interface StaffMember {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  role: string;
+  status: string;
 }
 
 const CATEGORIES = [
@@ -149,7 +161,10 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [showDialog, setShowDialog] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
   const [editingInstructor, setEditingInstructor] = useState<Instructor | null>(null);
+  const [selectedStaffId, setSelectedStaffId] = useState<string>('');
+  const [importPassword, setImportPassword] = useState('');
   const [form, setForm] = useState({
     email: '',
     password: '',
@@ -158,7 +173,15 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
     phone: '',
     bio: '',
     specialties: '',
+    linkedStaffId: '',
   });
+
+  const { data: staffMembers = [] } = useQuery<StaffMember[]>({
+    queryKey: ['/api/staff'],
+  });
+
+  const linkedStaffIds = instructors.map(i => i.linkedStaffId).filter(Boolean);
+  const availableStaff = staffMembers.filter(s => !linkedStaffIds.includes(s.id));
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -223,7 +246,50 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
   });
 
   const resetForm = () => {
-    setForm({ email: '', password: '', firstName: '', lastName: '', phone: '', bio: '', specialties: '' });
+    setForm({ email: '', password: '', firstName: '', lastName: '', phone: '', bio: '', specialties: '', linkedStaffId: '' });
+  };
+
+  const importFromStaffMutation = useMutation({
+    mutationFn: async (data: { staffId: string; password: string }) => {
+      const staff = staffMembers.find(s => s.id === data.staffId);
+      if (!staff) throw new Error('Staff member not found');
+      
+      const res = await fetch('/api/instructors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          email: staff.email,
+          password: data.password,
+          firstName: staff.firstName,
+          lastName: staff.lastName,
+          phone: staff.phone || '',
+          linkedStaffId: staff.id,
+          specialties: [],
+        }),
+      });
+      if (!res.ok) throw new Error((await res.json()).message);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/instructors'] });
+      toast({ title: "Success", description: "Instructor created from staff member" });
+      setShowImportDialog(false);
+      setSelectedStaffId('');
+      setImportPassword('');
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const handleImportFromStaff = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedStaffId || !importPassword) {
+      toast({ title: "Error", description: "Please select a staff member and set a password", variant: "destructive" });
+      return;
+    }
+    importFromStaffMutation.mutate({ staffId: selectedStaffId, password: importPassword });
   };
 
   const handleEdit = (instructor: Instructor) => {
@@ -236,6 +302,7 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
       phone: instructor.phone || '',
       bio: instructor.bio || '',
       specialties: instructor.specialties?.join(', ') || '',
+      linkedStaffId: instructor.linkedStaffId || '',
     });
     setShowDialog(true);
   };
@@ -271,19 +338,86 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
           <CardTitle>Instructors</CardTitle>
           <CardDescription>Manage instructor portal accounts</CardDescription>
         </div>
-        <Dialog open={showDialog} onOpenChange={(open) => {
-          setShowDialog(open);
-          if (!open) {
-            setEditingInstructor(null);
-            resetForm();
-          }
-        }}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-add-instructor">
-              <Plus className="w-4 h-4 mr-2" />
-              Add Instructor
-            </Button>
-          </DialogTrigger>
+        <div className="flex gap-2">
+          <Dialog open={showImportDialog} onOpenChange={(open) => {
+            setShowImportDialog(open);
+            if (!open) {
+              setSelectedStaffId('');
+              setImportPassword('');
+            }
+          }}>
+            <DialogTrigger asChild>
+              <Button variant="outline" data-testid="button-import-from-staff" disabled={availableStaff.length === 0}>
+                <UserPlus className="w-4 h-4 mr-2" />
+                Import from Staff
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Import from Staff</DialogTitle>
+                <DialogDescription>
+                  Create an instructor account from an existing staff member
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleImportFromStaff} className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Select Staff Member</Label>
+                  <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
+                    <SelectTrigger data-testid="select-staff-member">
+                      <SelectValue placeholder="Choose a staff member..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableStaff.map(staff => (
+                        <SelectItem key={staff.id} value={staff.id}>
+                          {staff.firstName} {staff.lastName} ({staff.email})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {availableStaff.length === 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      All staff members already have instructor accounts
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <Label>Set Password *</Label>
+                  <Input
+                    type="password"
+                    value={importPassword}
+                    onChange={(e) => setImportPassword(e.target.value)}
+                    placeholder="Password for instructor login"
+                    required
+                    data-testid="input-import-password"
+                  />
+                </div>
+                <DialogFooter>
+                  <Button 
+                    type="submit" 
+                    disabled={importFromStaffMutation.isPending || !selectedStaffId}
+                    data-testid="button-confirm-import"
+                  >
+                    {importFromStaffMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                    Create Instructor
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+          
+          <Dialog open={showDialog} onOpenChange={(open) => {
+            setShowDialog(open);
+            if (!open) {
+              setEditingInstructor(null);
+              resetForm();
+            }
+          }}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-add-instructor">
+                <Plus className="w-4 h-4 mr-2" />
+                Add Instructor
+              </Button>
+            </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>{editingInstructor ? 'Edit Instructor' : 'Add Instructor'}</DialogTitle>
@@ -364,6 +498,7 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </CardHeader>
       <CardContent>
         {instructors.length === 0 ? (
