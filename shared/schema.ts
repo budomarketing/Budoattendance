@@ -1097,3 +1097,45 @@ export const studentUploads = pgTable("student_uploads", {
 export const insertStudentUploadSchema = createInsertSchema(studentUploads).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertStudentUpload = z.infer<typeof insertStudentUploadSchema>;
 export type StudentUpload = typeof studentUploads.$inferSelect;
+
+// ============================================
+// GAMIFICATION BADGES
+// ============================================
+
+// Badges - achievement badges that students can earn
+export const badges = pgTable("badges", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (school_id/tenant)
+  name: text("name").notNull(), // "Attendance Streak", "First Belt Promotion", etc.
+  description: text("description"),
+  iconName: varchar("icon_name", { length: 50 }).default("award"), // Lucide icon name
+  iconColor: varchar("icon_color", { length: 20 }).default("#FFD700"), // Hex color
+  badgeType: varchar("badge_type", { length: 50 }).notNull().default("achievement"), // "achievement", "attendance", "training", "belt", "special"
+  criteria: text("criteria"), // Human-readable criteria description
+  criteriaType: varchar("criteria_type", { length: 50 }), // "attendance_streak", "classes_attended", "belt_promotion", "training_completed", "points_earned", "manual"
+  criteriaValue: integer("criteria_value"), // Numeric threshold (e.g., 10 for 10-class streak)
+  pointsValue: integer("points_value").default(0), // Bonus points awarded when badge is earned
+  isActive: integer("is_active").default(1),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertBadgeSchema = createInsertSchema(badges).omit({ id: true, createdAt: true });
+export type InsertBadge = z.infer<typeof insertBadgeSchema>;
+export type Badge = typeof badges.$inferSelect;
+
+// Student Badges - tracks which badges each student has earned
+export const studentBadges = pgTable("student_badges", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (school_id/tenant)
+  studentId: varchar("student_id").notNull(), // FK to students
+  badgeId: varchar("badge_id").notNull(), // FK to badges
+  badgeName: text("badge_name").notNull(), // Denormalized for history
+  earnedAt: text("earned_at").notNull(), // ISO date string when badge was earned
+  awardedBy: varchar("awarded_by"), // Staff member who awarded (for manual badges)
+  note: text("note"), // Optional note about how it was earned
+});
+
+export const insertStudentBadgeSchema = createInsertSchema(studentBadges).omit({ id: true });
+export type InsertStudentBadge = z.infer<typeof insertStudentBadgeSchema>;
+export type StudentBadge = typeof studentBadges.$inferSelect;
