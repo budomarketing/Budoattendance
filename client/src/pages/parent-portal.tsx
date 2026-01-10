@@ -866,10 +866,21 @@ function ParentDashboard({
               </p>
             </div>
           </div>
-          <Button variant="ghost" onClick={onLogout} data-testid="button-logout">
-            <LogOut className="w-4 h-4 mr-2" />
-            Sign Out
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={handleInstallClick}
+              data-testid="button-install-app-header"
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Install App
+            </Button>
+            <Button variant="ghost" onClick={onLogout} data-testid="button-logout">
+              <LogOut className="w-4 h-4 mr-2" />
+              Sign Out
+            </Button>
+          </div>
         </div>
       </header>
 
