@@ -2873,6 +2873,7 @@ export class DatabaseStorage implements IStorage {
       "multi_programme_tracking": { label: "Multi-Programme Tracking", category: "insights" },
       "exports.advanced": { label: "Advanced Exports", category: "admin" },
       "oos.full": { label: "Owner Operating System", category: "admin" },
+      "instructor_portal": { label: "Instructor Portal", category: "admin" },
     };
 
     for (const [key, { label, category }] of Object.entries(FEATURE_LABELS)) {
@@ -2882,7 +2883,7 @@ export class DatabaseStorage implements IStorage {
     const PLAN_CONFIGS = [
       { name: "Starter", slug: "starter", description: "Attendance Only", badgeLabel: "Attendance Only", badgeColor: "bg-gray-500", isDefault: 1, sortOrder: 1, features: ["attendance.log", "belt_history.view", "belt_history.edit", "dashboard.basic"] },
       { name: "Pro", slug: "pro", description: "Progress & Grading", badgeLabel: "Progress & Grading", badgeColor: "bg-blue-500", isDefault: 0, sortOrder: 2, features: ["attendance.log", "belt_history.view", "belt_history.edit", "dashboard.basic", "belt_requirements", "workshops.tracking", "grading_ready.flag", "instructor_override", "eligibility_report", "progress_bars"] },
-      { name: "Elite", slug: "elite", description: "Full Business Intelligence", badgeLabel: "Full Business Intelligence", badgeColor: "bg-purple-500", isDefault: 0, sortOrder: 3, features: ["attendance.log", "belt_history.view", "belt_history.edit", "dashboard.basic", "belt_requirements", "workshops.tracking", "grading_ready.flag", "instructor_override", "eligibility_report", "progress_bars", "missed_class_alerts", "attendance_trend_warnings", "monthly_readiness_report", "coaching_flags", "multi_programme_tracking", "exports.advanced", "oos.full"] },
+      { name: "Elite", slug: "elite", description: "Full Business Intelligence", badgeLabel: "Full Business Intelligence", badgeColor: "bg-purple-500", isDefault: 0, sortOrder: 3, features: ["attendance.log", "belt_history.view", "belt_history.edit", "dashboard.basic", "belt_requirements", "workshops.tracking", "grading_ready.flag", "instructor_override", "eligibility_report", "progress_bars", "missed_class_alerts", "attendance_trend_warnings", "monthly_readiness_report", "coaching_flags", "multi_programme_tracking", "exports.advanced", "oos.full", "instructor_portal"] },
     ];
 
     for (const config of PLAN_CONFIGS) {
