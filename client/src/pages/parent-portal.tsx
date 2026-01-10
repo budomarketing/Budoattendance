@@ -1862,11 +1862,54 @@ export default function ParentPortal() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [user, setUser] = useState<ParentUser | null>(null);
 
-  // Set browser tab title for Student Portal
+  // Set browser tab title and PWA manifest for Student Portal
   useEffect(() => {
     document.title = "Student Portal - Budo Attendance";
+    
+    // Update manifest link for Student Portal PWA
+    const existingManifest = document.querySelector('link[rel="manifest"]');
+    const originalHref = existingManifest?.getAttribute('href') || '/manifest.json';
+    
+    if (existingManifest) {
+      existingManifest.setAttribute('href', '/manifest-student-portal.json');
+    } else {
+      const manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = '/manifest-student-portal.json';
+      document.head.appendChild(manifestLink);
+    }
+    
+    // Update theme color for Student Portal
+    let themeColor = document.querySelector('meta[name="theme-color"]');
+    const originalThemeColor = themeColor?.getAttribute('content') || '#dc2626';
+    if (themeColor) {
+      themeColor.setAttribute('content', '#b5651d');
+    }
+    
+    // Update apple-touch-icon
+    let appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+    const originalAppleIcon = appleIcon?.getAttribute('href');
+    if (appleIcon) {
+      appleIcon.setAttribute('href', '/student-portal-icon.png');
+    } else {
+      const newAppleIcon = document.createElement('link');
+      newAppleIcon.rel = 'apple-touch-icon';
+      newAppleIcon.href = '/student-portal-icon.png';
+      document.head.appendChild(newAppleIcon);
+    }
+    
     return () => {
       document.title = "Budo Attendance";
+      const manifest = document.querySelector('link[rel="manifest"]');
+      if (manifest) {
+        manifest.setAttribute('href', originalHref);
+      }
+      if (themeColor) {
+        themeColor.setAttribute('content', originalThemeColor);
+      }
+      if (appleIcon && originalAppleIcon) {
+        appleIcon.setAttribute('href', originalAppleIcon);
+      }
     };
   }, []);
 
