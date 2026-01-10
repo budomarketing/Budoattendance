@@ -6083,11 +6083,32 @@ export async function registerRoutes(
         return res.status(404).json({ message: "No file attached to this plan" });
       }
 
-      const { ObjectStorageService, ObjectNotFoundError } = await import("./replit_integrations/object_storage/objectStorage");
+      const { ObjectStorageService, ObjectNotFoundError, objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
       const objectStorageService = new ObjectStorageService();
-      const objectFile = await objectStorageService.getObjectEntityFile(plan.filePath);
+      
+      let objectFile;
+      
+      // Handle different path formats
+      if (plan.filePath.startsWith("/objects/")) {
+        // Standard entity path format
+        objectFile = await objectStorageService.getObjectEntityFile(plan.filePath);
+      } else if (plan.filePath.startsWith("/")) {
+        // Direct bucket path (e.g., /bucket-name/path/to/file)
+        const parts = plan.filePath.slice(1).split("/");
+        const bucketName = parts[0];
+        const objectName = parts.slice(1).join("/");
+        const bucket = objectStorageClient.bucket(bucketName);
+        objectFile = bucket.file(objectName);
+        const [exists] = await objectFile.exists();
+        if (!exists) {
+          throw new ObjectNotFoundError();
+        }
+      } else {
+        throw new Error("Invalid file path format");
+      }
       
       res.setHeader('Content-Disposition', `attachment; filename="${plan.fileName || 'class-plan.pdf'}"`);
+      res.setHeader('Content-Type', plan.mimeType || 'application/pdf');
       await objectStorageService.downloadObject(objectFile, res);
     } catch (error: any) {
       console.error("Error downloading class plan file:", error);
