@@ -1200,20 +1200,21 @@ function ParentDashboard({
                                     </div>
                                   </div>
                                   <div className="flex items-center gap-2 flex-shrink-0">
-                                    {contentUrl && (
-                                      <Button 
-                                        size="sm" 
-                                        variant="outline"
-                                        onClick={() => {
-                                          markTrainingViewed(assignment.id);
+                                    <Button 
+                                      size="sm" 
+                                      variant="outline"
+                                      onClick={() => {
+                                        markTrainingViewed(assignment.id);
+                                        if (contentUrl) {
                                           window.open(contentUrl, '_blank');
-                                        }}
-                                        data-testid={`button-view-training-${assignment.id}`}
-                                      >
-                                        <ExternalLinkIcon className="w-4 h-4 mr-1" />
-                                        View
-                                      </Button>
-                                    )}
+                                        }
+                                      }}
+                                      disabled={!contentUrl}
+                                      data-testid={`button-view-training-${assignment.id}`}
+                                    >
+                                      <Download className="w-4 h-4 mr-1" />
+                                      Download
+                                    </Button>
                                     {assignment.status !== 'completed' && (
                                       <Button 
                                         size="sm"
