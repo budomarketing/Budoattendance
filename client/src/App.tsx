@@ -32,6 +32,7 @@ import TrainingInbox from "@/pages/training-inbox";
 import LeadershipSetup from "@/pages/leadership-setup";
 import LeadershipSettings from "@/pages/leadership-settings";
 import FeatureDisabled from "@/pages/feature-disabled";
+import Badges from "@/pages/badges";
 import { useSchoolFeatures } from "@/hooks/use-school-features";
 import { Loader2 } from "lucide-react";
 
@@ -139,6 +140,11 @@ function AuthenticatedRouter() {
         <Route path="/pending-rewards">
           <ProtectedRoute permission="awards.manage">
             <PendingRewards />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/badges">
+          <ProtectedRoute permission="students.manage">
+            <Badges />
           </ProtectedRoute>
         </Route>
         <Route path="/testing-candidates">

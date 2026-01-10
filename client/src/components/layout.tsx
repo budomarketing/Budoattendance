@@ -21,7 +21,8 @@ import {
   Crown,
   ChevronDown,
   ChevronUp,
-  GraduationCap
+  GraduationCap,
+  Medal
 } from "lucide-react";
 import { useState } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -90,6 +91,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: t('nav.students'), href: "/students", icon: Users, permission: "students.view" },
     { name: t('nav.starRankings'), href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
     { name: t('nav.pendingRewards'), href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
+    { name: t('nav.badges', 'Badges'), href: "/badges", icon: Medal, permission: "students.manage" },
   ];
 
   const filterByPermissionAndFeature = (items: NavItem[]) => 
@@ -105,7 +107,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const filteredStudentsItems = filterByPermissionAndFeature(studentsItems);
   const showStudents = filteredStudentsItems.length > 0;
-  const isStudentsActive = location === "/students" || location === "/leaderboard" || location === "/pending-rewards" || location.startsWith("/students/");
+  const isStudentsActive = location === "/students" || location === "/leaderboard" || location === "/pending-rewards" || location === "/badges" || location.startsWith("/students/");
 
   const filteredDashboardItems = filterByPermissionAndFeature(dashboardItems);
   const showDashboard = filteredDashboardItems.length > 0;

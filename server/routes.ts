@@ -4414,6 +4414,205 @@ export async function registerRoutes(
   });
 
   // ==========================================
+  // Gamification Badges Endpoints (Admin)
+  // ==========================================
+
+  // Get all badges
+  app.get("/api/admin/badges", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const badgesList = await storage.getBadges(userId);
+      res.json(badgesList);
+    } catch (error) {
+      console.error("Error fetching badges:", error);
+      res.status(500).json({ message: "Failed to fetch badges" });
+    }
+  });
+
+  // Get single badge
+  app.get("/api/admin/badges/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const badge = await storage.getBadge(userId, req.params.id);
+      if (!badge) {
+        return res.status(404).json({ message: "Badge not found" });
+      }
+      res.json(badge);
+    } catch (error) {
+      console.error("Error fetching badge:", error);
+      res.status(500).json({ message: "Failed to fetch badge" });
+    }
+  });
+
+  // Create badge
+  app.post("/api/admin/badges", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, description, iconName, iconColor, badgeType, criteria, pointsValue, sortOrder, isActive } = req.body;
+      
+      if (!name || typeof name !== 'string') {
+        return res.status(400).json({ message: "Badge name is required" });
+      }
+      
+      const created = await storage.createBadge(userId, {
+        name,
+        description: description || null,
+        iconName: iconName || 'award',
+        iconColor: iconColor || '#FFD700',
+        badgeType: badgeType || 'achievement',
+        criteria: criteria || null,
+        pointsValue: pointsValue || 10,
+        sortOrder: sortOrder || 0,
+        isActive: isActive ?? 1,
+      });
+      res.json(created);
+    } catch (error) {
+      console.error("Error creating badge:", error);
+      res.status(500).json({ message: "Failed to create badge" });
+    }
+  });
+
+  // Update badge
+  app.patch("/api/admin/badges/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, description, iconName, iconColor, badgeType, criteria, pointsValue, sortOrder, isActive } = req.body;
+      
+      const updated = await storage.updateBadge(userId, req.params.id, {
+        ...(name !== undefined && { name }),
+        ...(description !== undefined && { description }),
+        ...(iconName !== undefined && { iconName }),
+        ...(iconColor !== undefined && { iconColor }),
+        ...(badgeType !== undefined && { badgeType }),
+        ...(criteria !== undefined && { criteria }),
+        ...(pointsValue !== undefined && { pointsValue }),
+        ...(sortOrder !== undefined && { sortOrder }),
+        ...(isActive !== undefined && { isActive }),
+      });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating badge:", error);
+      res.status(500).json({ message: "Failed to update badge" });
+    }
+  });
+
+  // Delete badge
+  app.delete("/api/admin/badges/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteBadge(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting badge:", error);
+      res.status(500).json({ message: "Failed to delete badge" });
+    }
+  });
+
+  // Award badge to student
+  app.post("/api/admin/badges/:badgeId/award", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { badgeId } = req.params;
+      const { studentId, note } = req.body;
+      
+      if (!studentId) {
+        return res.status(400).json({ message: "Student ID is required" });
+      }
+      
+      // Check badge exists
+      const badge = await storage.getBadge(userId, badgeId);
+      if (!badge) {
+        return res.status(404).json({ message: "Badge not found" });
+      }
+      
+      // Check if student already has this badge
+      const existingBadges = await storage.getStudentBadges(userId, studentId);
+      if (existingBadges.some(b => b.badgeId === badgeId)) {
+        return res.status(400).json({ message: "Student already has this badge" });
+      }
+      
+      const awarded = await storage.awardBadge(userId, {
+        studentId,
+        badgeId,
+        earnedAt: new Date().toISOString(),
+      });
+      
+      res.json(awarded);
+    } catch (error) {
+      console.error("Error awarding badge:", error);
+      res.status(500).json({ message: "Failed to award badge" });
+    }
+  });
+
+  // Get badges awarded to a student
+  app.get("/api/admin/students/:studentId/badges", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentId } = req.params;
+      
+      const studentBadgesList = await storage.getStudentBadges(userId, studentId);
+      const allBadges = await storage.getBadges(userId);
+      
+      // Join badge details
+      const badgesWithDetails = studentBadgesList.map(sb => {
+        const badge = allBadges.find(b => b.id === sb.badgeId);
+        return {
+          ...sb,
+          badgeName: badge?.name || 'Unknown',
+          badgeDescription: badge?.description,
+          iconName: badge?.iconName || 'award',
+          iconColor: badge?.iconColor || '#FFD700',
+          pointsValue: badge?.pointsValue || 0,
+        };
+      });
+      
+      res.json(badgesWithDetails);
+    } catch (error) {
+      console.error("Error fetching student badges:", error);
+      res.status(500).json({ message: "Failed to fetch student badges" });
+    }
+  });
+
+  // Revoke badge from student
+  app.delete("/api/admin/student-badges/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteStudentBadge(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error revoking badge:", error);
+      res.status(500).json({ message: "Failed to revoke badge" });
+    }
+  });
+
+  // Get all awarded badges with student info (for badge management view)
+  app.get("/api/admin/badges/:badgeId/awards", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { badgeId } = req.params;
+      
+      const allStudentBadges = await storage.getAllStudentBadges(userId);
+      const badgeAwards = allStudentBadges.filter(sb => sb.badgeId === badgeId);
+      
+      // Get student details
+      const studentsList = await storage.getStudents(userId);
+      const awardsWithStudents = badgeAwards.map(award => {
+        const student = studentsList.find(s => s.id === award.studentId);
+        return {
+          ...award,
+          studentName: student ? `${student.firstName} ${student.lastName}` : 'Unknown',
+          studentPhotoUrl: student?.photoUrl,
+        };
+      });
+      
+      res.json(awardsWithStudents);
+    } catch (error) {
+      console.error("Error fetching badge awards:", error);
+      res.status(500).json({ message: "Failed to fetch badge awards" });
+    }
+  });
+
+  // ==========================================
   // Leadership Levels Endpoints
   // ==========================================
 
