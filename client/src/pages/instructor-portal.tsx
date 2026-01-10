@@ -180,10 +180,12 @@ function InstructorLogin({ onLogin }: { onLogin: (data: any) => void }) {
   );
 }
 
-function InstructorDashboard({ instructor, token, onLogout }: { 
+function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstall }: { 
   instructor: InstructorUser; 
   token: string;
   onLogout: () => void;
+  onInstall: () => void;
+  canInstall: boolean;
 }) {
   const { toast } = useToast();
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
@@ -338,6 +340,18 @@ function InstructorDashboard({ instructor, token, onLogout }: {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {canInstall && (
+              <Button 
+                variant="default" 
+                size="sm" 
+                onClick={onInstall}
+                className="bg-indigo-600 hover:bg-indigo-700"
+                data-testid="button-install-app"
+              >
+                <Smartphone className="w-4 h-4 mr-2" />
+                Install App
+              </Button>
+            )}
             <Dialog open={showPasswordDialog} onOpenChange={setShowPasswordDialog}>
               <DialogTrigger asChild>
                 <Button variant="outline" size="sm" data-testid="button-change-password">
@@ -883,7 +897,9 @@ export default function InstructorPortal() {
       <InstructorDashboard 
         instructor={instructor} 
         token={token} 
-        onLogout={handleLogout} 
+        onLogout={handleLogout}
+        onInstall={handleInstallClick}
+        canInstall={!!deferredPrompt}
       />
       
       {showInstallBanner && (
