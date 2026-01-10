@@ -4298,6 +4298,112 @@ export async function registerRoutes(
   });
 
   // ==========================================
+  // Parent Portal - Badges and Leaderboard (Gamification)
+  // ==========================================
+
+  // Get badges earned by a student
+  app.get("/api/parent-portal/badges/:studentId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const studentBadgesList = await storage.getStudentBadges(schoolId, studentId);
+      const allBadges = await storage.getBadges(schoolId);
+      
+      // Enrich student badges with full badge details
+      const enrichedBadges = studentBadgesList.map(sb => {
+        const badgeDetails = allBadges.find(b => b.id === sb.badgeId);
+        return {
+          ...sb,
+          iconName: badgeDetails?.iconName || 'award',
+          iconColor: badgeDetails?.iconColor || '#FFD700',
+          badgeType: badgeDetails?.badgeType || 'achievement',
+          description: badgeDetails?.description || '',
+          pointsValue: badgeDetails?.pointsValue || 0,
+        };
+      });
+      
+      res.json(enrichedBadges);
+    } catch (error) {
+      console.error("Error fetching student badges:", error);
+      res.status(500).json({ message: "Failed to fetch badges" });
+    }
+  });
+
+  // Get all available badges for the school (so students can see what they can earn)
+  app.get("/api/parent-portal/available-badges/:studentId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const allBadges = await storage.getBadges(schoolId);
+      const studentBadgesList = await storage.getStudentBadges(schoolId, studentId);
+      const earnedBadgeIds = studentBadgesList.map(sb => sb.badgeId);
+      
+      // Return all active badges with earned status
+      const badgesWithStatus = allBadges
+        .filter(b => b.isActive === 1)
+        .map(badge => ({
+          ...badge,
+          earned: earnedBadgeIds.includes(badge.id),
+          earnedAt: studentBadgesList.find(sb => sb.badgeId === badge.id)?.earnedAt,
+        }));
+      
+      res.json(badgesWithStatus);
+    } catch (error) {
+      console.error("Error fetching available badges:", error);
+      res.status(500).json({ message: "Failed to fetch available badges" });
+    }
+  });
+
+  // Get leaderboard for the school
+  app.get("/api/parent-portal/leaderboard/:studentId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      
+      // Verify parent has access to this student
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === studentId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const limit = parseInt(req.query.limit as string) || 10;
+      const leaderboard = await storage.getLeaderboard(schoolId, limit);
+      
+      // Mark which entry is the current student
+      const leaderboardWithCurrent = leaderboard.map((entry, index) => ({
+        ...entry,
+        rank: index + 1,
+        isCurrentStudent: entry.studentId === studentId,
+      }));
+      
+      res.json(leaderboardWithCurrent);
+    } catch (error) {
+      console.error("Error fetching leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch leaderboard" });
+    }
+  });
+
+  // ==========================================
   // Leadership Levels Endpoints
   // ==========================================
 
