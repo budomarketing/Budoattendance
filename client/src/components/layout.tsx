@@ -96,7 +96,7 @@ export default function Layout({ children }: LayoutProps) {
   ];
 
   const filterByPermissionAndFeature = (items: NavItem[]) => 
-    items.filter(item => can(item.permission) && (!item.feature || hasFeature(item.feature)));
+    items.filter(item => (user?.isSuperadmin || can(item.permission)) && (user?.isSuperadmin || !item.feature || hasFeature(item.feature)));
 
   const filteredPortalAdminItems = filterByPermissionAndFeature(portalAdminItems);
   const showPortalAdmin = filteredPortalAdminItems.length > 0;
