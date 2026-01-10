@@ -944,6 +944,7 @@ export async function registerRoutes(
       const rank = await storage.updateBeltRank(userId, req.params.id, body);
       res.json(rank);
     } catch (error) {
+      console.error("Failed to update belt rank:", error);
       res.status(500).json({ message: "Failed to update belt rank" });
     }
   });
@@ -1243,6 +1244,7 @@ export async function registerRoutes(
       });
       res.json(rank);
     } catch (error) {
+      console.error("Failed to update belt rank:", error);
       res.status(500).json({ message: "Failed to update belt rank" });
     }
   });
