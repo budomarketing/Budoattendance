@@ -2555,7 +2555,7 @@ export default function Settings() {
                           </Select>
                           <Input 
                             type="time" 
-                            step="900"
+                            step="60"
                             value={scheduleTime}
                             onChange={(e) => setScheduleTime(e.target.value)}
                           />
@@ -2669,7 +2669,7 @@ export default function Settings() {
                           </Select>
                           <Input 
                             type="time" 
-                            step="900"
+                            step="60"
                             value={scheduleTime}
                             onChange={(e) => setScheduleTime(e.target.value)}
                           />
