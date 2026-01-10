@@ -1473,6 +1473,14 @@ export default function ParentPortal() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [user, setUser] = useState<ParentUser | null>(null);
 
+  // Set browser tab title for Student Portal
+  useEffect(() => {
+    document.title = "Student Portal - Budo Attendance";
+    return () => {
+      document.title = "Budo Attendance";
+    };
+  }, []);
+
   useEffect(() => {
     const token = localStorage.getItem('parentToken');
     const storedUser = localStorage.getItem('parentUser');

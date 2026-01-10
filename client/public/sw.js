@@ -1,4 +1,4 @@
-const CACHE_NAME = 'budo-parent-portal-v2';
+const CACHE_NAME = 'budo-student-portal-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -9,7 +9,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
-          .filter((name) => name.startsWith('budo-parent-portal-') && name !== CACHE_NAME)
+          .filter((name) => (name.startsWith('budo-parent-portal-') || name.startsWith('budo-student-portal-')) && name !== CACHE_NAME)
           .map((name) => caches.delete(name))
       );
     })
