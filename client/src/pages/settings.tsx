@@ -3703,27 +3703,23 @@ export default function Settings() {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="grid gap-2">
                               <Label htmlFor="belt-rank-stripe">Center Stripe Colour</Label>
-                              <div className="flex gap-2 items-center">
-                                <input
-                                  type="color"
-                                  id="belt-rank-stripe"
-                                  data-testid="input-belt-rank-stripe-color"
-                                  value={beltRankStripe || "#FFFFFF"}
-                                  onChange={(e) => setBeltRankStripe(e.target.value)}
-                                  className="w-12 h-10 rounded border cursor-pointer"
-                                />
-                                <Input
-                                  value={beltRankStripe || ""}
-                                  onChange={(e) => setBeltRankStripe(e.target.value || null)}
-                                  className="flex-1"
-                                  placeholder="None"
-                                />
-                                {beltRankStripe && (
-                                  <Button variant="ghost" size="sm" onClick={() => setBeltRankStripe(null)}>
-                                    Clear
-                                  </Button>
-                                )}
-                              </div>
+                              <Select value={beltRankStripe || "none"} onValueChange={(val) => setBeltRankStripe(val === "none" ? null : val)}>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select stripe colour" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="none">None</SelectItem>
+                                  <SelectItem value="white">White</SelectItem>
+                                  <SelectItem value="yellow">Yellow</SelectItem>
+                                  <SelectItem value="orange">Orange</SelectItem>
+                                  <SelectItem value="green">Green</SelectItem>
+                                  <SelectItem value="blue">Blue</SelectItem>
+                                  <SelectItem value="purple">Purple</SelectItem>
+                                  <SelectItem value="brown">Brown</SelectItem>
+                                  <SelectItem value="red">Red</SelectItem>
+                                  <SelectItem value="black">Black</SelectItem>
+                                </SelectContent>
+                              </Select>
                             </div>
                             <div className="grid gap-2">
                               <Label htmlFor="belt-rank-stripe-count">End Stripes</Label>
