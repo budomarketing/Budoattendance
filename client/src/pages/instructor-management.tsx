@@ -1,0 +1,976 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
+import { 
+  Loader2, 
+  Plus,
+  Pencil,
+  Trash2,
+  FileText,
+  Users,
+  MessageSquare,
+  Eye,
+  EyeOff,
+  Send
+} from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { format } from "date-fns";
+
+interface Instructor {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string | null;
+  bio: string | null;
+  specialties: string[] | null;
+  linkedStaffId: string | null;
+  isActive: number | null;
+  lastLoginAt: string | null;
+  createdAt: string | null;
+}
+
+interface ClassPlan {
+  id: string;
+  title: string;
+  description: string | null;
+  category: string | null;
+  content: string | null;
+  targetInstructors: string[] | null;
+  isPublished: number | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+interface InstructorMessage {
+  id: string;
+  title: string;
+  content: string;
+  priority: string | null;
+  targetInstructors: string[] | null;
+  publishedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string | null;
+}
+
+const CATEGORIES = [
+  { value: "general", label: "General" },
+  { value: "curriculum", label: "Curriculum" },
+  { value: "technique", label: "Technique" },
+  { value: "drill", label: "Drill" },
+  { value: "warmup", label: "Warm-up" },
+  { value: "conditioning", label: "Conditioning" },
+];
+
+const PRIORITIES = [
+  { value: "low", label: "Low" },
+  { value: "normal", label: "Normal" },
+  { value: "high", label: "High" },
+  { value: "urgent", label: "Urgent" },
+];
+
+export default function InstructorManagement() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: instructors = [], isLoading: loadingInstructors } = useQuery<Instructor[]>({
+    queryKey: ['/api/instructors'],
+  });
+
+  const { data: classPlans = [], isLoading: loadingPlans } = useQuery<ClassPlan[]>({
+    queryKey: ['/api/class-plans'],
+  });
+
+  const { data: messages = [], isLoading: loadingMessages } = useQuery<InstructorMessage[]>({
+    queryKey: ['/api/instructor-messages'],
+  });
+
+  return (
+    <div className="p-6 space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Instructor Management</h1>
+        <p className="text-muted-foreground">Manage instructors, class plans, and messages</p>
+      </div>
+
+      <Tabs defaultValue="instructors" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="instructors" className="gap-2" data-testid="tab-instructors">
+            <Users className="w-4 h-4" />
+            Instructors ({instructors.length})
+          </TabsTrigger>
+          <TabsTrigger value="plans" className="gap-2" data-testid="tab-plans">
+            <FileText className="w-4 h-4" />
+            Class Plans ({classPlans.length})
+          </TabsTrigger>
+          <TabsTrigger value="messages" className="gap-2" data-testid="tab-messages">
+            <MessageSquare className="w-4 h-4" />
+            Messages ({messages.length})
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="instructors">
+          <InstructorsTab 
+            instructors={instructors} 
+            loading={loadingInstructors} 
+          />
+        </TabsContent>
+
+        <TabsContent value="plans">
+          <ClassPlansTab 
+            plans={classPlans} 
+            instructors={instructors}
+            loading={loadingPlans} 
+          />
+        </TabsContent>
+
+        <TabsContent value="messages">
+          <MessagesTab 
+            messages={messages} 
+            instructors={instructors}
+            loading={loadingMessages} 
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; loading: boolean }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [showDialog, setShowDialog] = useState(false);
+  const [editingInstructor, setEditingInstructor] = useState<Instructor | null>(null);
+  const [form, setForm] = useState({
+    email: '',
+    password: '',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    bio: '',
+    specialties: '',
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await fetch('/api/instructors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error((await res.json()).message);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/instructors'] });
+      toast({ title: "Success", description: "Instructor created" });
+      setShowDialog(false);
+      resetForm();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      const res = await fetch(`/api/instructors/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error((await res.json()).message);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/instructors'] });
+      toast({ title: "Success", description: "Instructor updated" });
+      setShowDialog(false);
+      setEditingInstructor(null);
+      resetForm();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/instructors/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to delete');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/instructors'] });
+      toast({ title: "Success", description: "Instructor deleted" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const resetForm = () => {
+    setForm({ email: '', password: '', firstName: '', lastName: '', phone: '', bio: '', specialties: '' });
+  };
+
+  const handleEdit = (instructor: Instructor) => {
+    setEditingInstructor(instructor);
+    setForm({
+      email: instructor.email,
+      password: '',
+      firstName: instructor.firstName || '',
+      lastName: instructor.lastName || '',
+      phone: instructor.phone || '',
+      bio: instructor.bio || '',
+      specialties: instructor.specialties?.join(', ') || '',
+    });
+    setShowDialog(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const data = {
+      ...form,
+      specialties: form.specialties ? form.specialties.split(',').map(s => s.trim()).filter(Boolean) : [],
+    };
+
+    if (editingInstructor) {
+      const updateData: any = { ...data };
+      if (!updateData.password) delete updateData.password;
+      updateMutation.mutate({ id: editingInstructor.id, data: updateData });
+    } else {
+      createMutation.mutate(data);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-12">
+        <Loader2 className="w-8 h-8 animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>Instructors</CardTitle>
+          <CardDescription>Manage instructor portal accounts</CardDescription>
+        </div>
+        <Dialog open={showDialog} onOpenChange={(open) => {
+          setShowDialog(open);
+          if (!open) {
+            setEditingInstructor(null);
+            resetForm();
+          }
+        }}>
+          <DialogTrigger asChild>
+            <Button data-testid="button-add-instructor">
+              <Plus className="w-4 h-4 mr-2" />
+              Add Instructor
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{editingInstructor ? 'Edit Instructor' : 'Add Instructor'}</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>First Name *</Label>
+                  <Input
+                    value={form.firstName}
+                    onChange={(e) => setForm(f => ({ ...f, firstName: e.target.value }))}
+                    required
+                    data-testid="input-first-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Last Name *</Label>
+                  <Input
+                    value={form.lastName}
+                    onChange={(e) => setForm(f => ({ ...f, lastName: e.target.value }))}
+                    required
+                    data-testid="input-last-name"
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Email *</Label>
+                <Input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm(f => ({ ...f, email: e.target.value }))}
+                  required
+                  data-testid="input-email"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>{editingInstructor ? 'New Password (leave blank to keep)' : 'Password *'}</Label>
+                <Input
+                  type="password"
+                  value={form.password}
+                  onChange={(e) => setForm(f => ({ ...f, password: e.target.value }))}
+                  required={!editingInstructor}
+                  data-testid="input-password"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Phone</Label>
+                <Input
+                  value={form.phone}
+                  onChange={(e) => setForm(f => ({ ...f, phone: e.target.value }))}
+                  data-testid="input-phone"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Specialties (comma separated)</Label>
+                <Input
+                  value={form.specialties}
+                  onChange={(e) => setForm(f => ({ ...f, specialties: e.target.value }))}
+                  placeholder="e.g., Taekwondo, Kickboxing, Kids Classes"
+                  data-testid="input-specialties"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Bio</Label>
+                <Textarea
+                  value={form.bio}
+                  onChange={(e) => setForm(f => ({ ...f, bio: e.target.value }))}
+                  rows={3}
+                  data-testid="input-bio"
+                />
+              </div>
+              <DialogFooter>
+                <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-instructor">
+                  {(createMutation.isPending || updateMutation.isPending) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  {editingInstructor ? 'Update' : 'Create'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </CardHeader>
+      <CardContent>
+        {instructors.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">
+            <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
+            <p>No instructors yet</p>
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Specialties</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Last Login</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {instructors.map((instructor) => (
+                <TableRow key={instructor.id} data-testid={`row-instructor-${instructor.id}`}>
+                  <TableCell className="font-medium">
+                    {instructor.firstName} {instructor.lastName}
+                  </TableCell>
+                  <TableCell>{instructor.email}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {instructor.specialties?.slice(0, 2).map((s, i) => (
+                        <Badge key={i} variant="secondary" className="text-xs">{s}</Badge>
+                      ))}
+                      {(instructor.specialties?.length || 0) > 2 && (
+                        <Badge variant="outline" className="text-xs">+{instructor.specialties!.length - 2}</Badge>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={instructor.isActive ? "default" : "secondary"}>
+                      {instructor.isActive ? 'Active' : 'Inactive'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-sm">
+                    {instructor.lastLoginAt ? format(new Date(instructor.lastLoginAt), 'dd MMM yyyy') : 'Never'}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => handleEdit(instructor)} data-testid={`button-edit-${instructor.id}`}>
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="ghost" size="sm" data-testid={`button-delete-${instructor.id}`}>
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete Instructor?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently delete {instructor.firstName} {instructor.lastName}'s account. This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => deleteMutation.mutate(instructor.id)}>Delete</AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; instructors: Instructor[]; loading: boolean }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [showDialog, setShowDialog] = useState(false);
+  const [editingPlan, setEditingPlan] = useState<ClassPlan | null>(null);
+  const [form, setForm] = useState({
+    title: '',
+    description: '',
+    category: 'general',
+    content: '',
+    targetInstructors: [] as string[],
+    isPublished: 1,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await fetch('/api/class-plans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error((await res.json()).message);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/class-plans'] });
+      toast({ title: "Success", description: "Class plan created" });
+      setShowDialog(false);
+      resetForm();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      const res = await fetch(`/api/class-plans/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error((await res.json()).message);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/class-plans'] });
+      toast({ title: "Success", description: "Class plan updated" });
+      setShowDialog(false);
+      setEditingPlan(null);
+      resetForm();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/class-plans/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to delete');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/class-plans'] });
+      toast({ title: "Success", description: "Class plan deleted" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const resetForm = () => {
+    setForm({ title: '', description: '', category: 'general', content: '', targetInstructors: [], isPublished: 1 });
+  };
+
+  const handleEdit = (plan: ClassPlan) => {
+    setEditingPlan(plan);
+    setForm({
+      title: plan.title,
+      description: plan.description || '',
+      category: plan.category || 'general',
+      content: plan.content || '',
+      targetInstructors: plan.targetInstructors || [],
+      isPublished: plan.isPublished || 1,
+    });
+    setShowDialog(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingPlan) {
+      updateMutation.mutate({ id: editingPlan.id, data: form });
+    } else {
+      createMutation.mutate({ ...form, publishedAt: new Date().toISOString() });
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-12">
+        <Loader2 className="w-8 h-8 animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>Class Plans</CardTitle>
+          <CardDescription>Create and share class plans with instructors</CardDescription>
+        </div>
+        <Dialog open={showDialog} onOpenChange={(open) => {
+          setShowDialog(open);
+          if (!open) {
+            setEditingPlan(null);
+            resetForm();
+          }
+        }}>
+          <DialogTrigger asChild>
+            <Button data-testid="button-add-plan">
+              <Plus className="w-4 h-4 mr-2" />
+              Add Class Plan
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>{editingPlan ? 'Edit Class Plan' : 'Add Class Plan'}</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label>Title *</Label>
+                <Input
+                  value={form.title}
+                  onChange={(e) => setForm(f => ({ ...f, title: e.target.value }))}
+                  required
+                  data-testid="input-plan-title"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Category</Label>
+                  <Select value={form.category} onValueChange={(v) => setForm(f => ({ ...f, category: v }))}>
+                    <SelectTrigger data-testid="select-category">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORIES.map(cat => (
+                        <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Status</Label>
+                  <Select value={form.isPublished.toString()} onValueChange={(v) => setForm(f => ({ ...f, isPublished: parseInt(v) }))}>
+                    <SelectTrigger data-testid="select-status">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">Published</SelectItem>
+                      <SelectItem value="0">Draft</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Description</Label>
+                <Textarea
+                  value={form.description}
+                  onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))}
+                  rows={2}
+                  data-testid="input-plan-description"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Content</Label>
+                <Textarea
+                  value={form.content}
+                  onChange={(e) => setForm(f => ({ ...f, content: e.target.value }))}
+                  rows={6}
+                  placeholder="Enter the class plan details, drills, techniques, etc."
+                  data-testid="input-plan-content"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Target Instructors (leave empty for all)</Label>
+                <div className="flex flex-wrap gap-2 p-3 border rounded-lg min-h-[60px]">
+                  {instructors.map(inst => (
+                    <Badge
+                      key={inst.id}
+                      variant={form.targetInstructors.includes(inst.id) ? "default" : "outline"}
+                      className="cursor-pointer"
+                      onClick={() => setForm(f => ({
+                        ...f,
+                        targetInstructors: f.targetInstructors.includes(inst.id)
+                          ? f.targetInstructors.filter(id => id !== inst.id)
+                          : [...f.targetInstructors, inst.id]
+                      }))}
+                    >
+                      {inst.firstName} {inst.lastName}
+                    </Badge>
+                  ))}
+                  {instructors.length === 0 && (
+                    <span className="text-muted-foreground text-sm">No instructors available</span>
+                  )}
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-plan">
+                  {(createMutation.isPending || updateMutation.isPending) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  {editingPlan ? 'Update' : 'Create'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </CardHeader>
+      <CardContent>
+        {plans.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">
+            <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
+            <p>No class plans yet</p>
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Title</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Target</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Updated</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {plans.map((plan) => (
+                <TableRow key={plan.id} data-testid={`row-plan-${plan.id}`}>
+                  <TableCell className="font-medium">{plan.title}</TableCell>
+                  <TableCell>
+                    <Badge variant="secondary">{CATEGORIES.find(c => c.value === plan.category)?.label || plan.category}</Badge>
+                  </TableCell>
+                  <TableCell>
+                    {plan.targetInstructors?.length
+                      ? `${plan.targetInstructors.length} instructor(s)`
+                      : 'All instructors'}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={plan.isPublished ? "default" : "secondary"}>
+                      {plan.isPublished ? (
+                        <><Eye className="w-3 h-3 mr-1" /> Published</>
+                      ) : (
+                        <><EyeOff className="w-3 h-3 mr-1" /> Draft</>
+                      )}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-sm">
+                    {plan.updatedAt ? format(new Date(plan.updatedAt), 'dd MMM yyyy') : 'N/A'}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => handleEdit(plan)} data-testid={`button-edit-plan-${plan.id}`}>
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="ghost" size="sm" data-testid={`button-delete-plan-${plan.id}`}>
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete Class Plan?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently delete "{plan.title}". This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => deleteMutation.mutate(plan.id)}>Delete</AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function MessagesTab({ messages, instructors, loading }: { messages: InstructorMessage[]; instructors: Instructor[]; loading: boolean }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [showDialog, setShowDialog] = useState(false);
+  const [form, setForm] = useState({
+    title: '',
+    content: '',
+    priority: 'normal',
+    targetInstructors: [] as string[],
+    expiresAt: '',
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await fetch('/api/instructor-messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error((await res.json()).message);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/instructor-messages'] });
+      toast({ title: "Success", description: "Message sent" });
+      setShowDialog(false);
+      resetForm();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/instructor-messages/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to delete');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/instructor-messages'] });
+      toast({ title: "Success", description: "Message deleted" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const resetForm = () => {
+    setForm({ title: '', content: '', priority: 'normal', targetInstructors: [], expiresAt: '' });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    createMutation.mutate({
+      ...form,
+      publishedAt: new Date().toISOString(),
+      expiresAt: form.expiresAt || null,
+    });
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-12">
+        <Loader2 className="w-8 h-8 animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>Messages</CardTitle>
+          <CardDescription>Send messages to instructors</CardDescription>
+        </div>
+        <Dialog open={showDialog} onOpenChange={(open) => {
+          setShowDialog(open);
+          if (!open) resetForm();
+        }}>
+          <DialogTrigger asChild>
+            <Button data-testid="button-send-message">
+              <Send className="w-4 h-4 mr-2" />
+              Send Message
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Send Message to Instructors</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label>Title *</Label>
+                <Input
+                  value={form.title}
+                  onChange={(e) => setForm(f => ({ ...f, title: e.target.value }))}
+                  required
+                  data-testid="input-message-title"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Priority</Label>
+                <Select value={form.priority} onValueChange={(v) => setForm(f => ({ ...f, priority: v }))}>
+                  <SelectTrigger data-testid="select-priority">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PRIORITIES.map(p => (
+                      <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Message *</Label>
+                <Textarea
+                  value={form.content}
+                  onChange={(e) => setForm(f => ({ ...f, content: e.target.value }))}
+                  rows={4}
+                  required
+                  data-testid="input-message-content"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Expires At (optional)</Label>
+                <Input
+                  type="date"
+                  value={form.expiresAt}
+                  onChange={(e) => setForm(f => ({ ...f, expiresAt: e.target.value }))}
+                  data-testid="input-expires-at"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Target Instructors (leave empty for all)</Label>
+                <div className="flex flex-wrap gap-2 p-3 border rounded-lg min-h-[60px]">
+                  {instructors.map(inst => (
+                    <Badge
+                      key={inst.id}
+                      variant={form.targetInstructors.includes(inst.id) ? "default" : "outline"}
+                      className="cursor-pointer"
+                      onClick={() => setForm(f => ({
+                        ...f,
+                        targetInstructors: f.targetInstructors.includes(inst.id)
+                          ? f.targetInstructors.filter(id => id !== inst.id)
+                          : [...f.targetInstructors, inst.id]
+                      }))}
+                    >
+                      {inst.firstName} {inst.lastName}
+                    </Badge>
+                  ))}
+                  {instructors.length === 0 && (
+                    <span className="text-muted-foreground text-sm">No instructors available</span>
+                  )}
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="submit" disabled={createMutation.isPending} data-testid="button-send">
+                  {createMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  Send Message
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </CardHeader>
+      <CardContent>
+        {messages.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">
+            <MessageSquare className="w-12 h-12 mx-auto mb-4 opacity-50" />
+            <p>No messages yet</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {messages.map((msg) => (
+              <Card key={msg.id} data-testid={`card-message-${msg.id}`}>
+                <CardHeader className="pb-2">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <CardTitle className="text-base">{msg.title}</CardTitle>
+                      <CardDescription>
+                        {msg.publishedAt ? format(new Date(msg.publishedAt), 'dd MMM yyyy, HH:mm') : 'N/A'}
+                        {msg.priority && msg.priority !== 'normal' && (
+                          <Badge variant="outline" className="ml-2">{msg.priority}</Badge>
+                        )}
+                      </CardDescription>
+                    </div>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="ghost" size="sm" data-testid={`button-delete-message-${msg.id}`}>
+                          <Trash2 className="w-4 h-4 text-destructive" />
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete Message?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This will permanently delete this message. This action cannot be undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => deleteMutation.mutate(msg.id)}>Delete</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                  <div className="flex gap-4 mt-3 text-xs text-muted-foreground">
+                    <span>
+                      Target: {msg.targetInstructors?.length ? `${msg.targetInstructors.length} instructor(s)` : 'All'}
+                    </span>
+                    {msg.expiresAt && (
+                      <span>Expires: {format(new Date(msg.expiresAt), 'dd MMM yyyy')}</span>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

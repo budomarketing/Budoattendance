@@ -73,6 +73,7 @@ export default function Layout({ children }: LayoutProps) {
   const dashboardItems: NavItem[] = [
     { name: t('nav.dashboard'), href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view", feature: "dashboard.basic" },
     { name: t('nav.staff'), href: "/users", icon: UserCog, permission: "staff.view" },
+    { name: t('nav.instructors', 'Instructors'), href: "/instructor-management", icon: GraduationCap, permission: "staff.manage" },
     { name: t('nav.reports'), href: "/reports", icon: FileText, permission: "reports.view", feature: "eligibility_report" },
     { name: t('nav.locations'), href: "/schools", icon: Globe, permission: "schools.view" },
   ];
@@ -111,7 +112,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const filteredDashboardItems = filterByPermissionAndFeature(dashboardItems);
   const showDashboard = filteredDashboardItems.length > 0;
-  const isDashboardActive = location === "/dashboard" || location === "/users" || location === "/reports" || location === "/schools";
+  const isDashboardActive = location === "/dashboard" || location === "/users" || location === "/reports" || location === "/schools" || location === "/instructor-management";
 
   const filteredNavigation = filterByPermissionAndFeature(navigation);
 

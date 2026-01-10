@@ -34,6 +34,7 @@ import LeadershipSetup from "@/pages/leadership-setup";
 import LeadershipSettings from "@/pages/leadership-settings";
 import FeatureDisabled from "@/pages/feature-disabled";
 import Badges from "@/pages/badges";
+import InstructorManagement from "@/pages/instructor-management";
 import { useSchoolFeatures } from "@/hooks/use-school-features";
 import { Loader2 } from "lucide-react";
 
@@ -186,6 +187,11 @@ function AuthenticatedRouter() {
         <Route path="/staff-leave">
           <ProtectedRoute permission="staff.view">
             <StaffLeave />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/instructor-management">
+          <ProtectedRoute permission="staff.manage">
+            <InstructorManagement />
           </ProtectedRoute>
         </Route>
         <Route path="/leadership-setup">
