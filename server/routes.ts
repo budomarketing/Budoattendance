@@ -5651,6 +5651,444 @@ export async function registerRoutes(
     }
   });
 
+  // =====================
+  // INSTRUCTOR PORTAL API
+  // =====================
+
+  // Instructor portal - login
+  app.post("/api/instructor-portal/login", async (req, res) => {
+    try {
+      const { email, schoolId, password } = req.body;
+      
+      if (!email || !schoolId || !password) {
+        return res.status(400).json({ message: "Email, password, and schoolId are required" });
+      }
+      
+      // Find instructor by email and schoolId (userId)
+      const instructor = await storage.getInstructorByEmail(schoolId, email);
+      
+      if (!instructor) {
+        return res.status(401).json({ message: "Invalid email or school" });
+      }
+      
+      const isValidPassword = await bcrypt.compare(password, instructor.password);
+      
+      if (!isValidPassword) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+      
+      if (!instructor.isActive) {
+        return res.status(403).json({ message: "Account is inactive" });
+      }
+      
+      // Update last login
+      await storage.updateInstructor(schoolId, instructor.id, { 
+        lastLoginAt: new Date().toISOString() 
+      });
+      
+      // Return instructor info and session token
+      const { password: _, ...safeInstructor } = instructor;
+      res.json({
+        instructor: safeInstructor,
+        schoolId,
+        token: Buffer.from(JSON.stringify({ instructorId: instructor.id, schoolId })).toString('base64')
+      });
+    } catch (error) {
+      console.error("Instructor login error:", error);
+      res.status(500).json({ message: "Login failed" });
+    }
+  });
+
+  // Instructor portal middleware to verify instructor token
+  const verifyInstructorToken = async (req: any, res: any, next: any) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith('Bearer ')) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    
+    try {
+      const token = authHeader.substring(7);
+      const decoded = JSON.parse(Buffer.from(token, 'base64').toString());
+      const { instructorId, schoolId } = decoded;
+      
+      if (!instructorId || !schoolId) {
+        return res.status(401).json({ message: "Invalid token" });
+      }
+      
+      const instructor = await storage.getInstructor(schoolId, instructorId);
+      if (!instructor || !instructor.isActive) {
+        return res.status(401).json({ message: "Invalid or inactive account" });
+      }
+      
+      req.instructorUser = { ...instructor, schoolId };
+      next();
+    } catch (error) {
+      return res.status(401).json({ message: "Invalid token" });
+    }
+  };
+
+  // Instructor portal - get profile
+  app.get("/api/instructor-portal/profile", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { password: _, ...safeInstructor } = req.instructorUser;
+      res.json(safeInstructor);
+    } catch (error) {
+      console.error("Error fetching instructor profile:", error);
+      res.status(500).json({ message: "Failed to fetch profile" });
+    }
+  });
+
+  // Instructor portal - update password
+  app.patch("/api/instructor-portal/password", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId, id } = req.instructorUser;
+      const { currentPassword, newPassword } = req.body;
+      
+      if (!currentPassword || !newPassword) {
+        return res.status(400).json({ message: "Current and new password required" });
+      }
+      
+      const instructor = await storage.getInstructor(schoolId, id);
+      if (!instructor) {
+        return res.status(404).json({ message: "Instructor not found" });
+      }
+      
+      const isValid = await bcrypt.compare(currentPassword, instructor.password);
+      if (!isValid) {
+        return res.status(400).json({ message: "Current password is incorrect" });
+      }
+      
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+      await storage.updateInstructor(schoolId, id, { password: hashedPassword });
+      
+      res.json({ message: "Password updated successfully" });
+    } catch (error) {
+      console.error("Error updating instructor password:", error);
+      res.status(500).json({ message: "Failed to update password" });
+    }
+  });
+
+  // Instructor portal - get class plans
+  app.get("/api/instructor-portal/class-plans", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: instructorId } = req.instructorUser;
+      const plans = await storage.getClassPlansForInstructor(schoolId, instructorId);
+      res.json(plans);
+    } catch (error) {
+      console.error("Error fetching class plans:", error);
+      res.status(500).json({ message: "Failed to fetch class plans" });
+    }
+  });
+
+  // Instructor portal - get single class plan
+  app.get("/api/instructor-portal/class-plans/:planId", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: instructorId } = req.instructorUser;
+      const { planId } = req.params;
+      
+      const plan = await storage.getClassPlan(schoolId, planId);
+      if (!plan) {
+        return res.status(404).json({ message: "Class plan not found" });
+      }
+      
+      // Check if instructor has access to this plan
+      if (plan.targetInstructors && plan.targetInstructors.length > 0) {
+        if (!plan.targetInstructors.includes(instructorId)) {
+          return res.status(403).json({ message: "Access denied" });
+        }
+      }
+      
+      res.json(plan);
+    } catch (error) {
+      console.error("Error fetching class plan:", error);
+      res.status(500).json({ message: "Failed to fetch class plan" });
+    }
+  });
+
+  // Instructor portal - get messages
+  app.get("/api/instructor-portal/messages", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: instructorId } = req.instructorUser;
+      const messages = await storage.getInstructorMessagesForInstructor(schoolId, instructorId);
+      
+      // Filter out expired messages
+      const now = new Date();
+      const activeMessages = messages.filter(msg => {
+        if (!msg.expiresAt) return true;
+        return new Date(msg.expiresAt) > now;
+      });
+      
+      res.json(activeMessages);
+    } catch (error) {
+      console.error("Error fetching instructor messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  // Instructor portal - mark message as read
+  app.post("/api/instructor-portal/messages/:messageId/read", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: instructorId } = req.instructorUser;
+      const { messageId } = req.params;
+      
+      const message = await storage.getInstructorMessages(schoolId);
+      const targetMessage = message.find(m => m.id === messageId);
+      
+      if (!targetMessage) {
+        return res.status(404).json({ message: "Message not found" });
+      }
+      
+      // Add instructorId to readBy array if not already present
+      const readBy = targetMessage.readBy || [];
+      if (!readBy.includes(instructorId)) {
+        readBy.push(instructorId);
+        await storage.updateInstructorMessage(schoolId, messageId, { readBy });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking message as read:", error);
+      res.status(500).json({ message: "Failed to mark message as read" });
+    }
+  });
+
+  // Instructor portal - get school info (limited)
+  app.get("/api/instructor-portal/school", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const profile = await storage.getSchoolProfile(schoolId);
+      
+      if (!profile) {
+        return res.json({ name: "Your School" });
+      }
+      
+      // Return limited school info
+      res.json({
+        name: profile.schoolName || "Your School",
+        logoUrl: profile.logoUrl
+      });
+    } catch (error) {
+      console.error("Error fetching school info:", error);
+      res.status(500).json({ message: "Failed to fetch school info" });
+    }
+  });
+
+  // =====================
+  // ADMIN INSTRUCTOR MANAGEMENT API
+  // =====================
+
+  // Get all instructors (admin)
+  app.get("/api/instructors", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const instructorsList = await storage.getInstructors(userId);
+      // Remove passwords from response
+      const safeInstructors = instructorsList.map(({ password, ...rest }) => rest);
+      res.json(safeInstructors);
+    } catch (error) {
+      console.error("Error fetching instructors:", error);
+      res.status(500).json({ message: "Failed to fetch instructors" });
+    }
+  });
+
+  // Create instructor (admin)
+  app.post("/api/instructors", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      
+      const { email, firstName, lastName, password, phone, bio, specialties, linkedStaffId } = body;
+      
+      if (!email || !password || !firstName || !lastName) {
+        return res.status(400).json({ message: "Email, password, first name, and last name are required" });
+      }
+      
+      // Check if email already exists
+      const existing = await storage.getInstructorByEmail(userId, email);
+      if (existing) {
+        return res.status(400).json({ message: "An instructor with this email already exists" });
+      }
+      
+      const hashedPassword = await bcrypt.hash(password, 10);
+      
+      const created = await storage.createInstructor(userId, {
+        email,
+        password: hashedPassword,
+        firstName,
+        lastName,
+        phone: phone || null,
+        bio: bio || null,
+        specialties: specialties || [],
+        linkedStaffId: linkedStaffId || null,
+        isActive: true
+      });
+      
+      const { password: _, ...safeInstructor } = created;
+      res.status(201).json(safeInstructor);
+    } catch (error) {
+      console.error("Error creating instructor:", error);
+      res.status(500).json({ message: "Failed to create instructor" });
+    }
+  });
+
+  // Update instructor (admin)
+  app.patch("/api/instructors/:id", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const body = sanitizeBody(req.body);
+      
+      // If password is being updated, hash it
+      if (body.password) {
+        body.password = await bcrypt.hash(body.password, 10);
+      }
+      
+      const updated = await storage.updateInstructor(userId, id, body);
+      const { password: _, ...safeInstructor } = updated;
+      res.json(safeInstructor);
+    } catch (error) {
+      console.error("Error updating instructor:", error);
+      res.status(500).json({ message: "Failed to update instructor" });
+    }
+  });
+
+  // Delete instructor (admin)
+  app.delete("/api/instructors/:id", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      await storage.deleteInstructor(userId, id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting instructor:", error);
+      res.status(500).json({ message: "Failed to delete instructor" });
+    }
+  });
+
+  // Get all class plans (admin)
+  app.get("/api/class-plans", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const plans = await storage.getClassPlans(userId);
+      res.json(plans);
+    } catch (error) {
+      console.error("Error fetching class plans:", error);
+      res.status(500).json({ message: "Failed to fetch class plans" });
+    }
+  });
+
+  // Get single class plan (admin)
+  app.get("/api/class-plans/:id", isAuthenticated, requirePermission("classes.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const plan = await storage.getClassPlan(userId, id);
+      if (!plan) {
+        return res.status(404).json({ message: "Class plan not found" });
+      }
+      res.json(plan);
+    } catch (error) {
+      console.error("Error fetching class plan:", error);
+      res.status(500).json({ message: "Failed to fetch class plan" });
+    }
+  });
+
+  // Create class plan (admin)
+  app.post("/api/class-plans", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      
+      const created = await storage.createClassPlan(userId, body);
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error creating class plan:", error);
+      res.status(500).json({ message: "Failed to create class plan" });
+    }
+  });
+
+  // Update class plan (admin)
+  app.patch("/api/class-plans/:id", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const body = sanitizeBody(req.body);
+      
+      const updated = await storage.updateClassPlan(userId, id, body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating class plan:", error);
+      res.status(500).json({ message: "Failed to update class plan" });
+    }
+  });
+
+  // Delete class plan (admin)
+  app.delete("/api/class-plans/:id", isAuthenticated, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      await storage.deleteClassPlan(userId, id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting class plan:", error);
+      res.status(500).json({ message: "Failed to delete class plan" });
+    }
+  });
+
+  // Get all instructor messages (admin)
+  app.get("/api/instructor-messages", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const messages = await storage.getInstructorMessages(userId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching instructor messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  // Create instructor message (admin)
+  app.post("/api/instructor-messages", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      
+      const created = await storage.createInstructorMessage(userId, body);
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error creating instructor message:", error);
+      res.status(500).json({ message: "Failed to create message" });
+    }
+  });
+
+  // Update instructor message (admin)
+  app.patch("/api/instructor-messages/:id", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const body = sanitizeBody(req.body);
+      
+      const updated = await storage.updateInstructorMessage(userId, id, body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating instructor message:", error);
+      res.status(500).json({ message: "Failed to update message" });
+    }
+  });
+
+  // Delete instructor message (admin)
+  app.delete("/api/instructor-messages/:id", isAuthenticated, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      await storage.deleteInstructorMessage(userId, id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting instructor message:", error);
+      res.status(500).json({ message: "Failed to delete message" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 
