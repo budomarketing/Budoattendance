@@ -67,13 +67,13 @@ export default function Layout({ children }: LayoutProps) {
   const navigation: NavItem[] = [
     { name: t('nav.ownerDashboard', 'Owner Dashboard'), href: "/owner-dashboard", icon: Crown, permission: "owner_dashboard.view", feature: "oos.full" },
     { name: t('nav.attendance', 'Attendance'), href: "/classes", icon: Calendar, permission: "classes.view", feature: "attendance.log" },
+    { name: t('nav.instructorPortal', 'Instructor Portal'), href: "/instructor-management", icon: GraduationCap, permission: "staff.manage", feature: "instructor_portal" },
     { name: t('nav.settings'), href: "/settings", icon: Settings, permission: "settings.view" },
   ];
 
   const dashboardItems: NavItem[] = [
     { name: t('nav.dashboard'), href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view", feature: "dashboard.basic" },
     { name: t('nav.staff'), href: "/users", icon: UserCog, permission: "staff.view" },
-    { name: t('nav.instructors', 'Instructors'), href: "/instructor-management", icon: GraduationCap, permission: "staff.manage", feature: "instructor_portal" },
     { name: t('nav.reports'), href: "/reports", icon: FileText, permission: "reports.view", feature: "eligibility_report" },
     { name: t('nav.locations'), href: "/schools", icon: Globe, permission: "schools.view" },
   ];
@@ -112,7 +112,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const filteredDashboardItems = filterByPermissionAndFeature(dashboardItems);
   const showDashboard = filteredDashboardItems.length > 0;
-  const isDashboardActive = location === "/dashboard" || location === "/users" || location === "/reports" || location === "/schools" || location === "/instructor-management";
+  const isDashboardActive = location === "/dashboard" || location === "/users" || location === "/reports" || location === "/schools";
 
   const filteredNavigation = filterByPermissionAndFeature(navigation);
 
