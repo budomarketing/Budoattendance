@@ -1139,3 +1139,70 @@ export const studentBadges = pgTable("student_badges", {
 export const insertStudentBadgeSchema = createInsertSchema(studentBadges).omit({ id: true });
 export type InsertStudentBadge = z.infer<typeof insertStudentBadgeSchema>;
 export type StudentBadge = typeof studentBadges.$inferSelect;
+
+// ============================================
+// INSTRUCTOR PORTAL
+// ============================================
+
+// Instructor accounts - separate login for instructors
+export const instructors = pgTable("instructors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  email: varchar("email").notNull(),
+  password: varchar("password").notNull(), // Hashed password
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  phone: varchar("phone"),
+  staffMemberId: varchar("staff_member_id"), // Optional link to staff_members table
+  status: varchar("status").default("active"), // active, inactive
+  lastLogin: text("last_login"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertInstructorSchema = createInsertSchema(instructors).omit({ id: true, createdAt: true, lastLogin: true });
+export type InsertInstructor = z.infer<typeof insertInstructorSchema>;
+export type Instructor = typeof instructors.$inferSelect;
+
+// Class Plans - documents/plans shared with instructors
+export const classPlans = pgTable("class_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  title: text("title").notNull(),
+  description: text("description"),
+  category: varchar("category", { length: 50 }).default("general"), // general, curriculum, technique, drill, warmup, etc.
+  fileName: text("file_name"), // For uploaded files
+  filePath: text("file_path"), // Object storage path
+  fileSize: integer("file_size"),
+  mimeType: text("mime_type"),
+  content: text("content"), // For text-based plans (optional)
+  targetClasses: text("target_classes").array(), // Class IDs this plan applies to
+  targetInstructors: text("target_instructors").array(), // Specific instructor IDs (null = all)
+  isPublished: integer("is_published").default(1),
+  publishedAt: text("published_at"),
+  createdBy: varchar("created_by"), // Staff member who created
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertClassPlanSchema = createInsertSchema(classPlans).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertClassPlan = z.infer<typeof insertClassPlanSchema>;
+export type ClassPlan = typeof classPlans.$inferSelect;
+
+// Instructor Messages - direct messages/notes to instructors
+export const instructorMessages = pgTable("instructor_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  priority: varchar("priority").default("normal"), // low, normal, high, urgent
+  targetInstructors: text("target_instructors").array(), // Specific instructor IDs (null = all)
+  isRead: integer("is_read").default(0),
+  publishedAt: text("published_at"),
+  expiresAt: text("expires_at"),
+  createdBy: varchar("created_by"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertInstructorMessageSchema = createInsertSchema(instructorMessages).omit({ id: true, createdAt: true });
+export type InsertInstructorMessage = z.infer<typeof insertInstructorMessageSchema>;
+export type InstructorMessage = typeof instructorMessages.$inferSelect;
