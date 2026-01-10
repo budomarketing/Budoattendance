@@ -535,7 +535,7 @@ export default function Classes() {
                       <FormItem>
                         <FormLabel>Start Time</FormLabel>
                         <FormControl>
-                          <Input type="time" {...field} />
+                          <Input type="time" step="900" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -747,7 +747,7 @@ export default function Classes() {
                       <FormItem>
                         <FormLabel>Start Time</FormLabel>
                         <FormControl>
-                          <Input type="time" {...field} />
+                          <Input type="time" step="900" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
