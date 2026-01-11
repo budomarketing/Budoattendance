@@ -32,7 +32,8 @@ import {
   Plus,
   Pencil,
   Trash2,
-  X
+  X,
+  RefreshCw
 } from "lucide-react";
 import {
   Select,
@@ -226,6 +227,20 @@ export default function MasterDashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/subscription-plans"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/features-catalog"] });
       toast({ title: "Plans Seeded", description: "Default plans and features have been created." });
+    },
+  });
+
+  const syncFeaturesMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/admin/sync-features", {});
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/features-catalog"] });
+      toast({ title: "Features Synced", description: `${data.featureCount} features now available in the catalogue.` });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to sync features catalogue.", variant: "destructive" });
     },
   });
 
@@ -1039,13 +1054,37 @@ export default function MasterDashboard() {
           <TabsContent value="plans" className="mt-6">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Settings2 className="h-5 w-5" />
-                  Subscription Plans
-                </CardTitle>
-                <CardDescription>
-                  Manage subscription plans and their features. You can add new plans, edit existing ones, and toggle features on/off for each plan.
-                </CardDescription>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Settings2 className="h-5 w-5" />
+                      Subscription Plans
+                    </CardTitle>
+                    <CardDescription>
+                      Manage subscription plans and their features. You can add new plans, edit existing ones, and toggle features on/off for each plan.
+                    </CardDescription>
+                  </div>
+                  <div className="text-right">
+                    <Badge variant="outline" className="mb-2">
+                      {featuresCatalog.length} features available
+                    </Badge>
+                    <div>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => syncFeaturesMutation.mutate()}
+                        disabled={syncFeaturesMutation.isPending}
+                      >
+                        {syncFeaturesMutation.isPending ? (
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        ) : (
+                          <RefreshCw className="w-4 h-4 mr-2" />
+                        )}
+                        Sync Catalogue
+                      </Button>
+                    </div>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
                 {isLoadingPlans || isLoadingFeaturesCatalog ? (
@@ -1088,6 +1127,9 @@ export default function MasterDashboard() {
                                 {plan.isDefault === 1 && (
                                   <Badge variant="outline" className="text-xs">Default</Badge>
                                 )}
+                                <Badge variant="outline" className="text-xs font-normal">
+                                  {plan.features.length} features
+                                </Badge>
                               </h3>
                               <p className="text-sm text-muted-foreground">{plan.description}</p>
                             </div>
@@ -1229,28 +1271,62 @@ export default function MasterDashboard() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label>Features</Label>
-                    <div className="border rounded-lg p-4 max-h-60 overflow-y-auto">
-                      <div className="grid grid-cols-2 gap-2">
-                        {featuresCatalog.map((feature) => (
-                          <div key={feature.id} className="flex items-center space-x-2">
-                            <Checkbox
-                              id={`feature-${feature.featureKey}`}
-                              checked={planFormData.features.includes(feature.featureKey)}
-                              onCheckedChange={(checked) => {
-                                if (checked) {
-                                  setPlanFormData(prev => ({ ...prev, features: [...prev.features, feature.featureKey] }));
-                                } else {
-                                  setPlanFormData(prev => ({ ...prev, features: prev.features.filter(f => f !== feature.featureKey) }));
-                                }
-                              }}
-                            />
-                            <label htmlFor={`feature-${feature.featureKey}`} className="text-sm cursor-pointer">
-                              {feature.label}
-                            </label>
-                          </div>
-                        ))}
+                    <div className="flex items-center justify-between">
+                      <Label>Features ({planFormData.features.length} selected)</Label>
+                      <div className="flex gap-2">
+                        <Button 
+                          type="button" 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => setPlanFormData(prev => ({ ...prev, features: featuresCatalog.map(f => f.featureKey) }))}
+                        >
+                          Select All
+                        </Button>
+                        <Button 
+                          type="button" 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => setPlanFormData(prev => ({ ...prev, features: [] }))}
+                        >
+                          Clear All
+                        </Button>
                       </div>
+                    </div>
+                    <div className="border rounded-lg p-4 max-h-80 overflow-y-auto">
+                      {Object.entries(
+                        featuresCatalog.reduce((acc, feature) => {
+                          const category = feature.category || 'other';
+                          if (!acc[category]) acc[category] = [];
+                          acc[category].push(feature);
+                          return acc;
+                        }, {} as Record<string, typeof featuresCatalog>)
+                      ).sort(([a], [b]) => a.localeCompare(b)).map(([category, features]) => (
+                        <div key={category} className="mb-4 last:mb-0">
+                          <h5 className="font-medium text-sm text-muted-foreground mb-2 capitalize border-b pb-1">
+                            {category.replace(/_/g, ' ')} ({features.filter(f => planFormData.features.includes(f.featureKey)).length}/{features.length})
+                          </h5>
+                          <div className="grid grid-cols-2 gap-2">
+                            {features.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map((feature) => (
+                              <div key={feature.id} className="flex items-center space-x-2">
+                                <Checkbox
+                                  id={`feature-${feature.featureKey}`}
+                                  checked={planFormData.features.includes(feature.featureKey)}
+                                  onCheckedChange={(checked) => {
+                                    if (checked) {
+                                      setPlanFormData(prev => ({ ...prev, features: [...prev.features, feature.featureKey] }));
+                                    } else {
+                                      setPlanFormData(prev => ({ ...prev, features: prev.features.filter(f => f !== feature.featureKey) }));
+                                    }
+                                  }}
+                                />
+                                <label htmlFor={`feature-${feature.featureKey}`} className="text-sm cursor-pointer">
+                                  {feature.label}
+                                </label>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>

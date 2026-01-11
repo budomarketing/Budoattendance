@@ -3218,6 +3218,18 @@ export async function registerRoutes(
     }
   });
 
+  // Sync features catalog only (add new features without affecting existing plans)
+  app.post("/api/admin/sync-features", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      await storage.syncFeaturesCatalog();
+      const catalog = await storage.getFeaturesCatalog();
+      res.json({ success: true, featureCount: catalog.length, catalog });
+    } catch (error) {
+      console.error("Error syncing features:", error);
+      res.status(500).json({ message: "Failed to sync features catalog" });
+    }
+  });
+
   // ===== Database Backup Endpoints (Super Admin) =====
   
   // Trigger manual backup

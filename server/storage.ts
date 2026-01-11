@@ -551,6 +551,9 @@ export interface IStorage {
 
   // Seed plans and features from hardcoded data
   seedPlansAndFeatures(): Promise<void>;
+  
+  // Sync features catalog (updates existing features list)
+  syncFeaturesCatalog(): Promise<void>;
 
   // Staff Assessment Templates
   getAssessmentTemplates(userId: string): Promise<AssessmentTemplate[]>;
@@ -2856,40 +2859,132 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  // Complete feature catalogue with ALL app features
+  private getCompleteFeatureLabels(): Record<string, { label: string; category: string; sortOrder: number }> {
+    return {
+      // Core features - available in all plans
+      "attendance.log": { label: "Attendance Logging", category: "core", sortOrder: 1 },
+      "belt_history.view": { label: "View Belt History", category: "core", sortOrder: 2 },
+      "belt_history.edit": { label: "Edit Belt History", category: "core", sortOrder: 3 },
+      "dashboard.basic": { label: "Basic Dashboard", category: "core", sortOrder: 4 },
+      
+      // Student management
+      "students.manage": { label: "Student Management", category: "students", sortOrder: 10 },
+      "students.add": { label: "Add Students", category: "students", sortOrder: 11 },
+      "students.bulk_import": { label: "Bulk Import Students", category: "students", sortOrder: 12 },
+      "students.photos": { label: "Student Photos", category: "students", sortOrder: 13 },
+      "students.cross_training": { label: "Cross-Training Support", category: "students", sortOrder: 14 },
+      
+      // Class & Scheduling
+      "classes.manage": { label: "Class Management", category: "classes", sortOrder: 20 },
+      "classes.schedule": { label: "Class Scheduling", category: "classes", sortOrder: 21 },
+      "classes.walk_ins": { label: "Walk-in Registration", category: "classes", sortOrder: 22 },
+      "classes.qr_checkin": { label: "QR Code Check-in", category: "classes", sortOrder: 23 },
+      
+      // Progression & Grading
+      "belt_requirements": { label: "Belt Requirements", category: "progression", sortOrder: 30 },
+      "workshops.tracking": { label: "Workshops Tracking", category: "progression", sortOrder: 31 },
+      "grading_ready.flag": { label: "Grading Ready Flag", category: "progression", sortOrder: 32 },
+      "instructor_override": { label: "Instructor Override", category: "progression", sortOrder: 33 },
+      "eligibility_report": { label: "Eligibility Report", category: "progression", sortOrder: 34 },
+      "progress_bars": { label: "Progress Bars", category: "progression", sortOrder: 35 },
+      "bulk_promotions": { label: "Bulk Promotions", category: "progression", sortOrder: 36 },
+      
+      // Insights & Alerts
+      "missed_class_alerts": { label: "Missed Class Alerts", category: "insights", sortOrder: 40 },
+      "attendance_trend_warnings": { label: "Attendance Trend Warnings", category: "insights", sortOrder: 41 },
+      "monthly_readiness_report": { label: "Monthly Readiness Report", category: "insights", sortOrder: 42 },
+      "coaching_flags": { label: "Coaching Flags", category: "insights", sortOrder: 43 },
+      "multi_programme_tracking": { label: "Multi-Programme Tracking", category: "insights", sortOrder: 44 },
+      
+      // Gamification
+      "star_rankings": { label: "Star Rankings", category: "gamification", sortOrder: 50 },
+      "leaderboard": { label: "Leaderboard", category: "gamification", sortOrder: 51 },
+      "badges": { label: "Badges System", category: "gamification", sortOrder: 52 },
+      "pending_rewards": { label: "Pending Rewards", category: "gamification", sortOrder: 53 },
+      "award_types": { label: "Award Types", category: "gamification", sortOrder: 54 },
+      
+      // Leadership Programme
+      "leadership.programme": { label: "Leadership Programme", category: "leadership", sortOrder: 60 },
+      "leadership.levels": { label: "Leadership Levels", category: "leadership", sortOrder: 61 },
+      "leadership.tasks": { label: "Leadership Tasks", category: "leadership", sortOrder: 62 },
+      
+      // Staff & HR
+      "staff.manage": { label: "Staff Management", category: "staff", sortOrder: 70 },
+      "staff.assessments": { label: "Staff Assessments", category: "staff", sortOrder: 71 },
+      "staff.leave": { label: "Staff Leave Management", category: "staff", sortOrder: 72 },
+      
+      // Training Library
+      "training_library": { label: "Training Library", category: "training", sortOrder: 80 },
+      "training_assignments": { label: "Training Assignments", category: "training", sortOrder: 81 },
+      
+      // Portals
+      "student_portal": { label: "Student Portal", category: "portals", sortOrder: 90 },
+      "parent_portal": { label: "Parent Portal", category: "portals", sortOrder: 91 },
+      "instructor_portal": { label: "Instructor Portal", category: "portals", sortOrder: 92 },
+      
+      // Admin & System
+      "exports.advanced": { label: "Advanced Exports", category: "admin", sortOrder: 100 },
+      "oos.full": { label: "Owner Operating System", category: "admin", sortOrder: 101 },
+      "multi_location": { label: "Multi-Location Support", category: "admin", sortOrder: 102 },
+      "settings.styles": { label: "Styles Management", category: "admin", sortOrder: 103 },
+      "settings.belt_systems": { label: "Belt Systems", category: "admin", sortOrder: 104 },
+      "settings.programmes": { label: "Programmes Management", category: "admin", sortOrder: 105 },
+      "integrations": { label: "Integrations", category: "admin", sortOrder: 106 },
+      "backups": { label: "Automatic Backups", category: "admin", sortOrder: 107 },
+      "document_sharing": { label: "Document Sharing", category: "admin", sortOrder: 108 },
+      "announcements": { label: "Announcements", category: "admin", sortOrder: 109 },
+    };
+  }
+
+  // Sync features catalog - ensures all features are in the database
+  async syncFeaturesCatalog(): Promise<void> {
+    const FEATURE_LABELS = this.getCompleteFeatureLabels();
+    for (const [key, { label, category, sortOrder }] of Object.entries(FEATURE_LABELS)) {
+      await db.insert(featuresCatalog).values({ featureKey: key, label, category, sortOrder }).onConflictDoNothing();
+    }
+    console.log(`Features catalog synced: ${Object.keys(FEATURE_LABELS).length} features`);
+  }
+
   // Seed plans and features
   async seedPlansAndFeatures(): Promise<void> {
+    // Always sync features catalog first
+    await this.syncFeaturesCatalog();
+    
     const existingPlans = await db.select().from(subscriptionPlans);
     if (existingPlans.length > 0) return;
 
-    const FEATURE_LABELS: Record<string, { label: string; category: string }> = {
-      "attendance.log": { label: "Attendance Logging", category: "core" },
-      "belt_history.view": { label: "View Belt History", category: "core" },
-      "belt_history.edit": { label: "Edit Belt History", category: "core" },
-      "dashboard.basic": { label: "Basic Dashboard", category: "core" },
-      "belt_requirements": { label: "Belt Requirements", category: "progression" },
-      "workshops.tracking": { label: "Workshops Tracking", category: "progression" },
-      "grading_ready.flag": { label: "Grading Ready Flag", category: "progression" },
-      "instructor_override": { label: "Instructor Override", category: "progression" },
-      "eligibility_report": { label: "Eligibility Report", category: "progression" },
-      "progress_bars": { label: "Progress Bars", category: "progression" },
-      "missed_class_alerts": { label: "Missed Class Alerts", category: "insights" },
-      "attendance_trend_warnings": { label: "Attendance Trend Warnings", category: "insights" },
-      "monthly_readiness_report": { label: "Monthly Readiness Report", category: "insights" },
-      "coaching_flags": { label: "Coaching Flags", category: "insights" },
-      "multi_programme_tracking": { label: "Multi-Programme Tracking", category: "insights" },
-      "exports.advanced": { label: "Advanced Exports", category: "admin" },
-      "oos.full": { label: "Owner Operating System", category: "admin" },
-      "instructor_portal": { label: "Instructor Portal", category: "admin" },
-    };
-
-    for (const [key, { label, category }] of Object.entries(FEATURE_LABELS)) {
-      await db.insert(featuresCatalog).values({ featureKey: key, label, category }).onConflictDoNothing();
-    }
+    const STARTER_FEATURES = [
+      "attendance.log", "belt_history.view", "belt_history.edit", "dashboard.basic",
+      "students.manage", "students.add", "classes.manage", "classes.schedule"
+    ];
+    
+    const PRO_FEATURES = [
+      ...STARTER_FEATURES,
+      "students.bulk_import", "students.photos", "classes.walk_ins", "classes.qr_checkin",
+      "belt_requirements", "workshops.tracking", "grading_ready.flag", "instructor_override",
+      "eligibility_report", "progress_bars", "bulk_promotions",
+      "star_rankings", "leaderboard", "badges", "pending_rewards", "award_types",
+      "staff.manage", "multi_location", "settings.styles", "settings.belt_systems"
+    ];
+    
+    const ELITE_FEATURES = [
+      ...PRO_FEATURES,
+      "students.cross_training",
+      "missed_class_alerts", "attendance_trend_warnings", "monthly_readiness_report",
+      "coaching_flags", "multi_programme_tracking",
+      "leadership.programme", "leadership.levels", "leadership.tasks",
+      "staff.assessments", "staff.leave",
+      "training_library", "training_assignments",
+      "student_portal", "parent_portal", "instructor_portal",
+      "exports.advanced", "oos.full",
+      "settings.programmes", "integrations", "backups", "document_sharing", "announcements"
+    ];
 
     const PLAN_CONFIGS = [
-      { name: "Starter", slug: "starter", description: "Attendance Only", badgeLabel: "Attendance Only", badgeColor: "bg-gray-500", isDefault: 1, sortOrder: 1, features: ["attendance.log", "belt_history.view", "belt_history.edit", "dashboard.basic"] },
-      { name: "Pro", slug: "pro", description: "Progress & Grading", badgeLabel: "Progress & Grading", badgeColor: "bg-blue-500", isDefault: 0, sortOrder: 2, features: ["attendance.log", "belt_history.view", "belt_history.edit", "dashboard.basic", "belt_requirements", "workshops.tracking", "grading_ready.flag", "instructor_override", "eligibility_report", "progress_bars"] },
-      { name: "Elite", slug: "elite", description: "Full Business Intelligence", badgeLabel: "Full Business Intelligence", badgeColor: "bg-purple-500", isDefault: 0, sortOrder: 3, features: ["attendance.log", "belt_history.view", "belt_history.edit", "dashboard.basic", "belt_requirements", "workshops.tracking", "grading_ready.flag", "instructor_override", "eligibility_report", "progress_bars", "missed_class_alerts", "attendance_trend_warnings", "monthly_readiness_report", "coaching_flags", "multi_programme_tracking", "exports.advanced", "oos.full", "instructor_portal"] },
+      { name: "Starter", slug: "starter", description: "Attendance Only", badgeLabel: "Attendance Only", badgeColor: "bg-gray-500", isDefault: 1, sortOrder: 1, features: STARTER_FEATURES },
+      { name: "Pro", slug: "pro", description: "Progress & Grading", badgeLabel: "Progress & Grading", badgeColor: "bg-blue-500", isDefault: 0, sortOrder: 2, features: PRO_FEATURES },
+      { name: "Elite", slug: "elite", description: "Full Business Intelligence", badgeLabel: "Full Business Intelligence", badgeColor: "bg-purple-500", isDefault: 0, sortOrder: 3, features: ELITE_FEATURES },
     ];
 
     for (const config of PLAN_CONFIGS) {

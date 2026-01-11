@@ -38,7 +38,7 @@ The `shared/` directory contains common definitions like Drizzle table schemas a
 
 ### Key Features and Design Patterns
 - **Role-Based Access Control (RBAC)**: Comprehensive system with `owner`, `manager`, `admin`, `instructor`, `front_desk`, `assistant`, and `staff` roles. Permissions are defined in `shared/permissions.ts` and enforced via Express middleware and React hooks.
-- **Plan Control System**: Manages feature access based on subscription tiers (Starter, Pro, Elite). Features are gated at both the backend (middleware) and frontend (hooks/components), with global and per-tenant plan settings.
+- **Plan Control System**: Manages feature access based on subscription tiers (Starter, Pro, Elite). Features are gated at both the backend (middleware) and frontend (hooks/components), with global and per-tenant plan settings. Includes a comprehensive feature catalogue with 51 features across 10 categories (core, students, classes, progression, insights, gamification, leadership, staff, training, portals, admin). Features sync automatically on server startup via `syncFeaturesCatalog()`.
 - **Student Portal**: Provides students/parents access to attendance, awards, announcements, and training assignments with separate authentication.
 - **Multi-Style & Instructor Support**: Students can be assigned to multiple martial arts styles, each with independent belt tracking, and can have multiple instructors, potentially linked to specific styles.
 - **Owner Operating System (OOS)**: A unified dashboard for school owners, featuring customisable role labels, AI-generated insights, weekly scorecards, and playbooks.
