@@ -595,7 +595,7 @@ export default function OwnerDashboard() {
                   <div className="space-y-2">
                     <p className="text-sm font-medium text-muted-foreground">Quick Actions</p>
                     <Button variant="outline" className="w-full justify-start" asChild>
-                      <Link href="/check-in"><ClipboardCheck className="h-4 w-4 mr-2" />Open Class Check-in</Link>
+                      <Link href="/classes"><ClipboardCheck className="h-4 w-4 mr-2" />Open Class Check-in</Link>
                     </Button>
                     <Button variant="outline" className="w-full justify-start" asChild>
                       <Link href="/students"><Users className="h-4 w-4 mr-2" />View All Students</Link>
