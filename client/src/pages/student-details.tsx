@@ -1492,10 +1492,14 @@ export default function StudentDetails() {
                             <SelectTrigger data-testid="select-new-instructor">
                               <SelectValue placeholder="Select an instructor..." />
                             </SelectTrigger>
-                            <SelectContent>
-                              {staffList.filter(s => !studentInstructorsList.some(si => si.staffId === s.id)).map((s) => (
-                                <SelectItem key={s.id} value={s.id}>{s.firstName} {s.lastName}</SelectItem>
-                              ))}
+                            <SelectContent className="max-h-60 overflow-y-auto">
+                              {staffList.filter(s => !studentInstructorsList.some(si => si.staffId === s.id)).length === 0 ? (
+                                <div className="px-2 py-4 text-center text-sm text-muted-foreground">No instructors available</div>
+                              ) : (
+                                staffList.filter(s => !studentInstructorsList.some(si => si.staffId === s.id)).map((s) => (
+                                  <SelectItem key={s.id} value={s.id}>{s.firstName} {s.lastName}</SelectItem>
+                                ))
+                              )}
                             </SelectContent>
                           </Select>
                         </div>
