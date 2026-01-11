@@ -2086,6 +2086,40 @@ export default function StudentDetails() {
                   <span>Status:</span>
                   <span className="capitalize text-foreground font-medium">{student.status}</span>
                 </div>
+                <div className="flex items-center justify-between pt-2">
+                  <span>Photo Permission:</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-foreground font-medium text-xs">
+                      {(student as any).photoPermission === 0 ? "No" : "Yes"}
+                    </span>
+                    <Switch
+                      checked={(student as any).photoPermission !== 0}
+                      onCheckedChange={async (checked) => {
+                        try {
+                          const res = await fetch(`/api/students/${student.id}`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ photoPermission: checked ? 1 : 0 }),
+                          });
+                          if (res.ok) {
+                            updateStudent({ ...student, photoPermission: checked ? 1 : 0 } as any);
+                            toast({
+                              title: "Updated",
+                              description: `Photo permission ${checked ? "granted" : "revoked"}.`,
+                            });
+                          }
+                        } catch (error) {
+                          toast({
+                            title: "Error",
+                            description: "Failed to update photo permission.",
+                            variant: "destructive",
+                          });
+                        }
+                      }}
+                      data-testid="switch-photo-permission"
+                    />
+                  </div>
+                </div>
               </div>
 
               {(student.phone || student.address) && (

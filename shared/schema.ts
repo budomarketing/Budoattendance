@@ -48,6 +48,7 @@ export const students = pgTable("students", {
   beltSystemId: varchar("belt_system_id"), // FK to belt_systems
   currentBeltId: varchar("current_belt_id"), // FK to belt_ranks
   lastPromotedAt: text("last_promoted_at"), // ISO date string
+  photoPermission: integer("photo_permission").default(1), // 1 = allowed, 0 = not allowed
 });
 
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true });
