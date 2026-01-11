@@ -185,7 +185,9 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const instructors = await storage.getStudentInstructors(userId, req.params.studentId);
-      res.json(instructors);
+      // Map staffMemberId to staffId for frontend
+      const response = instructors.map(i => ({ ...i, staffId: i.staffMemberId }));
+      res.json(response);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch student instructors" });
     }
@@ -195,12 +197,21 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
+      // Map staffId from frontend to staffMemberId in database
+      const { staffId, ...rest } = body;
       const instructor = await storage.createStudentInstructor(userId, {
-        ...body,
+        ...rest,
+        staffMemberId: staffId,
         studentId: req.params.studentId,
       });
-      res.status(201).json(instructor);
+      // Map back to frontend format for response
+      const response = {
+        ...instructor,
+        staffId: instructor.staffMemberId,
+      };
+      res.status(201).json(response);
     } catch (error) {
+      console.error("Error creating student instructor:", error);
       res.status(500).json({ message: "Failed to add instructor to student" });
     }
   });
@@ -209,8 +220,12 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
-      const instructor = await storage.updateStudentInstructor(userId, req.params.instructorId, body);
-      res.json(instructor);
+      // Map staffId to staffMemberId if present
+      const { staffId, ...rest } = body;
+      const updateData = staffId ? { ...rest, staffMemberId: staffId } : rest;
+      const instructor = await storage.updateStudentInstructor(userId, req.params.instructorId, updateData);
+      // Map back to frontend format
+      res.json({ ...instructor, staffId: instructor.staffMemberId });
     } catch (error) {
       res.status(500).json({ message: "Failed to update student instructor" });
     }
@@ -234,7 +249,8 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Student instructor not found" });
       }
       const instructor = await storage.setPrimaryStudentInstructor(userId, req.params.studentId, req.params.instructorRecordId);
-      res.json(instructor);
+      // Map back to frontend format
+      res.json({ ...instructor, staffId: instructor.staffMemberId });
     } catch (error) {
       res.status(500).json({ message: "Failed to set primary instructor" });
     }
