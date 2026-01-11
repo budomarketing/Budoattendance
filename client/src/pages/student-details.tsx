@@ -1242,7 +1242,7 @@ export default function StudentDetails() {
                               <SelectTrigger data-testid="select-new-belt">
                                 <SelectValue placeholder="Select current belt..." />
                               </SelectTrigger>
-                              <SelectContent>
+                              <SelectContent className="max-h-60 overflow-y-auto">
                                 {beltRanksForNewStyle.map((belt: any) => (
                                   <SelectItem key={belt.id} value={belt.id}>
                                     <div className="flex items-center gap-2">
@@ -1373,7 +1373,7 @@ export default function StudentDetails() {
                                 <SelectTrigger data-testid="select-edit-belt">
                                   <SelectValue placeholder="Select current belt..." />
                                 </SelectTrigger>
-                                <SelectContent>
+                                <SelectContent className="max-h-60 overflow-y-auto">
                                   {beltRanksForEditStyle.map((belt: any) => (
                                     <SelectItem key={belt.id} value={belt.id}>
                                       <div className="flex items-center gap-2">
@@ -1771,7 +1771,7 @@ export default function StudentDetails() {
                                       <SelectValue placeholder="Select rank" />
                                     </SelectTrigger>
                                   </FormControl>
-                                  <SelectContent>
+                                  <SelectContent className="max-h-60 overflow-y-auto">
                                     {availableBelts.map((belt) => (
                                       <SelectItem key={belt.id} value={belt.name}>{belt.name}</SelectItem>
                                     ))}
@@ -2786,7 +2786,7 @@ export default function StudentDetails() {
                                 <SelectTrigger data-testid="select-belt-history-belt">
                                   <SelectValue placeholder="Select belt" />
                                 </SelectTrigger>
-                                <SelectContent>
+                                <SelectContent className="max-h-60 overflow-y-auto">
                                   {availableBelts.map(belt => (
                                     <SelectItem key={belt.id} value={belt.id}>
                                       <div className="flex items-center gap-2">
