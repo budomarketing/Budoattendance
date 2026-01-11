@@ -20,15 +20,17 @@ import {
   EyeOff,
   Send,
   UserPlus,
-  Link,
+  Link as LinkIcon,
   Upload,
   File,
   X,
   Copy,
   ExternalLink,
   Smartphone,
-  Info
+  Info,
+  ArrowLeft
 } from "lucide-react";
+import { Link } from "wouter";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -130,9 +132,16 @@ export default function InstructorManagement() {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Instructor Management</h1>
-          <p className="text-muted-foreground">Manage instructors, class plans, and messages</p>
+        <div className="flex items-start gap-4">
+          <Link href="/">
+            <Button variant="ghost" size="icon" className="mt-1" data-testid="button-back-dashboard">
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+          </Link>
+          <div>
+            <h1 className="text-2xl font-bold">Instructor Management</h1>
+            <p className="text-muted-foreground">Manage instructors, class plans, and messages</p>
+          </div>
         </div>
         <Dialog open={showPortalInfo} onOpenChange={setShowPortalInfo}>
           <DialogTrigger asChild>
