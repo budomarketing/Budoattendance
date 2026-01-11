@@ -102,6 +102,8 @@ export default function StudentDetails() {
   const [workshopRecords, setWorkshopRecords] = useState<WorkshopRecord[]>([]);
   const [beltRequirements, setBeltRequirements] = useState<BeltRequirement[]>([]);
   const [loadingEligibility, setLoadingEligibility] = useState(false);
+  const [styleRequirements, setStyleRequirements] = useState<Record<string, BeltRequirement[]>>({});
+  const [styleBeltRanks, setStyleBeltRanks] = useState<Record<string, any[]>>({});
   
   const [leadershipData, setLeadershipData] = useState<LeadershipMember | null>(null);
   const [loadingLeadership, setLoadingLeadership] = useState(false);
@@ -190,11 +192,34 @@ export default function StudentDetails() {
     try {
       const styles = await studentStylesApi.getByStudent(studentId);
       setStudentStylesList(styles);
+      await fetchStyleEligibilityData(styles);
     } catch (error) {
       console.error("Failed to fetch student styles:", error);
     } finally {
       setLoadingStudentStyles(false);
     }
+  };
+
+  const fetchStyleEligibilityData = async (styles: StudentStyle[]) => {
+    const uniqueBeltSystemIds = Array.from(new Set(styles.filter(s => s.beltSystemId).map(s => s.beltSystemId!)));
+    const requirementsMap: Record<string, BeltRequirement[]> = {};
+    const beltRanksMap: Record<string, any[]> = {};
+    
+    await Promise.all(uniqueBeltSystemIds.map(async (beltSystemId) => {
+      try {
+        const [requirements, ranks] = await Promise.all([
+          beltRequirementsApi.getAll(beltSystemId),
+          beltSystemsApi.getBeltRanks(beltSystemId),
+        ]);
+        requirementsMap[beltSystemId] = requirements;
+        beltRanksMap[beltSystemId] = ranks.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+      } catch (error) {
+        console.error(`Failed to fetch eligibility for belt system ${beltSystemId}:`, error);
+      }
+    }));
+    
+    setStyleRequirements(requirementsMap);
+    setStyleBeltRanks(beltRanksMap);
   };
 
   const fetchStudentInstructors = async () => {
@@ -775,6 +800,46 @@ export default function StudentDetails() {
     }
     
     return { attendanceCount, requiredAttendance, workshopCount, requiredWorkshops };
+  };
+
+  const getStyleEligibilityProgress = (studentStyle: StudentStyle) => {
+    if (!studentStyle.beltSystemId) return null;
+    
+    const beltRanksForSystem = styleBeltRanks[studentStyle.beltSystemId] || [];
+    const requirementsForSystem = styleRequirements[studentStyle.beltSystemId] || [];
+    
+    if (beltRanksForSystem.length === 0) return null;
+    
+    const currentBelt = beltRanksForSystem.find((b: any) => b.id === studentStyle.beltRankId);
+    if (!currentBelt) return null;
+    
+    const nextBelt = beltRanksForSystem.find((b: any) => b.sortOrder === (currentBelt.sortOrder || 0) + 1);
+    if (!nextBelt) return { currentBelt, nextBelt: null, attendanceCount: 0, requiredAttendance: 0, workshopCount: 0, requiredWorkshops: 0 };
+    
+    const requirement = requirementsForSystem.find(r => r.beltRankId === nextBelt.id);
+    const requiredAttendance = requirement?.requiredAttendanceCount || 0;
+    const requiredWorkshops = requirement?.requiredWorkshopCount || 0;
+    const attendanceWindowDays = requirement?.attendanceWindowDays || 0;
+    const workshopWindowDays = requirement?.workshopWindowDays || 0;
+    
+    const now = new Date();
+    let attendanceCount = 0;
+    if (attendanceWindowDays === 0) {
+      attendanceCount = attendance.filter(a => a.studentId === studentId).length;
+    } else {
+      const cutoff = new Date(now.getTime() - attendanceWindowDays * 24 * 60 * 60 * 1000);
+      attendanceCount = attendance.filter(a => a.studentId === studentId && new Date(a.date) >= cutoff).length;
+    }
+    
+    let workshopCount = 0;
+    if (workshopWindowDays === 0) {
+      workshopCount = workshopRecords.length;
+    } else {
+      const cutoff = new Date(now.getTime() - workshopWindowDays * 24 * 60 * 60 * 1000);
+      workshopCount = workshopRecords.filter(w => new Date(w.date) >= cutoff).length;
+    }
+    
+    return { currentBelt, nextBelt, attendanceCount, requiredAttendance, workshopCount, requiredWorkshops };
   };
 
   const eligibilityProgress = getEligibilityProgress();
@@ -2555,128 +2620,159 @@ export default function StudentDetails() {
                 Belt Eligibility
               </CardTitle>
               <CardDescription>
-                Progress toward next belt promotion
+                Progress toward next belt promotion for each style
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {loadingEligibility ? (
+              {loadingStudentStyles ? (
                 <div className="flex items-center justify-center py-8">
                   <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
                 </div>
+              ) : studentStylesList.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                  <Award className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                  <p>No styles assigned to this student</p>
+                </div>
               ) : (
                 <div className="space-y-6">
-                  {nextBelt ? (
-                    <>
-                      <div className="flex flex-col md:flex-row md:items-center gap-4 p-4 bg-muted/30 rounded-lg">
-                        <div className="flex-1">
-                          <p className="text-sm text-muted-foreground mb-1">Current Belt</p>
-                          <div className="flex items-center gap-2">
-                            <BeltBadge color={student?.beltColor || '#808080'} className="w-10 h-4" />
-                            <span className="font-medium">{student?.rank}</span>
-                          </div>
-                        </div>
-                        <div className="text-2xl text-muted-foreground">→</div>
-                        <div className="flex-1">
-                          <p className="text-sm text-muted-foreground mb-1">Next Belt</p>
-                          <div className="flex items-center gap-2">
-                            <BeltBadge color={nextBelt.color} className="w-10 h-4" />
-                            <span className="font-medium">{nextBelt.name}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="grid md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <div className="flex justify-between items-center">
-                            <span className="text-sm font-medium">Attendance Progress</span>
-                            <span className="text-sm text-muted-foreground">
-                              {eligibilityProgress.attendanceCount}/{eligibilityProgress.requiredAttendance}
-                            </span>
-                          </div>
-                          <div className="w-full bg-secondary h-2.5 rounded-full">
-                            <div 
-                              className={`h-2.5 rounded-full transition-all ${
-                                eligibilityProgress.requiredAttendance > 0 && eligibilityProgress.attendanceCount >= eligibilityProgress.requiredAttendance
-                                  ? 'bg-green-500' 
-                                  : eligibilityProgress.requiredAttendance > 0 && (eligibilityProgress.attendanceCount / eligibilityProgress.requiredAttendance) >= 0.8
-                                    ? 'bg-amber-500'
-                                    : 'bg-red-500'
-                              }`}
-                              style={{ width: `${Math.min(100, eligibilityProgress.requiredAttendance > 0 ? (eligibilityProgress.attendanceCount / eligibilityProgress.requiredAttendance) * 100 : 0)}%` }}
-                            />
-                          </div>
-                        </div>
-                        <div className="space-y-2">
-                          <div className="flex justify-between items-center">
-                            <span className="text-sm font-medium">Workshop Progress</span>
-                            <span className="text-sm text-muted-foreground">
-                              {eligibilityProgress.workshopCount}/{eligibilityProgress.requiredWorkshops}
-                            </span>
-                          </div>
-                          <div className="w-full bg-secondary h-2.5 rounded-full">
-                            <div 
-                              className={`h-2.5 rounded-full transition-all ${
-                                eligibilityProgress.requiredWorkshops > 0 && eligibilityProgress.workshopCount >= eligibilityProgress.requiredWorkshops
-                                  ? 'bg-green-500' 
-                                  : eligibilityProgress.requiredWorkshops > 0 && (eligibilityProgress.workshopCount / eligibilityProgress.requiredWorkshops) >= 0.8
-                                    ? 'bg-amber-500'
-                                    : 'bg-red-500'
-                              }`}
-                              style={{ width: `${Math.min(100, eligibilityProgress.requiredWorkshops > 0 ? (eligibilityProgress.workshopCount / eligibilityProgress.requiredWorkshops) * 100 : 0)}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <Separator />
-
-                      <div className="space-y-4">
+                  {studentStylesList.map((studentStyle) => {
+                    const styleName = stylesList.find(s => s.id === studentStyle.styleId)?.name || "Unknown Style";
+                    const beltSystemName = beltSystemsList.find(bs => bs.id === studentStyle.beltSystemId)?.name || "Unknown System";
+                    const styleProgress = getStyleEligibilityProgress(studentStyle);
+                    
+                    return (
+                      <div key={studentStyle.id} className="space-y-4 p-4 border rounded-lg">
                         <div className="flex items-center justify-between">
-                          <div className="space-y-0.5">
-                            <Label className="flex items-center gap-2">
-                              <Shield className="w-4 h-4 text-purple-500" />
-                              Instructor Override
-                            </Label>
-                            <p className="text-xs text-muted-foreground">
-                              Override eligibility requirements for this student
-                            </p>
-                          </div>
-                          <Switch
-                            checked={eligibilityOverride}
-                            onCheckedChange={setEligibilityOverride}
-                            data-testid="switch-eligibility-override"
-                          />
+                          <h4 className="font-medium text-lg">{styleName}</h4>
+                          <Badge variant="outline">{beltSystemName}</Badge>
                         </div>
-                        {eligibilityOverride && (
-                          <div className="space-y-2">
-                            <Label>Override Reason</Label>
-                            <Textarea
-                              placeholder="Enter reason for override..."
-                              value={overrideReason}
-                              onChange={(e) => setOverrideReason(e.target.value)}
-                              data-testid="input-override-reason"
-                            />
+                        
+                        {styleProgress ? (
+                          <>
+                            <div className="flex flex-col md:flex-row md:items-center gap-4 p-4 bg-muted/30 rounded-lg">
+                              <div className="flex-1">
+                                <p className="text-sm text-muted-foreground mb-1">Current Belt</p>
+                                <div className="flex items-center gap-2">
+                                  <BeltBadge color={styleProgress.currentBelt?.color || studentStyle.beltColor || '#808080'} className="w-10 h-4" />
+                                  <span className="font-medium">{styleProgress.currentBelt?.name || studentStyle.beltName || 'Not set'}</span>
+                                </div>
+                              </div>
+                              {styleProgress.nextBelt ? (
+                                <>
+                                  <div className="text-2xl text-muted-foreground">→</div>
+                                  <div className="flex-1">
+                                    <p className="text-sm text-muted-foreground mb-1">Next Belt</p>
+                                    <div className="flex items-center gap-2">
+                                      <BeltBadge color={styleProgress.nextBelt.color} className="w-10 h-4" />
+                                      <span className="font-medium">{styleProgress.nextBelt.name}</span>
+                                    </div>
+                                  </div>
+                                </>
+                              ) : (
+                                <div className="flex-1 text-center">
+                                  <Badge variant="secondary" className="bg-green-100 text-green-800">Highest Rank Achieved</Badge>
+                                </div>
+                              )}
+                            </div>
+                            
+                            {styleProgress.nextBelt && (
+                              <div className="grid md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-sm font-medium">Attendance Progress</span>
+                                    <span className="text-sm text-muted-foreground">
+                                      {styleProgress.attendanceCount}/{styleProgress.requiredAttendance}
+                                    </span>
+                                  </div>
+                                  <div className="w-full bg-secondary h-2.5 rounded-full">
+                                    <div 
+                                      className={`h-2.5 rounded-full transition-all ${
+                                        styleProgress.requiredAttendance > 0 && styleProgress.attendanceCount >= styleProgress.requiredAttendance
+                                          ? 'bg-green-500' 
+                                          : styleProgress.requiredAttendance > 0 && (styleProgress.attendanceCount / styleProgress.requiredAttendance) >= 0.8
+                                            ? 'bg-amber-500'
+                                            : 'bg-red-500'
+                                      }`}
+                                      style={{ width: `${Math.min(100, styleProgress.requiredAttendance > 0 ? (styleProgress.attendanceCount / styleProgress.requiredAttendance) * 100 : 0)}%` }}
+                                    />
+                                  </div>
+                                </div>
+                                <div className="space-y-2">
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-sm font-medium">Workshop Progress</span>
+                                    <span className="text-sm text-muted-foreground">
+                                      {styleProgress.workshopCount}/{styleProgress.requiredWorkshops}
+                                    </span>
+                                  </div>
+                                  <div className="w-full bg-secondary h-2.5 rounded-full">
+                                    <div 
+                                      className={`h-2.5 rounded-full transition-all ${
+                                        styleProgress.requiredWorkshops > 0 && styleProgress.workshopCount >= styleProgress.requiredWorkshops
+                                          ? 'bg-green-500' 
+                                          : styleProgress.requiredWorkshops > 0 && (styleProgress.workshopCount / styleProgress.requiredWorkshops) >= 0.8
+                                            ? 'bg-amber-500'
+                                            : 'bg-red-500'
+                                      }`}
+                                      style={{ width: `${Math.min(100, styleProgress.requiredWorkshops > 0 ? (styleProgress.workshopCount / styleProgress.requiredWorkshops) * 100 : 0)}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <div className="text-center py-4 text-muted-foreground text-sm">
+                            <p>No belt system configured for this style</p>
                           </div>
                         )}
-                        <Button 
-                          onClick={handleSaveOverride} 
-                          disabled={savingOverride}
-                          variant="outline"
-                          data-testid="button-save-override"
-                        >
-                          {savingOverride && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                          Save Override Settings
-                        </Button>
                       </div>
-                    </>
-                  ) : (
-                    <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
-                      <Award className="w-10 h-10 mx-auto mb-3 opacity-20" />
-                      <p>Student has reached the highest rank</p>
-                    </div>
-                  )}
-
+                    );
+                  })}
+                  
                   <Separator />
+
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <Label className="flex items-center gap-2">
+                          <Shield className="w-4 h-4 text-purple-500" />
+                          Instructor Override
+                        </Label>
+                        <p className="text-xs text-muted-foreground">
+                          Override eligibility requirements for this student
+                        </p>
+                      </div>
+                      <Switch
+                        checked={eligibilityOverride}
+                        onCheckedChange={setEligibilityOverride}
+                        data-testid="switch-eligibility-override"
+                      />
+                    </div>
+                    {eligibilityOverride && (
+                      <div className="space-y-2">
+                        <Label>Override Reason</Label>
+                        <Textarea
+                          placeholder="Enter reason for override..."
+                          value={overrideReason}
+                          onChange={(e) => setOverrideReason(e.target.value)}
+                          data-testid="input-override-reason"
+                        />
+                      </div>
+                    )}
+                    <Button 
+                      onClick={handleSaveOverride} 
+                      disabled={savingOverride}
+                      variant="outline"
+                      data-testid="button-save-override"
+                    >
+                      {savingOverride && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                      Save Override Settings
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <Separator className="my-6" />
 
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
@@ -2762,7 +2858,7 @@ export default function StudentDetails() {
                     )}
                   </div>
 
-                  <Separator />
+                  <Separator className="my-6" />
 
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
@@ -2877,8 +2973,6 @@ export default function StudentDetails() {
                       </div>
                     )}
                   </div>
-                </div>
-              )}
             </CardContent>
           </Card>
 

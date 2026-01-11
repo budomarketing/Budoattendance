@@ -822,8 +822,9 @@ export interface TestingCandidate {
 }
 
 export const beltRequirementsApi = {
-  getAll: async (): Promise<BeltRequirement[]> => {
-    const res = await fetchWithCredentials(`${API_BASE}/belt-requirements`);
+  getAll: async (beltSystemId?: string): Promise<BeltRequirement[]> => {
+    const params = beltSystemId ? `?beltSystemId=${beltSystemId}` : '';
+    const res = await fetchWithCredentials(`${API_BASE}/belt-requirements${params}`);
     if (!res.ok) throw new Error("Failed to fetch belt requirements");
     return res.json();
   },

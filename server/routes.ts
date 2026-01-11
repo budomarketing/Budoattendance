@@ -982,7 +982,11 @@ export async function registerRoutes(
   app.get("/api/belt-requirements", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const requirements = await storage.getBeltRequirements(userId);
+      const beltSystemId = req.query.beltSystemId as string | undefined;
+      let requirements = await storage.getBeltRequirements(userId);
+      if (beltSystemId) {
+        requirements = requirements.filter(r => r.beltSystemId === beltSystemId);
+      }
       res.json(requirements);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch belt requirements" });
