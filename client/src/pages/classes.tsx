@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw } from "lucide-react";
 import { useState, useEffect } from "react";
-import { awardTypesApi, studentAwardsApi, AwardType } from "@/lib/api";
+import { awardTypesApi, studentAwardsApi, attendanceApi, AwardType } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import QRCode from "react-qr-code";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -291,11 +291,28 @@ export default function Classes() {
     }
   };
 
-  const initAttendance = (session: ClassSession) => {
+  const initAttendance = async (session: ClassSession) => {
     const initialState: Record<string, 'present' | 'absent' | 'unset'> = {};
     session.studentIds.forEach(id => initialState[id] = 'unset');
+    
+    const today = new Date().toISOString().split('T')[0];
+    try {
+      const existingRecords = await attendanceApi.getByClass(session.id, today);
+      const adhocIds: string[] = [];
+      existingRecords.forEach(record => {
+        if (record.status === 'present' || record.status === 'absent') {
+          initialState[record.studentId] = record.status;
+          if (!session.studentIds.includes(record.studentId)) {
+            adhocIds.push(record.studentId);
+          }
+        }
+      });
+      setAdhocStudentIds(adhocIds);
+    } catch (error) {
+      console.error("Failed to fetch existing attendance:", error);
+    }
+    
     setAttendanceState(initialState);
-    setAdhocStudentIds([]);
     setAdhocStudentId("");
   };
 
