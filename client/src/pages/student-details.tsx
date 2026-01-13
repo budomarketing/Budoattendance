@@ -139,11 +139,13 @@ export default function StudentDetails() {
   const [newBeltIdForStyle, setNewBeltIdForStyle] = useState("");
   const [savingStudentStyle, setSavingStudentStyle] = useState(false);
   const [beltRanksForNewStyle, setBeltRanksForNewStyle] = useState<any[]>([]);
+  const [beltSystemsForNewStyle, setBeltSystemsForNewStyle] = useState<BeltSystem[]>([]);
   const [isEditStyleOpen, setIsEditStyleOpen] = useState(false);
   const [editingStyleRecord, setEditingStyleRecord] = useState<StudentStyle | null>(null);
   const [editBeltSystemId, setEditBeltSystemId] = useState("");
   const [editBeltId, setEditBeltId] = useState("");
   const [beltRanksForEditStyle, setBeltRanksForEditStyle] = useState<any[]>([]);
+  const [beltSystemsForEditStyle, setBeltSystemsForEditStyle] = useState<BeltSystem[]>([]);
   const [eligibilityOverride, setEligibilityOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
   const [isAddWorkshopOpen, setIsAddWorkshopOpen] = useState(false);
@@ -650,6 +652,15 @@ export default function StudentDetails() {
     setEditingStyleRecord(styleRecord);
     setEditBeltSystemId(styleRecord.beltSystemId || "");
     setEditBeltId(styleRecord.beltRankId || "");
+    setBeltSystemsForEditStyle([]);
+    if (styleRecord.styleId) {
+      try {
+        const systems = await beltSystemsApi.getAll(styleRecord.styleId);
+        setBeltSystemsForEditStyle(systems.filter(s => s.isActive === 1));
+      } catch (error) {
+        console.error("Failed to fetch belt systems for edit:", error);
+      }
+    }
     if (styleRecord.beltSystemId) {
       await loadBeltRanksForEditStyle(styleRecord.beltSystemId);
     }
@@ -1261,11 +1272,20 @@ export default function StudentDetails() {
                           <Label>Style</Label>
                           <Select 
                             value={newStyleId} 
-                            onValueChange={(v) => {
+                            onValueChange={async (v) => {
                               setNewStyleId(v);
                               setNewBeltSystemIdForStyle("");
                               setNewBeltIdForStyle("");
                               setBeltRanksForNewStyle([]);
+                              setBeltSystemsForNewStyle([]);
+                              if (v) {
+                                try {
+                                  const systems = await beltSystemsApi.getAll(v);
+                                  setBeltSystemsForNewStyle(systems.filter(s => s.isActive === 1));
+                                } catch (error) {
+                                  console.error("Failed to fetch belt systems:", error);
+                                }
+                              }
                             }}
                           >
                             <SelectTrigger data-testid="select-new-style">
@@ -1293,7 +1313,7 @@ export default function StudentDetails() {
                                 <SelectValue placeholder="Select belt system..." />
                               </SelectTrigger>
                               <SelectContent>
-                                {beltSystemsList.filter(bs => bs.styleId === newStyleId && bs.isActive === 1).map((bs) => (
+                                {beltSystemsForNewStyle.map((bs) => (
                                   <SelectItem key={bs.id} value={bs.id}>{bs.name}</SelectItem>
                                 ))}
                               </SelectContent>
@@ -1425,7 +1445,7 @@ export default function StudentDetails() {
                                 <SelectValue placeholder="Select belt system..." />
                               </SelectTrigger>
                               <SelectContent>
-                                {beltSystemsList.filter(bs => bs.styleId === editingStyleRecord.styleId && bs.isActive === 1).map((bs) => (
+                                {beltSystemsForEditStyle.map((bs) => (
                                   <SelectItem key={bs.id} value={bs.id}>{bs.name}</SelectItem>
                                 ))}
                               </SelectContent>
