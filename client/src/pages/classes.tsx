@@ -71,6 +71,8 @@ export default function Classes() {
   const [studentToAdd, setStudentToAdd] = useState("");
   const [adhocStudentId, setAdhocStudentId] = useState("");
   const [adhocStudentIds, setAdhocStudentIds] = useState<string[]>([]);
+  const [selectedAttendanceDate, setSelectedAttendanceDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [loadingAttendance, setLoadingAttendance] = useState(false);
   const [walkinDialogOpen, setWalkinDialogOpen] = useState(false);
   const [walkinForm, setWalkinForm] = useState({ firstName: "", lastName: "", email: "" });
   const [awardTypes, setAwardTypes] = useState<AwardType[]>([]);
@@ -144,12 +146,21 @@ export default function Classes() {
     return `${window.location.origin}/check-in/${qrToken}`;
   };
 
-  // Reset attendance state when dialog opens for a new class
+  // Reset attendance state when dialog opens for a new class or date changes
   useEffect(() => {
     if (isAttendanceOpen && selectedClass) {
-        initAttendance(selectedClass);
+        const today = new Date().toISOString().split('T')[0];
+        setSelectedAttendanceDate(today);
+        initAttendance(selectedClass, today);
     }
   }, [isAttendanceOpen, selectedClass]);
+
+  // Refetch attendance when date changes
+  useEffect(() => {
+    if (isAttendanceOpen && selectedClass && selectedAttendanceDate) {
+      initAttendance(selectedClass, selectedAttendanceDate);
+    }
+  }, [selectedAttendanceDate]);
 
   const form = useForm<ClassFormValues>({
     resolver: zodResolver(classSchema),
@@ -270,7 +281,7 @@ export default function Classes() {
         studentId,
         classId: selectedClass.id,
         className: selectedClass.name,
-        date: new Date().toISOString().split('T')[0],
+        date: selectedAttendanceDate,
         status: status as 'present' | 'absent',
         instructor: selectedClass.instructor
       }));
@@ -291,13 +302,13 @@ export default function Classes() {
     }
   };
 
-  const initAttendance = async (session: ClassSession) => {
+  const initAttendance = async (session: ClassSession, date: string) => {
+    setLoadingAttendance(true);
     const initialState: Record<string, 'present' | 'absent' | 'unset'> = {};
     session.studentIds.forEach(id => initialState[id] = 'unset');
     
-    const today = new Date().toISOString().split('T')[0];
     try {
-      const existingRecords = await attendanceApi.getByClass(session.id, today);
+      const existingRecords = await attendanceApi.getByClass(session.id, date);
       const adhocIds: string[] = [];
       existingRecords.forEach(record => {
         if (record.status === 'present' || record.status === 'absent') {
@@ -314,6 +325,7 @@ export default function Classes() {
     
     setAttendanceState(initialState);
     setAdhocStudentId("");
+    setLoadingAttendance(false);
   };
 
   const markAll = (status: 'present' | 'absent', session: ClassSession) => {
@@ -1163,6 +1175,54 @@ export default function Classes() {
                             </DialogDescription>
                           </DialogHeader>
 
+                          <div className="flex items-center justify-between p-2 bg-muted/50 rounded-md border">
+                            <div className="flex items-center gap-2">
+                              <Calendar className="w-4 h-4 text-muted-foreground" />
+                              <span className="text-sm font-medium">Date:</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Button 
+                                size="sm" 
+                                variant="ghost" 
+                                className="h-7 px-2"
+                                onClick={() => {
+                                  const d = new Date(selectedAttendanceDate);
+                                  d.setDate(d.getDate() - 7);
+                                  setSelectedAttendanceDate(d.toISOString().split('T')[0]);
+                                }}
+                              >
+                                ← Week
+                              </Button>
+                              <Input
+                                type="date"
+                                value={selectedAttendanceDate}
+                                onChange={(e) => setSelectedAttendanceDate(e.target.value)}
+                                className="h-7 w-36 text-sm"
+                                data-testid="input-attendance-date"
+                              />
+                              <Button 
+                                size="sm" 
+                                variant="ghost" 
+                                className="h-7 px-2"
+                                onClick={() => {
+                                  const d = new Date(selectedAttendanceDate);
+                                  d.setDate(d.getDate() + 7);
+                                  setSelectedAttendanceDate(d.toISOString().split('T')[0]);
+                                }}
+                              >
+                                Week →
+                              </Button>
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                className="h-7 px-2 text-xs"
+                                onClick={() => setSelectedAttendanceDate(new Date().toISOString().split('T')[0])}
+                              >
+                                Today
+                              </Button>
+                            </div>
+                          </div>
+
                           <div className="flex items-center gap-2 mb-2 p-2 bg-muted/30 rounded-md">
                             <Select value={adhocStudentId} onValueChange={setAdhocStudentId}>
                                 <SelectTrigger className="flex-1 h-8 text-sm">
@@ -1214,7 +1274,12 @@ export default function Classes() {
                             </Dialog>
                           </div>
 
-                          <div className="flex-1 overflow-y-auto py-4 space-y-1 pr-2">
+                          <div className="flex-1 overflow-y-auto py-4 space-y-1 pr-2 relative">
+                            {loadingAttendance && (
+                              <div className="absolute inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-10">
+                                <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                              </div>
+                            )}
                             {(session.studentIds.length > 0 || adhocStudentIds.length > 0) ? (
                               [...session.studentIds, ...adhocStudentIds].map((studentId) => {
                                 const student = students.find(s => s.id === studentId);
