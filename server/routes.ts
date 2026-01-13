@@ -4139,19 +4139,33 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Access denied - insufficient access level" });
       }
       
-      // Generate signed download URL from object storage
-      const { objectStorageClient } = await import('./replit_integrations/object_storage/objectStorage');
-      const bucket = objectStorageClient.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
-      const file = bucket.file(doc.filePath);
+      // Stream the file directly from object storage
+      const { objectStorageClient, ObjectStorageService } = await import('./replit_integrations/object_storage/objectStorage');
+      const objectService = new ObjectStorageService();
       
-      const [signedUrl] = await file.getSignedUrl({
-        action: 'read',
-        expires: Date.now() + 60 * 60 * 1000, // 1 hour
-        responseDisposition: `attachment; filename="${doc.fileName}"`,
-      });
+      // Get the file from object storage
+      const privateDir = objectService.getPrivateObjectDir();
+      const fullPath = doc.filePath.startsWith('/') ? doc.filePath : `${privateDir}/${doc.filePath}`;
       
-      // Return signed URL as JSON so frontend can handle the download
-      res.json({ downloadUrl: signedUrl, fileName: doc.fileName });
+      // Parse the path to get bucket and object name
+      const pathParts = fullPath.startsWith('/') ? fullPath.slice(1).split('/') : fullPath.split('/');
+      const bucketName = pathParts[0];
+      const objectName = pathParts.slice(1).join('/');
+      
+      const bucket = objectStorageClient.bucket(bucketName);
+      const file = bucket.file(objectName);
+      
+      // Check if file exists
+      const [exists] = await file.exists();
+      if (!exists) {
+        return res.status(404).json({ message: "File not found in storage" });
+      }
+      
+      // Set download headers
+      res.setHeader('Content-Disposition', `attachment; filename="${doc.fileName}"`);
+      
+      // Stream the file to the response
+      await objectService.downloadObject(file, res);
     } catch (error) {
       console.error("Error downloading leadership document:", error);
       res.status(500).json({ message: "Failed to download document" });
@@ -4300,7 +4314,7 @@ export async function registerRoutes(
     }
   });
 
-  // Parent portal - get signed download URL for upload
+  // Parent portal - download student upload
   app.get("/api/parent-portal/uploads/:studentId/:uploadId/download", verifyParentToken, async (req: any, res) => {
     try {
       const { schoolId, id: parentId } = req.parentUser;
@@ -4319,19 +4333,27 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Upload not found" });
       }
       
-      const { objectStorageClient } = await import('./replit_integrations/object_storage/objectStorage');
+      // Stream the file directly from object storage
+      const { objectStorageClient, ObjectStorageService } = await import('./replit_integrations/object_storage/objectStorage');
+      const objectService = new ObjectStorageService();
+      
       const bucket = objectStorageClient.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
       const file = bucket.file(upload.filePath);
       
-      const [signedUrl] = await file.getSignedUrl({
-        action: 'read',
-        expires: Date.now() + 60 * 60 * 1000, // 1 hour
-      });
+      // Check if file exists
+      const [exists] = await file.exists();
+      if (!exists) {
+        return res.status(404).json({ message: "File not found in storage" });
+      }
       
-      res.json({ downloadUrl: signedUrl, fileName: upload.fileName });
+      // Set download headers
+      res.setHeader('Content-Disposition', `attachment; filename="${upload.fileName}"`);
+      
+      // Stream the file to the response
+      await objectService.downloadObject(file, res);
     } catch (error) {
-      console.error("Error generating download URL:", error);
-      res.status(500).json({ message: "Failed to generate download URL" });
+      console.error("Error downloading upload:", error);
+      res.status(500).json({ message: "Failed to download file" });
     }
   });
 

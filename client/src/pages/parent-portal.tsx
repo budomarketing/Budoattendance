@@ -678,10 +678,26 @@ function ParentDashboard({
         headers: { 'Authorization': `Bearer ${token}` },
       });
       
-      if (response.ok) {
-        const { downloadUrl } = await response.json();
-        window.open(downloadUrl, '_blank');
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ message: 'Download failed' }));
+        toast({
+          title: "Download Failed",
+          description: error.message,
+          variant: "destructive",
+        });
+        return;
       }
+      
+      // Handle direct file stream - create blob and download
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
     } catch (error) {
       console.error("Download failed:", error);
       toast({
@@ -815,10 +831,16 @@ function ParentDashboard({
         return;
       }
       
-      const data = await response.json();
-      if (data.downloadUrl) {
-        window.open(data.downloadUrl, '_blank');
-      }
+      // Handle direct file stream - create blob and download
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
     } catch (error) {
       toast({
         title: "Download Failed",
