@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { awardTypesApi, studentAwardsApi, attendanceApi, AwardType } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import QRCode from "react-qr-code";
@@ -73,6 +73,7 @@ export default function Classes() {
   const [adhocStudentIds, setAdhocStudentIds] = useState<string[]>([]);
   const [selectedAttendanceDate, setSelectedAttendanceDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [loadingAttendance, setLoadingAttendance] = useState(false);
+  const latestRequestRef = useRef<{ classId: string; date: string } | null>(null);
   const [walkinDialogOpen, setWalkinDialogOpen] = useState(false);
   const [walkinForm, setWalkinForm] = useState({ firstName: "", lastName: "", email: "" });
   const [awardTypes, setAwardTypes] = useState<AwardType[]>([]);
@@ -146,21 +147,21 @@ export default function Classes() {
     return `${window.location.origin}/check-in/${qrToken}`;
   };
 
-  // Reset attendance state when dialog opens for a new class or date changes
+  // Reset attendance state when dialog opens for a new class
   useEffect(() => {
     if (isAttendanceOpen && selectedClass) {
-        const today = new Date().toISOString().split('T')[0];
-        setSelectedAttendanceDate(today);
-        initAttendance(selectedClass, today);
+      const today = new Date().toISOString().split('T')[0];
+      setSelectedAttendanceDate(today);
+      // The date-driven effect below will handle the fetch
     }
   }, [isAttendanceOpen, selectedClass]);
 
-  // Refetch attendance when date changes
+  // Refetch attendance when date or class changes
   useEffect(() => {
     if (isAttendanceOpen && selectedClass && selectedAttendanceDate) {
       initAttendance(selectedClass, selectedAttendanceDate);
     }
-  }, [selectedAttendanceDate]);
+  }, [isAttendanceOpen, selectedClass, selectedAttendanceDate]);
 
   const form = useForm<ClassFormValues>({
     resolver: zodResolver(classSchema),
@@ -303,12 +304,22 @@ export default function Classes() {
   };
 
   const initAttendance = async (session: ClassSession, date: string) => {
+    const requestKey = { classId: session.id, date };
+    latestRequestRef.current = requestKey;
     setLoadingAttendance(true);
+    
     const initialState: Record<string, 'present' | 'absent' | 'unset'> = {};
     session.studentIds.forEach(id => initialState[id] = 'unset');
     
     try {
       const existingRecords = await attendanceApi.getByClass(session.id, date);
+      
+      // Only apply results if this is still the latest request
+      if (latestRequestRef.current?.classId !== requestKey.classId || 
+          latestRequestRef.current?.date !== requestKey.date) {
+        return; // Stale request, ignore results
+      }
+      
       const adhocIds: string[] = [];
       existingRecords.forEach(record => {
         if (record.status === 'present' || record.status === 'absent') {
@@ -319,13 +330,23 @@ export default function Classes() {
         }
       });
       setAdhocStudentIds(adhocIds);
+      setAttendanceState(initialState);
+      setAdhocStudentId("");
     } catch (error) {
       console.error("Failed to fetch existing attendance:", error);
+      // Only update state if still latest request
+      if (latestRequestRef.current?.classId === requestKey.classId && 
+          latestRequestRef.current?.date === requestKey.date) {
+        setAttendanceState(initialState);
+        setAdhocStudentId("");
+      }
+    } finally {
+      // Only clear loading if this is still the latest request
+      if (latestRequestRef.current?.classId === requestKey.classId && 
+          latestRequestRef.current?.date === requestKey.date) {
+        setLoadingAttendance(false);
+      }
     }
-    
-    setAttendanceState(initialState);
-    setAdhocStudentId("");
-    setLoadingAttendance(false);
   };
 
   const markAll = (status: 'present' | 'absent', session: ClassSession) => {
