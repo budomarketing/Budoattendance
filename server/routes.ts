@@ -4140,32 +4140,40 @@ export async function registerRoutes(
       }
       
       // Stream the file directly from object storage
-      const { objectStorageClient, ObjectStorageService } = await import('./replit_integrations/object_storage/objectStorage');
+      const { objectStorageClient, ObjectStorageService, ObjectNotFoundError } = await import('./replit_integrations/object_storage/objectStorage');
       const objectService = new ObjectStorageService();
       
-      // Get the file from object storage
-      const privateDir = objectService.getPrivateObjectDir();
-      const fullPath = doc.filePath.startsWith('/') ? doc.filePath : `${privateDir}/${doc.filePath}`;
-      
-      // Parse the path to get bucket and object name
-      const pathParts = fullPath.startsWith('/') ? fullPath.slice(1).split('/') : fullPath.split('/');
-      const bucketName = pathParts[0];
-      const objectName = pathParts.slice(1).join('/');
-      
-      const bucket = objectStorageClient.bucket(bucketName);
-      const file = bucket.file(objectName);
-      
-      // Check if file exists
-      const [exists] = await file.exists();
-      if (!exists) {
-        return res.status(404).json({ message: "File not found in storage" });
+      try {
+        // Normalize the path to handle both new (/objects/...) and legacy (https://...) paths
+        const normalizedPath = objectService.normalizeObjectEntityPath(doc.filePath);
+        
+        let file;
+        if (normalizedPath.startsWith('/objects/')) {
+          // New format - use getObjectEntityFile
+          file = await objectService.getObjectEntityFile(normalizedPath);
+        } else {
+          // Legacy or direct path - access bucket directly
+          const bucket = objectStorageClient.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
+          const objectPath = normalizedPath.startsWith('/') ? normalizedPath.slice(1) : normalizedPath;
+          file = bucket.file(objectPath);
+          
+          const [exists] = await file.exists();
+          if (!exists) {
+            throw new ObjectNotFoundError();
+          }
+        }
+        
+        // Set download headers
+        res.setHeader('Content-Disposition', `attachment; filename="${doc.fileName}"`);
+        
+        // Stream the file to the response
+        await objectService.downloadObject(file, res);
+      } catch (err) {
+        if (err instanceof ObjectNotFoundError) {
+          return res.status(404).json({ message: "File not found in storage" });
+        }
+        throw err;
       }
-      
-      // Set download headers
-      res.setHeader('Content-Disposition', `attachment; filename="${doc.fileName}"`);
-      
-      // Stream the file to the response
-      await objectService.downloadObject(file, res);
     } catch (error) {
       console.error("Error downloading leadership document:", error);
       res.status(500).json({ message: "Failed to download document" });
