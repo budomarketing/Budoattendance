@@ -187,6 +187,12 @@ import {
   type InsertClassPlan,
   type InstructorMessage,
   type InsertInstructorMessage,
+  taskStripeTypes,
+  studentTaskStripes,
+  type TaskStripeType,
+  type InsertTaskStripeType,
+  type StudentTaskStripe,
+  type InsertStudentTaskStripe,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -628,6 +634,19 @@ export interface IStorage {
   createInstructorMessage(userId: string, data: Omit<InsertInstructorMessage, 'userId'>): Promise<InstructorMessage>;
   updateInstructorMessage(userId: string, id: string, data: Partial<Omit<InsertInstructorMessage, 'userId'>>): Promise<InstructorMessage>;
   deleteInstructorMessage(userId: string, id: string): Promise<void>;
+
+  // Task Stripe Types
+  getTaskStripeTypes(userId: string): Promise<TaskStripeType[]>;
+  getTaskStripeType(userId: string, id: string): Promise<TaskStripeType | undefined>;
+  createTaskStripeType(userId: string, data: Omit<InsertTaskStripeType, 'userId'>): Promise<TaskStripeType>;
+  updateTaskStripeType(userId: string, id: string, data: Partial<Omit<InsertTaskStripeType, 'userId'>>): Promise<TaskStripeType>;
+  deleteTaskStripeType(userId: string, id: string): Promise<void>;
+
+  // Student Task Stripes
+  getStudentTaskStripes(userId: string, studentId: string): Promise<StudentTaskStripe[]>;
+  getAllStudentTaskStripes(userId: string): Promise<StudentTaskStripe[]>;
+  awardTaskStripe(userId: string, data: Omit<InsertStudentTaskStripe, 'userId'>): Promise<StudentTaskStripe>;
+  deleteStudentTaskStripe(userId: string, id: string): Promise<void>;
 }
 
 // Tenant info for master dashboard
@@ -3392,6 +3411,58 @@ export class DatabaseStorage implements IStorage {
 
   async deleteInstructorMessage(userId: string, id: string): Promise<void> {
     await db.delete(instructorMessages).where(and(eq(instructorMessages.id, id), eq(instructorMessages.userId, userId)));
+  }
+
+  // Task Stripe Types
+  async getTaskStripeTypes(userId: string): Promise<TaskStripeType[]> {
+    return db.select().from(taskStripeTypes)
+      .where(eq(taskStripeTypes.userId, userId))
+      .orderBy(asc(taskStripeTypes.displayOrder));
+  }
+
+  async getTaskStripeType(userId: string, id: string): Promise<TaskStripeType | undefined> {
+    const [result] = await db.select().from(taskStripeTypes)
+      .where(and(eq(taskStripeTypes.id, id), eq(taskStripeTypes.userId, userId)));
+    return result;
+  }
+
+  async createTaskStripeType(userId: string, data: Omit<InsertTaskStripeType, 'userId'>): Promise<TaskStripeType> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(taskStripeTypes).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateTaskStripeType(userId: string, id: string, data: Partial<Omit<InsertTaskStripeType, 'userId'>>): Promise<TaskStripeType> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(taskStripeTypes)
+      .set(sanitized)
+      .where(and(eq(taskStripeTypes.id, id), eq(taskStripeTypes.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteTaskStripeType(userId: string, id: string): Promise<void> {
+    await db.delete(taskStripeTypes).where(and(eq(taskStripeTypes.id, id), eq(taskStripeTypes.userId, userId)));
+  }
+
+  // Student Task Stripes
+  async getStudentTaskStripes(userId: string, studentId: string): Promise<StudentTaskStripe[]> {
+    return db.select().from(studentTaskStripes)
+      .where(and(eq(studentTaskStripes.userId, userId), eq(studentTaskStripes.studentId, studentId)));
+  }
+
+  async getAllStudentTaskStripes(userId: string): Promise<StudentTaskStripe[]> {
+    return db.select().from(studentTaskStripes).where(eq(studentTaskStripes.userId, userId));
+  }
+
+  async awardTaskStripe(userId: string, data: Omit<InsertStudentTaskStripe, 'userId'>): Promise<StudentTaskStripe> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(studentTaskStripes).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async deleteStudentTaskStripe(userId: string, id: string): Promise<void> {
+    await db.delete(studentTaskStripes).where(and(eq(studentTaskStripes.id, id), eq(studentTaskStripes.userId, userId)));
   }
 }
 
