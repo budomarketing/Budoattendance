@@ -1211,3 +1211,35 @@ export const instructorMessages = pgTable("instructor_messages", {
 export const insertInstructorMessageSchema = createInsertSchema(instructorMessages).omit({ id: true, createdAt: true });
 export type InsertInstructorMessage = z.infer<typeof insertInstructorMessageSchema>;
 export type InstructorMessage = typeof instructorMessages.$inferSelect;
+
+// Task Stripe Types - defines the different stripe types available for awarding
+export const taskStripeTypes = pgTable("task_stripe_types", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  name: text("name").notNull(),
+  colour: text("colour").notNull(), // Hex colour code
+  category: varchar("category", { length: 50 }).notNull(), // 'physical' or 'life_skills'
+  description: text("description"),
+  displayOrder: integer("display_order").default(0),
+  isActive: integer("is_active").default(1),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertTaskStripeTypeSchema = createInsertSchema(taskStripeTypes).omit({ id: true, createdAt: true });
+export type InsertTaskStripeType = z.infer<typeof insertTaskStripeTypeSchema>;
+export type TaskStripeType = typeof taskStripeTypes.$inferSelect;
+
+// Student Task Stripes - tracks which stripes have been awarded to students
+export const studentTaskStripes = pgTable("student_task_stripes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  studentId: varchar("student_id").notNull(),
+  stripeTypeId: varchar("stripe_type_id").notNull(),
+  awardedAt: text("awarded_at").default(sql`now()`),
+  awardedByUserId: varchar("awarded_by_user_id"),
+  notes: text("notes"),
+});
+
+export const insertStudentTaskStripeSchema = createInsertSchema(studentTaskStripes).omit({ id: true, awardedAt: true });
+export type InsertStudentTaskStripe = z.infer<typeof insertStudentTaskStripeSchema>;
+export type StudentTaskStripe = typeof studentTaskStripes.$inferSelect;
