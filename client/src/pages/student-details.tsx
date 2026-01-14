@@ -170,6 +170,31 @@ export default function StudentDetails() {
   const [editingInstructorRecord, setEditingInstructorRecord] = useState<StudentInstructor | null>(null);
   const [editInstructorNotes, setEditInstructorNotes] = useState("");
 
+  // Task Stripes state
+  interface TaskStripeType {
+    id: string;
+    name: string;
+    colour: string;
+    category: 'physical' | 'life_skills';
+    description: string | null;
+  }
+  interface StudentTaskStripe {
+    id: string;
+    studentId: string;
+    stripeTypeId: string;
+    awardedBy: string | null;
+    awardedAt: string;
+    notes: string | null;
+    stripeType?: TaskStripeType;
+  }
+  const [taskStripeTypes, setTaskStripeTypes] = useState<TaskStripeType[]>([]);
+  const [studentTaskStripes, setStudentTaskStripes] = useState<StudentTaskStripe[]>([]);
+  const [loadingTaskStripes, setLoadingTaskStripes] = useState(false);
+  const [isAwardStripeOpen, setIsAwardStripeOpen] = useState(false);
+  const [selectedStripeTypeId, setSelectedStripeTypeId] = useState("");
+  const [stripeNotes, setStripeNotes] = useState("");
+  const [awardingStripe, setAwardingStripe] = useState(false);
+
   useEffect(() => {
     if (studentId) {
       studentAwardsApi.getPoints(studentId).then(data => {
@@ -185,6 +210,7 @@ export default function StudentDetails() {
       fetchStudentStyles();
       fetchStudentInstructors();
       fetchStaffList();
+      fetchTaskStripes();
     }
   }, [studentId]);
 
@@ -282,6 +308,72 @@ export default function StudentDetails() {
       setLeadershipLevels(levels.filter(l => l.isActive === 1));
     } catch (error) {
       console.error("Failed to fetch leadership levels:", error);
+    }
+  };
+
+  const fetchTaskStripes = async () => {
+    if (!studentId) return;
+    setLoadingTaskStripes(true);
+    try {
+      const [types, stripes] = await Promise.all([
+        fetch('/api/task-stripe-types').then(r => r.ok ? r.json() : []),
+        fetch(`/api/students/${studentId}/task-stripes`).then(r => r.ok ? r.json() : []),
+      ]);
+      setTaskStripeTypes(types);
+      setStudentTaskStripes(stripes);
+    } catch (error) {
+      console.error("Failed to fetch task stripes:", error);
+    } finally {
+      setLoadingTaskStripes(false);
+    }
+  };
+
+  const awardTaskStripe = async () => {
+    if (!studentId || !selectedStripeTypeId) return;
+    setAwardingStripe(true);
+    try {
+      const response = await fetch(`/api/students/${studentId}/task-stripes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          stripeTypeId: selectedStripeTypeId,
+          notes: stripeNotes || null,
+        }),
+      });
+      if (response.ok) {
+        const newStripe = await response.json();
+        const stripeType = taskStripeTypes.find(t => t.id === selectedStripeTypeId);
+        setStudentTaskStripes(prev => [...prev, { ...newStripe, stripeType }]);
+        setIsAwardStripeOpen(false);
+        setSelectedStripeTypeId("");
+        setStripeNotes("");
+        toast({ title: "Success", description: "Task stripe awarded" });
+      } else {
+        const error = await response.json();
+        toast({ title: "Error", description: error.message || "Failed to award stripe", variant: "destructive" });
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to award stripe", variant: "destructive" });
+    } finally {
+      setAwardingStripe(false);
+    }
+  };
+
+  const removeTaskStripe = async (stripeId: string) => {
+    if (!studentId) return;
+    try {
+      const response = await fetch(`/api/students/${studentId}/task-stripes/${stripeId}`, {
+        method: 'DELETE',
+      });
+      if (response.ok) {
+        setStudentTaskStripes(prev => prev.filter(s => s.id !== stripeId));
+        toast({ title: "Removed", description: "Task stripe removed" });
+      } else {
+        const error = await response.json().catch(() => ({ message: "Failed to remove stripe" }));
+        toast({ title: "Error", description: error.message || "Failed to remove stripe", variant: "destructive" });
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to remove stripe", variant: "destructive" });
     }
   };
 
@@ -3199,6 +3291,210 @@ export default function StudentDetails() {
                   </p>
                 )}
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Task Stripes */}
+          <Card className="md:col-span-2">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Award className="w-5 h-5" />
+                  Task Stripes
+                </CardTitle>
+                <CardDescription>Track physical and life skills achievements</CardDescription>
+              </div>
+              <Dialog open={isAwardStripeOpen} onOpenChange={(open) => {
+                setIsAwardStripeOpen(open);
+                if (!open) {
+                  setSelectedStripeTypeId("");
+                  setStripeNotes("");
+                }
+              }}>
+                <DialogTrigger asChild>
+                  <Button size="sm" disabled={taskStripeTypes.length === 0} data-testid="button-award-task-stripe">
+                    <PlusCircle className="w-4 h-4 mr-2" />
+                    Award Stripe
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Award Task Stripe</DialogTitle>
+                    <DialogDescription>
+                      Award {student?.firstName} a task stripe for completing a skill or task.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label>Select Stripe</Label>
+                      <Select value={selectedStripeTypeId} onValueChange={setSelectedStripeTypeId}>
+                        <SelectTrigger data-testid="select-task-stripe-type">
+                          <SelectValue placeholder="Choose a stripe to award" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {taskStripeTypes.filter(t => t.category === 'physical').length > 0 && (
+                            <>
+                              <div className="px-2 py-1 text-xs text-muted-foreground font-medium">Physical Tasks</div>
+                              {taskStripeTypes.filter(t => t.category === 'physical').map((t) => (
+                                <SelectItem key={t.id} value={t.id}>
+                                  <div className="flex items-center gap-2">
+                                    <div className="w-4 h-2 rounded" style={{ backgroundColor: t.colour }}></div>
+                                    {t.name}
+                                  </div>
+                                </SelectItem>
+                              ))}
+                            </>
+                          )}
+                          {taskStripeTypes.filter(t => t.category === 'life_skills').length > 0 && (
+                            <>
+                              <div className="px-2 py-1 text-xs text-muted-foreground font-medium mt-1">Life Skills Tasks</div>
+                              {taskStripeTypes.filter(t => t.category === 'life_skills').map((t) => (
+                                <SelectItem key={t.id} value={t.id}>
+                                  <div className="flex items-center gap-2">
+                                    <div className="w-4 h-2 rounded" style={{ backgroundColor: t.colour }}></div>
+                                    {t.name}
+                                  </div>
+                                </SelectItem>
+                              ))}
+                            </>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label>Notes (Optional)</Label>
+                      <Input
+                        value={stripeNotes}
+                        onChange={(e) => setStripeNotes(e.target.value)}
+                        placeholder="e.g. Completed 50 push-ups"
+                        data-testid="input-task-stripe-notes"
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsAwardStripeOpen(false)}>Cancel</Button>
+                    <Button 
+                      onClick={awardTaskStripe} 
+                      disabled={!selectedStripeTypeId || awardingStripe}
+                      data-testid="button-confirm-award-stripe"
+                    >
+                      {awardingStripe ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Awarding...
+                        </>
+                      ) : (
+                        "Award Stripe"
+                      )}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </CardHeader>
+            <CardContent>
+              {loadingTaskStripes ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : studentTaskStripes.length > 0 ? (
+                <div className="space-y-4">
+                  {/* Physical Task Stripes */}
+                  {studentTaskStripes.filter(s => {
+                    const type = s.stripeType || taskStripeTypes.find(t => t.id === s.stripeTypeId);
+                    return type?.category === 'physical';
+                  }).length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full bg-blue-500"></div>
+                        Physical Task Stripes
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {studentTaskStripes.filter(s => {
+                          const type = s.stripeType || taskStripeTypes.find(t => t.id === s.stripeTypeId);
+                          return type?.category === 'physical';
+                        }).map((stripe) => {
+                          const type = stripe.stripeType || taskStripeTypes.find(t => t.id === stripe.stripeTypeId);
+                          return (
+                            <div 
+                              key={stripe.id} 
+                              className="flex items-center gap-2 bg-muted px-3 py-1.5 rounded-full group"
+                              data-testid={`task-stripe-${stripe.id}`}
+                            >
+                              <div className="w-4 h-2 rounded" style={{ backgroundColor: type?.colour || '#888' }}></div>
+                              <span className="text-sm">{type?.name || 'Unknown'}</span>
+                              {stripe.notes && (
+                                <span className="text-xs text-muted-foreground">({stripe.notes})</span>
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity"
+                                onClick={() => removeTaskStripe(stripe.id)}
+                                data-testid={`button-remove-stripe-${stripe.id}`}
+                              >
+                                <Trash2 className="w-3 h-3 text-destructive" />
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Life Skills Task Stripes */}
+                  {studentTaskStripes.filter(s => {
+                    const type = s.stripeType || taskStripeTypes.find(t => t.id === s.stripeTypeId);
+                    return type?.category === 'life_skills';
+                  }).length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full bg-green-500"></div>
+                        Life Skills Task Stripes
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {studentTaskStripes.filter(s => {
+                          const type = s.stripeType || taskStripeTypes.find(t => t.id === s.stripeTypeId);
+                          return type?.category === 'life_skills';
+                        }).map((stripe) => {
+                          const type = stripe.stripeType || taskStripeTypes.find(t => t.id === stripe.stripeTypeId);
+                          return (
+                            <div 
+                              key={stripe.id} 
+                              className="flex items-center gap-2 bg-muted px-3 py-1.5 rounded-full group"
+                              data-testid={`task-stripe-${stripe.id}`}
+                            >
+                              <div className="w-4 h-2 rounded" style={{ backgroundColor: type?.colour || '#888' }}></div>
+                              <span className="text-sm">{type?.name || 'Unknown'}</span>
+                              {stripe.notes && (
+                                <span className="text-xs text-muted-foreground">({stripe.notes})</span>
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity"
+                                onClick={() => removeTaskStripe(stripe.id)}
+                                data-testid={`button-remove-stripe-${stripe.id}`}
+                              >
+                                <Trash2 className="w-3 h-3 text-destructive" />
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                  <Award className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                  <p>No task stripes awarded yet</p>
+                  {taskStripeTypes.length === 0 && (
+                    <p className="text-xs mt-1">
+                      <Link href="/settings" className="text-primary hover:underline">Configure task stripes in Settings</Link>
+                    </p>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
