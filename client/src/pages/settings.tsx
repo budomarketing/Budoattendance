@@ -243,6 +243,26 @@ export default function Settings() {
   const [savingAward, setSavingAward] = useState(false);
   const [savingAwardSettings, setSavingAwardSettings] = useState(false);
 
+  // Task Stripe Types State
+  interface TaskStripeType {
+    id: string;
+    name: string;
+    colour: string;
+    category: 'physical' | 'life_skills';
+    description?: string | null;
+    displayOrder?: number;
+    isActive?: number;
+  }
+  const [taskStripeTypes, setTaskStripeTypes] = useState<TaskStripeType[]>([]);
+  const [loadingTaskStripes, setLoadingTaskStripes] = useState(true);
+  const [isAddTaskStripeOpen, setIsAddTaskStripeOpen] = useState(false);
+  const [editingTaskStripe, setEditingTaskStripe] = useState<TaskStripeType | null>(null);
+  const [taskStripeName, setTaskStripeName] = useState("");
+  const [taskStripeColour, setTaskStripeColour] = useState("#3B82F6");
+  const [taskStripeCategory, setTaskStripeCategory] = useState<'physical' | 'life_skills'>('physical');
+  const [taskStripeDescription, setTaskStripeDescription] = useState("");
+  const [savingTaskStripe, setSavingTaskStripe] = useState(false);
+
   // Programmes State
   const [programmesList, setProgrammesList] = useState<Programme[]>([]);
   const [loadingProgrammes, setLoadingProgrammes] = useState(true);
@@ -709,6 +729,7 @@ export default function Settings() {
     fetchSchoolProfile();
     fetchLocale();
     fetchAwardData();
+    fetchTaskStripes();
     fetchProgrammes();
     fetchPaymentLinks();
     fetchStarLevels();
@@ -783,6 +804,96 @@ export default function Settings() {
     setAwardName(award.name);
     setAwardPoints(award.pointValue);
     setIsAddAwardOpen(true);
+  };
+
+  // Task Stripe Functions
+  const fetchTaskStripes = async () => {
+    setLoadingTaskStripes(true);
+    try {
+      const response = await fetch('/api/task-stripe-types');
+      if (response.ok) {
+        const data = await response.json();
+        setTaskStripeTypes(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch task stripes:', error);
+    } finally {
+      setLoadingTaskStripes(false);
+    }
+  };
+
+  const saveTaskStripe = async () => {
+    if (!taskStripeName.trim()) {
+      toast({ title: "Error", description: "Please enter a stripe name", variant: "destructive" });
+      return;
+    }
+    setSavingTaskStripe(true);
+    try {
+      if (editingTaskStripe) {
+        const response = await fetch(`/api/task-stripe-types/${editingTaskStripe.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: taskStripeName,
+            colour: taskStripeColour,
+            category: taskStripeCategory,
+            description: taskStripeDescription || null,
+          }),
+        });
+        if (response.ok) {
+          const updated = await response.json();
+          setTaskStripeTypes(prev => prev.map(s => s.id === updated.id ? updated : s));
+          toast({ title: "Success", description: "Task stripe updated" });
+        }
+      } else {
+        const response = await fetch('/api/task-stripe-types', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: taskStripeName,
+            colour: taskStripeColour,
+            category: taskStripeCategory,
+            description: taskStripeDescription || null,
+          }),
+        });
+        if (response.ok) {
+          const created = await response.json();
+          setTaskStripeTypes(prev => [...prev, created]);
+          toast({ title: "Success", description: "Task stripe created" });
+        }
+      }
+      setIsAddTaskStripeOpen(false);
+      setEditingTaskStripe(null);
+      setTaskStripeName("");
+      setTaskStripeColour("#3B82F6");
+      setTaskStripeCategory('physical');
+      setTaskStripeDescription("");
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to save task stripe", variant: "destructive" });
+    } finally {
+      setSavingTaskStripe(false);
+    }
+  };
+
+  const deleteTaskStripe = async (id: string) => {
+    try {
+      const response = await fetch(`/api/task-stripe-types/${id}`, { method: 'DELETE' });
+      if (response.ok) {
+        setTaskStripeTypes(prev => prev.filter(s => s.id !== id));
+        toast({ title: "Deleted", description: "Task stripe removed" });
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete task stripe", variant: "destructive" });
+    }
+  };
+
+  const openEditTaskStripe = (stripe: TaskStripeType) => {
+    setEditingTaskStripe(stripe);
+    setTaskStripeName(stripe.name);
+    setTaskStripeColour(stripe.colour);
+    setTaskStripeCategory(stripe.category);
+    setTaskStripeDescription(stripe.description || "");
+    setIsAddTaskStripeOpen(true);
   };
 
   // Programme Functions
@@ -1551,6 +1662,7 @@ export default function Settings() {
           <TabsTrigger value="belts" className="flex-shrink-0">Belts</TabsTrigger>
           <TabsTrigger value="styles" className="flex-shrink-0" data-testid="tab-styles">Styles</TabsTrigger>
           <TabsTrigger value="awards" className="flex-shrink-0">Awards</TabsTrigger>
+          <TabsTrigger value="task-stripes" className="flex-shrink-0" data-testid="tab-task-stripes">Task Stripes</TabsTrigger>
           <TabsTrigger value="notifications" className="flex-shrink-0">Alerts</TabsTrigger>
           <TabsTrigger value="security" className="flex-shrink-0">Security</TabsTrigger>
         </TabsList>
@@ -4195,6 +4307,225 @@ export default function Settings() {
                       })}
                     </TableBody>
                   </Table>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="task-stripes">
+          <div className="space-y-6">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Award className="w-5 h-5" />
+                    Task Stripes
+                  </CardTitle>
+                  <CardDescription>Define stripes that students can earn for completing physical tasks or life skills tasks.</CardDescription>
+                </div>
+                <Dialog open={isAddTaskStripeOpen} onOpenChange={(open) => {
+                  setIsAddTaskStripeOpen(open);
+                  if (!open) {
+                    setEditingTaskStripe(null);
+                    setTaskStripeName("");
+                    setTaskStripeColour("#3B82F6");
+                    setTaskStripeCategory('physical');
+                    setTaskStripeDescription("");
+                  }
+                }}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" data-testid="button-add-task-stripe">
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Task Stripe
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{editingTaskStripe ? "Edit Task Stripe" : "Add Task Stripe"}</DialogTitle>
+                      <DialogDescription>Define a stripe type that can be awarded to students for completing tasks.</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="stripe-name">Stripe Name</Label>
+                        <Input
+                          id="stripe-name"
+                          data-testid="input-task-stripe-name"
+                          placeholder="e.g. Push-ups Challenge"
+                          value={taskStripeName}
+                          onChange={(e) => setTaskStripeName(e.target.value)}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="stripe-category">Category</Label>
+                        <Select value={taskStripeCategory} onValueChange={(val) => setTaskStripeCategory(val as 'physical' | 'life_skills')}>
+                          <SelectTrigger data-testid="select-task-stripe-category">
+                            <SelectValue placeholder="Select category" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="physical">Physical Task</SelectItem>
+                            <SelectItem value="life_skills">Life Skills Task</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="stripe-colour">Colour</Label>
+                        <div className="flex gap-2">
+                          <Input
+                            id="stripe-colour"
+                            type="color"
+                            value={taskStripeColour}
+                            onChange={(e) => setTaskStripeColour(e.target.value)}
+                            className="w-16 h-10 p-1 cursor-pointer"
+                            data-testid="input-task-stripe-colour"
+                          />
+                          <Input
+                            type="text"
+                            value={taskStripeColour}
+                            onChange={(e) => setTaskStripeColour(e.target.value)}
+                            className="flex-1"
+                            placeholder="#3B82F6"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="stripe-description">Description (Optional)</Label>
+                        <Input
+                          id="stripe-description"
+                          data-testid="input-task-stripe-description"
+                          placeholder="e.g. Awarded for completing 100 push-ups"
+                          value={taskStripeDescription}
+                          onChange={(e) => setTaskStripeDescription(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsAddTaskStripeOpen(false)}>Cancel</Button>
+                      <Button onClick={saveTaskStripe} disabled={savingTaskStripe} data-testid="button-save-task-stripe">
+                        {savingTaskStripe ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                        {editingTaskStripe ? "Update" : "Add"} Stripe
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                {loadingTaskStripes ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : taskStripeTypes.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Award className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                    <p>No task stripes configured yet.</p>
+                    <p className="text-sm">Add your first task stripe to start awarding students.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div>
+                      <h3 className="font-medium mb-2 flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+                        Physical Task Stripes
+                      </h3>
+                      {taskStripeTypes.filter(s => s.category === 'physical').length === 0 ? (
+                        <p className="text-sm text-muted-foreground ml-5">No physical task stripes yet.</p>
+                      ) : (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Stripe</TableHead>
+                              <TableHead>Name</TableHead>
+                              <TableHead>Description</TableHead>
+                              <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {taskStripeTypes.filter(s => s.category === 'physical').map((stripe) => (
+                              <TableRow key={stripe.id} data-testid={`row-task-stripe-${stripe.id}`}>
+                                <TableCell>
+                                  <div className="w-8 h-3 rounded" style={{ backgroundColor: stripe.colour }}></div>
+                                </TableCell>
+                                <TableCell className="font-medium">{stripe.name}</TableCell>
+                                <TableCell className="text-muted-foreground">{stripe.description || "-"}</TableCell>
+                                <TableCell className="text-right">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => openEditTaskStripe(stripe)}
+                                    data-testid={`button-edit-task-stripe-${stripe.id}`}
+                                  >
+                                    <Edit className="w-4 h-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="text-destructive"
+                                    onClick={() => deleteTaskStripe(stripe.id)}
+                                    data-testid={`button-delete-task-stripe-${stripe.id}`}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      )}
+                    </div>
+
+                    <Separator />
+
+                    <div>
+                      <h3 className="font-medium mb-2 flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                        Life Skills Task Stripes
+                      </h3>
+                      {taskStripeTypes.filter(s => s.category === 'life_skills').length === 0 ? (
+                        <p className="text-sm text-muted-foreground ml-5">No life skills task stripes yet.</p>
+                      ) : (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Stripe</TableHead>
+                              <TableHead>Name</TableHead>
+                              <TableHead>Description</TableHead>
+                              <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {taskStripeTypes.filter(s => s.category === 'life_skills').map((stripe) => (
+                              <TableRow key={stripe.id} data-testid={`row-task-stripe-${stripe.id}`}>
+                                <TableCell>
+                                  <div className="w-8 h-3 rounded" style={{ backgroundColor: stripe.colour }}></div>
+                                </TableCell>
+                                <TableCell className="font-medium">{stripe.name}</TableCell>
+                                <TableCell className="text-muted-foreground">{stripe.description || "-"}</TableCell>
+                                <TableCell className="text-right">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => openEditTaskStripe(stripe)}
+                                    data-testid={`button-edit-task-stripe-${stripe.id}`}
+                                  >
+                                    <Edit className="w-4 h-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="text-destructive"
+                                    onClick={() => deleteTaskStripe(stripe.id)}
+                                    data-testid={`button-delete-task-stripe-${stripe.id}`}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      )}
+                    </div>
+                  </div>
                 )}
               </CardContent>
             </Card>
