@@ -4683,6 +4683,189 @@ export async function registerRoutes(
   });
 
   // ==========================================
+  // Task Stripe Types Endpoints
+  // ==========================================
+
+  // Get all task stripe types
+  app.get("/api/task-stripe-types", isAuthenticated, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const stripeTypes = await storage.getTaskStripeTypes(userId);
+      res.json(stripeTypes);
+    } catch (error) {
+      console.error("Error fetching task stripe types:", error);
+      res.status(500).json({ message: "Failed to fetch task stripe types" });
+    }
+  });
+
+  // Get single task stripe type
+  app.get("/api/task-stripe-types/:id", isAuthenticated, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const stripeType = await storage.getTaskStripeType(userId, req.params.id);
+      if (!stripeType) {
+        return res.status(404).json({ message: "Task stripe type not found" });
+      }
+      res.json(stripeType);
+    } catch (error) {
+      console.error("Error fetching task stripe type:", error);
+      res.status(500).json({ message: "Failed to fetch task stripe type" });
+    }
+  });
+
+  // Create task stripe type
+  app.post("/api/task-stripe-types", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, colour, category, description, displayOrder, isActive } = req.body;
+      
+      if (!name || typeof name !== 'string') {
+        return res.status(400).json({ message: "Stripe name is required" });
+      }
+      if (!colour || typeof colour !== 'string') {
+        return res.status(400).json({ message: "Stripe colour is required" });
+      }
+      if (!category || !['physical', 'life_skills'].includes(category)) {
+        return res.status(400).json({ message: "Category must be 'physical' or 'life_skills'" });
+      }
+      
+      const created = await storage.createTaskStripeType(userId, {
+        name,
+        colour,
+        category,
+        description: description || null,
+        displayOrder: displayOrder || 0,
+        isActive: isActive ?? 1,
+      });
+      res.json(created);
+    } catch (error) {
+      console.error("Error creating task stripe type:", error);
+      res.status(500).json({ message: "Failed to create task stripe type" });
+    }
+  });
+
+  // Update task stripe type
+  app.patch("/api/task-stripe-types/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, colour, category, description, displayOrder, isActive } = req.body;
+      
+      if (category && !['physical', 'life_skills'].includes(category)) {
+        return res.status(400).json({ message: "Category must be 'physical' or 'life_skills'" });
+      }
+      
+      const updated = await storage.updateTaskStripeType(userId, req.params.id, {
+        ...(name !== undefined && { name }),
+        ...(colour !== undefined && { colour }),
+        ...(category !== undefined && { category }),
+        ...(description !== undefined && { description }),
+        ...(displayOrder !== undefined && { displayOrder }),
+        ...(isActive !== undefined && { isActive }),
+      });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating task stripe type:", error);
+      res.status(500).json({ message: "Failed to update task stripe type" });
+    }
+  });
+
+  // Delete task stripe type
+  app.delete("/api/task-stripe-types/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteTaskStripeType(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting task stripe type:", error);
+      res.status(500).json({ message: "Failed to delete task stripe type" });
+    }
+  });
+
+  // ==========================================
+  // Student Task Stripes Endpoints
+  // ==========================================
+
+  // Award task stripe to student
+  app.post("/api/students/:studentId/task-stripes", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentId } = req.params;
+      const { stripeTypeId, notes } = req.body;
+      
+      if (!stripeTypeId) {
+        return res.status(400).json({ message: "Stripe type ID is required" });
+      }
+      
+      // Verify stripe type exists
+      const stripeType = await storage.getTaskStripeType(userId, stripeTypeId);
+      if (!stripeType) {
+        return res.status(404).json({ message: "Task stripe type not found" });
+      }
+      
+      // Verify student exists
+      const student = await storage.getStudent(userId, studentId);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      
+      const user = req.user as any;
+      const awardedByUserId = user?.claims?.sub || userId;
+      
+      const awarded = await storage.awardTaskStripe(userId, {
+        studentId,
+        stripeTypeId,
+        awardedByUserId,
+        notes: notes || null,
+      });
+      
+      res.json(awarded);
+    } catch (error) {
+      console.error("Error awarding task stripe:", error);
+      res.status(500).json({ message: "Failed to award task stripe" });
+    }
+  });
+
+  // Get task stripes for a student
+  app.get("/api/students/:studentId/task-stripes", isAuthenticated, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentId } = req.params;
+      
+      const studentStripes = await storage.getStudentTaskStripes(userId, studentId);
+      const allStripeTypes = await storage.getTaskStripeTypes(userId);
+      
+      // Join stripe type details
+      const stripesWithDetails = studentStripes.map(ss => {
+        const stripeType = allStripeTypes.find(st => st.id === ss.stripeTypeId);
+        return {
+          ...ss,
+          stripeName: stripeType?.name || 'Unknown',
+          stripeColour: stripeType?.colour || '#888888',
+          stripeCategory: stripeType?.category || 'physical',
+          stripeDescription: stripeType?.description,
+        };
+      });
+      
+      res.json(stripesWithDetails);
+    } catch (error) {
+      console.error("Error fetching student task stripes:", error);
+      res.status(500).json({ message: "Failed to fetch student task stripes" });
+    }
+  });
+
+  // Delete student task stripe (revoke)
+  app.delete("/api/student-task-stripes/:id", isAuthenticated, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteStudentTaskStripe(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error revoking task stripe:", error);
+      res.status(500).json({ message: "Failed to revoke task stripe" });
+    }
+  });
+
+  // ==========================================
   // Leadership Levels Endpoints
   // ==========================================
 
