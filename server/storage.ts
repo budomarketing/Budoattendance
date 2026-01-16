@@ -1744,24 +1744,20 @@ export class DatabaseStorage implements IStorage {
     
     const results = await db.select().from(leaveRequests).where(eq(leaveRequests.userId, userId));
     console.log("[Leave] Total leave requests for user:", results.length);
-    console.log("[Leave] Approved requests:", results.filter(r => r.status === 'approved').length);
+    console.log("[Leave] All statuses:", results.map(r => r.status));
     
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    console.log("[Leave] Today's date:", today.toISOString());
+    const todayStr = today.toISOString().split('T')[0]; // YYYY-MM-DD
+    console.log("[Leave] Today's date string:", todayStr);
     
     const activeToday = results.filter(r => {
-      if (r.status !== 'approved') return false;
+      // Check for approved status (case insensitive)
+      const isApproved = r.status?.toLowerCase() === 'approved';
+      if (!isApproved) return false;
       
-      const startDate = new Date(r.startDate);
-      const endDate = new Date(r.endDate);
-      startDate.setHours(0, 0, 0, 0);
-      endDate.setHours(23, 59, 59, 999);
-      
-      const isActive = today >= startDate && today <= endDate;
-      if (r.status === 'approved') {
-        console.log("[Leave] Checking:", r.staffMemberId, "start:", r.startDate, "end:", r.endDate, "active:", isActive);
-      }
+      // Compare dates as strings (YYYY-MM-DD format)
+      const isActive = r.startDate <= todayStr && r.endDate >= todayStr;
+      console.log("[Leave] Checking:", r.staffMemberId, "start:", r.startDate, "end:", r.endDate, "today:", todayStr, "active:", isActive);
       return isActive;
     });
     
