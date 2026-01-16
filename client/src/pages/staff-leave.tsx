@@ -161,6 +161,7 @@ export default function StaffLeave() {
     return approvedRequests.filter(r => {
       const start = parseISO(r.startDate);
       const end = parseISO(r.endDate);
+      if (start > end) return false;
       return isWithinInterval(date, { start, end }) || isSameDay(date, start) || isSameDay(date, end);
     });
   };
@@ -168,6 +169,10 @@ export default function StaffLeave() {
   const handleCreate = () => {
     if (!newRequest.staffMemberId) {
       toast({ title: "Error", description: "Please select a staff member.", variant: "destructive" });
+      return;
+    }
+    if (newRequest.startDate > newRequest.endDate) {
+      toast({ title: "Error", description: "End date must be on or after start date.", variant: "destructive" });
       return;
     }
     createMutation.mutate(newRequest);

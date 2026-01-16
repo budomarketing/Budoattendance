@@ -1743,25 +1743,15 @@ export class DatabaseStorage implements IStorage {
     const staffMap = new Map(allStaff.map(s => [s.id, `${s.firstName} ${s.lastName}`]));
     
     const results = await db.select().from(leaveRequests).where(eq(leaveRequests.userId, userId));
-    console.log("[Leave] Total leave requests for user:", results.length);
-    console.log("[Leave] All statuses:", results.map(r => r.status));
-    
     const today = new Date();
-    const todayStr = today.toISOString().split('T')[0]; // YYYY-MM-DD
-    console.log("[Leave] Today's date string:", todayStr);
+    const todayStr = today.toISOString().split('T')[0];
     
     const activeToday = results.filter(r => {
-      // Check for approved status (case insensitive)
       const isApproved = r.status?.toLowerCase() === 'approved';
       if (!isApproved) return false;
-      
-      // Compare dates as strings (YYYY-MM-DD format)
-      const isActive = r.startDate <= todayStr && r.endDate >= todayStr;
-      console.log("[Leave] Checking:", r.staffMemberId, "start:", r.startDate, "end:", r.endDate, "today:", todayStr, "active:", isActive);
-      return isActive;
+      return r.startDate <= todayStr && r.endDate >= todayStr;
     });
     
-    console.log("[Leave] Active today count:", activeToday.length);
     return activeToday.map(r => ({
       ...r,
       staffName: staffMap.get(r.staffMemberId) || 'Unknown'
@@ -1782,6 +1772,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createLeaveRequest(userId: string, data: Omit<InsertLeaveRequest, 'userId'>): Promise<LeaveRequest> {
+    if (data.startDate > data.endDate) {
+      throw new Error("End date must be on or after start date");
+    }
     const [created] = await db.insert(leaveRequests)
       .values({ ...sanitizeData(data), userId })
       .returning();

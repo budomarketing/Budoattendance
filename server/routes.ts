@@ -692,35 +692,10 @@ export async function registerRoutes(
   app.get("/api/leave-requests/active-today", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
-      console.log("[Leave] Fetching active leave for userId:", userId);
       const activeLeave = await storage.getActiveLeaveToday(userId);
-      console.log("[Leave] Active leave today:", activeLeave.length, "entries");
       res.json(activeLeave);
     } catch (error) {
-      console.error("[Leave] Error fetching active leave:", error);
       res.status(500).json({ message: "Failed to fetch active leave" });
-    }
-  });
-
-  // Debug endpoint to show all leave data
-  app.get("/api/leave-requests/debug", isAuthenticated, async (req, res) => {
-    try {
-      const userId = getUserId(req);
-      const allLeave = await storage.getLeaveRequests(userId);
-      const today = new Date().toISOString().split('T')[0];
-      res.json({
-        today,
-        totalRecords: allLeave.length,
-        records: allLeave.map(r => ({
-          staffName: r.staffName,
-          status: r.status,
-          startDate: r.startDate,
-          endDate: r.endDate,
-          type: r.type
-        }))
-      });
-    } catch (error) {
-      res.status(500).json({ message: "Debug failed" });
     }
   });
 
