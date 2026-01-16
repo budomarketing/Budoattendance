@@ -67,6 +67,7 @@ interface StaffMember {
 
 interface LeaveRequest {
   id: string;
+  staffMemberId: string;
   staffName: string;
   startDate: string;
   endDate: string;
