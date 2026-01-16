@@ -396,6 +396,12 @@ export default function OwnerDashboard() {
   const staffIdsOnApprovedLeave = new Set(activeLeaveToday.map(l => l.staffMemberId));
   const staffOnApprovedLeave = staff.filter(s => staffIdsOnApprovedLeave.has(s.id) && s.status !== "on_leave" && s.status !== "sick");
   const staffOffToday = [...staffWithStatusOff, ...staffOnApprovedLeave];
+  
+  // Debug logging
+  console.log("[Dashboard] Active leave today:", activeLeaveToday);
+  console.log("[Dashboard] Staff IDs on leave:", Array.from(staffIdsOnApprovedLeave));
+  console.log("[Dashboard] Staff on approved leave:", staffOnApprovedLeave);
+  console.log("[Dashboard] Total staff off:", staffOffToday.length);
   const classesWithoutInstructor = todayClasses.filter(c => !c.instructor || c.instructor === "");
 
   const openInsights = insights.filter(i => i.status === 'open');
