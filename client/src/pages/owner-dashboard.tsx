@@ -545,6 +545,7 @@ export default function OwnerDashboard() {
                 <CardContent>
                   <div className="text-2xl font-bold" data-testid="stat-staff-off">{staffOffToday.length}</div>
                   <p className="text-xs text-muted-foreground">holiday/sick</p>
+                  <p className="text-xs text-red-500 mt-1">Debug: {activeLeaveToday.length} leave records found</p>
                 </CardContent>
               </Card>
               <Card className={leaveRequests.length > 0 ? "border-orange-300 bg-orange-50/50" : ""}>
