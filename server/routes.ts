@@ -702,6 +702,28 @@ export async function registerRoutes(
     }
   });
 
+  // Debug endpoint to show all leave data
+  app.get("/api/leave-requests/debug", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const allLeave = await storage.getLeaveRequests(userId);
+      const today = new Date().toISOString().split('T')[0];
+      res.json({
+        today,
+        totalRecords: allLeave.length,
+        records: allLeave.map(r => ({
+          staffName: r.staffName,
+          status: r.status,
+          startDate: r.startDate,
+          endDate: r.endDate,
+          type: r.type
+        }))
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Debug failed" });
+    }
+  });
+
   app.get("/api/leave-requests/:id", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);

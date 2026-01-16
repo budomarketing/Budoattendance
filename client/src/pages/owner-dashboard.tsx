@@ -160,6 +160,22 @@ async function fetchActiveLeaveToday(): Promise<LeaveRequest[]> {
   }
 }
 
+interface LeaveDebugData {
+  today: string;
+  totalRecords: number;
+  records: { staffName: string; status: string; startDate: string; endDate: string; type: string }[];
+}
+
+async function fetchLeaveDebug(): Promise<LeaveDebugData | null> {
+  try {
+    const res = await fetch("/api/leave-requests/debug", { credentials: "include" });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
 const ROLE_ORDER = ['owner', 'manager', 'admin', 'instructor', 'front_desk', 'assistant', 'staff'];
 
 const categoryConfig = {
@@ -278,6 +294,11 @@ export default function OwnerDashboard() {
   const { data: activeLeaveToday = [] } = useQuery<LeaveRequest[]>({
     queryKey: ["leave-requests-active-today"],
     queryFn: fetchActiveLeaveToday,
+  });
+
+  const { data: leaveDebug } = useQuery<LeaveDebugData | null>({
+    queryKey: ["leave-debug"],
+    queryFn: fetchLeaveDebug,
   });
 
   const { data: attendance = [] } = useQuery({
@@ -545,7 +566,17 @@ export default function OwnerDashboard() {
                 <CardContent>
                   <div className="text-2xl font-bold" data-testid="stat-staff-off">{staffOffToday.length}</div>
                   <p className="text-xs text-muted-foreground">holiday/sick</p>
-                  <p className="text-xs text-red-500 mt-1">Debug: {activeLeaveToday.length} leave records found</p>
+                  {leaveDebug && (
+                    <div className="text-xs text-red-500 mt-2 p-2 bg-red-50 rounded max-h-40 overflow-auto">
+                      <p><strong>Today:</strong> {leaveDebug.today}</p>
+                      <p><strong>Total records:</strong> {leaveDebug.totalRecords}</p>
+                      {leaveDebug.records.map((r, i) => (
+                        <p key={i} className="truncate">
+                          {r.staffName}: {r.status} ({r.startDate} - {r.endDate})
+                        </p>
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
               <Card className={leaveRequests.length > 0 ? "border-orange-300 bg-orange-50/50" : ""}>
