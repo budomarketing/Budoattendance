@@ -689,6 +689,16 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/leave-requests/active-today", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const activeLeave = await storage.getActiveLeaveToday(userId);
+      res.json(activeLeave);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch active leave" });
+    }
+  });
+
   app.get("/api/leave-requests/:id", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);

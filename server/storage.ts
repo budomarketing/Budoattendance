@@ -354,6 +354,7 @@ export interface IStorage {
   // Leave Requests
   getLeaveRequests(userId: string, status?: string): Promise<(LeaveRequest & { staffName: string })[]>;
   getLeaveRequest(userId: string, id: string): Promise<(LeaveRequest & { staffName: string }) | undefined>;
+  getActiveLeaveToday(userId: string): Promise<(LeaveRequest & { staffName: string })[]>;
   createLeaveRequest(userId: string, data: Omit<InsertLeaveRequest, 'userId'>): Promise<LeaveRequest>;
   updateLeaveRequest(userId: string, id: string, data: Partial<Omit<InsertLeaveRequest, 'userId'>>): Promise<LeaveRequest>;
   approveLeaveRequest(userId: string, id: string, approvedBy: string): Promise<LeaveRequest>;
@@ -1732,6 +1733,25 @@ export class DatabaseStorage implements IStorage {
     
     const filtered = status ? results.filter(r => r.status === status) : results;
     return filtered.map(r => ({
+      ...r,
+      staffName: staffMap.get(r.staffMemberId) || 'Unknown'
+    }));
+  }
+
+  async getActiveLeaveToday(userId: string): Promise<(LeaveRequest & { staffName: string })[]> {
+    const allStaff = await db.select().from(staffMembers).where(eq(staffMembers.userId, userId));
+    const staffMap = new Map(allStaff.map(s => [s.id, `${s.firstName} ${s.lastName}`]));
+    
+    const results = await db.select().from(leaveRequests).where(eq(leaveRequests.userId, userId));
+    
+    const today = new Date().toISOString().split('T')[0];
+    const activeToday = results.filter(r => 
+      r.status === 'approved' && 
+      r.startDate <= today && 
+      r.endDate >= today
+    );
+    
+    return activeToday.map(r => ({
       ...r,
       staffName: staffMap.get(r.staffMemberId) || 'Unknown'
     }));

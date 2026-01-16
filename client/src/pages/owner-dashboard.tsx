@@ -149,6 +149,16 @@ async function fetchLeaveRequests(): Promise<LeaveRequest[]> {
   }
 }
 
+async function fetchActiveLeaveToday(): Promise<LeaveRequest[]> {
+  try {
+    const res = await fetch("/api/leave-requests/active-today", { credentials: "include" });
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
+  }
+}
+
 const ROLE_ORDER = ['owner', 'manager', 'admin', 'instructor', 'front_desk', 'assistant', 'staff'];
 
 const categoryConfig = {
@@ -264,6 +274,11 @@ export default function OwnerDashboard() {
     queryFn: fetchLeaveRequests,
   });
 
+  const { data: activeLeaveToday = [] } = useQuery<LeaveRequest[]>({
+    queryKey: ["leave-requests-active-today"],
+    queryFn: fetchActiveLeaveToday,
+  });
+
   const { data: attendance = [] } = useQuery({
     queryKey: ["attendance"],
     queryFn: attendanceApi.getAll,
@@ -376,7 +391,10 @@ export default function OwnerDashboard() {
     ? Math.round((thisMonthAttendance.filter(a => a.status === "present").length / thisMonthAttendance.length) * 100)
     : 0;
 
-  const staffOffToday = staff.filter(s => s.status === "on_leave" || s.status === "sick");
+  const staffWithStatusOff = staff.filter(s => s.status === "on_leave" || s.status === "sick");
+  const staffIdsOnApprovedLeave = new Set(activeLeaveToday.map(l => l.staffMemberId));
+  const staffOnApprovedLeave = staff.filter(s => staffIdsOnApprovedLeave.has(s.id) && s.status !== "on_leave" && s.status !== "sick");
+  const staffOffToday = [...staffWithStatusOff, ...staffOnApprovedLeave];
   const classesWithoutInstructor = todayClasses.filter(c => !c.instructor || c.instructor === "");
 
   const openInsights = insights.filter(i => i.status === 'open');
