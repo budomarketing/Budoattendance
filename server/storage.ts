@@ -1744,12 +1744,19 @@ export class DatabaseStorage implements IStorage {
     
     const results = await db.select().from(leaveRequests).where(eq(leaveRequests.userId, userId));
     
-    const today = new Date().toISOString().split('T')[0];
-    const activeToday = results.filter(r => 
-      r.status === 'approved' && 
-      r.startDate <= today && 
-      r.endDate >= today
-    );
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const activeToday = results.filter(r => {
+      if (r.status !== 'approved') return false;
+      
+      const startDate = new Date(r.startDate);
+      const endDate = new Date(r.endDate);
+      startDate.setHours(0, 0, 0, 0);
+      endDate.setHours(23, 59, 59, 999);
+      
+      return today >= startDate && today <= endDate;
+    });
     
     return activeToday.map(r => ({
       ...r,
