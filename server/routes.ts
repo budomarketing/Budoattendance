@@ -692,9 +692,12 @@ export async function registerRoutes(
   app.get("/api/leave-requests/active-today", isAuthenticated, async (req, res) => {
     try {
       const userId = getUserId(req);
+      console.log("[Leave] Fetching active leave for userId:", userId);
       const activeLeave = await storage.getActiveLeaveToday(userId);
+      console.log("[Leave] Active leave today:", activeLeave.length, "entries");
       res.json(activeLeave);
     } catch (error) {
+      console.error("[Leave] Error fetching active leave:", error);
       res.status(500).json({ message: "Failed to fetch active leave" });
     }
   });

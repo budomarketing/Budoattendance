@@ -1743,9 +1743,12 @@ export class DatabaseStorage implements IStorage {
     const staffMap = new Map(allStaff.map(s => [s.id, `${s.firstName} ${s.lastName}`]));
     
     const results = await db.select().from(leaveRequests).where(eq(leaveRequests.userId, userId));
+    console.log("[Leave] Total leave requests for user:", results.length);
+    console.log("[Leave] Approved requests:", results.filter(r => r.status === 'approved').length);
     
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    console.log("[Leave] Today's date:", today.toISOString());
     
     const activeToday = results.filter(r => {
       if (r.status !== 'approved') return false;
@@ -1755,9 +1758,14 @@ export class DatabaseStorage implements IStorage {
       startDate.setHours(0, 0, 0, 0);
       endDate.setHours(23, 59, 59, 999);
       
-      return today >= startDate && today <= endDate;
+      const isActive = today >= startDate && today <= endDate;
+      if (r.status === 'approved') {
+        console.log("[Leave] Checking:", r.staffMemberId, "start:", r.startDate, "end:", r.endDate, "active:", isActive);
+      }
+      return isActive;
     });
     
+    console.log("[Leave] Active today count:", activeToday.length);
     return activeToday.map(r => ({
       ...r,
       staffName: staffMap.get(r.staffMemberId) || 'Unknown'
