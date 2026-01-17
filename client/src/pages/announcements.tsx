@@ -89,7 +89,7 @@ export default function AnnouncementsPage() {
   const fetchAnnouncements = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/announcements');
+      const response = await fetch('/api/announcements', { credentials: 'include' });
       if (response.ok) {
         const data = await response.json();
         setAnnouncements(data);
@@ -161,6 +161,7 @@ export default function AnnouncementsPage() {
       const response = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify(payload),
       });
 
@@ -192,7 +193,7 @@ export default function AnnouncementsPage() {
     }
 
     try {
-      const response = await fetch(`/api/announcements/${announcement.id}`, { method: 'DELETE' });
+      const response = await fetch(`/api/announcements/${announcement.id}`, { method: 'DELETE', credentials: 'include' });
       if (response.ok) {
         toast({
           title: "Announcement Deleted",
@@ -216,15 +217,18 @@ export default function AnnouncementsPage() {
       const response = await fetch(`/api/announcements/${announcement.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ isPublished: announcement.isPublished === 1 ? 0 : 1 }),
       });
 
       if (response.ok) {
         toast({
           title: announcement.isPublished === 1 ? "Unpublished" : "Published",
-          description: `"${announcement.title}" is now ${announcement.isPublished === 1 ? 'hidden from' : 'visible to'} parents.`,
+          description: `"${announcement.title}" is now ${announcement.isPublished === 1 ? 'hidden from' : 'visible to'} the student portal.`,
         });
         fetchAnnouncements();
+      } else {
+        throw new Error('Failed to update');
       }
     } catch (error) {
       toast({
@@ -253,7 +257,7 @@ export default function AnnouncementsPage() {
   const fetchExternalLinks = async () => {
     setLinksLoading(true);
     try {
-      const response = await fetch('/api/parent-external-links');
+      const response = await fetch('/api/parent-external-links', { credentials: 'include' });
       if (response.ok) {
         const data = await response.json();
         setExternalLinks(data);
@@ -311,6 +315,7 @@ export default function AnnouncementsPage() {
       const response = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify(payload),
       });
 
@@ -339,7 +344,7 @@ export default function AnnouncementsPage() {
     if (!confirm(`Are you sure you want to delete "${link.name}"?`)) return;
 
     try {
-      const response = await fetch(`/api/parent-external-links/${link.id}`, { method: 'DELETE' });
+      const response = await fetch(`/api/parent-external-links/${link.id}`, { method: 'DELETE', credentials: 'include' });
       if (response.ok) {
         toast({
           title: "Link Deleted",
@@ -363,6 +368,7 @@ export default function AnnouncementsPage() {
       const response = await fetch(`/api/parent-external-links/${link.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ isActive: link.isActive === 1 ? 0 : 1 }),
       });
 
