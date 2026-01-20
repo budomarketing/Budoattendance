@@ -48,7 +48,7 @@ const studentSchema = z.object({
   email: z.string().email("Invalid email address"),
   phone: z.string().optional().nullable(),
   role: z.string().min(1, "Role is required"),
-  rank: z.string().min(1, "Rank is required"),
+  rank: z.string().optional().default("White Belt"), // Legacy field - belts are now managed per style
   beltStripe: z.string().nullable().optional(),
   stripeCount: z.number().min(0).max(10).default(0),
   dateOfBirth: z.string().optional().nullable(),
@@ -1304,6 +1304,7 @@ export default function StudentDetails() {
                       className="h-6 w-6 rounded-full" 
                       onClick={() => setIsAddStyleOpen(true)}
                       title="Add style"
+                      data-testid="button-add-first-style"
                     >
                       <PlusCircle className="h-3 w-3" />
                     </Button>
@@ -1319,6 +1320,7 @@ export default function StudentDetails() {
                             key={ss.id} 
                             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border ${ss.isPrimary === 1 ? 'bg-primary/10 border-primary/30' : 'bg-muted/50 border-border'}`}
                             title={`${style?.name || 'Unknown'}: ${ss.beltName || 'No belt'}`}
+                            data-testid={`style-chip-${ss.id}`}
                           >
                             <div 
                               className="w-4 h-4 rounded-full border border-black/20" 
@@ -1337,6 +1339,7 @@ export default function StudentDetails() {
                       className="h-7 w-7 rounded-full" 
                       onClick={() => setIsAddStyleOpen(true)}
                       title="Add style"
+                      data-testid="button-add-style-header"
                     >
                       <PlusCircle className="h-3.5 w-3.5" />
                     </Button>
