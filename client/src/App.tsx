@@ -35,6 +35,7 @@ import LeadershipSettings from "@/pages/leadership-settings";
 import FeatureDisabled from "@/pages/feature-disabled";
 import Badges from "@/pages/badges";
 import InstructorManagement from "@/pages/instructor-management";
+import SubscriptionExpired from "@/pages/subscription-expired";
 import { useSchoolFeatures } from "@/hooks/use-school-features";
 import { Loader2 } from "lucide-react";
 
@@ -216,6 +217,9 @@ function AuthenticatedRouter() {
         </Route>
         <Route path="/plan-restricted">
           <PlanRestricted />
+        </Route>
+        <Route path="/subscription-expired">
+          <SubscriptionExpired />
         </Route>
         <Route component={NotFound} />
       </Switch>
