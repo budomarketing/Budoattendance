@@ -1291,17 +1291,57 @@ export default function StudentDetails() {
                   />
                 </label>
               </div>
-              <div className="flex items-center gap-2 mb-2">
-                <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} className="px-6 py-2" />
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  className="h-6 w-6 rounded-full" 
-                  onClick={() => setIsEditProfileOpen(true)}
-                  title="Edit belt"
-                >
-                  <Pencil className="h-3 w-3" />
-                </Button>
+              {/* Display primary style belt or all styles if cross-training */}
+              <div className="flex flex-col items-center gap-2 mb-2">
+                {loadingStudentStyles ? (
+                  <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                ) : studentStylesList.length === 0 ? (
+                  <div className="flex items-center gap-2">
+                    <BeltBadge color={student.beltColor || '#808080'} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} className="px-6 py-2" />
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-6 w-6 rounded-full" 
+                      onClick={() => setIsAddStyleOpen(true)}
+                      title="Add style"
+                    >
+                      <PlusCircle className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {studentStylesList
+                      .sort((a, b) => (b.isPrimary || 0) - (a.isPrimary || 0))
+                      .map((ss) => {
+                        const style = stylesList.find(s => s.id === ss.styleId);
+                        return (
+                          <div 
+                            key={ss.id} 
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border ${ss.isPrimary === 1 ? 'bg-primary/10 border-primary/30' : 'bg-muted/50 border-border'}`}
+                            title={`${style?.name || 'Unknown'}: ${ss.beltName || 'No belt'}`}
+                          >
+                            <div 
+                              className="w-4 h-4 rounded-full border border-black/20" 
+                              style={{ backgroundColor: ss.beltColor || '#808080' }} 
+                            />
+                            <span className="text-xs font-medium">{style?.name || 'Unknown'}</span>
+                            {ss.stripeCount && ss.stripeCount > 0 && (
+                              <span className="text-[10px] text-muted-foreground">+{ss.stripeCount}</span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-7 w-7 rounded-full" 
+                      onClick={() => setIsAddStyleOpen(true)}
+                      title="Add style"
+                    >
+                      <PlusCircle className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                )}
               </div>
               <CardTitle className="text-lg flex items-center gap-2">
                 {student.firstName} {student.lastName}
@@ -1938,31 +1978,12 @@ export default function StudentDetails() {
                             </Select>
                           </div>
                         </div>
+                        
+                        <p className="text-xs text-muted-foreground bg-muted/50 p-2 rounded-md">
+                          To manage belts, use the "Styles & Belts" section on the student profile. Each style has its own belt progression.
+                        </p>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <FormField
-                            control={form.control}
-                            name="rank"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Rank</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                  <FormControl>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Select rank" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent className="max-h-60 overflow-y-auto">
-                                    {availableBelts.map((belt) => (
-                                      <SelectItem key={belt.id} value={belt.name}>{belt.name}</SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
                           <FormField
                             control={form.control}
                             name="role"
