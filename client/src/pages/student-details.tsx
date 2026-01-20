@@ -1433,7 +1433,12 @@ export default function StudentDetails() {
                             </SelectContent>
                           </Select>
                         </div>
-                        {newStyleId && (
+                        {newStyleId && beltSystemsForNewStyle.length === 0 && (
+                          <p className="text-xs text-muted-foreground bg-muted/50 p-2 rounded-md">
+                            No belt systems found for this style. You can add the style now and set the belt later, or go to Settings &gt; Styles &amp; Belts to create belt systems first.
+                          </p>
+                        )}
+                        {newStyleId && beltSystemsForNewStyle.length > 0 && (
                           <div className="grid gap-2">
                             <Label>Belt System</Label>
                             <Select 
@@ -1454,6 +1459,11 @@ export default function StudentDetails() {
                               </SelectContent>
                             </Select>
                           </div>
+                        )}
+                        {newBeltSystemIdForStyle && beltRanksForNewStyle.length === 0 && (
+                          <p className="text-xs text-muted-foreground bg-muted/50 p-2 rounded-md">
+                            No belt ranks found in this system. Go to Settings &gt; Styles &amp; Belts to add belt ranks.
+                          </p>
                         )}
                         {newBeltSystemIdForStyle && beltRanksForNewStyle.length > 0 && (
                           <div className="grid gap-2">
@@ -1566,45 +1576,63 @@ export default function StudentDetails() {
                     <div className="grid gap-4 py-4">
                       {editingStyleRecord && (
                         <>
-                          <div className="grid gap-2">
-                            <Label>Belt System</Label>
-                            <Select 
-                              value={editBeltSystemId} 
-                              onValueChange={(v) => {
-                                setEditBeltSystemId(v);
-                                setEditBeltId("");
-                                loadBeltRanksForEditStyle(v);
-                              }}
-                            >
-                              <SelectTrigger data-testid="select-edit-belt-system">
-                                <SelectValue placeholder="Select belt system..." />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {beltSystemsForEditStyle.map((bs) => (
-                                  <SelectItem key={bs.id} value={bs.id}>{bs.name}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          {editBeltSystemId && beltRanksForEditStyle.length > 0 && (
-                            <div className="grid gap-2">
-                              <Label>Current Belt</Label>
-                              <Select value={editBeltId} onValueChange={setEditBeltId}>
-                                <SelectTrigger data-testid="select-edit-belt">
-                                  <SelectValue placeholder="Select current belt..." />
-                                </SelectTrigger>
-                                <SelectContent className="max-h-60 overflow-y-auto">
-                                  {beltRanksForEditStyle.map((belt: any) => (
-                                    <SelectItem key={belt.id} value={belt.id}>
-                                      <div className="flex items-center gap-2">
-                                        <div className="w-4 h-4 rounded" style={{ backgroundColor: belt.color }} />
-                                        {belt.name}
-                                      </div>
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
+                          {beltSystemsForEditStyle.length === 0 ? (
+                            <div className="text-center py-4">
+                              <p className="text-sm text-muted-foreground mb-2">
+                                No belt systems found for this style.
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                Go to Settings &gt; Styles &amp; Belts to create belt systems and belt ranks.
+                              </p>
                             </div>
+                          ) : (
+                            <>
+                              <div className="grid gap-2">
+                                <Label>Belt System</Label>
+                                <Select 
+                                  value={editBeltSystemId} 
+                                  onValueChange={(v) => {
+                                    setEditBeltSystemId(v);
+                                    setEditBeltId("");
+                                    loadBeltRanksForEditStyle(v);
+                                  }}
+                                >
+                                  <SelectTrigger data-testid="select-edit-belt-system">
+                                    <SelectValue placeholder="Select belt system..." />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {beltSystemsForEditStyle.map((bs) => (
+                                      <SelectItem key={bs.id} value={bs.id}>{bs.name}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              {editBeltSystemId && beltRanksForEditStyle.length === 0 && (
+                                <p className="text-xs text-muted-foreground bg-muted/50 p-2 rounded-md">
+                                  No belt ranks found in this system. Go to Settings &gt; Styles &amp; Belts to add belt ranks.
+                                </p>
+                              )}
+                              {editBeltSystemId && beltRanksForEditStyle.length > 0 && (
+                                <div className="grid gap-2">
+                                  <Label>Current Belt</Label>
+                                  <Select value={editBeltId} onValueChange={setEditBeltId}>
+                                    <SelectTrigger data-testid="select-edit-belt">
+                                      <SelectValue placeholder="Select current belt..." />
+                                    </SelectTrigger>
+                                    <SelectContent className="max-h-60 overflow-y-auto">
+                                      {beltRanksForEditStyle.map((belt: any) => (
+                                        <SelectItem key={belt.id} value={belt.id}>
+                                          <div className="flex items-center gap-2">
+                                            <div className="w-4 h-4 rounded" style={{ backgroundColor: belt.color }} />
+                                            {belt.name}
+                                          </div>
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                              )}
+                            </>
                           )}
                         </>
                       )}
@@ -1945,46 +1973,6 @@ export default function StudentDetails() {
                           />
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div>
-                            <Label className="text-sm font-medium">Martial Arts Style</Label>
-                            <Select 
-                              value={selectedStyleId} 
-                              onValueChange={setSelectedStyleId}
-                            >
-                              <SelectTrigger className="mt-2" data-testid="select-student-style">
-                                <SelectValue placeholder="Select style" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {stylesList.map((style) => (
-                                  <SelectItem key={style.id} value={style.id}>{style.name}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-
-                          <div>
-                            <Label className="text-sm font-medium">Belt System</Label>
-                            <Select 
-                              value={selectedBeltSystemId} 
-                              onValueChange={setSelectedBeltSystemId}
-                              disabled={!selectedStyleId || beltSystemsList.length === 0}
-                            >
-                              <SelectTrigger className="mt-2" data-testid="select-student-belt-system">
-                                <SelectValue placeholder="Select belt system" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {beltSystemsList.map((system) => (
-                                  <SelectItem key={system.id} value={system.id}>{system.name}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                        
-                        <p className="text-xs text-muted-foreground bg-muted/50 p-2 rounded-md">
-                          To manage belts, use the "Styles & Belts" section on the student profile. Each style has its own belt progression.
-                        </p>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <FormField
