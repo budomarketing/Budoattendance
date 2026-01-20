@@ -643,6 +643,12 @@ export const tenantSettings = pgTable("tenant_settings", {
   userId: varchar("user_id").notNull().unique(), // Owner (tenant) - one row per owner
   plan: text("plan").notNull().default("starter"), // "starter" | "pro" | "elite"
   locale: text("locale").notNull().default("en"), // "en" | "es" | etc.
+  // Access Control Fields
+  accessStartAt: text("access_start_at"), // ISO date when access started (e.g., "2025-01-20")
+  accessExpiresAt: text("access_expires_at"), // ISO date when access expires (null = unlimited)
+  accessMode: text("access_mode").notNull().default("trial"), // "trial" | "subscription" | "unlimited"
+  accessStatus: text("access_status").notNull().default("active"), // "active" | "expired" | "suspended"
+  // OOS Fields
   oosEnabled: integer("oos_enabled").notNull().default(0), // 0=disabled, 1=enabled
   oosLevel: text("oos_level").notNull().default("lite"), // "lite" | "full"
   oosThresholdProfile: text("oos_threshold_profile").notNull().default("small"), // "small" | "standard" | "advanced"
