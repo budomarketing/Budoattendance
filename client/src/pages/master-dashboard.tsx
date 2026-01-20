@@ -33,7 +33,13 @@ import {
   Pencil,
   Trash2,
   X,
-  RefreshCw
+  RefreshCw,
+  Clock,
+  CalendarDays,
+  Infinity,
+  Ban,
+  Play,
+  Timer
 } from "lucide-react";
 import {
   Select,
@@ -118,6 +124,36 @@ interface SchoolFeature {
   updatedByUserId: string | null;
 }
 
+interface TenantWithAccess {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  status: string;
+  createdAt: string | null;
+  schoolName: string | null;
+  plan: string;
+  accessStartAt: string | null;
+  accessExpiresAt: string | null;
+  accessMode: string;
+  accessStatus: string;
+}
+
+type AccessMode = 'trial' | 'subscription' | 'unlimited';
+type AccessStatus = 'active' | 'expired' | 'suspended';
+
+const ACCESS_MODE_LABELS: Record<AccessMode, { label: string; icon: any; color: string }> = {
+  trial: { label: 'Trial', icon: Timer, color: 'bg-yellow-500' },
+  subscription: { label: 'Subscription', icon: CalendarDays, color: 'bg-blue-500' },
+  unlimited: { label: 'Unlimited', icon: Infinity, color: 'bg-green-500' },
+};
+
+const ACCESS_STATUS_LABELS: Record<AccessStatus, { label: string; color: string }> = {
+  active: { label: 'Active', color: 'bg-green-500' },
+  expired: { label: 'Expired', color: 'bg-red-500' },
+  suspended: { label: 'Suspended', color: 'bg-orange-500' },
+};
+
 const FEATURE_LABELS: Record<string, string> = {
   feature_leadership_module: "Leadership Module",
   feature_student_training_inbox: "Student Training Inbox",
@@ -169,6 +205,10 @@ export default function MasterDashboard() {
     address: "",
     currency: "USD",
   });
+  const [accessSearchTerm, setAccessSearchTerm] = useState("");
+  const [trialDialogOpen, setTrialDialogOpen] = useState(false);
+  const [selectedTenantForTrial, setSelectedTenantForTrial] = useState<TenantWithAccess | null>(null);
+  const [trialDays, setTrialDays] = useState(7);
 
   const { data: tenants = [], isLoading, error } = useQuery<TenantInfo[]>({
     queryKey: ["/api/admin/tenants"],
@@ -215,6 +255,72 @@ export default function MasterDashboard() {
     queryFn: async () => {
       const res = await apiRequest("GET", "/api/admin/features-catalog");
       return res.json();
+    },
+  });
+
+  const { data: tenantsWithAccess = [], isLoading: isLoadingAccess } = useQuery<TenantWithAccess[]>({
+    queryKey: ["/api/admin/tenants-access"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/admin/tenants-access");
+      return res.json();
+    },
+  });
+
+  const setTrialMutation = useMutation({
+    mutationFn: async ({ id, durationDays }: { id: string; durationDays: number }) => {
+      const res = await apiRequest("POST", `/api/admin/tenants/${id}/set-trial`, { durationDays });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants-access"] });
+      setTrialDialogOpen(false);
+      setSelectedTenantForTrial(null);
+      toast({ title: "Trial Set", description: `Trial period of ${trialDays} days has been set.` });
+    },
+    onError: () => {
+      toast({ title: "Failed", description: "Could not set trial period.", variant: "destructive" });
+    },
+  });
+
+  const setUnlimitedMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/admin/tenants/${id}/set-unlimited`, {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants-access"] });
+      toast({ title: "Unlimited Access Set", description: "School now has unlimited access." });
+    },
+    onError: () => {
+      toast({ title: "Failed", description: "Could not set unlimited access.", variant: "destructive" });
+    },
+  });
+
+  const revokeAccessMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/admin/tenants/${id}/revoke-access`, {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants-access"] });
+      toast({ title: "Access Revoked", description: "School access has been revoked." });
+    },
+    onError: () => {
+      toast({ title: "Failed", description: "Could not revoke access.", variant: "destructive" });
+    },
+  });
+
+  const reinstateAccessMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/admin/tenants/${id}/reinstate-access`, {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants-access"] });
+      toast({ title: "Access Reinstated", description: "School access has been reinstated." });
+    },
+    onError: () => {
+      toast({ title: "Failed", description: "Could not reinstate access.", variant: "destructive" });
     },
   });
 
@@ -634,7 +740,7 @@ export default function MasterDashboard() {
         </div>
 
         <Tabs defaultValue="schools" className="w-full">
-          <TabsList className="grid w-full grid-cols-5 max-w-3xl">
+          <TabsList className="grid w-full grid-cols-6 max-w-4xl">
             <TabsTrigger value="schools" data-testid="tab-schools">
               <Building2 className="h-4 w-4 mr-2" />
               Schools
@@ -650,6 +756,10 @@ export default function MasterDashboard() {
             <TabsTrigger value="plans" data-testid="tab-plans">
               <Gauge className="h-4 w-4 mr-2" />
               Plans
+            </TabsTrigger>
+            <TabsTrigger value="access" data-testid="tab-access">
+              <Clock className="h-4 w-4 mr-2" />
+              Access
             </TabsTrigger>
             <TabsTrigger value="superadmins" data-testid="tab-superadmins">
               <Crown className="h-4 w-4 mr-2" />
@@ -1368,6 +1478,228 @@ export default function MasterDashboard() {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
+          </TabsContent>
+
+          <TabsContent value="access" className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Clock className="h-5 w-5" />
+                  Access Control
+                </CardTitle>
+                <CardDescription>
+                  Manage trial periods, subscriptions, and access for school owners
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="relative flex-1 max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      data-testid="input-search-access"
+                      placeholder="Search by email or school name..."
+                      value={accessSearchTerm}
+                      onChange={(e) => setAccessSearchTerm(e.target.value)}
+                      className="pl-9"
+                    />
+                  </div>
+                </div>
+
+                {isLoadingAccess ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : tenantsWithAccess.length === 0 ? (
+                  <div className="text-center py-12 text-muted-foreground">
+                    <Building2 className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p>No schools found</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {tenantsWithAccess
+                      .filter(tenant => {
+                        if (!accessSearchTerm) return true;
+                        const searchLower = accessSearchTerm.toLowerCase();
+                        return (
+                          tenant.email.toLowerCase().includes(searchLower) ||
+                          tenant.schoolName?.toLowerCase().includes(searchLower) ||
+                          tenant.firstName?.toLowerCase().includes(searchLower) ||
+                          tenant.lastName?.toLowerCase().includes(searchLower)
+                        );
+                      })
+                      .map((tenant) => {
+                        const accessMode = (tenant.accessMode || 'trial') as AccessMode;
+                        const accessStatus = (tenant.accessStatus || 'active') as AccessStatus;
+                        const modeInfo = ACCESS_MODE_LABELS[accessMode] || ACCESS_MODE_LABELS.trial;
+                        const statusInfo = ACCESS_STATUS_LABELS[accessStatus] || ACCESS_STATUS_LABELS.active;
+                        const ModeIcon = modeInfo.icon;
+                        
+                        const isExpiringSoon = tenant.accessExpiresAt && accessMode !== 'unlimited' && (() => {
+                          const expiry = new Date(tenant.accessExpiresAt);
+                          const today = new Date();
+                          const diffDays = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+                          return diffDays > 0 && diffDays <= 7;
+                        })();
+
+                        return (
+                          <div
+                            key={tenant.id}
+                            data-testid={`row-access-${tenant.id}`}
+                            className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg gap-4"
+                          >
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h3 className="font-semibold">
+                                  {tenant.schoolName || `${tenant.firstName || ''} ${tenant.lastName || ''}`.trim() || tenant.email}
+                                </h3>
+                                <Badge className={`${statusInfo.color} text-white`}>
+                                  {statusInfo.label}
+                                </Badge>
+                                <Badge variant="outline" className="flex items-center gap-1">
+                                  <ModeIcon className="h-3 w-3" />
+                                  {modeInfo.label}
+                                </Badge>
+                                {isExpiringSoon && (
+                                  <Badge variant="outline" className="text-orange-600 border-orange-300">
+                                    <AlertTriangle className="h-3 w-3 mr-1" />
+                                    Expiring Soon
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-sm text-muted-foreground">{tenant.email}</p>
+                              <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+                                {tenant.accessStartAt && (
+                                  <span className="flex items-center gap-1">
+                                    <Play className="h-3.5 w-3.5" />
+                                    Started: {format(new Date(tenant.accessStartAt), 'dd MMM yyyy')}
+                                  </span>
+                                )}
+                                {tenant.accessExpiresAt && accessMode !== 'unlimited' && (
+                                  <span className="flex items-center gap-1">
+                                    <CalendarDays className="h-3.5 w-3.5" />
+                                    Expires: {format(new Date(tenant.accessExpiresAt), 'dd MMM yyyy')}
+                                  </span>
+                                )}
+                                {accessMode === 'unlimited' && (
+                                  <span className="flex items-center gap-1 text-green-600">
+                                    <Infinity className="h-3.5 w-3.5" />
+                                    Never expires
+                                  </span>
+                                )}
+                                <span className="text-xs">
+                                  Plan: {tenant.plan || 'Starter'}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                data-testid={`button-set-trial-${tenant.id}`}
+                                onClick={() => {
+                                  setSelectedTenantForTrial(tenant);
+                                  setTrialDays(7);
+                                  setTrialDialogOpen(true);
+                                }}
+                              >
+                                <Timer className="h-4 w-4 mr-1" />
+                                Set Trial
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                data-testid={`button-set-unlimited-${tenant.id}`}
+                                onClick={() => setUnlimitedMutation.mutate(tenant.id)}
+                                disabled={setUnlimitedMutation.isPending}
+                                className="text-green-600 hover:text-green-600"
+                              >
+                                <Infinity className="h-4 w-4 mr-1" />
+                                Unlimited
+                              </Button>
+                              {accessStatus === 'active' ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  data-testid={`button-revoke-${tenant.id}`}
+                                  onClick={() => revokeAccessMutation.mutate(tenant.id)}
+                                  disabled={revokeAccessMutation.isPending}
+                                  className="text-destructive hover:text-destructive"
+                                >
+                                  <Ban className="h-4 w-4 mr-1" />
+                                  Revoke
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  data-testid={`button-reinstate-${tenant.id}`}
+                                  onClick={() => reinstateAccessMutation.mutate(tenant.id)}
+                                  disabled={reinstateAccessMutation.isPending}
+                                  className="text-green-600 hover:text-green-600"
+                                >
+                                  <Play className="h-4 w-4 mr-1" />
+                                  Reinstate
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Dialog open={trialDialogOpen} onOpenChange={setTrialDialogOpen}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Set Trial Period</DialogTitle>
+                  <DialogDescription>
+                    Set a trial period for {selectedTenantForTrial?.schoolName || selectedTenantForTrial?.email}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                  <div className="space-y-2">
+                    <Label>Trial Duration</Label>
+                    <Select
+                      value={trialDays.toString()}
+                      onValueChange={(value) => setTrialDays(parseInt(value))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="7">1 Week (7 days)</SelectItem>
+                        <SelectItem value="14">2 Weeks (14 days)</SelectItem>
+                        <SelectItem value="30">1 Month (30 days)</SelectItem>
+                        <SelectItem value="60">2 Months (60 days)</SelectItem>
+                        <SelectItem value="90">3 Months (90 days)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    The trial will start today and expire on{' '}
+                    <strong>{format(new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000), 'dd MMM yyyy')}</strong>
+                  </p>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setTrialDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      if (selectedTenantForTrial) {
+                        setTrialMutation.mutate({ id: selectedTenantForTrial.id, durationDays: trialDays });
+                      }
+                    }}
+                    disabled={setTrialMutation.isPending}
+                  >
+                    {setTrialMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                    Set Trial
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </TabsContent>
 
           <TabsContent value="superadmins" className="mt-6">

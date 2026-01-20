@@ -24,7 +24,7 @@ import {
   insertAssessmentInstanceSchema,
   insertAssessmentResponseSchema,
   insertSchoolProfileSchema,
-  schoolProfiles,
+  schoolProfile,
 } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -3002,7 +3002,7 @@ export async function registerRoutes(
       const settingsMap = new Map(allSettings.map(s => [s.userId, s]));
       
       // Get all school profiles
-      const allProfiles = await db.select().from(schoolProfiles);
+      const allProfiles = await db.select().from(schoolProfile);
       const profilesMap = new Map(allProfiles.map(p => [p.userId, p]));
       
       // Combine data
