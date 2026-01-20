@@ -140,12 +140,14 @@ export default function StudentDetails() {
   const [savingStudentStyle, setSavingStudentStyle] = useState(false);
   const [beltRanksForNewStyle, setBeltRanksForNewStyle] = useState<any[]>([]);
   const [beltSystemsForNewStyle, setBeltSystemsForNewStyle] = useState<BeltSystem[]>([]);
+  const [usedNewStyleFallback, setUsedNewStyleFallback] = useState(false);
   const [isEditStyleOpen, setIsEditStyleOpen] = useState(false);
   const [editingStyleRecord, setEditingStyleRecord] = useState<StudentStyle | null>(null);
   const [editBeltSystemId, setEditBeltSystemId] = useState("");
   const [editBeltId, setEditBeltId] = useState("");
   const [beltRanksForEditStyle, setBeltRanksForEditStyle] = useState<any[]>([]);
   const [beltSystemsForEditStyle, setBeltSystemsForEditStyle] = useState<BeltSystem[]>([]);
+  const [usedBeltSystemFallback, setUsedBeltSystemFallback] = useState(false);
   const [eligibilityOverride, setEligibilityOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
   const [isAddWorkshopOpen, setIsAddWorkshopOpen] = useState(false);
@@ -742,20 +744,64 @@ export default function StudentDetails() {
 
   const handleOpenEditStyle = async (styleRecord: StudentStyle) => {
     setEditingStyleRecord(styleRecord);
-    setEditBeltSystemId(styleRecord.beltSystemId || "");
-    setEditBeltId(styleRecord.beltRankId || "");
     setBeltSystemsForEditStyle([]);
+    setBeltRanksForEditStyle([]);
+    setUsedBeltSystemFallback(false);
+    
+    let activeSystems: any[] = [];
+    let usedFallback = false;
+    
     if (styleRecord.styleId) {
       try {
+        // First try to get belt systems for this specific style
         const systems = await beltSystemsApi.getAll(styleRecord.styleId);
-        setBeltSystemsForEditStyle(systems.filter(s => s.isActive === 1));
+        activeSystems = systems.filter(s => s.isActive === 1);
+        
+        // If no belt systems found for this style, fetch all belt systems as fallback
+        if (activeSystems.length === 0) {
+          const allSystems = await beltSystemsApi.getAll();
+          activeSystems = allSystems.filter(s => s.isActive === 1);
+          usedFallback = true;
+        }
+      } catch (error) {
+        console.error("Failed to fetch belt systems for edit:", error);
+      }
+    } else {
+      // No styleId, fetch all belt systems
+      try {
+        const allSystems = await beltSystemsApi.getAll();
+        activeSystems = allSystems.filter(s => s.isActive === 1);
+        usedFallback = true;
       } catch (error) {
         console.error("Failed to fetch belt systems for edit:", error);
       }
     }
-    if (styleRecord.beltSystemId) {
-      await loadBeltRanksForEditStyle(styleRecord.beltSystemId);
+    
+    setBeltSystemsForEditStyle(activeSystems);
+    setUsedBeltSystemFallback(usedFallback);
+    
+    // Check if the student's current belt system is in the available list
+    const currentSystemInList = styleRecord.beltSystemId && activeSystems.some(s => s.id === styleRecord.beltSystemId);
+    
+    if (currentSystemInList) {
+      // Use the student's current belt system and load its ranks
+      setEditBeltSystemId(styleRecord.beltSystemId || "");
+      setEditBeltId(styleRecord.beltRankId || "");
+      if (styleRecord.beltSystemId) {
+        await loadBeltRanksForEditStyle(styleRecord.beltSystemId);
+      }
+    } else if (activeSystems.length > 0) {
+      // Auto-select the first available belt system and load its ranks
+      const firstSystem = activeSystems[0];
+      setEditBeltSystemId(firstSystem.id);
+      setEditBeltId("");
+      await loadBeltRanksForEditStyle(firstSystem.id);
+    } else {
+      // No belt systems available at all
+      setEditBeltSystemId("");
+      setEditBeltId("");
     }
+    
     setIsEditStyleOpen(true);
   };
 
@@ -1413,10 +1459,23 @@ export default function StudentDetails() {
                               setNewBeltIdForStyle("");
                               setBeltRanksForNewStyle([]);
                               setBeltSystemsForNewStyle([]);
+                              setUsedNewStyleFallback(false);
                               if (v) {
                                 try {
-                                  const systems = await beltSystemsApi.getAll(v);
-                                  setBeltSystemsForNewStyle(systems.filter(s => s.isActive === 1));
+                                  // First try to get belt systems for this specific style
+                                  let systems = await beltSystemsApi.getAll(v);
+                                  let activeSystems = systems.filter(s => s.isActive === 1);
+                                  let usedFallback = false;
+                                  
+                                  // If no belt systems found for this style, fetch all belt systems as fallback
+                                  if (activeSystems.length === 0) {
+                                    const allSystems = await beltSystemsApi.getAll();
+                                    activeSystems = allSystems.filter(s => s.isActive === 1);
+                                    usedFallback = true;
+                                  }
+                                  
+                                  setBeltSystemsForNewStyle(activeSystems);
+                                  setUsedNewStyleFallback(usedFallback);
                                 } catch (error) {
                                   console.error("Failed to fetch belt systems:", error);
                                 }
@@ -1437,6 +1496,14 @@ export default function StudentDetails() {
                           <p className="text-xs text-muted-foreground bg-muted/50 p-2 rounded-md">
                             No belt systems found for this style. You can add the style now and set the belt later, or go to Settings &gt; Styles &amp; Belts to create belt systems first.
                           </p>
+                        )}
+                        {newStyleId && beltSystemsForNewStyle.length > 0 && usedNewStyleFallback && (
+                          <div className="bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-md p-2">
+                            <p className="text-xs text-amber-700 dark:text-amber-400">
+                              No belt systems found for this style. Showing all available belt systems.
+                              Consider creating a belt system for this style in Settings.
+                            </p>
+                          </div>
                         )}
                         {newStyleId && beltSystemsForNewStyle.length > 0 && (
                           <div className="grid gap-2">
@@ -1587,6 +1654,14 @@ export default function StudentDetails() {
                             </div>
                           ) : (
                             <>
+                              {usedBeltSystemFallback && (
+                                <div className="bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-md p-2">
+                                  <p className="text-xs text-amber-700 dark:text-amber-400">
+                                    No belt systems found for this style. Showing all available belt systems. 
+                                    Consider updating the style in Settings if this is unintended.
+                                  </p>
+                                </div>
+                              )}
                               <div className="grid gap-2">
                                 <Label>Belt System</Label>
                                 <Select 
