@@ -404,6 +404,9 @@ export interface IStorage {
   createOrUpdateTenantSettings(userId: string, data: Partial<Omit<InsertTenantSettings, 'userId'>>): Promise<TenantSettings>;
   getAllTenantSettings(): Promise<TenantSettings[]>;
   updateTenantOosSettings(userId: string, data: Partial<Pick<TenantSettings, 'oosEnabled' | 'oosLevel' | 'oosThresholdProfile' | 'oosDailyDigestEnabled' | 'oosEnabledAt' | 'oosEnabledBy'>>): Promise<TenantSettings>;
+  
+  // Tenant Access Control (for superadmin)
+  updateTenantAccess(userId: string, data: { accessStartAt?: string | null; accessExpiresAt?: string | null; accessMode?: string; accessStatus?: string }): Promise<TenantSettings>;
 
   // OOS - Insights
   getOosInsights(userId: string, status?: string): Promise<OosInsight[]>;
@@ -2036,6 +2039,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateTenantOosSettings(userId: string, data: Partial<Pick<TenantSettings, 'oosEnabled' | 'oosLevel' | 'oosThresholdProfile' | 'oosDailyDigestEnabled' | 'oosEnabledAt' | 'oosEnabledBy'>>): Promise<TenantSettings> {
+    return this.createOrUpdateTenantSettings(userId, data);
+  }
+
+  async updateTenantAccess(userId: string, data: { accessStartAt?: string | null; accessExpiresAt?: string | null; accessMode?: string; accessStatus?: string }): Promise<TenantSettings> {
     return this.createOrUpdateTenantSettings(userId, data);
   }
 
