@@ -1,7 +1,25 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
+async function checkAccessExpired(res: Response): Promise<boolean> {
+  if (res.status === 403) {
+    try {
+      const clonedRes = res.clone();
+      const data = await clonedRes.json();
+      if (data.code === 'ACCESS_EXPIRED' || data.code === 'ACCESS_SUSPENDED') {
+        window.location.href = '/subscription-expired';
+        return true;
+      }
+    } catch {
+    }
+  }
+  return false;
+}
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
+    if (await checkAccessExpired(res)) {
+      throw new Error('Access expired - redirecting');
+    }
     const text = (await res.text()) || res.statusText;
     throw new Error(`${res.status}: ${text}`);
   }

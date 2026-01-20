@@ -33,6 +33,7 @@ import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./r
 import { requirePermission, requireAnyPermission } from "./middleware/permissions";
 import { requireSchoolFeature } from "./middleware/schoolFeatures";
 import { requirePlanFeature } from "./middleware/planGating";
+import { requireActiveAccess } from "./middleware/accessControl";
 import { sendStaffCredentialsEmail } from "./email";
 
 // Helper to get userId from authenticated request
@@ -61,6 +62,34 @@ export async function registerRoutes(
   // Setup authentication FIRST (before other routes)
   await setupAuth(app);
   registerAuthRoutes(app);
+
+  // Apply access control as global middleware for all tenant routes
+  // This runs after authentication and before route handlers
+  // Skip for auth routes, superadmin routes, and public endpoints
+  app.use("/api", (req, res, next) => {
+    const publicPaths = [
+      '/api/auth', 
+      '/api/login', 
+      '/api/logout', 
+      '/api/register',
+      '/api/admin', // Superadmin routes bypass access control
+      '/api/portal', // Portal routes have their own auth
+      '/api/check-in', // Public check-in
+    ];
+    
+    // Skip access control for public paths
+    if (publicPaths.some(path => req.path.startsWith(path))) {
+      return next();
+    }
+    
+    // Only check access for authenticated users
+    if (!req.isAuthenticated || !req.isAuthenticated()) {
+      return next();
+    }
+    
+    // Run access control check
+    requireActiveAccess()(req, res, next);
+  });
 
   // Students
   app.get("/api/students", isAuthenticated, async (req, res) => {
