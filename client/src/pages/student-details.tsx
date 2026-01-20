@@ -716,7 +716,7 @@ export default function StudentDetails() {
       return;
     }
     try {
-      const res = await fetch(`/api/belt-systems/${beltSystemId}/belts`, { credentials: 'include' });
+      const res = await fetch(`/api/belt-systems/${beltSystemId}/belt-ranks`, { credentials: 'include' });
       if (res.ok) {
         const belts = await res.json();
         setBeltRanksForNewStyle(belts);
@@ -732,7 +732,7 @@ export default function StudentDetails() {
       return;
     }
     try {
-      const res = await fetch(`/api/belt-systems/${beltSystemId}/belts`, { credentials: 'include' });
+      const res = await fetch(`/api/belt-systems/${beltSystemId}/belt-ranks`, { credentials: 'include' });
       if (res.ok) {
         const belts = await res.json();
         setBeltRanksForEditStyle(belts);
