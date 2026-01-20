@@ -2,6 +2,7 @@ import type { Express, Request } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
+import { eq } from "drizzle-orm";
 import { users } from "@shared/models/auth";
 import {
   insertStudentSchema,
@@ -23,6 +24,7 @@ import {
   insertAssessmentInstanceSchema,
   insertAssessmentResponseSchema,
   insertSchoolProfileSchema,
+  schoolProfiles,
 } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -2977,6 +2979,165 @@ export async function registerRoutes(
       res.json({ success: true, isSuperadmin });
     } catch (error) {
       res.status(500).json({ message: "Failed to update superadmin status" });
+    }
+  });
+
+  // ===== Tenant Access Control Routes (Superadmin) =====
+  
+  // Get all tenants with their access settings
+  app.get("/api/admin/tenants-access", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      // Get all owner users (tenants)
+      const allOwners = await db.select({
+        id: users.id,
+        email: users.email,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        status: users.status,
+        createdAt: users.createdAt,
+      }).from(users).where(eq(users.role, 'owner'));
+      
+      // Get all tenant settings
+      const allSettings = await storage.getAllTenantSettings();
+      const settingsMap = new Map(allSettings.map(s => [s.userId, s]));
+      
+      // Get all school profiles
+      const allProfiles = await db.select().from(schoolProfiles);
+      const profilesMap = new Map(allProfiles.map(p => [p.userId, p]));
+      
+      // Combine data
+      const tenantsWithAccess = allOwners.map(owner => {
+        const settings = settingsMap.get(owner.id);
+        const profile = profilesMap.get(owner.id);
+        return {
+          id: owner.id,
+          email: owner.email,
+          firstName: owner.firstName,
+          lastName: owner.lastName,
+          status: owner.status,
+          createdAt: owner.createdAt,
+          schoolName: profile?.schoolName || null,
+          plan: settings?.plan || 'starter',
+          accessStartAt: settings?.accessStartAt || null,
+          accessExpiresAt: settings?.accessExpiresAt || null,
+          accessMode: settings?.accessMode || 'trial',
+          accessStatus: settings?.accessStatus || 'active',
+        };
+      });
+      
+      res.json(tenantsWithAccess);
+    } catch (error) {
+      console.error("Failed to fetch tenants access:", error);
+      res.status(500).json({ message: "Failed to fetch tenants access" });
+    }
+  });
+
+  // Update tenant access settings
+  app.patch("/api/admin/tenants/:id/access", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const targetUserId = req.params.id;
+      const { accessStartAt, accessExpiresAt, accessMode, accessStatus } = req.body;
+      
+      // Validate accessMode if provided
+      if (accessMode && !['trial', 'subscription', 'unlimited'].includes(accessMode)) {
+        return res.status(400).json({ message: "accessMode must be 'trial', 'subscription', or 'unlimited'" });
+      }
+      
+      // Validate accessStatus if provided
+      if (accessStatus && !['active', 'expired', 'suspended'].includes(accessStatus)) {
+        return res.status(400).json({ message: "accessStatus must be 'active', 'expired', or 'suspended'" });
+      }
+      
+      // Build update data
+      const updateData: { accessStartAt?: string | null; accessExpiresAt?: string | null; accessMode?: string; accessStatus?: string } = {};
+      if (accessStartAt !== undefined) updateData.accessStartAt = accessStartAt;
+      if (accessExpiresAt !== undefined) updateData.accessExpiresAt = accessExpiresAt;
+      if (accessMode !== undefined) updateData.accessMode = accessMode;
+      if (accessStatus !== undefined) updateData.accessStatus = accessStatus;
+      
+      const updated = await storage.updateTenantAccess(targetUserId, updateData);
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to update tenant access:", error);
+      res.status(500).json({ message: "Failed to update tenant access" });
+    }
+  });
+
+  // Quick action: Set trial period for a tenant
+  app.post("/api/admin/tenants/:id/set-trial", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const targetUserId = req.params.id;
+      const { durationDays } = req.body;
+      
+      if (!durationDays || typeof durationDays !== 'number' || durationDays < 1) {
+        return res.status(400).json({ message: "durationDays must be a positive number" });
+      }
+      
+      const startDate = new Date().toISOString().split('T')[0];
+      const expiryDate = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      
+      const updated = await storage.updateTenantAccess(targetUserId, {
+        accessStartAt: startDate,
+        accessExpiresAt: expiryDate,
+        accessMode: 'trial',
+        accessStatus: 'active',
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to set trial:", error);
+      res.status(500).json({ message: "Failed to set trial" });
+    }
+  });
+
+  // Quick action: Set unlimited access for a tenant
+  app.post("/api/admin/tenants/:id/set-unlimited", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const targetUserId = req.params.id;
+      
+      const updated = await storage.updateTenantAccess(targetUserId, {
+        accessStartAt: new Date().toISOString().split('T')[0],
+        accessExpiresAt: null,
+        accessMode: 'unlimited',
+        accessStatus: 'active',
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to set unlimited access:", error);
+      res.status(500).json({ message: "Failed to set unlimited access" });
+    }
+  });
+
+  // Quick action: Revoke tenant access (set to expired)
+  app.post("/api/admin/tenants/:id/revoke-access", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const targetUserId = req.params.id;
+      
+      const updated = await storage.updateTenantAccess(targetUserId, {
+        accessStatus: 'expired',
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to revoke access:", error);
+      res.status(500).json({ message: "Failed to revoke access" });
+    }
+  });
+
+  // Quick action: Reinstate tenant access
+  app.post("/api/admin/tenants/:id/reinstate-access", isAuthenticated, requireSuperadmin, async (req, res) => {
+    try {
+      const targetUserId = req.params.id;
+      
+      const updated = await storage.updateTenantAccess(targetUserId, {
+        accessStatus: 'active',
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to reinstate access:", error);
+      res.status(500).json({ message: "Failed to reinstate access" });
     }
   });
 
