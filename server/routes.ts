@@ -4035,8 +4035,30 @@ export async function registerRoutes(
   // Manual trigger to publish scheduled announcements
   app.post("/api/announcements/publish-scheduled", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
     try {
+      const userId = getUserId(req);
+      // Get all announcements to debug
+      const allAnnouncements = await storage.getAnnouncements(userId);
+      const now = new Date();
+      
+      const debugInfo = allAnnouncements.map(a => ({
+        title: a.title,
+        isPublished: a.isPublished,
+        publishedAt: a.publishedAt,
+        parsedDate: a.publishedAt ? new Date(a.publishedAt).toISOString() : null,
+        isPastDue: a.publishedAt ? new Date(a.publishedAt) <= now : false,
+        shouldPublish: a.isPublished === 0 && a.publishedAt && new Date(a.publishedAt) <= now
+      }));
+      
+      console.log("Announcement debug info:", JSON.stringify(debugInfo, null, 2));
+      console.log("Current time:", now.toISOString());
+      
       const count = await storage.publishScheduledAnnouncements();
-      res.json({ message: `Published ${count} scheduled announcement(s)`, count });
+      res.json({ 
+        message: `Published ${count} scheduled announcement(s)`, 
+        count,
+        debug: debugInfo,
+        currentTime: now.toISOString()
+      });
     } catch (error: any) {
       console.error("Error publishing scheduled announcements:", error);
       res.status(500).json({ message: "Failed to publish scheduled announcements", error: error?.message });

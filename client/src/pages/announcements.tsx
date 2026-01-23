@@ -204,10 +204,20 @@ export default function AnnouncementsPage() {
         credentials: 'include' 
       });
       const data = await response.json();
+      console.log("Publish scheduled response:", data);
       if (response.ok) {
+        // Show detailed info about scheduled announcements
+        const scheduledInfo = data.debug?.filter((a: any) => a.isPublished === 0 && a.publishedAt) || [];
+        let description = data.message;
+        if (scheduledInfo.length > 0 && data.count === 0) {
+          const futureOnes = scheduledInfo.filter((a: any) => !a.isPastDue);
+          if (futureOnes.length > 0) {
+            description = `${scheduledInfo.length} announcement(s) scheduled but time hasn't arrived yet. Current server time: ${new Date(data.currentTime).toLocaleString()}`;
+          }
+        }
         toast({
           title: "Scheduled Announcements",
-          description: data.message,
+          description: description,
         });
         fetchAnnouncements();
       } else {
