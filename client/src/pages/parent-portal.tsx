@@ -343,6 +343,7 @@ function ParentDashboard({
   const [uploadDescription, setUploadDescription] = useState('');
   const [uploadCategory, setUploadCategory] = useState<'document' | 'video' | 'picture'>('document');
   const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedChild, setSelectedChild] = useState<string | null>(null);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
@@ -1607,13 +1608,24 @@ function ParentDashboard({
                                 />
                               </div>
                               <div className="space-y-2">
-                                <Label htmlFor="upload-file">File *</Label>
-                                <Input
-                                  id="upload-file"
+                                <Label>File *</Label>
+                                <input
+                                  ref={fileInputRef}
                                   type="file"
                                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                                  className="hidden"
                                   data-testid="input-upload-file"
                                 />
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  className="w-full"
+                                  onClick={() => fileInputRef.current?.click()}
+                                  data-testid="button-select-file"
+                                >
+                                  <Upload className="w-4 h-4 mr-2" />
+                                  {uploadFile ? 'Change File' : 'Select File'}
+                                </Button>
                                 {uploadFile && (
                                   <p className="text-sm text-muted-foreground">
                                     Selected: {uploadFile.name} ({formatFileSize(uploadFile.size)})
