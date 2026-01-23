@@ -69,6 +69,7 @@ export const classes = pgTable("classes", {
   level: text("level").notNull(),
   classType: text("class_type").notNull().default('training'), // training, 1to1, belt_test, workshop, seminar
   recurrence: text("recurrence").notNull().default('weekly'), // one_off, weekly, monthly, quarterly, yearly
+  permanentQrToken: varchar("permanent_qr_token"), // Permanent QR code token for class check-in
 });
 
 export const insertClassSchema = createInsertSchema(classes).omit({ id: true, enrolled: true });

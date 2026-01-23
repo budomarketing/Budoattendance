@@ -21,6 +21,7 @@ import PendingRewards from "@/pages/pending-rewards";
 import TestingCandidates from "@/pages/testing-candidates";
 import Login from "@/pages/login";
 import CheckIn from "@/pages/check-in";
+import PermanentCheckIn from "@/pages/permanent-check-in";
 import MasterDashboard from "@/pages/master-dashboard";
 import Parents from "@/pages/parents";
 import Announcements from "@/pages/announcements";
@@ -233,6 +234,10 @@ function AppContent() {
 
   if (location.startsWith("/check-in/")) {
     return <CheckIn />;
+  }
+
+  if (location.startsWith("/permanent-check-in/")) {
+    return <PermanentCheckIn />;
   }
 
   if (location.startsWith("/parent-portal") || location.startsWith("/student-portal")) {

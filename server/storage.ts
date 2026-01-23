@@ -212,6 +212,7 @@ export interface IStorage {
   // Classes
   getClasses(userId: string): Promise<(ClassSession & { studentIds: string[] })[]>;
   getClass(userId: string, id: string): Promise<(ClassSession & { studentIds: string[] }) | undefined>;
+  getClassByPermanentQrToken(token: string): Promise<ClassSession | null>;
   createClass(userId: string, data: Omit<InsertClass, 'userId'>): Promise<ClassSession>;
   updateClass(userId: string, id: string, data: Partial<Omit<InsertClass, 'userId'>>): Promise<ClassSession>;
   deleteClass(userId: string, id: string): Promise<void>;
@@ -752,6 +753,11 @@ export class DatabaseStorage implements IStorage {
       ...cls,
       studentIds: enrollments.map(e => e.studentId),
     };
+  }
+
+  async getClassByPermanentQrToken(token: string): Promise<ClassSession | null> {
+    const [cls] = await db.select().from(classes).where(eq(classes.permanentQrToken, token));
+    return cls || null;
   }
 
   async createClass(userId: string, data: Omit<InsertClass, 'userId'>): Promise<ClassSession> {

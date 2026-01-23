@@ -80,9 +80,8 @@ export default function Classes() {
   const [awardingStudentId, setAwardingStudentId] = useState<string | null>(null);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrToken, setQrToken] = useState<string | null>(null);
-  const [qrExpiresAt, setQrExpiresAt] = useState<Date | null>(null);
   const [qrLoading, setQrLoading] = useState(false);
-  const [qrTimeLeft, setQrTimeLeft] = useState(0);
+  const [qrClassName, setQrClassName] = useState<string>("");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -102,24 +101,21 @@ export default function Classes() {
     }
   };
 
-  const generateQrCode = async () => {
+  const getPermanentQrCode = async () => {
     if (!selectedClass) return;
     setQrLoading(true);
     try {
-      const today = new Date().toISOString().split('T')[0];
-      const res = await fetch("/api/qr-sessions", {
+      const res = await fetch(`/api/classes/${selectedClass.id}/permanent-qr`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ classId: selectedClass.id, date: today, expiryMinutes: 10 }),
       });
       const data = await res.json();
       if (res.ok) {
         setQrToken(data.token);
-        setQrExpiresAt(new Date(data.expiresAt));
-        setQrTimeLeft(Math.floor((new Date(data.expiresAt).getTime() - Date.now()) / 1000));
+        setQrClassName(data.className);
       } else {
-        toast({ title: "Error", description: data.message || "Failed to generate QR code", variant: "destructive" });
+        toast({ title: "Error", description: data.message || "Failed to get QR code", variant: "destructive" });
       }
     } catch {
       toast({ title: "Error", description: "Failed to generate QR code", variant: "destructive" });
@@ -128,23 +124,39 @@ export default function Classes() {
     }
   };
 
-  useEffect(() => {
-    if (qrTimeLeft <= 0) return;
-    const interval = setInterval(() => {
-      setQrTimeLeft(prev => Math.max(0, prev - 1));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [qrTimeLeft]);
-
-  const formatQrTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
   const getQrUrl = () => {
     if (!qrToken) return "";
-    return `${window.location.origin}/check-in/${qrToken}`;
+    return `${window.location.origin}/permanent-check-in/${qrToken}`;
+  };
+
+  const handlePrintQr = () => {
+    const printContent = document.getElementById('qr-print-area');
+    if (!printContent) return;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>QR Code - ${qrClassName}</title>
+          <style>
+            body { font-family: sans-serif; text-align: center; padding: 40px; }
+            h1 { font-size: 24px; margin-bottom: 20px; }
+            p { font-size: 14px; color: #666; margin-top: 20px; }
+            .qr-container { display: inline-block; padding: 20px; border: 2px solid #ccc; border-radius: 10px; }
+          </style>
+        </head>
+        <body>
+          <h1>${qrClassName}</h1>
+          <div class="qr-container">
+            ${printContent.innerHTML}
+          </div>
+          <p>Scan this QR code with your phone to check in</p>
+          <p style="font-size: 12px; color: #999;">Enter your enrolment number to complete check-in</p>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.print();
   };
 
   // Reset attendance state when dialog opens for a new class
@@ -1126,7 +1138,6 @@ export default function Classes() {
                                   setQrDialogOpen(open);
                                   if (!open) {
                                     setQrToken(null);
-                                    setQrTimeLeft(0);
                                   }
                                 }}>
                                   <DialogTrigger asChild>
@@ -1148,42 +1159,35 @@ export default function Classes() {
                                     <div className="py-4">
                                       {!qrToken ? (
                                         <div className="text-center py-8">
-                                          <p className="text-muted-foreground mb-4">Generate a QR code for students to scan and check in.</p>
-                                          <Button onClick={generateQrCode} disabled={qrLoading} data-testid="button-generate-qr">
+                                          <p className="text-muted-foreground mb-4">Get or create a permanent QR code for this class.</p>
+                                          <p className="text-xs text-muted-foreground mb-4">This QR code never expires and can be printed for posters.</p>
+                                          <Button onClick={getPermanentQrCode} disabled={qrLoading} data-testid="button-generate-qr">
                                             {qrLoading ? (
                                               <>
                                                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                                Generating...
+                                                Loading...
                                               </>
                                             ) : (
                                               <>
                                                 <QrCode className="w-4 h-4 mr-2" />
-                                                Generate QR Code
+                                                Show QR Code
                                               </>
                                             )}
                                           </Button>
                                         </div>
-                                      ) : qrTimeLeft > 0 ? (
+                                      ) : (
                                         <div className="text-center space-y-4">
-                                          <div className="bg-white p-4 rounded-lg inline-block">
+                                          <div id="qr-print-area" className="bg-white p-4 rounded-lg inline-block">
                                             <QRCode value={getQrUrl()} size={200} data-testid="qr-code-display" />
                                           </div>
-                                          <div className={`text-2xl font-mono font-bold ${qrTimeLeft < 60 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                                            {formatQrTime(qrTimeLeft)}
+                                          <p className="text-sm text-muted-foreground">This is a permanent QR code for <strong>{qrClassName}</strong></p>
+                                          <p className="text-xs text-muted-foreground">Students scan this code and enter their enrolment number to check in.</p>
+                                          <div className="flex gap-2 justify-center">
+                                            <Button variant="outline" size="sm" onClick={handlePrintQr}>
+                                              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mr-1"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                              Print
+                                            </Button>
                                           </div>
-                                          <p className="text-xs text-muted-foreground">Time remaining</p>
-                                          <Button variant="outline" size="sm" onClick={generateQrCode} disabled={qrLoading}>
-                                            <RefreshCw className="w-3 h-3 mr-1" />
-                                            Regenerate
-                                          </Button>
-                                        </div>
-                                      ) : (
-                                        <div className="text-center py-8">
-                                          <p className="text-destructive mb-4">QR code has expired.</p>
-                                          <Button onClick={generateQrCode} disabled={qrLoading}>
-                                            <RefreshCw className="w-4 h-4 mr-2" />
-                                            Generate New Code
-                                          </Button>
                                         </div>
                                       )}
                                     </div>

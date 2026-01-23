@@ -2376,6 +2376,101 @@ export async function registerRoutes(
     }
   });
 
+  // Get or generate permanent QR token for a class
+  app.post("/api/classes/:classId/permanent-qr", protectedRoute, requirePermission("attendance.mark"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { classId } = req.params;
+      
+      const cls = await storage.getClass(userId, classId);
+      if (!cls) {
+        return res.status(404).json({ message: "Class not found" });
+      }
+      
+      // If class already has a permanent token, return it
+      if (cls.permanentQrToken) {
+        return res.json({ token: cls.permanentQrToken, classId, className: cls.name });
+      }
+      
+      // Generate a new permanent token
+      const token = `perm_${crypto.randomUUID()}`;
+      await storage.updateClass(userId, classId, { permanentQrToken: token });
+      
+      res.json({ token, classId, className: cls.name });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate permanent QR code" });
+    }
+  });
+
+  // Get permanent QR session info for check-in page
+  app.get("/api/permanent-qr/:token", async (req, res) => {
+    try {
+      const { token } = req.params;
+      
+      // Find the class with this permanent token
+      const cls = await storage.getClassByPermanentQrToken(token);
+      if (!cls) {
+        return res.status(404).json({ message: "Invalid QR code" });
+      }
+      
+      res.json({
+        className: cls.name,
+        classId: cls.id,
+        isPermanent: true,
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch session" });
+    }
+  });
+
+  // Public permanent QR check-in endpoint (no auth required - validates via token)
+  app.post("/api/permanent-qr-checkin", async (req, res) => {
+    try {
+      const { token, enrollmentNumber } = req.body;
+      
+      if (!token || !enrollmentNumber) {
+        return res.status(400).json({ message: "Token and enrolment number are required" });
+      }
+      
+      // Find the class with this permanent token
+      const cls = await storage.getClassByPermanentQrToken(token);
+      if (!cls) {
+        return res.status(404).json({ message: "Invalid QR code" });
+      }
+      
+      const student = await storage.getStudentByEnrollmentNumber(cls.userId, enrollmentNumber);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found. Please check your enrolment number." });
+      }
+      
+      // Use today's date for check-in
+      const today = new Date().toISOString().split('T')[0];
+      
+      const hasExisting = await storage.hasAttendanceRecord(cls.userId, cls.id, student.id, today);
+      if (hasExisting) {
+        return res.status(400).json({ message: "You are already checked in for this class today." });
+      }
+      
+      await storage.createAttendance({
+        userId: cls.userId,
+        studentId: student.id,
+        classId: cls.id,
+        className: cls.name,
+        date: today,
+        status: "present",
+        instructor: cls.instructor,
+      });
+      
+      res.json({
+        success: true,
+        message: `Welcome, ${student.name}!`,
+        studentName: student.name,
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Check-in failed. Please try again." });
+    }
+  });
+
   // Programmes Routes
   app.get("/api/programmes", protectedRoute, async (req, res) => {
     try {
