@@ -526,6 +526,8 @@ export default function AnnouncementsPage() {
                             <Badge variant="secondary">Expired</Badge>
                           ) : announcement.isPublished === 1 ? (
                             <Badge variant="default">Published</Badge>
+                          ) : announcement.publishedAt ? (
+                            <Badge variant="outline" className="border-blue-500 text-blue-500">Scheduled</Badge>
                           ) : (
                             <Badge variant="outline">Draft</Badge>
                           )}
