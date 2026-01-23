@@ -4571,22 +4571,13 @@ export async function registerRoutes(
         return res.status(400).json({ message: "fileName and contentType are required" });
       }
       
-      // Generate unique file path
-      const timestamp = Date.now();
-      const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.-]/g, '_');
-      const filePath = `student-uploads/${schoolId}/${studentId}/${timestamp}-${sanitizedFileName}`;
+      // Use the ObjectStorageService to get a proper signed URL
+      const { ObjectStorageService } = await import('./replit_integrations/object_storage/objectStorage');
+      const objectStorage = new ObjectStorageService();
+      const uploadURL = await objectStorage.getObjectEntityUploadURL();
+      const objectPath = objectStorage.normalizeObjectEntityPath(uploadURL);
       
-      const { objectStorageClient } = await import('./replit_integrations/object_storage/objectStorage');
-      const bucket = objectStorageClient.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
-      const file = bucket.file(filePath);
-      
-      const [signedUrl] = await file.getSignedUrl({
-        action: 'write',
-        expires: Date.now() + 15 * 60 * 1000, // 15 minutes
-        contentType,
-      });
-      
-      res.json({ signedUrl, filePath });
+      res.json({ signedUrl: uploadURL, filePath: objectPath });
     } catch (error) {
       console.error("Error generating signed upload URL:", error);
       res.status(500).json({ message: "Failed to generate upload URL" });
@@ -4613,23 +4604,24 @@ export async function registerRoutes(
       }
       
       // Stream the file directly from object storage
-      const { objectStorageClient, ObjectStorageService } = await import('./replit_integrations/object_storage/objectStorage');
+      const { ObjectStorageService } = await import('./replit_integrations/object_storage/objectStorage');
       const objectService = new ObjectStorageService();
       
-      const bucket = objectStorageClient.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
-      const file = bucket.file(upload.filePath);
-      
-      // Check if file exists
-      const [exists] = await file.exists();
-      if (!exists) {
-        return res.status(404).json({ message: "File not found in storage" });
+      try {
+        // Get the file using the object entity path
+        const file = await objectService.getObjectEntityFile(upload.filePath);
+        
+        // Set download headers
+        res.setHeader('Content-Disposition', `attachment; filename="${upload.fileName}"`);
+        
+        // Stream the file to the response
+        await objectService.downloadObject(file, res);
+      } catch (fileError: any) {
+        if (fileError.name === 'ObjectNotFoundError') {
+          return res.status(404).json({ message: "File not found in storage" });
+        }
+        throw fileError;
       }
-      
-      // Set download headers
-      res.setHeader('Content-Disposition', `attachment; filename="${upload.fileName}"`);
-      
-      // Stream the file to the response
-      await objectService.downloadObject(file, res);
     } catch (error) {
       console.error("Error downloading upload:", error);
       res.status(500).json({ message: "Failed to download file" });
