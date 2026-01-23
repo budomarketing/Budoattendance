@@ -1,4 +1,4 @@
-import { eq, and, asc, desc } from "drizzle-orm";
+import { eq, and, asc, desc, lte, isNotNull } from "drizzle-orm";
 import { db } from "./db";
 import { users } from "@shared/models/auth";
 import {
@@ -392,6 +392,7 @@ export interface IStorage {
   createAnnouncement(userId: string, data: Omit<InsertAnnouncement, 'userId'>): Promise<Announcement>;
   updateAnnouncement(userId: string, id: string, data: Partial<Omit<InsertAnnouncement, 'userId'>>): Promise<Announcement>;
   deleteAnnouncement(userId: string, id: string): Promise<void>;
+  publishScheduledAnnouncements(): Promise<number>; // Returns count of published announcements
 
   // Parent External Links
   getParentExternalLinks(userId: string): Promise<ParentExternalLink[]>;
@@ -1990,6 +1991,31 @@ export class DatabaseStorage implements IStorage {
     await db.delete(announcements).where(
       and(eq(announcements.id, id), eq(announcements.userId, userId))
     );
+  }
+
+  async publishScheduledAnnouncements(): Promise<number> {
+    const now = new Date().toISOString();
+    // Find all unpublished announcements where publishedAt <= now
+    const scheduledAnnouncements = await db.select().from(announcements).where(
+      and(
+        eq(announcements.isPublished, 0),
+        isNotNull(announcements.publishedAt),
+        lte(announcements.publishedAt, now)
+      )
+    );
+    
+    if (scheduledAnnouncements.length === 0) {
+      return 0;
+    }
+    
+    // Update each one to be published
+    for (const announcement of scheduledAnnouncements) {
+      await db.update(announcements)
+        .set({ isPublished: 1, updatedAt: now })
+        .where(eq(announcements.id, announcement.id));
+    }
+    
+    return scheduledAnnouncements.length;
   }
 
   // Parent External Links

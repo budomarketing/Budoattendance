@@ -122,6 +122,27 @@ app.use((req, res, next) => {
     () => {
       log(`serving on port ${port}`);
       startBackupScheduler();
+      
+      // Start announcement scheduler - check every minute for scheduled announcements to publish
+      const announcementSchedulerInterval = setInterval(async () => {
+        try {
+          const count = await storage.publishScheduledAnnouncements();
+          if (count > 0) {
+            log(`Published ${count} scheduled announcement(s)`, "scheduler");
+          }
+        } catch (error) {
+          console.error("Announcement scheduler error:", error);
+        }
+      }, 60000); // Check every minute
+      
+      // Run immediately on startup as well
+      storage.publishScheduledAnnouncements().then(count => {
+        if (count > 0) {
+          log(`Published ${count} scheduled announcement(s) on startup`, "scheduler");
+        }
+      }).catch(console.error);
+      
+      log("Announcement scheduler started", "scheduler");
     },
   );
 })();
