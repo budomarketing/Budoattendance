@@ -110,6 +110,18 @@ export default function AnnouncementsPage() {
     }
   };
 
+  // Convert ISO string to datetime-local format (YYYY-MM-DDTHH:mm)
+  const toDateTimeLocal = (isoString: string) => {
+    const date = new Date(isoString);
+    // Format as YYYY-MM-DDTHH:mm in local timezone
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
   const handleOpenDialog = (announcement?: Announcement) => {
     if (announcement) {
       setEditingAnnouncement(announcement);
@@ -120,8 +132,9 @@ export default function AnnouncementsPage() {
         targetAudience: announcement.targetAudience || "all",
         linkUrl: announcement.linkUrl || "",
         linkText: announcement.linkText || "",
-        publishedAt: announcement.publishedAt || "",
-        expiresAt: announcement.expiresAt || "",
+        // Convert ISO string back to datetime-local format for editing
+        publishedAt: announcement.publishedAt ? toDateTimeLocal(announcement.publishedAt) : "",
+        expiresAt: announcement.expiresAt ? toDateTimeLocal(announcement.expiresAt) : "",
         isPublished: announcement.isPublished === 1,
       });
     } else {
@@ -153,6 +166,14 @@ export default function AnnouncementsPage() {
 
     setSaving(true);
     try {
+      // Convert datetime-local values to ISO strings with timezone
+      const toIsoString = (dateTimeLocal: string) => {
+        if (!dateTimeLocal) return null;
+        // datetime-local format is "YYYY-MM-DDTHH:mm" - parse as local time and convert to ISO
+        const date = new Date(dateTimeLocal);
+        return date.toISOString();
+      };
+      
       const payload = {
         title: formData.title,
         content: formData.content,
@@ -160,8 +181,8 @@ export default function AnnouncementsPage() {
         targetAudience: formData.targetAudience,
         linkUrl: formData.linkUrl || null,
         linkText: formData.linkText || null,
-        publishedAt: formData.publishedAt || null,
-        expiresAt: formData.expiresAt || null,
+        publishedAt: toIsoString(formData.publishedAt),
+        expiresAt: toIsoString(formData.expiresAt),
         isPublished: formData.isPublished ? 1 : 0,
       };
 
