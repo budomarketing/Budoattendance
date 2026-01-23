@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap } from "lucide-react";
-import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor } from "@/lib/api";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, locationsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor, type Location } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -74,7 +74,7 @@ type StudentFormValues = z.infer<typeof studentSchema>;
 export default function StudentDetails() {
   const [match, params] = useRoute("/students/:id");
   const studentId = params?.id;
-  const { students, attendance, classes, updateStudent, enrollStudent, beltRanks } = useStore();
+  const { students, attendance, classes, updateStudent, enrollStudent, beltRanks, locations } = useStore();
   
   // Use saved belt ranks if available, otherwise fall back to defaults
   const availableBelts = beltRanks.length > 0 ? beltRanks : MOCK_BELTS;
@@ -2121,9 +2121,20 @@ export default function StudentDetails() {
                             render={({ field }) => (
                               <FormItem>
                                 <FormLabel>School Branch</FormLabel>
-                                <FormControl>
-                                  <Input {...field} />
-                                </FormControl>
+                                <Select onValueChange={field.onChange} value={field.value || ""}>
+                                  <FormControl>
+                                    <SelectTrigger data-testid="select-school-branch">
+                                      <SelectValue placeholder="Select a branch" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    {locations.map((location) => (
+                                      <SelectItem key={location.id} value={location.name}>
+                                        {location.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
                                 <FormMessage />
                               </FormItem>
                             )}

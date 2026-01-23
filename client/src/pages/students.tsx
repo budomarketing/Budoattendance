@@ -73,7 +73,7 @@ const studentSchema = z.object({
 type StudentFormValues = z.infer<typeof studentSchema>;
 
 export default function Students() {
-  const { students, addStudent, deleteStudent, beltRanks } = useStore();
+  const { students, addStudent, deleteStudent, beltRanks, locations } = useStore();
   
   // Use saved belt ranks if available, otherwise fall back to defaults
   const availableBelts = beltRanks.length > 0 ? beltRanks : MOCK_BELTS;
@@ -610,9 +610,20 @@ export default function Students() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>School Branch</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Main Dojo" {...field} />
-                        </FormControl>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-school-branch">
+                              <SelectValue placeholder="Select a branch" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {locations.map((location) => (
+                              <SelectItem key={location.id} value={location.name}>
+                                {location.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                         <FormMessage />
                       </FormItem>
                     )}
