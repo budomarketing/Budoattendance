@@ -22,6 +22,8 @@ interface Announcement {
   content: string;
   priority: string | null;
   targetAudience: string | null;
+  linkUrl: string | null;
+  linkText: string | null;
   publishedAt: string | null;
   expiresAt: string | null;
   isPublished: number | null;
@@ -63,6 +65,8 @@ export default function AnnouncementsPage() {
     content: "",
     priority: "normal",
     targetAudience: "all",
+    linkUrl: "",
+    linkText: "",
     publishedAt: "",
     expiresAt: "",
     isPublished: false,
@@ -114,6 +118,8 @@ export default function AnnouncementsPage() {
         content: announcement.content,
         priority: announcement.priority || "normal",
         targetAudience: announcement.targetAudience || "all",
+        linkUrl: announcement.linkUrl || "",
+        linkText: announcement.linkText || "",
         publishedAt: announcement.publishedAt || "",
         expiresAt: announcement.expiresAt || "",
         isPublished: announcement.isPublished === 1,
@@ -125,6 +131,8 @@ export default function AnnouncementsPage() {
         content: "",
         priority: "normal",
         targetAudience: "all",
+        linkUrl: "",
+        linkText: "",
         publishedAt: "",
         expiresAt: "",
         isPublished: false,
@@ -150,6 +158,8 @@ export default function AnnouncementsPage() {
         content: formData.content,
         priority: formData.priority,
         targetAudience: formData.targetAudience,
+        linkUrl: formData.linkUrl || null,
+        linkText: formData.linkText || null,
         publishedAt: formData.publishedAt || null,
         expiresAt: formData.expiresAt || null,
         isPublished: formData.isPublished ? 1 : 0,
@@ -780,6 +790,29 @@ export default function AnnouncementsPage() {
                     <SelectItem value="all">All Parents</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="linkUrl">Link URL (optional)</Label>
+                <Input
+                  id="linkUrl"
+                  type="url"
+                  placeholder="https://example.com"
+                  value={formData.linkUrl}
+                  onChange={(e) => setFormData(prev => ({ ...prev, linkUrl: e.target.value }))}
+                  data-testid="input-link-url"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="linkText">Link Text (optional)</Label>
+                <Input
+                  id="linkText"
+                  placeholder="Click here"
+                  value={formData.linkText}
+                  onChange={(e) => setFormData(prev => ({ ...prev, linkText: e.target.value }))}
+                  data-testid="input-link-text"
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">

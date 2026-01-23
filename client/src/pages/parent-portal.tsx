@@ -94,6 +94,8 @@ interface Announcement {
   title: string;
   content: string;
   priority: string | null;
+  linkUrl: string | null;
+  linkText: string | null;
   publishedAt: string | null;
 }
 
@@ -1186,6 +1188,17 @@ function ParentDashboard({
                                 <p className="text-sm text-muted-foreground line-clamp-2">
                                   {announcement.content}
                                 </p>
+                                {announcement.linkUrl && (
+                                  <a
+                                    href={announcement.linkUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 mt-1 text-sm text-primary hover:underline"
+                                  >
+                                    <ExternalLinkIcon className="w-3 h-3" />
+                                    {announcement.linkText || 'Learn More'}
+                                  </a>
+                                )}
                                 <p className="text-xs text-muted-foreground mt-1">
                                   {formatDate(announcement.publishedAt)}
                                 </p>
@@ -1354,6 +1367,18 @@ function ParentDashboard({
                                 <p className="text-muted-foreground whitespace-pre-wrap">
                                   {announcement.content}
                                 </p>
+                                {announcement.linkUrl && (
+                                  <a
+                                    href={announcement.linkUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-2 mt-3 text-primary hover:underline font-medium"
+                                    data-testid={`announcement-link-${announcement.id}`}
+                                  >
+                                    <ExternalLinkIcon className="w-4 h-4" />
+                                    {announcement.linkText || 'Learn More'}
+                                  </a>
+                                )}
                                 <p className="text-xs text-muted-foreground mt-3">
                                   Published: {formatDate(announcement.publishedAt)}
                                 </p>

@@ -606,6 +606,8 @@ export const announcements = pgTable("announcements", {
   content: text("content").notNull(),
   priority: varchar("priority").default("normal"), // low, normal, high, urgent
   targetAudience: varchar("target_audience").default("all"), // all, specific_classes, specific_locations
+  linkUrl: text("link_url"), // Optional URL link
+  linkText: text("link_text"), // Optional button/link text
   publishedAt: text("published_at"),
   expiresAt: text("expires_at"),
   isPublished: integer("is_published").default(0),
