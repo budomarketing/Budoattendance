@@ -115,6 +115,28 @@ export default function Students() {
     }
     setIsExporting(false);
   };
+
+  const [isDownloadingStudents, setIsDownloadingStudents] = useState(false);
+  const handleDownloadStudents = async () => {
+    setIsDownloadingStudents(true);
+    try {
+      const res = await fetch('/api/reports/students', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to download');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'students.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast({ title: "Download Complete", description: "Student list exported to CSV." });
+    } catch (error) {
+      toast({ title: "Download Failed", description: "Could not download student list.", variant: "destructive" });
+    }
+    setIsDownloadingStudents(false);
+  };
   const [importProgress, setImportProgress] = useState({ current: 0, total: 0 });
   const [importResults, setImportResults] = useState<{ success: number; failed: number; errors: string[] }>({ success: 0, failed: 0, errors: [] });
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -322,19 +344,19 @@ export default function Students() {
           <p className="text-muted-foreground">Manage profiles, ranks, and attendance</p>
         </div>
         
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <Button 
             variant="outline" 
-            onClick={handleExportPoints}
-            disabled={isExporting}
-            data-testid="button-export-points"
+            onClick={handleDownloadStudents}
+            disabled={isDownloadingStudents}
+            data-testid="button-download-csv"
           >
-            {isExporting ? (
+            {isDownloadingStudents ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             ) : (
               <Download className="w-4 h-4 mr-2" />
             )}
-            Export Points
+            Download CSV
           </Button>
           <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
             <DialogTrigger asChild>
