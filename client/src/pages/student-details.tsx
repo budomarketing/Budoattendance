@@ -176,10 +176,15 @@ export default function StudentDetails() {
   interface StudentUpload {
     id: string;
     studentId: string;
+    title: string;
+    description: string | null;
+    category: string;
     fileName: string;
-    fileType: string;
     filePath: string;
-    notes: string | null;
+    fileSize: number | null;
+    mimeType: string | null;
+    uploadedBy: string | null;
+    uploadedByType: string | null;
     createdAt: string;
   }
   const [studentUploads, setStudentUploads] = useState<StudentUpload[]>([]);
@@ -3679,10 +3684,10 @@ export default function StudentDetails() {
                       <div className="flex items-center gap-3">
                         <File className="w-5 h-5 text-muted-foreground" />
                         <div>
-                          <p className="font-medium text-sm">{upload.fileName}</p>
+                          <p className="font-medium text-sm">{upload.title}</p>
                           <p className="text-xs text-muted-foreground">
-                            {new Date(upload.createdAt).toLocaleDateString()}
-                            {upload.notes && ` - ${upload.notes}`}
+                            {upload.fileName} • {new Date(upload.createdAt).toLocaleDateString()}
+                            {upload.description && ` • ${upload.description}`}
                           </p>
                         </div>
                       </div>
