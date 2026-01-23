@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { Plus, MoreVertical, Pencil, Trash, Megaphone, Calendar, Loader2, Eye, EyeOff, AlertTriangle, AlertCircle, Info, Bell, Link, ExternalLink } from "lucide-react";
+import { Plus, MoreVertical, Pencil, Trash, Megaphone, Calendar, Loader2, Eye, EyeOff, AlertTriangle, AlertCircle, Info, Bell, Link, ExternalLink, Clock } from "lucide-react";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -194,6 +194,31 @@ export default function AnnouncementsPage() {
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePublishScheduled = async () => {
+    try {
+      const response = await fetch('/api/announcements/publish-scheduled', { 
+        method: 'POST', 
+        credentials: 'include' 
+      });
+      const data = await response.json();
+      if (response.ok) {
+        toast({
+          title: "Scheduled Announcements",
+          description: data.message,
+        });
+        fetchAnnouncements();
+      } else {
+        throw new Error(data.error || 'Failed to publish scheduled announcements');
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to publish scheduled announcements",
+        variant: "destructive",
+      });
     }
   };
 
@@ -421,12 +446,18 @@ export default function AnnouncementsPage() {
           </TabsList>
 
           <TabsContent value="announcements">
-            <div className="flex justify-end mb-4">
+            <div className="flex justify-end gap-2 mb-4">
               {can("settings.manage") && (
-                <Button onClick={() => handleOpenDialog()} data-testid="button-add-announcement">
-                  <Plus className="w-4 h-4 mr-2" />
-                  New Announcement
-                </Button>
+                <>
+                  <Button variant="outline" onClick={handlePublishScheduled} data-testid="button-publish-scheduled">
+                    <Clock className="w-4 h-4 mr-2" />
+                    Publish Scheduled
+                  </Button>
+                  <Button onClick={() => handleOpenDialog()} data-testid="button-add-announcement">
+                    <Plus className="w-4 h-4 mr-2" />
+                    New Announcement
+                  </Button>
+                </>
               )}
             </div>
             <Card>

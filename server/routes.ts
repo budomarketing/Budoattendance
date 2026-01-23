@@ -4032,6 +4032,17 @@ export async function registerRoutes(
     }
   });
 
+  // Manual trigger to publish scheduled announcements
+  app.post("/api/announcements/publish-scheduled", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const count = await storage.publishScheduledAnnouncements();
+      res.json({ message: `Published ${count} scheduled announcement(s)`, count });
+    } catch (error: any) {
+      console.error("Error publishing scheduled announcements:", error);
+      res.status(500).json({ message: "Failed to publish scheduled announcements", error: error?.message });
+    }
+  });
+
   app.get("/api/announcements/:id", protectedRoute, async (req, res) => {
     try {
       const userId = getUserId(req);
