@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap } from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap, Download, FileText, File } from "lucide-react";
 import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, locationsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor, type Location } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -172,6 +172,20 @@ export default function StudentDetails() {
   const [editingInstructorRecord, setEditingInstructorRecord] = useState<StudentInstructor | null>(null);
   const [editInstructorNotes, setEditInstructorNotes] = useState("");
 
+  // Student Uploads state
+  interface StudentUpload {
+    id: string;
+    studentId: string;
+    fileName: string;
+    fileType: string;
+    filePath: string;
+    notes: string | null;
+    createdAt: string;
+  }
+  const [studentUploads, setStudentUploads] = useState<StudentUpload[]>([]);
+  const [loadingUploads, setLoadingUploads] = useState(false);
+  const [downloadingUploadId, setDownloadingUploadId] = useState<string | null>(null);
+
   // Task Stripes state
   interface TaskStripeType {
     id: string;
@@ -213,8 +227,50 @@ export default function StudentDetails() {
       fetchStudentInstructors();
       fetchStaffList();
       fetchTaskStripes();
+      fetchStudentUploads();
     }
   }, [studentId]);
+
+  const fetchStudentUploads = async () => {
+    if (!studentId) return;
+    setLoadingUploads(true);
+    try {
+      const response = await fetch(`/api/students/${studentId}/uploads`);
+      if (response.ok) {
+        const data = await response.json();
+        setStudentUploads(data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch student uploads:", error);
+    } finally {
+      setLoadingUploads(false);
+    }
+  };
+
+  const handleDownloadUpload = async (upload: StudentUpload) => {
+    setDownloadingUploadId(upload.id);
+    try {
+      const response = await fetch(`/api/students/${studentId}/uploads/${upload.id}/download`);
+      if (response.ok) {
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = upload.fileName;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+      } else {
+        toast({ title: "Error", description: "Failed to download file", variant: "destructive" });
+      }
+    } catch (error) {
+      console.error("Failed to download upload:", error);
+      toast({ title: "Error", description: "Failed to download file", variant: "destructive" });
+    } finally {
+      setDownloadingUploadId(null);
+    }
+  };
 
   const fetchStudentStyles = async () => {
     if (!studentId) return;
@@ -3591,6 +3647,68 @@ export default function StudentDetails() {
                       <Link href="/settings" className="text-primary hover:underline">Configure task stripes in Settings</Link>
                     </p>
                   )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Student Uploads */}
+          <Card className="md:col-span-2">
+            <CardHeader>
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="w-5 h-5" />
+                  Student Uploads
+                </CardTitle>
+                <CardDescription>Files uploaded by parent/guardian from the portal</CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {loadingUploads ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : studentUploads.length > 0 ? (
+                <div className="space-y-2">
+                  {studentUploads.map((upload) => (
+                    <div 
+                      key={upload.id} 
+                      className="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+                      data-testid={`upload-item-${upload.id}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <File className="w-5 h-5 text-muted-foreground" />
+                        <div>
+                          <p className="font-medium text-sm">{upload.fileName}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(upload.createdAt).toLocaleDateString()}
+                            {upload.notes && ` - ${upload.notes}`}
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDownloadUpload(upload)}
+                        disabled={downloadingUploadId === upload.id}
+                        data-testid={`button-download-upload-${upload.id}`}
+                      >
+                        {downloadingUploadId === upload.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <>
+                            <Download className="w-4 h-4 mr-1" />
+                            Download
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                  <FileText className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                  <p>No uploads from the student portal yet</p>
                 </div>
               )}
             </CardContent>

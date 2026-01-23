@@ -127,6 +127,49 @@ export async function registerRoutes(
     }
   });
 
+  // Admin - get student uploads
+  app.get("/api/students/:id/uploads", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id: studentId } = req.params;
+      const uploads = await storage.getStudentUploads(userId, studentId);
+      res.json(uploads);
+    } catch (error) {
+      console.error("Error fetching student uploads:", error);
+      res.status(500).json({ message: "Failed to fetch student uploads" });
+    }
+  });
+
+  // Admin - download student upload
+  app.get("/api/students/:id/uploads/:uploadId/download", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id: studentId, uploadId } = req.params;
+      
+      const upload = await storage.getStudentUpload(userId, uploadId);
+      if (!upload || upload.studentId !== studentId) {
+        return res.status(404).json({ message: "Upload not found" });
+      }
+      
+      const { ObjectStorageService } = await import('./replit_integrations/object_storage/objectStorage');
+      const objectService = new ObjectStorageService();
+      
+      try {
+        const file = await objectService.getObjectEntityFile(upload.filePath);
+        res.setHeader('Content-Disposition', `attachment; filename="${upload.fileName}"`);
+        await objectService.downloadObject(file, res);
+      } catch (fileError: any) {
+        if (fileError.name === 'ObjectNotFoundError') {
+          return res.status(404).json({ message: "File not found in storage" });
+        }
+        throw fileError;
+      }
+    } catch (error) {
+      console.error("Error downloading student upload:", error);
+      res.status(500).json({ message: "Failed to download file" });
+    }
+  });
+
   // Student Styles (cross-training support)
   app.get("/api/students/:studentId/styles", protectedRoute, requirePermission("students.view"), async (req, res) => {
     try {
