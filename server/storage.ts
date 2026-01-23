@@ -1997,6 +1997,8 @@ export class DatabaseStorage implements IStorage {
     const now = new Date();
     const nowIso = now.toISOString();
     
+    console.log(`[scheduler] Checking announcements at ${now.toISOString()} (${now.toLocaleString()})`);
+    
     // Get all unpublished announcements that have a scheduled date
     const scheduledAnnouncements = await db.select().from(announcements).where(
       and(
@@ -2004,6 +2006,8 @@ export class DatabaseStorage implements IStorage {
         isNotNull(announcements.publishedAt)
       )
     );
+    
+    console.log(`[scheduler] Found ${scheduledAnnouncements.length} unpublished announcements with scheduled dates`);
     
     if (scheduledAnnouncements.length === 0) {
       return 0;
@@ -2018,13 +2022,15 @@ export class DatabaseStorage implements IStorage {
       // Parse the publishedAt date - handles both datetime-local format and ISO format
       const scheduledDate = new Date(announcement.publishedAt);
       
+      console.log(`[scheduler] Announcement "${announcement.title}": stored="${announcement.publishedAt}", parsed=${scheduledDate.toISOString()}, now=${now.toISOString()}, shouldPublish=${scheduledDate <= now}`);
+      
       // Check if the scheduled time has passed
       if (scheduledDate <= now) {
         await db.update(announcements)
           .set({ isPublished: 1, updatedAt: nowIso })
           .where(eq(announcements.id, announcement.id));
         publishedCount++;
-        console.log(`Published scheduled announcement: "${announcement.title}" (scheduled for ${announcement.publishedAt})`);
+        console.log(`[scheduler] Published: "${announcement.title}"`);
       }
     }
     
