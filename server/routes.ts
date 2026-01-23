@@ -4514,9 +4514,9 @@ export async function registerRoutes(
       const uploads = await storage.getStudentUploads(schoolId, studentId);
       console.log("Found uploads:", uploads.length, "for student:", studentId);
       res.json(uploads);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error fetching student uploads:", error);
-      res.status(500).json({ message: "Failed to fetch uploads" });
+      res.status(500).json({ message: "Failed to fetch uploads", error: error?.message || String(error) });
     }
   });
 
