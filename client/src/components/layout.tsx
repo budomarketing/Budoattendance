@@ -22,7 +22,8 @@ import {
   ChevronDown,
   ChevronUp,
   GraduationCap,
-  Medal
+  Medal,
+  Home
 } from "lucide-react";
 import { useState } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -367,6 +368,11 @@ export default function Layout({ children }: LayoutProps) {
       {/* Mobile Header - only visible on screens < 768px */}
       <header className="fixed top-0 left-0 right-0 h-16 px-4 bg-sidebar z-40 flex md:hidden items-center justify-between border-b border-sidebar-border">
         <div className="flex items-center gap-2 min-w-0">
+          <Link href="/">
+            <Button variant="ghost" size="icon" className="text-sidebar-foreground flex-shrink-0" title="Home">
+              <Home className="w-5 h-5" />
+            </Button>
+          </Link>
           <Swords className="w-6 h-6 text-sidebar-primary flex-shrink-0" />
           <span className="font-display font-bold text-lg text-sidebar-foreground truncate">BUDO</span>
         </div>
