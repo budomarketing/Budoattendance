@@ -290,7 +290,9 @@ export default function AnnouncementsPage() {
 
   const formatDate = (dateStr: string | null) => {
     if (!dateStr) return '-';
-    return new Date(dateStr).toLocaleDateString();
+    const date = new Date(dateStr);
+    // Show both date and time for scheduled announcements
+    return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
   const isExpired = (announcement: Announcement) => {
