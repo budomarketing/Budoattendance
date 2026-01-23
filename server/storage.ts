@@ -1994,13 +1994,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async publishScheduledAnnouncements(): Promise<number> {
-    const now = new Date().toISOString();
-    // Find all unpublished announcements where publishedAt <= now
+    const now = new Date();
+    const nowIso = now.toISOString();
+    
+    // Get all unpublished announcements that have a scheduled date
     const scheduledAnnouncements = await db.select().from(announcements).where(
       and(
         eq(announcements.isPublished, 0),
-        isNotNull(announcements.publishedAt),
-        lte(announcements.publishedAt, now)
+        isNotNull(announcements.publishedAt)
       )
     );
     
@@ -2008,14 +2009,26 @@ export class DatabaseStorage implements IStorage {
       return 0;
     }
     
-    // Update each one to be published
+    let publishedCount = 0;
+    
+    // Check each one and compare dates properly
     for (const announcement of scheduledAnnouncements) {
-      await db.update(announcements)
-        .set({ isPublished: 1, updatedAt: now })
-        .where(eq(announcements.id, announcement.id));
+      if (!announcement.publishedAt) continue;
+      
+      // Parse the publishedAt date - handles both datetime-local format and ISO format
+      const scheduledDate = new Date(announcement.publishedAt);
+      
+      // Check if the scheduled time has passed
+      if (scheduledDate <= now) {
+        await db.update(announcements)
+          .set({ isPublished: 1, updatedAt: nowIso })
+          .where(eq(announcements.id, announcement.id));
+        publishedCount++;
+        console.log(`Published scheduled announcement: "${announcement.title}" (scheduled for ${announcement.publishedAt})`);
+      }
     }
     
-    return scheduledAnnouncements.length;
+    return publishedCount;
   }
 
   // Parent External Links
