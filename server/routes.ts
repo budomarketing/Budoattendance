@@ -4522,17 +4522,21 @@ export async function registerRoutes(
       const { schoolId, id: parentId } = req.parentUser;
       const { studentId } = req.params;
       
+      console.log("Creating student upload:", { schoolId, parentId, studentId, body: req.body });
+      
       // Verify parent has access to this student
       const links = await storage.getParentStudents(schoolId, parentId);
       const hasAccess = links.some(l => l.studentId === studentId);
       
       if (!hasAccess) {
+        console.log("Access denied for parent upload");
         return res.status(403).json({ message: "Access denied" });
       }
       
       const { title, description, category, fileName, filePath, fileSize, mimeType } = req.body;
       
       if (!title || !category || !fileName || !filePath) {
+        console.log("Missing required fields:", { title, category, fileName, filePath });
         return res.status(400).json({ message: "Missing required fields" });
       }
       
@@ -4600,11 +4604,14 @@ export async function registerRoutes(
       const { schoolId, id: parentId } = req.parentUser;
       const { studentId } = req.params;
       
+      console.log("Getting signed upload URL:", { schoolId, parentId, studentId, body: req.body });
+      
       // Verify parent has access to this student
       const links = await storage.getParentStudents(schoolId, parentId);
       const hasAccess = links.some(l => l.studentId === studentId);
       
       if (!hasAccess) {
+        console.log("Access denied for signed URL");
         return res.status(403).json({ message: "Access denied" });
       }
       
