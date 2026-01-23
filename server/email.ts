@@ -75,3 +75,43 @@ export async function sendStaffCredentialsEmail(
     return false;
   }
 }
+
+export async function sendPasswordResetEmail(
+  toEmail: string,
+  firstName: string | null,
+  resetToken: string,
+  resetUrl: string
+): Promise<boolean> {
+  try {
+    const { client, fromEmail } = await getUncachableResendClient();
+    
+    const name = firstName || 'there';
+    
+    await client.emails.send({
+      from: fromEmail || 'noreply@resend.dev',
+      to: toEmail,
+      subject: 'Reset Your Budo Attendance Password',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <h1 style="color: #DC2626;">Password Reset Request</h1>
+          <p>Hello ${name},</p>
+          <p>We received a request to reset your password for your Budo Attendance account.</p>
+          <div style="margin: 30px 0; text-align: center;">
+            <a href="${resetUrl}" style="background-color: #DC2626; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+              Reset Password
+            </a>
+          </div>
+          <p style="color: #666; font-size: 14px;">This link will expire in 1 hour for security reasons.</p>
+          <p style="color: #666; font-size: 14px;">If you didn't request this password reset, you can safely ignore this email. Your password will remain unchanged.</p>
+          <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;" />
+          <p style="color: #999; font-size: 12px;">This is an automated message from Budo Attendance.</p>
+        </div>
+      `,
+    });
+    
+    return true;
+  } catch (error) {
+    console.error('Failed to send password reset email:', error);
+    return false;
+  }
+}

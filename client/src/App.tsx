@@ -20,6 +20,7 @@ import Leaderboard from "@/pages/leaderboard";
 import PendingRewards from "@/pages/pending-rewards";
 import TestingCandidates from "@/pages/testing-candidates";
 import Login from "@/pages/login";
+import ResetPassword from "@/pages/reset-password";
 import CheckIn from "@/pages/check-in";
 import PermanentCheckIn from "@/pages/permanent-check-in";
 import MasterDashboard from "@/pages/master-dashboard";
@@ -246,6 +247,10 @@ function AppContent() {
 
   if (location.startsWith("/instructor-portal")) {
     return <InstructorPortal />;
+  }
+
+  if (location.startsWith("/reset-password")) {
+    return <ResetPassword />;
   }
 
   if (isLoading) {

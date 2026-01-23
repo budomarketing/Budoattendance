@@ -6,6 +6,7 @@ import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
 import { isValidRole } from "@shared/permissions";
+import { sendPasswordResetEmail } from "../../email";
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
@@ -218,6 +219,104 @@ export async function setupAuth(app: Express) {
       }
       res.redirect("/login");
     });
+  });
+
+  // Request password reset
+  app.post("/api/forgot-password", async (req, res) => {
+    try {
+      const { email } = req.body;
+      
+      if (!email) {
+        return res.status(400).json({ message: "Email is required" });
+      }
+      
+      const user = await authStorage.getUserByEmail(email);
+      
+      // Always return success to prevent email enumeration
+      if (!user) {
+        return res.json({ message: "If an account with that email exists, a reset link has been sent." });
+      }
+      
+      // Create reset token
+      const token = await authStorage.createPasswordResetToken(user.id);
+      
+      // Build reset URL
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const resetUrl = `${baseUrl}/reset-password?token=${token}`;
+      
+      // Send email
+      const emailSent = await sendPasswordResetEmail(
+        user.email,
+        user.firstName,
+        token,
+        resetUrl
+      );
+      
+      if (!emailSent) {
+        console.error('Failed to send password reset email to:', email);
+      }
+      
+      res.json({ message: "If an account with that email exists, a reset link has been sent." });
+    } catch (error) {
+      console.error("Password reset request error:", error);
+      res.status(500).json({ message: "Failed to process password reset request" });
+    }
+  });
+
+  // Reset password with token
+  app.post("/api/reset-password", async (req, res) => {
+    try {
+      const { token, password } = req.body;
+      
+      if (!token || !password) {
+        return res.status(400).json({ message: "Token and password are required" });
+      }
+      
+      if (password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
+      
+      // Validate token
+      const resetToken = await authStorage.getValidPasswordResetToken(token);
+      
+      if (!resetToken) {
+        return res.status(400).json({ message: "Invalid or expired reset link. Please request a new one." });
+      }
+      
+      // Hash new password and update
+      const hashedPassword = await bcrypt.hash(password, 10);
+      await authStorage.updateUserPassword(resetToken.userId, hashedPassword);
+      
+      // Mark token as used
+      await authStorage.markTokenAsUsed(token);
+      
+      res.json({ message: "Password has been reset successfully. You can now log in with your new password." });
+    } catch (error) {
+      console.error("Password reset error:", error);
+      res.status(500).json({ message: "Failed to reset password" });
+    }
+  });
+
+  // Validate reset token (for checking if token is valid before showing reset form)
+  app.get("/api/validate-reset-token", async (req, res) => {
+    try {
+      const token = req.query.token as string;
+      
+      if (!token) {
+        return res.status(400).json({ valid: false, message: "Token is required" });
+      }
+      
+      const resetToken = await authStorage.getValidPasswordResetToken(token);
+      
+      if (!resetToken) {
+        return res.json({ valid: false, message: "Invalid or expired reset link" });
+      }
+      
+      res.json({ valid: true });
+    } catch (error) {
+      console.error("Token validation error:", error);
+      res.status(500).json({ valid: false, message: "Failed to validate token" });
+    }
   });
 }
 
