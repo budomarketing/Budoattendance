@@ -506,12 +506,17 @@ function ParentDashboard({
   const fetchStudentUploads = async (studentId: string) => {
     setUploadsLoading(true);
     try {
+      console.log("Fetching uploads for student:", studentId, "with token:", token ? "present" : "missing");
       const response = await fetch(`/api/parent-portal/uploads/${studentId}`, {
         headers: { 'Authorization': `Bearer ${token}` },
       });
+      console.log("Fetch uploads response:", response.status);
       if (response.ok) {
         const data = await response.json();
+        console.log("Fetched uploads:", data);
         setStudentUploads(data);
+      } else {
+        console.error("Fetch uploads failed:", await response.text());
       }
     } catch (error) {
       console.error("Failed to fetch uploads:", error);

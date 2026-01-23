@@ -4500,15 +4500,19 @@ export async function registerRoutes(
       const { schoolId, id: parentId } = req.parentUser;
       const { studentId } = req.params;
       
+      console.log("Fetching uploads for student:", { schoolId, parentId, studentId });
+      
       // Verify parent has access to this student
       const links = await storage.getParentStudents(schoolId, parentId);
       const hasAccess = links.some(l => l.studentId === studentId);
       
       if (!hasAccess) {
+        console.log("Access denied for parent upload fetch");
         return res.status(403).json({ message: "Access denied" });
       }
       
       const uploads = await storage.getStudentUploads(schoolId, studentId);
+      console.log("Found uploads:", uploads.length, "for student:", studentId);
       res.json(uploads);
     } catch (error) {
       console.error("Error fetching student uploads:", error);
