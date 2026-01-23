@@ -569,6 +569,8 @@ function ParentDashboard({
     
     setIsUploading(true);
     try {
+      console.log("Starting file upload...", { uploadFile: uploadFile.name, uploadTitle, selectedChild });
+      
       // Get signed upload URL
       const signedUrlResponse = await fetch(`/api/parent-portal/uploads/${selectedChild}/signed-url`, {
         method: 'POST',
@@ -582,11 +584,16 @@ function ParentDashboard({
         }),
       });
       
+      console.log("Signed URL response:", signedUrlResponse.status);
+      
       if (!signedUrlResponse.ok) {
+        const errorText = await signedUrlResponse.text();
+        console.error("Signed URL error:", errorText);
         throw new Error('Failed to get upload URL');
       }
       
       const { signedUrl, filePath } = await signedUrlResponse.json();
+      console.log("Got signed URL, uploading file to:", filePath);
       
       // Upload file to object storage
       const uploadResponse = await fetch(signedUrl, {
@@ -597,11 +604,16 @@ function ParentDashboard({
         body: uploadFile,
       });
       
+      console.log("Upload response:", uploadResponse.status);
+      
       if (!uploadResponse.ok) {
+        const errorText = await uploadResponse.text();
+        console.error("Upload error:", errorText);
         throw new Error('Failed to upload file');
       }
       
       // Create upload metadata record
+      console.log("Creating metadata record...");
       const metadataResponse = await fetch(`/api/parent-portal/uploads/${selectedChild}`, {
         method: 'POST',
         headers: {
@@ -619,9 +631,16 @@ function ParentDashboard({
         }),
       });
       
+      console.log("Metadata response:", metadataResponse.status);
+      
       if (!metadataResponse.ok) {
+        const errorText = await metadataResponse.text();
+        console.error("Metadata error:", errorText);
         throw new Error('Failed to save upload record');
       }
+      
+      const createdUpload = await metadataResponse.json();
+      console.log("Upload created:", createdUpload);
       
       toast({
         title: "Upload Successful",
