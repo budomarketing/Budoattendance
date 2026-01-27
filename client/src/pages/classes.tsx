@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
@@ -71,6 +72,8 @@ export default function Classes() {
   const [studentToAdd, setStudentToAdd] = useState("");
   const [adhocStudentId, setAdhocStudentId] = useState("");
   const [adhocStudentIds, setAdhocStudentIds] = useState<string[]>([]);
+  const [adhocIsCatchUp, setAdhocIsCatchUp] = useState(false);
+  const [catchUpStudents, setCatchUpStudents] = useState<Set<string>>(new Set());
   const [selectedAttendanceDate, setSelectedAttendanceDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [loadingAttendance, setLoadingAttendance] = useState(false);
   const latestRequestRef = useRef<{ classId: string; date: string } | null>(null);
@@ -296,7 +299,8 @@ export default function Classes() {
         className: selectedClass.name,
         date: selectedAttendanceDate,
         status: status as 'present' | 'absent',
-        instructor: selectedClass.instructor
+        instructor: selectedClass.instructor,
+        isCatchUp: catchUpStudents.has(studentId) ? 1 : 0
       }));
 
     try {
@@ -391,8 +395,12 @@ export default function Classes() {
     
     setAdhocStudentIds(prev => [...prev, adhocStudentId]);
     setAttendanceState(prev => ({ ...prev, [adhocStudentId]: 'present' }));
+    if (adhocIsCatchUp) {
+      setCatchUpStudents(prev => new Set(prev).add(adhocStudentId));
+    }
     setAdhocStudentId("");
-    toast({ title: "Student Added", description: "Added to attendance list for this session." });
+    setAdhocIsCatchUp(false);
+    toast({ title: "Student Added", description: adhocIsCatchUp ? "Added as catch-up class." : "Added to attendance list for this session." });
   };
 
   const handleWalkinSubmit = async () => {
@@ -1248,26 +1256,27 @@ export default function Classes() {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 mb-2 p-2 bg-muted/30 rounded-md">
-                            <Select value={adhocStudentId} onValueChange={setAdhocStudentId}>
-                                <SelectTrigger className="flex-1 h-8 text-sm">
-                                  <SelectValue placeholder="Add student ad-hoc..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {students
-                                    .filter(s => !session.studentIds.includes(s.id) && !adhocStudentIds.includes(s.id))
-                                    .map(student => (
-                                    <SelectItem key={student.id} value={student.id}>
-                                      {student.firstName} {student.lastName}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                            </Select>
-                            <Button size="sm" variant="secondary" className="h-8" onClick={handleAdhocAdd} disabled={!adhocStudentId}>
-                                <Plus className="w-3 h-3 mr-1" /> Add
-                            </Button>
-                            <div className="w-px h-6 bg-border mx-1" />
-                            <Dialog open={walkinDialogOpen} onOpenChange={setWalkinDialogOpen}>
+                          <div className="flex flex-col gap-2 mb-2 p-2 bg-muted/30 rounded-md">
+                            <div className="flex items-center gap-2">
+                              <Select value={adhocStudentId} onValueChange={setAdhocStudentId}>
+                                  <SelectTrigger className="flex-1 h-8 text-sm">
+                                    <SelectValue placeholder="Add student ad-hoc..." />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {students
+                                      .filter(s => !session.studentIds.includes(s.id) && !adhocStudentIds.includes(s.id))
+                                      .map(student => (
+                                      <SelectItem key={student.id} value={student.id}>
+                                        {student.firstName} {student.lastName}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                              </Select>
+                              <Button size="sm" variant="secondary" className="h-8" onClick={handleAdhocAdd} disabled={!adhocStudentId}>
+                                  <Plus className="w-3 h-3 mr-1" /> Add
+                              </Button>
+                              <div className="w-px h-6 bg-border mx-1" />
+                              <Dialog open={walkinDialogOpen} onOpenChange={setWalkinDialogOpen}>
                                 <DialogTrigger asChild>
                                     <Button size="sm" variant="outline" className="h-8">
                                         <UserPlus className="w-3 h-3 mr-1" /> Walk-in
@@ -1296,7 +1305,21 @@ export default function Classes() {
                                         <Button onClick={handleWalkinSubmit}>Register & Mark Present</Button>
                                     </DialogFooter>
                                 </DialogContent>
-                            </Dialog>
+                              </Dialog>
+                            </div>
+                            {adhocStudentId && (
+                              <div className="flex items-center gap-2 pl-1">
+                                <Checkbox 
+                                  id="catch-up-checkbox"
+                                  checked={adhocIsCatchUp}
+                                  onCheckedChange={(checked) => setAdhocIsCatchUp(checked === true)}
+                                  data-testid="checkbox-catch-up"
+                                />
+                                <label htmlFor="catch-up-checkbox" className="text-xs text-muted-foreground cursor-pointer">
+                                  Catch-up class (missed previous session)
+                                </label>
+                              </div>
+                            )}
                           </div>
 
                           <div className="flex-1 overflow-y-auto py-4 space-y-1 pr-2 relative">
@@ -1332,6 +1355,7 @@ export default function Classes() {
                                         <div className="flex items-center gap-2">
                                             <p className="font-medium text-sm">{student.firstName} {student.lastName}</p>
                                             {isAdhoc && <Badge variant="secondary" className="text-[10px] h-4 px-1">Walk-in</Badge>}
+                                            {catchUpStudents.has(studentId) && <Badge variant="outline" className="text-[10px] h-4 px-1 border-orange-300 text-orange-600">Catch-up</Badge>}
                                         </div>
                                         <p className="text-xs text-muted-foreground capitalize">{student.rank}</p>
                                       </div>

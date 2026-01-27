@@ -103,6 +103,7 @@ export const attendanceRecords = pgTable("attendance_records", {
   date: text("date").notNull(),
   status: text("status").notNull(),
   instructor: text("instructor").notNull(),
+  isCatchUp: integer("is_catch_up").default(0), // 1 = catch-up class for missed session
 });
 
 export const insertAttendanceSchema = createInsertSchema(attendanceRecords).omit({ id: true });
