@@ -1,4 +1,4 @@
-import { eq, and, asc, desc, lte, isNotNull } from "drizzle-orm";
+import { eq, and, asc, desc, lte, gte, isNotNull } from "drizzle-orm";
 import { db } from "./db";
 import { users } from "@shared/models/auth";
 import {
@@ -229,6 +229,7 @@ export interface IStorage {
   // Attendance
   getAttendanceRecords(userId: string): Promise<AttendanceRecord[]>;
   getAttendanceByStudent(userId: string, studentId: string): Promise<AttendanceRecord[]>;
+  getWeeklyAttendanceCount(userId: string, studentId: string): Promise<number>;
   getAttendanceByClass(userId: string, classId: string, date: string): Promise<AttendanceRecord[]>;
   createAttendance(userId: string, data: Omit<InsertAttendance, 'userId'>): Promise<AttendanceRecord>;
   createAttendanceBatch(userId: string, records: Omit<InsertAttendance, 'userId'>[]): Promise<AttendanceRecord[]>;
@@ -884,6 +885,34 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(attendanceRecords).where(
       and(eq(attendanceRecords.studentId, studentId), eq(attendanceRecords.userId, userId))
     );
+  }
+
+  async getWeeklyAttendanceCount(userId: string, studentId: string): Promise<number> {
+    // Calculate current week start (Monday) and end (Sunday)
+    const now = new Date();
+    const dayOfWeek = now.getDay();
+    const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const weekStart = new Date(now);
+    weekStart.setDate(now.getDate() + mondayOffset);
+    weekStart.setHours(0, 0, 0, 0);
+    
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekStart.getDate() + 6);
+    weekEnd.setHours(23, 59, 59, 999);
+    
+    const startStr = weekStart.toISOString().split('T')[0];
+    const endStr = weekEnd.toISOString().split('T')[0];
+    
+    const records = await db.select().from(attendanceRecords).where(
+      and(
+        eq(attendanceRecords.studentId, studentId),
+        eq(attendanceRecords.userId, userId),
+        eq(attendanceRecords.status, 'present'),
+        gte(attendanceRecords.date, startStr),
+        lte(attendanceRecords.date, endStr)
+      )
+    );
+    return records.length;
   }
 
   async getAttendanceByClass(userId: string, classId: string, date: string): Promise<AttendanceRecord[]> {

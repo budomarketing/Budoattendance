@@ -215,6 +215,28 @@ export default function StudentDetails() {
   const [selectedStripeTypeId, setSelectedStripeTypeId] = useState("");
   const [stripeNotes, setStripeNotes] = useState("");
   const [awardingStripe, setAwardingStripe] = useState(false);
+  
+  // Over-training warning state
+  interface OverTrainingStatus {
+    weeklyAttendanceCount: number;
+    maxClassesPerWeek: number | null;
+    isOverTraining: boolean;
+    warningEnabled: boolean;
+  }
+  const [overTrainingStatus, setOverTrainingStatus] = useState<OverTrainingStatus | null>(null);
+  
+  const fetchOverTrainingStatus = async () => {
+    if (!studentId) return;
+    try {
+      const response = await fetch(`/api/students/${studentId}/over-training`);
+      if (response.ok) {
+        const data = await response.json();
+        setOverTrainingStatus(data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch over-training status:", error);
+    }
+  };
 
   useEffect(() => {
     if (studentId) {
@@ -233,6 +255,7 @@ export default function StudentDetails() {
       fetchStaffList();
       fetchTaskStripes();
       fetchStudentUploads();
+      fetchOverTrainingStatus();
     }
   }, [studentId]);
 
@@ -1377,6 +1400,20 @@ export default function StudentDetails() {
           </div>
         </div>
 
+        {/* Over-training Warning */}
+        {overTrainingStatus?.isOverTraining && (
+          <div className="flex items-center gap-3 p-4 bg-orange-50 dark:bg-orange-950 border border-orange-200 dark:border-orange-800 rounded-lg" data-testid="alert-over-training">
+            <AlertCircle className="w-5 h-5 text-orange-600 dark:text-orange-400 flex-shrink-0" />
+            <div>
+              <p className="font-medium text-orange-800 dark:text-orange-200">Over-Training Warning</p>
+              <p className="text-sm text-orange-700 dark:text-orange-300">
+                This student has attended {overTrainingStatus.weeklyAttendanceCount} classes this week, 
+                exceeding their limit of {overTrainingStatus.maxClassesPerWeek} classes per week.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Profile Card */}
           <Card className="md:col-span-1 h-fit">
@@ -2457,6 +2494,38 @@ export default function StudentDetails() {
                         }
                       }}
                       data-testid="switch-photo-permission"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between pt-2">
+                  <span>Max Classes/Week:</span>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min="0"
+                      placeholder="Unlimited"
+                      value={(student as any).maxClassesPerWeek ?? ""}
+                      onChange={async (e) => {
+                        const value = e.target.value === "" ? null : parseInt(e.target.value);
+                        try {
+                          const res = await fetch(`/api/students/${student.id}`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ maxClassesPerWeek: value }),
+                          });
+                          if (res.ok) {
+                            updateStudent({ ...student, maxClassesPerWeek: value } as any);
+                          }
+                        } catch (error) {
+                          toast({
+                            title: "Error",
+                            description: "Failed to update class limit.",
+                            variant: "destructive",
+                          });
+                        }
+                      }}
+                      className="w-20 h-7 text-xs"
+                      data-testid="input-max-classes-per-week"
                     />
                   </div>
                 </div>

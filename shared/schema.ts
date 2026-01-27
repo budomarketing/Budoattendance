@@ -49,6 +49,9 @@ export const students = pgTable("students", {
   currentBeltId: varchar("current_belt_id"), // FK to belt_ranks
   lastPromotedAt: text("last_promoted_at"), // ISO date string
   photoPermission: integer("photo_permission").default(1), // 1 = allowed, 0 = not allowed
+  // Class limit & over-training settings
+  maxClassesPerWeek: integer("max_classes_per_week"), // null = unlimited
+  overTrainingWarningEnabled: integer("over_training_warning_enabled").default(1), // 1 = enabled
 });
 
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true });

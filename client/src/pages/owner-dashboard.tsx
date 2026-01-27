@@ -285,6 +285,20 @@ export default function OwnerDashboard() {
     queryFn: attendanceApi.getAll,
   });
 
+  // Over-training students query
+  interface OverTrainingStudent extends Student {
+    weeklyAttendanceCount: number;
+    maxClassesPerWeek: number;
+  }
+  const { data: overTrainingStudents = [] } = useQuery<OverTrainingStudent[]>({
+    queryKey: ["students-over-training"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/students/over-training");
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
   const { data: oosSettings } = useQuery<OosSettings>({
     queryKey: ["/api/oos/settings"],
     queryFn: async () => {
@@ -604,7 +618,28 @@ export default function OwnerDashboard() {
                       </div>
                     </div>
                   )}
-                  {classesWithoutInstructor.length === 0 && (
+                  {overTrainingStudents.length > 0 && (
+                    <div className="flex items-start gap-3 p-3 bg-orange-50 rounded-lg border border-orange-200" data-testid="alert-over-training-students">
+                      <AlertTriangle className="h-5 w-5 text-orange-500 mt-0.5" />
+                      <div>
+                        <p className="font-medium text-orange-700">Over-Training Warning</p>
+                        <p className="text-sm text-orange-600">{overTrainingStudents.length} student{overTrainingStudents.length !== 1 ? 's are' : ' is'} exceeding their weekly class limit</p>
+                        <div className="mt-2 space-y-1">
+                          {overTrainingStudents.slice(0, 3).map(student => (
+                            <Link key={student.id} href={`/students/${student.id}`}>
+                              <span className="text-xs text-orange-600 hover:underline cursor-pointer">
+                                {student.firstName} {student.lastName} ({student.weeklyAttendanceCount}/{student.maxClassesPerWeek} classes)
+                              </span>
+                            </Link>
+                          ))}
+                          {overTrainingStudents.length > 3 && (
+                            <p className="text-xs text-orange-500">+{overTrainingStudents.length - 3} more</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {classesWithoutInstructor.length === 0 && overTrainingStudents.length === 0 && (
                     <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
                       <CheckCircle2 className="h-5 w-5 text-green-500" />
                       <p className="text-green-700">All clear - no urgent actions needed</p>

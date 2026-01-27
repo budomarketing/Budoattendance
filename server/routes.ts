@@ -91,6 +91,58 @@ export async function registerRoutes(
     }
   });
 
+  // Get student over-training status
+  app.get("/api/students/:id/over-training", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const student = await storage.getStudent(userId, req.params.id);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      
+      const weeklyCount = await storage.getWeeklyAttendanceCount(userId, req.params.id);
+      const maxClasses = student.maxClassesPerWeek;
+      const isOverTraining = maxClasses !== null && weeklyCount > maxClasses;
+      const warningEnabled = student.overTrainingWarningEnabled === 1;
+      
+      res.json({
+        weeklyAttendanceCount: weeklyCount,
+        maxClassesPerWeek: maxClasses,
+        isOverTraining: isOverTraining && warningEnabled,
+        warningEnabled,
+      });
+    } catch (error) {
+      console.error("Error fetching over-training status:", error);
+      res.status(500).json({ message: "Failed to fetch over-training status" });
+    }
+  });
+
+  // Get all over-training students for owner dashboard
+  app.get("/api/students/over-training", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const allStudents = await storage.getStudents(userId);
+      
+      const overTrainingStudents = [];
+      for (const student of allStudents) {
+        if (student.maxClassesPerWeek !== null && student.overTrainingWarningEnabled === 1) {
+          const weeklyCount = await storage.getWeeklyAttendanceCount(userId, student.id);
+          if (weeklyCount > student.maxClassesPerWeek) {
+            overTrainingStudents.push({
+              ...student,
+              weeklyAttendanceCount: weeklyCount,
+            });
+          }
+        }
+      }
+      
+      res.json(overTrainingStudents);
+    } catch (error) {
+      console.error("Error fetching over-training students:", error);
+      res.status(500).json({ message: "Failed to fetch over-training students" });
+    }
+  });
+
   app.post("/api/students", protectedRoute, requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
