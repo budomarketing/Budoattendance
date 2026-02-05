@@ -457,6 +457,7 @@ export interface IStorage {
   // Belt Systems
   getBeltSystems(userId: string, styleId?: string): Promise<BeltSystem[]>;
   getBeltSystem(userId: string, id: string): Promise<BeltSystem | undefined>;
+  getOrCreateDefaultBeltSystem(userId: string, styleId: string): Promise<BeltSystem>;
   createBeltSystem(userId: string, data: Omit<InsertBeltSystem, 'userId'>): Promise<BeltSystem>;
   updateBeltSystem(userId: string, id: string, data: Partial<Omit<InsertBeltSystem, 'userId'>>): Promise<BeltSystem>;
   deleteBeltSystem(userId: string, id: string): Promise<void>;
@@ -2360,6 +2361,25 @@ export class DatabaseStorage implements IStorage {
       and(eq(beltSystems.id, id), eq(beltSystems.userId, userId))
     );
     return system;
+  }
+
+  async getOrCreateDefaultBeltSystem(userId: string, styleId: string): Promise<BeltSystem> {
+    const existingSystems = await db.select().from(beltSystems)
+      .where(and(eq(beltSystems.userId, userId), eq(beltSystems.styleId, styleId)))
+      .orderBy(asc(beltSystems.isDefaultForStyle));
+    
+    if (existingSystems.length > 0) {
+      const defaultSystem = existingSystems.find(s => s.isDefaultForStyle === 1);
+      return defaultSystem || existingSystems[0];
+    }
+    
+    const [created] = await db.insert(beltSystems).values({
+      userId,
+      styleId,
+      name: "Default",
+      isDefaultForStyle: 1,
+    }).returning();
+    return created;
   }
 
   async createBeltSystem(userId: string, data: Omit<InsertBeltSystem, 'userId'>): Promise<BeltSystem> {

@@ -15,7 +15,8 @@ import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BeltBadge } from "@/components/belt-badge";
@@ -119,8 +120,12 @@ export default function Settings() {
   const [editingStyle, setEditingStyle] = useState<Style | null>(null);
   const [styleName, setStyleName] = useState("");
   const [savingStyle, setSavingStyle] = useState(false);
+  const [expandedStyleId, setExpandedStyleId] = useState<string | null>(null);
+  const [styleBeltsMap, setStyleBeltsMap] = useState<Record<string, BeltRank[]>>({});
+  const [loadingStyleBelts, setLoadingStyleBelts] = useState<string | null>(null);
+  const [styleBeltSystemMap, setStyleBeltSystemMap] = useState<Record<string, BeltSystem>>({});
 
-  // Belt Systems State
+  // Belt Systems State (kept for backward compatibility)
   const [beltSystemsList, setBeltSystemsList] = useState<BeltSystem[]>([]);
   const [loadingBeltSystems, setLoadingBeltSystems] = useState(false);
   const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null);
@@ -339,6 +344,55 @@ export default function Settings() {
     }
   };
 
+  const loadBeltsForStyle = async (styleId: string): Promise<BeltSystem | null> => {
+    if (styleBeltsMap[styleId] && styleBeltSystemMap[styleId]) {
+      return styleBeltSystemMap[styleId];
+    }
+    setLoadingStyleBelts(styleId);
+    try {
+      const beltSystem = await stylesApi.getDefaultBeltSystem(styleId);
+      setStyleBeltSystemMap(prev => ({ ...prev, [styleId]: beltSystem }));
+      const belts = await beltSystemsApi.getBeltRanks(beltSystem.id);
+      setStyleBeltsMap(prev => ({ ...prev, [styleId]: belts }));
+      return beltSystem;
+    } catch (error) {
+      console.error('Failed to fetch belts for style:', error);
+      setStyleBeltsMap(prev => ({ ...prev, [styleId]: [] }));
+      return null;
+    } finally {
+      setLoadingStyleBelts(null);
+    }
+  };
+
+  const handleStyleExpand = async (styleId: string) => {
+    if (expandedStyleId === styleId) {
+      setExpandedStyleId(null);
+      setSelectedBeltSystemForBelts(null);
+    } else {
+      setExpandedStyleId(styleId);
+      const beltSystem = await loadBeltsForStyle(styleId);
+      if (beltSystem) {
+        setSelectedBeltSystemForBelts(beltSystem);
+      }
+    }
+  };
+
+  const handleAddBeltToStyle = async (styleId: string) => {
+    const beltSystem = styleBeltSystemMap[styleId];
+    if (beltSystem) {
+      setSelectedBeltSystemForBelts(beltSystem);
+      setIsAddBeltRankOpen(true);
+    }
+  };
+
+  const refreshBeltsForStyle = async (styleId: string) => {
+    const beltSystem = styleBeltSystemMap[styleId];
+    if (beltSystem) {
+      const belts = await beltSystemsApi.getBeltRanks(beltSystem.id);
+      setStyleBeltsMap(prev => ({ ...prev, [styleId]: belts }));
+    }
+  };
+
   const fetchBeltSystems = async (styleId: string) => {
     setLoadingBeltSystems(true);
     try {
@@ -510,6 +564,9 @@ export default function Settings() {
       setBeltRankStripe(null);
       setBeltRankStripeCount(0);
       await fetchBeltRanksForSystem(selectedBeltSystemForBelts.id);
+      if (expandedStyleId) {
+        await refreshBeltsForStyle(expandedStyleId);
+      }
     } catch (error: any) {
       toast({ title: "Error", description: error.message || "Failed to save belt", variant: "destructive" });
     } finally {
@@ -523,6 +580,9 @@ export default function Settings() {
       await beltSystemsApi.deleteBeltRank(selectedBeltSystemForBelts.id, id);
       toast({ title: "Belt Deleted", description: "The belt has been deleted successfully." });
       await fetchBeltRanksForSystem(selectedBeltSystemForBelts.id);
+      if (expandedStyleId) {
+        await refreshBeltsForStyle(expandedStyleId);
+      }
     } catch (error: any) {
       toast({ title: "Error", description: error.message || "Failed to delete belt", variant: "destructive" });
     }
@@ -542,6 +602,9 @@ export default function Settings() {
 
     try {
       await beltSystemsApi.reorderBeltRanks(selectedBeltSystemForBelts.id, newOrder.map(b => b.id));
+      if (expandedStyleId) {
+        await refreshBeltsForStyle(expandedStyleId);
+      }
     } catch (error) {
       toast({ title: "Error", description: "Failed to reorder belts", variant: "destructive" });
       fetchBeltRanksForSystem(selectedBeltSystemForBelts.id);
@@ -1659,8 +1722,7 @@ export default function Settings() {
           <TabsTrigger value="integrations" data-testid="tab-integrations" className="flex-shrink-0">Integrations</TabsTrigger>
           <TabsTrigger value="locations" className="flex-shrink-0">Locations</TabsTrigger>
           <TabsTrigger value="links" className="flex-shrink-0">Links</TabsTrigger>
-          <TabsTrigger value="belts" className="flex-shrink-0">Belts</TabsTrigger>
-          <TabsTrigger value="styles" className="flex-shrink-0" data-testid="tab-styles">Styles</TabsTrigger>
+          <TabsTrigger value="styles" className="flex-shrink-0" data-testid="tab-styles">Styles & Belts</TabsTrigger>
           <TabsTrigger value="awards" className="flex-shrink-0">Awards</TabsTrigger>
           <TabsTrigger value="task-stripes" className="flex-shrink-0" data-testid="tab-task-stripes">Task Stripes</TabsTrigger>
           <TabsTrigger value="notifications" className="flex-shrink-0">Alerts</TabsTrigger>
@@ -3012,926 +3074,346 @@ export default function Settings() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="belts">
+        <TabsContent value="styles">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle>Belt Ranking System</CardTitle>
-                <CardDescription>Manage available belt ranks and colors.</CardDescription>
+                <CardTitle>Styles & Belt Progression</CardTitle>
+                <CardDescription>Create martial arts styles and define their belt progression. Click on a style to manage its belts.</CardDescription>
               </div>
-              <Dialog open={isAddBeltOpen} onOpenChange={setIsAddBeltOpen}>
-                <DialogTrigger asChild>
-                  <Button size="sm">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add Belt
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Add New Belt Rank</DialogTitle>
-                    <DialogDescription>Define a new belt rank and its associated color.</DialogDescription>
-                  </DialogHeader>
-                  <div className="grid gap-4 py-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="belt-name">Rank Name</Label>
-                      <Input 
-                        id="belt-name" 
-                        placeholder="e.g. Purple Belt" 
-                        value={newBeltName}
-                        onChange={(e) => setNewBeltName(e.target.value)}
-                      />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="belt-color">Main Color (Top)</Label>
-                        <Select value={newBeltColor} onValueChange={setNewBeltColor}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select color" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="white">White</SelectItem>
-                            <SelectItem value="yellow">Yellow</SelectItem>
-                            <SelectItem value="orange">Orange</SelectItem>
-                            <SelectItem value="green">Green</SelectItem>
-                            <SelectItem value="blue">Blue</SelectItem>
-                            <SelectItem value="purple">Purple</SelectItem>
-                            <SelectItem value="brown">Brown</SelectItem>
-                            <SelectItem value="red">Red</SelectItem>
-                            <SelectItem value="black">Black</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="belt-secondary-color">Secondary Color (Bottom)</Label>
-                        <Select value={newBeltSecondaryColor} onValueChange={setNewBeltSecondaryColor}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select color" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">None (Solid Belt)</SelectItem>
-                            <SelectItem value="white">White</SelectItem>
-                            <SelectItem value="yellow">Yellow</SelectItem>
-                            <SelectItem value="orange">Orange</SelectItem>
-                            <SelectItem value="green">Green</SelectItem>
-                            <SelectItem value="blue">Blue</SelectItem>
-                            <SelectItem value="purple">Purple</SelectItem>
-                            <SelectItem value="brown">Brown</SelectItem>
-                            <SelectItem value="red">Red</SelectItem>
-                            <SelectItem value="black">Black</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="belt-stripe">Center Stripe</Label>
-                        <Select value={newBeltStripe} onValueChange={setNewBeltStripe}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select stripe" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">None</SelectItem>
-                            <SelectItem value="white">White</SelectItem>
-                            <SelectItem value="yellow">Yellow</SelectItem>
-                            <SelectItem value="orange">Orange</SelectItem>
-                            <SelectItem value="green">Green</SelectItem>
-                            <SelectItem value="blue">Blue</SelectItem>
-                            <SelectItem value="purple">Purple</SelectItem>
-                            <SelectItem value="brown">Brown</SelectItem>
-                            <SelectItem value="red">Red</SelectItem>
-                            <SelectItem value="black">Black</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="belt-stripe-count">End Stripes</Label>
-                        <Select value={newBeltStripeCount.toString()} onValueChange={(val) => setNewBeltStripeCount(parseInt(val))}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select stripes" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="0">No Stripes</SelectItem>
-                            <SelectItem value="1">1 Stripe</SelectItem>
-                            <SelectItem value="2">2 Stripes</SelectItem>
-                            <SelectItem value="3">3 Stripes</SelectItem>
-                            <SelectItem value="4">4 Stripes</SelectItem>
-                            <SelectItem value="5">5 Stripes</SelectItem>
-                            <SelectItem value="6">6 Stripes</SelectItem>
-                            <SelectItem value="7">7 Stripes</SelectItem>
-                            <SelectItem value="8">8 Stripes</SelectItem>
-                            <SelectItem value="9">9 Stripes</SelectItem>
-                            <SelectItem value="10">10 Stripes</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                  </div>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsAddBeltOpen(false)}>Cancel</Button>
-                    <Button onClick={addBelt} disabled={!newBeltName.trim()}>Add Rank</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-
-              <Dialog open={isEditBeltOpen} onOpenChange={setIsEditBeltOpen}>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Edit Belt Rank</DialogTitle>
-                    <DialogDescription>Update this belt rank's properties.</DialogDescription>
-                  </DialogHeader>
-                  <div className="grid gap-4 py-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="edit-belt-name">Rank Name</Label>
-                      <Input 
-                        id="edit-belt-name" 
-                        placeholder="e.g. Purple Belt" 
-                        value={newBeltName}
-                        onChange={(e) => setNewBeltName(e.target.value)}
-                      />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="edit-belt-color">Main Color (Top)</Label>
-                        <Select value={newBeltColor} onValueChange={setNewBeltColor}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select color" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="white">White</SelectItem>
-                            <SelectItem value="yellow">Yellow</SelectItem>
-                            <SelectItem value="orange">Orange</SelectItem>
-                            <SelectItem value="green">Green</SelectItem>
-                            <SelectItem value="blue">Blue</SelectItem>
-                            <SelectItem value="purple">Purple</SelectItem>
-                            <SelectItem value="brown">Brown</SelectItem>
-                            <SelectItem value="red">Red</SelectItem>
-                            <SelectItem value="black">Black</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="edit-belt-secondary-color">Secondary Color (Bottom)</Label>
-                        <Select value={newBeltSecondaryColor} onValueChange={setNewBeltSecondaryColor}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select color" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">None (Solid Belt)</SelectItem>
-                            <SelectItem value="white">White</SelectItem>
-                            <SelectItem value="yellow">Yellow</SelectItem>
-                            <SelectItem value="orange">Orange</SelectItem>
-                            <SelectItem value="green">Green</SelectItem>
-                            <SelectItem value="blue">Blue</SelectItem>
-                            <SelectItem value="purple">Purple</SelectItem>
-                            <SelectItem value="brown">Brown</SelectItem>
-                            <SelectItem value="red">Red</SelectItem>
-                            <SelectItem value="black">Black</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="edit-belt-stripe">Center Stripe</Label>
-                        <Select value={newBeltStripe} onValueChange={setNewBeltStripe}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select stripe" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">None</SelectItem>
-                            <SelectItem value="white">White</SelectItem>
-                            <SelectItem value="yellow">Yellow</SelectItem>
-                            <SelectItem value="orange">Orange</SelectItem>
-                            <SelectItem value="green">Green</SelectItem>
-                            <SelectItem value="blue">Blue</SelectItem>
-                            <SelectItem value="purple">Purple</SelectItem>
-                            <SelectItem value="brown">Brown</SelectItem>
-                            <SelectItem value="red">Red</SelectItem>
-                            <SelectItem value="black">Black</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="edit-belt-stripe-count">End Stripes</Label>
-                        <Select value={newBeltStripeCount.toString()} onValueChange={(val) => setNewBeltStripeCount(parseInt(val))}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select stripes" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="0">No Stripes</SelectItem>
-                            <SelectItem value="1">1 Stripe</SelectItem>
-                            <SelectItem value="2">2 Stripes</SelectItem>
-                            <SelectItem value="3">3 Stripes</SelectItem>
-                            <SelectItem value="4">4 Stripes</SelectItem>
-                            <SelectItem value="5">5 Stripes</SelectItem>
-                            <SelectItem value="6">6 Stripes</SelectItem>
-                            <SelectItem value="7">7 Stripes</SelectItem>
-                            <SelectItem value="8">8 Stripes</SelectItem>
-                            <SelectItem value="9">9 Stripes</SelectItem>
-                            <SelectItem value="10">10 Stripes</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                  </div>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsEditBeltOpen(false)}>Cancel</Button>
-                    <Button onClick={updateBelt} disabled={!newBeltName.trim()}>Save Changes</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </CardHeader>
-            <CardContent>
-              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleBeltDragEnd}>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-10"></TableHead>
-                      <TableHead>Rank Name</TableHead>
-                      <TableHead>Color Preview</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    <SortableContext items={belts.map(b => b.id)} strategy={verticalListSortingStrategy}>
-                      {belts.map((belt) => (
-                        <SortableBeltRow 
-                          key={belt.id} 
-                          belt={belt} 
-                          onEdit={openEditBelt} 
-                          onDelete={deleteBelt} 
-                        />
-                      ))}
-                    </SortableContext>
-                  </TableBody>
-                </Table>
-              </DndContext>
-            </CardContent>
-          </Card>
-
-          <Card className="mt-6">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle>Belt Eligibility Requirements</CardTitle>
-                <CardDescription>Configure attendance and workshop requirements for each belt level.</CardDescription>
-              </div>
-              <Dialog open={isAddRequirementOpen} onOpenChange={(open) => {
-                setIsAddRequirementOpen(open);
-                if (!open) resetRequirementForm();
+              <Dialog open={isAddStyleOpen} onOpenChange={(open) => {
+                setIsAddStyleOpen(open);
+                if (!open) {
+                  setEditingStyle(null);
+                  setStyleName("");
+                }
               }}>
                 <DialogTrigger asChild>
-                  <Button size="sm" onClick={openAddRequirement} data-testid="button-add-requirement">
+                  <Button size="sm" data-testid="button-add-style">
                     <Plus className="w-4 h-4 mr-2" />
-                    Add Requirement
+                    Add Style
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>{editingRequirement ? "Edit Belt Requirement" : "Add Belt Requirement"}</DialogTitle>
-                    <DialogDescription>
-                      Configure the requirements for a student to be eligible to test for a belt.
-                    </DialogDescription>
+                    <DialogTitle>{editingStyle ? "Edit Style" : "Add Style"}</DialogTitle>
+                    <DialogDescription>Create a martial arts style with its own belt progression.</DialogDescription>
                   </DialogHeader>
                   <div className="grid gap-4 py-4">
                     <div className="grid gap-2">
-                      <Label>Target Belt</Label>
-                      <Select 
-                        value={reqBeltRankId} 
-                        onValueChange={setReqBeltRankId}
-                        disabled={!!editingRequirement}
-                      >
-                        <SelectTrigger data-testid="select-requirement-belt">
-                          <SelectValue placeholder="Select belt" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {belts.filter(b => !beltRequirements.some(r => r.beltRankId === b.id) || editingRequirement?.beltRankId === b.id).map(belt => (
-                            <SelectItem key={belt.id} value={belt.id}>
-                              <div className="flex items-center gap-2">
-                                <BeltBadge color={belt.color} className="w-6 h-2" />
-                                {belt.name}
-                              </div>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="grid gap-2">
-                        <Label>Required Attendance</Label>
-                        <Input
-                          type="number"
-                          min="0"
-                          value={reqAttendanceCount}
-                          onChange={(e) => setReqAttendanceCount(parseInt(e.target.value) || 0)}
-                          data-testid="input-required-attendance"
-                        />
-                      </div>
-                      <div className="grid gap-2">
-                        <Label>Attendance Window (days)</Label>
-                        <Input
-                          type="number"
-                          min="0"
-                          value={reqAttendanceWindow}
-                          onChange={(e) => setReqAttendanceWindow(parseInt(e.target.value) || 0)}
-                          data-testid="input-attendance-window"
-                        />
-                        <p className="text-xs text-muted-foreground">0 = all time</p>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="grid gap-2">
-                        <Label>Required Workshops</Label>
-                        <Input
-                          type="number"
-                          min="0"
-                          value={reqWorkshopCount}
-                          onChange={(e) => setReqWorkshopCount(parseInt(e.target.value) || 0)}
-                          data-testid="input-required-workshops"
-                        />
-                      </div>
-                      <div className="grid gap-2">
-                        <Label>Workshop Window (days)</Label>
-                        <Input
-                          type="number"
-                          min="0"
-                          value={reqWorkshopWindow}
-                          onChange={(e) => setReqWorkshopWindow(parseInt(e.target.value) || 0)}
-                          data-testid="input-workshop-window"
-                        />
-                        <p className="text-xs text-muted-foreground">0 = all time</p>
-                      </div>
-                    </div>
-                    <div className="grid gap-2">
-                      <Label>Nearly Ready Threshold (%)</Label>
+                      <Label htmlFor="style-name">Style Name</Label>
                       <Input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={reqThreshold}
-                        onChange={(e) => setReqThreshold(parseInt(e.target.value) || 80)}
-                        data-testid="input-threshold"
+                        id="style-name"
+                        data-testid="input-style-name"
+                        placeholder="e.g., Karate, Kickboxing, Krav Maga"
+                        value={styleName}
+                        onChange={(e) => setStyleName(e.target.value)}
                       />
-                      <p className="text-xs text-muted-foreground">Students are "nearly ready" when they reach this percentage of requirements</p>
                     </div>
                   </div>
                   <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsAddRequirementOpen(false)}>Cancel</Button>
-                    <Button 
-                      onClick={saveRequirement} 
-                      disabled={!reqBeltRankId || savingRequirement}
-                      data-testid="button-save-requirement"
-                    >
-                      {savingRequirement && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                      {editingRequirement ? "Update" : "Create"} Requirement
+                    <Button onClick={handleSaveStyle} disabled={savingStyle} data-testid="button-save-style">
+                      {savingStyle ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                      {editingStyle ? "Update" : "Add"} Style
                     </Button>
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
             </CardHeader>
             <CardContent>
-              {loadingBeltRequirements ? (
-                <div className="flex items-center justify-center py-8">
+              {loadingStyles ? (
+                <div className="flex justify-center py-8">
                   <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
                 </div>
-              ) : beltRequirements.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Belt</TableHead>
-                      <TableHead>Required Attendance</TableHead>
-                      <TableHead>Required Workshops</TableHead>
-                      <TableHead>Threshold</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {beltRequirements.map((req) => {
-                      const belt = belts.find(b => b.id === req.beltRankId);
-                      return (
-                        <TableRow key={req.id} data-testid={`row-requirement-${req.id}`}>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              {belt && <BeltBadge color={belt.color} className="w-8 h-3" />}
-                              <span className="font-medium">{belt?.name || "Unknown"}</span>
+              ) : stylesList.length > 0 ? (
+                <div className="space-y-3">
+                  {stylesList.map((style) => (
+                    <Collapsible
+                      key={style.id}
+                      open={expandedStyleId === style.id}
+                      onOpenChange={() => handleStyleExpand(style.id)}
+                    >
+                      <div className="border rounded-lg">
+                        <CollapsibleTrigger asChild>
+                          <div className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50 transition-colors" data-testid={`row-style-${style.id}`}>
+                            <div className="flex items-center gap-3">
+                              {expandedStyleId === style.id ? (
+                                <ChevronDown className="w-5 h-5 text-muted-foreground" />
+                              ) : (
+                                <ChevronRight className="w-5 h-5 text-muted-foreground" />
+                              )}
+                              <div>
+                                <p className="font-medium">{style.name}</p>
+                                <p className="text-sm text-muted-foreground">
+                                  {styleBeltsMap[style.id]?.length || 0} belts configured
+                                </p>
+                              </div>
                             </div>
-                          </TableCell>
-                          <TableCell>
-                            {req.requiredAttendanceCount} classes
-                            {req.attendanceWindowDays > 0 && (
-                              <span className="text-muted-foreground text-xs ml-1">
-                                (last {req.attendanceWindowDays} days)
-                              </span>
+                            <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                              {style.isDefault === 1 && <Badge variant="outline" className="text-green-600">Default</Badge>}
+                              {style.isDefault !== 1 && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleSetDefaultStyle(style.id)}
+                                  data-testid={`button-set-default-style-${style.id}`}
+                                >
+                                  Set Default
+                                </Button>
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setEditingStyle(style);
+                                  setStyleName(style.name);
+                                  setIsAddStyleOpen(true);
+                                }}
+                                data-testid={`button-edit-style-${style.id}`}
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDeleteStyle(style.id)}
+                                data-testid={`button-delete-style-${style.id}`}
+                              >
+                                <Trash2 className="w-4 h-4 text-destructive" />
+                              </Button>
+                            </div>
+                          </div>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent>
+                          <div className="border-t p-4 bg-muted/20">
+                            {loadingStyleBelts === style.id ? (
+                              <div className="flex justify-center py-4">
+                                <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                              </div>
+                            ) : (
+                              <>
+                                <div className="flex items-center justify-between mb-4">
+                                  <p className="text-sm font-medium">Belt Progression</p>
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleAddBeltToStyle(style.id)}
+                                    data-testid={`button-add-belt-to-style-${style.id}`}
+                                  >
+                                    <Plus className="w-4 h-4 mr-1" />
+                                    Add Belt
+                                  </Button>
+                                </div>
+                                {(styleBeltsMap[style.id]?.length || 0) > 0 ? (
+                                  <div className="flex flex-wrap gap-2">
+                                    {styleBeltsMap[style.id]?.map((belt, index) => (
+                                      <div
+                                        key={belt.id}
+                                        className="flex items-center gap-2 bg-background border rounded-md px-3 py-2 cursor-pointer hover:border-primary transition-colors"
+                                        onClick={() => {
+                                          const beltSystem = styleBeltSystemMap[style.id];
+                                          if (beltSystem) {
+                                            setSelectedBeltSystemForBelts(beltSystem);
+                                            setEditingBeltRank(belt);
+                                            setBeltRankName(belt.name);
+                                            setBeltRankColor(belt.color);
+                                            setBeltRankSecondaryColor(belt.secondaryColor || null);
+                                            setBeltRankStripe(belt.stripe || null);
+                                            setBeltRankStripeCount(belt.stripeCount || 0);
+                                            setIsAddBeltRankOpen(true);
+                                          }
+                                        }}
+                                        data-testid={`belt-${belt.id}`}
+                                      >
+                                        <span className="text-xs text-muted-foreground">{index + 1}.</span>
+                                        <BeltBadge
+                                          color={belt.color}
+                                          secondaryColor={belt.secondaryColor || undefined}
+                                          stripe={belt.stripe || undefined}
+                                          stripeCount={belt.stripeCount || 0}
+                                          className="w-8 h-4"
+                                        />
+                                        <span className="text-sm">{belt.name}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <div className="text-center py-4 text-muted-foreground border-2 border-dashed rounded-lg">
+                                    <p className="text-sm">No belts configured yet.</p>
+                                    <p className="text-xs mt-1">Add belts to define the ranking progression for this style.</p>
+                                  </div>
+                                )}
+                              </>
                             )}
-                          </TableCell>
-                          <TableCell>
-                            {req.requiredWorkshopCount} workshops
-                            {req.workshopWindowDays > 0 && (
-                              <span className="text-muted-foreground text-xs ml-1">
-                                (last {req.workshopWindowDays} days)
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell>{req.nearlyReadyThreshold}%</TableCell>
-                          <TableCell className="text-right">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openEditRequirement(req)}
-                              data-testid={`button-edit-requirement-${req.id}`}
-                            >
-                              <Edit className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => deleteRequirement(req.id)}
-                              data-testid={`button-delete-requirement-${req.id}`}
-                            >
-                              <Trash2 className="w-4 h-4 text-destructive" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+                          </div>
+                        </CollapsibleContent>
+                      </div>
+                    </Collapsible>
+                  ))}
+                </div>
               ) : (
                 <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
-                  <p>No belt requirements configured yet.</p>
-                  <p className="text-sm mt-1">Add requirements to track student eligibility for belt testing.</p>
+                  <p>No styles configured yet.</p>
+                  <p className="text-sm mt-1">Add your first martial arts style to get started.</p>
                 </div>
               )}
             </CardContent>
           </Card>
-        </TabsContent>
 
-        <TabsContent value="styles">
-          <div className="space-y-6">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle>Martial Arts Styles</CardTitle>
-                  <CardDescription>Manage the martial arts styles taught at your school (e.g., Karate, Kickboxing, Krav Maga).</CardDescription>
+          <Dialog open={isAddBeltRankOpen} onOpenChange={(open) => {
+            setIsAddBeltRankOpen(open);
+            if (!open) {
+              setEditingBeltRank(null);
+              setBeltRankName("");
+              setBeltRankColor("#FFFFFF");
+              setBeltRankSecondaryColor(null);
+              setBeltRankStripe(null);
+              setBeltRankStripeCount(0);
+              if (expandedStyleId) {
+                refreshBeltsForStyle(expandedStyleId);
+              }
+            }
+          }}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{editingBeltRank ? "Edit Belt" : "Add Belt"}</DialogTitle>
+                <DialogDescription>Define a belt rank for this style's progression.</DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="belt-rank-name">Belt Name</Label>
+                  <Input
+                    id="belt-rank-name"
+                    data-testid="input-belt-rank-name"
+                    placeholder="e.g., White Belt, Yellow Belt"
+                    value={beltRankName}
+                    onChange={(e) => setBeltRankName(e.target.value)}
+                  />
                 </div>
-                <Dialog open={isAddStyleOpen} onOpenChange={(open) => {
-                  setIsAddStyleOpen(open);
-                  if (!open) {
-                    setEditingStyle(null);
-                    setStyleName("");
-                  }
-                }}>
-                  <DialogTrigger asChild>
-                    <Button size="sm" data-testid="button-add-style">
-                      <Plus className="w-4 h-4 mr-2" />
-                      Add Style
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>{editingStyle ? "Edit Style" : "Add Style"}</DialogTitle>
-                      <DialogDescription>Add a martial arts style to your school.</DialogDescription>
-                    </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="style-name">Style Name</Label>
-                        <Input
-                          id="style-name"
-                          data-testid="input-style-name"
-                          placeholder="e.g., Karate, Kickboxing, Krav Maga"
-                          value={styleName}
-                          onChange={(e) => setStyleName(e.target.value)}
-                        />
-                      </div>
-                    </div>
-                    <DialogFooter>
-                      <Button onClick={handleSaveStyle} disabled={savingStyle} data-testid="button-save-style">
-                        {savingStyle ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-                        {editingStyle ? "Update" : "Add"} Style
+                <div className="grid gap-2">
+                  <Label htmlFor="belt-rank-color">Belt Colour</Label>
+                  <div className="flex gap-2 items-center">
+                    <input
+                      type="color"
+                      id="belt-rank-color"
+                      data-testid="input-belt-rank-color"
+                      value={beltRankColor}
+                      onChange={(e) => setBeltRankColor(e.target.value)}
+                      className="w-12 h-10 rounded border cursor-pointer"
+                    />
+                    <Input
+                      value={beltRankColor}
+                      onChange={(e) => setBeltRankColor(e.target.value)}
+                      className="flex-1"
+                      placeholder="#FFFFFF"
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="belt-rank-secondary-color">Secondary Colour (optional, for split belts)</Label>
+                  <div className="flex gap-2 items-center">
+                    <input
+                      type="color"
+                      id="belt-rank-secondary-color"
+                      data-testid="input-belt-rank-secondary-color"
+                      value={beltRankSecondaryColor || "#FFFFFF"}
+                      onChange={(e) => setBeltRankSecondaryColor(e.target.value)}
+                      className="w-12 h-10 rounded border cursor-pointer"
+                    />
+                    <Input
+                      value={beltRankSecondaryColor || ""}
+                      onChange={(e) => setBeltRankSecondaryColor(e.target.value || null)}
+                      className="flex-1"
+                      placeholder="Leave empty for solid colour"
+                    />
+                    {beltRankSecondaryColor && (
+                      <Button variant="ghost" size="sm" onClick={() => setBeltRankSecondaryColor(null)}>
+                        Clear
                       </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              </CardHeader>
-              <CardContent>
-                {loadingStyles ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                    )}
                   </div>
-                ) : stylesList.length > 0 ? (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Style Name</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {stylesList.map((style) => (
-                        <TableRow key={style.id} data-testid={`row-style-${style.id}`}>
-                          <TableCell className="font-medium">{style.name}</TableCell>
-                          <TableCell>
-                            {style.isDefault === 1 && <Badge variant="outline" className="text-green-600">Default</Badge>}
-                            {style.isActive === 0 && <Badge variant="secondary">Archived</Badge>}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {style.isDefault !== 1 && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleSetDefaultStyle(style.id)}
-                                data-testid={`button-set-default-style-${style.id}`}
-                              >
-                                Set Default
-                              </Button>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => {
-                                setEditingStyle(style);
-                                setStyleName(style.name);
-                                setIsAddStyleOpen(true);
-                              }}
-                              data-testid={`button-edit-style-${style.id}`}
-                            >
-                              <Edit className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleDeleteStyle(style.id)}
-                              data-testid={`button-delete-style-${style.id}`}
-                            >
-                              <Trash2 className="w-4 h-4 text-destructive" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                ) : (
-                  <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
-                    <p>No styles configured yet.</p>
-                    <p className="text-sm mt-1">Add your first martial arts style to get started.</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle>Belt Systems</CardTitle>
-                  <CardDescription>
-                    {selectedStyleId ? 
-                      `Manage belt systems for ${stylesList.find(s => s.id === selectedStyleId)?.name || 'selected style'}.` :
-                      "Select a style above to manage its belt systems."
-                    }
-                  </CardDescription>
                 </div>
-                <div className="flex gap-2">
-                  {stylesList.length > 0 && (
-                    <Select value={selectedStyleId || ""} onValueChange={setSelectedStyleId}>
-                      <SelectTrigger className="w-48" data-testid="select-style-filter">
-                        <SelectValue placeholder="Select Style" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="belt-rank-stripe">Centre Stripe Colour</Label>
+                    <Select value={beltRankStripe || "none"} onValueChange={(val) => setBeltRankStripe(val === "none" ? null : val)}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select stripe colour" />
                       </SelectTrigger>
                       <SelectContent>
-                        {stylesList.map((style) => (
-                          <SelectItem key={style.id} value={style.id}>{style.name}</SelectItem>
-                        ))}
+                        <SelectItem value="none">None</SelectItem>
+                        <SelectItem value="white">White</SelectItem>
+                        <SelectItem value="yellow">Yellow</SelectItem>
+                        <SelectItem value="orange">Orange</SelectItem>
+                        <SelectItem value="green">Green</SelectItem>
+                        <SelectItem value="blue">Blue</SelectItem>
+                        <SelectItem value="purple">Purple</SelectItem>
+                        <SelectItem value="brown">Brown</SelectItem>
+                        <SelectItem value="red">Red</SelectItem>
+                        <SelectItem value="black">Black</SelectItem>
                       </SelectContent>
                     </Select>
-                  )}
-                  <Dialog open={isAddBeltSystemOpen} onOpenChange={(open) => {
-                    setIsAddBeltSystemOpen(open);
-                    if (!open) {
-                      setEditingBeltSystem(null);
-                      setBeltSystemName("");
-                    }
-                  }}>
-                    <DialogTrigger asChild>
-                      <Button size="sm" disabled={!selectedStyleId} data-testid="button-add-belt-system">
-                        <Plus className="w-4 h-4 mr-2" />
-                        Add Belt System
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>{editingBeltSystem ? "Edit Belt System" : "Add Belt System"}</DialogTitle>
-                        <DialogDescription>Create a belt ranking system for this style.</DialogDescription>
-                      </DialogHeader>
-                      <div className="grid gap-4 py-4">
-                        <div className="grid gap-2">
-                          <Label htmlFor="belt-system-name">Belt System Name</Label>
-                          <Input
-                            id="belt-system-name"
-                            data-testid="input-belt-system-name"
-                            placeholder="e.g., Junior Belts, Adult Belts"
-                            value={beltSystemName}
-                            onChange={(e) => setBeltSystemName(e.target.value)}
-                          />
-                        </div>
-                      </div>
-                      <DialogFooter>
-                        <Button onClick={handleSaveBeltSystem} disabled={savingBeltSystem} data-testid="button-save-belt-system">
-                          {savingBeltSystem ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-                          {editingBeltSystem ? "Update" : "Add"} Belt System
-                        </Button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="belt-rank-stripe-count">End Stripes</Label>
+                    <Select value={beltRankStripeCount.toString()} onValueChange={(val) => setBeltRankStripeCount(parseInt(val))}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select stripes" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="0">No Stripes</SelectItem>
+                        <SelectItem value="1">1 Stripe</SelectItem>
+                        <SelectItem value="2">2 Stripes</SelectItem>
+                        <SelectItem value="3">3 Stripes</SelectItem>
+                        <SelectItem value="4">4 Stripes</SelectItem>
+                        <SelectItem value="5">5 Stripes</SelectItem>
+                        <SelectItem value="6">6 Stripes</SelectItem>
+                        <SelectItem value="7">7 Stripes</SelectItem>
+                        <SelectItem value="8">8 Stripes</SelectItem>
+                        <SelectItem value="9">9 Stripes</SelectItem>
+                        <SelectItem value="10">10 Stripes</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-              </CardHeader>
-              <CardContent>
-                {!selectedStyleId ? (
-                  <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
-                    <p>Select a style to manage its belt systems.</p>
-                  </div>
-                ) : loadingBeltSystems ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-                  </div>
-                ) : beltSystemsList.length > 0 ? (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Belt System Name</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {beltSystemsList.map((system) => (
-                        <TableRow key={system.id} data-testid={`row-belt-system-${system.id}`}>
-                          <TableCell className="font-medium">{system.name}</TableCell>
-                          <TableCell>
-                            {system.isDefaultForStyle === 1 && <Badge variant="outline" className="text-green-600">Default</Badge>}
-                            {system.isActive === 0 && <Badge variant="secondary">Archived</Badge>}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleManageBelts(system)}
-                              className={selectedBeltSystemForBelts?.id === system.id ? "bg-primary text-primary-foreground" : ""}
-                              data-testid={`button-manage-belts-${system.id}`}
-                            >
-                              Manage Belts
-                            </Button>
-                            {system.isDefaultForStyle !== 1 && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleSetDefaultBeltSystem(system.id)}
-                                data-testid={`button-set-default-belt-system-${system.id}`}
-                              >
-                                Set Default
-                              </Button>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => {
-                                setEditingBeltSystem(system);
-                                setBeltSystemName(system.name);
-                                setIsAddBeltSystemOpen(true);
-                              }}
-                              data-testid={`button-edit-belt-system-${system.id}`}
-                            >
-                              <Edit className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleDeleteBeltSystem(system.id)}
-                              data-testid={`button-delete-belt-system-${system.id}`}
-                            >
-                              <Trash2 className="w-4 h-4 text-destructive" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                ) : (
-                  <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
-                    <p>No belt systems configured for this style yet.</p>
-                    <p className="text-sm mt-1">Add a belt system to define the ranking progression.</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {selectedBeltSystemForBelts && (
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <div>
-                    <CardTitle className="flex items-center gap-2">
-                      Belts in "{selectedBeltSystemForBelts.name}"
-                    </CardTitle>
-                    <CardDescription>Manage the belt ranks in this belt system. Drag to reorder.</CardDescription>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => setSelectedBeltSystemForBelts(null)} data-testid="button-close-belt-management">
-                      Close
-                    </Button>
-                    <Dialog open={isAddBeltRankOpen} onOpenChange={(open) => {
-                      setIsAddBeltRankOpen(open);
-                      if (!open) {
-                        setEditingBeltRank(null);
-                        setBeltRankName("");
-                        setBeltRankColor("#FFFFFF");
-                        setBeltRankSecondaryColor(null);
-                        setBeltRankStripe(null);
-                        setBeltRankStripeCount(0);
+                <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
+                  <span className="text-sm text-muted-foreground">Preview:</span>
+                  <BeltBadge
+                    color={beltRankColor}
+                    secondaryColor={beltRankSecondaryColor || undefined}
+                    stripe={beltRankStripe || undefined}
+                    stripeCount={beltRankStripeCount}
+                    className="px-6 py-2"
+                  />
+                  <span className="text-sm font-medium">{beltRankName || "Belt Name"}</span>
+                </div>
+              </div>
+              <DialogFooter>
+                {editingBeltRank && (
+                  <Button
+                    variant="destructive"
+                    onClick={async () => {
+                      if (selectedBeltSystemForBelts) {
+                        await beltSystemsApi.deleteBeltRank(selectedBeltSystemForBelts.id, editingBeltRank.id);
+                        toast({ title: "Belt Deleted", description: "The belt has been removed." });
+                        setIsAddBeltRankOpen(false);
+                        if (expandedStyleId) {
+                          setStyleBeltsMap(prev => ({ ...prev, [expandedStyleId]: [] }));
+                          await refreshBeltsForStyle(expandedStyleId);
+                        }
                       }
-                    }}>
-                      <DialogTrigger asChild>
-                        <Button size="sm" data-testid="button-add-belt-rank">
-                          <Plus className="w-4 h-4 mr-2" />
-                          Add Belt
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent>
-                        <DialogHeader>
-                          <DialogTitle>{editingBeltRank ? "Edit Belt" : "Add Belt"}</DialogTitle>
-                          <DialogDescription>Define a belt for the {selectedBeltSystemForBelts.name} system.</DialogDescription>
-                        </DialogHeader>
-                        <div className="grid gap-4 py-4">
-                          <div className="grid gap-2">
-                            <Label htmlFor="belt-rank-name">Belt Name</Label>
-                            <Input
-                              id="belt-rank-name"
-                              data-testid="input-belt-rank-name"
-                              placeholder="e.g., White Belt, Yellow Belt"
-                              value={beltRankName}
-                              onChange={(e) => setBeltRankName(e.target.value)}
-                            />
-                          </div>
-                          <div className="grid gap-2">
-                            <Label htmlFor="belt-rank-color">Belt Color</Label>
-                            <div className="flex gap-2 items-center">
-                              <input
-                                type="color"
-                                id="belt-rank-color"
-                                data-testid="input-belt-rank-color"
-                                value={beltRankColor}
-                                onChange={(e) => setBeltRankColor(e.target.value)}
-                                className="w-12 h-10 rounded border cursor-pointer"
-                              />
-                              <Input
-                                value={beltRankColor}
-                                onChange={(e) => setBeltRankColor(e.target.value)}
-                                className="flex-1"
-                                placeholder="#FFFFFF"
-                              />
-                            </div>
-                          </div>
-                          <div className="grid gap-2">
-                            <Label htmlFor="belt-rank-secondary-color">Secondary Color (optional, for split belts)</Label>
-                            <div className="flex gap-2 items-center">
-                              <input
-                                type="color"
-                                id="belt-rank-secondary-color"
-                                data-testid="input-belt-rank-secondary-color"
-                                value={beltRankSecondaryColor || "#FFFFFF"}
-                                onChange={(e) => setBeltRankSecondaryColor(e.target.value)}
-                                className="w-12 h-10 rounded border cursor-pointer"
-                              />
-                              <Input
-                                value={beltRankSecondaryColor || ""}
-                                onChange={(e) => setBeltRankSecondaryColor(e.target.value || null)}
-                                className="flex-1"
-                                placeholder="Leave empty for solid color"
-                              />
-                              {beltRankSecondaryColor && (
-                                <Button variant="ghost" size="sm" onClick={() => setBeltRankSecondaryColor(null)}>
-                                  Clear
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="grid gap-2">
-                              <Label htmlFor="belt-rank-stripe">Center Stripe Colour</Label>
-                              <Select value={beltRankStripe || "none"} onValueChange={(val) => setBeltRankStripe(val === "none" ? null : val)}>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select stripe colour" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="none">None</SelectItem>
-                                  <SelectItem value="white">White</SelectItem>
-                                  <SelectItem value="yellow">Yellow</SelectItem>
-                                  <SelectItem value="orange">Orange</SelectItem>
-                                  <SelectItem value="green">Green</SelectItem>
-                                  <SelectItem value="blue">Blue</SelectItem>
-                                  <SelectItem value="purple">Purple</SelectItem>
-                                  <SelectItem value="brown">Brown</SelectItem>
-                                  <SelectItem value="red">Red</SelectItem>
-                                  <SelectItem value="black">Black</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div className="grid gap-2">
-                              <Label htmlFor="belt-rank-stripe-count">End Stripes</Label>
-                              <Select value={beltRankStripeCount.toString()} onValueChange={(val) => setBeltRankStripeCount(parseInt(val))}>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select stripes" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="0">No Stripes</SelectItem>
-                                  <SelectItem value="1">1 Stripe</SelectItem>
-                                  <SelectItem value="2">2 Stripes</SelectItem>
-                                  <SelectItem value="3">3 Stripes</SelectItem>
-                                  <SelectItem value="4">4 Stripes</SelectItem>
-                                  <SelectItem value="5">5 Stripes</SelectItem>
-                                  <SelectItem value="6">6 Stripes</SelectItem>
-                                  <SelectItem value="7">7 Stripes</SelectItem>
-                                  <SelectItem value="8">8 Stripes</SelectItem>
-                                  <SelectItem value="9">9 Stripes</SelectItem>
-                                  <SelectItem value="10">10 Stripes</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
-                            <span className="text-sm text-muted-foreground">Preview:</span>
-                            <BeltBadge 
-                              color={beltRankColor} 
-                              secondaryColor={beltRankSecondaryColor || undefined}
-                              stripe={beltRankStripe || undefined}
-                              stripeCount={beltRankStripeCount}
-                              className="px-6 py-2"
-                            />
-                            <span className="text-sm font-medium">{beltRankName || "Belt Name"}</span>
-                          </div>
-                        </div>
-                        <DialogFooter>
-                          <Button onClick={handleSaveBeltRank} disabled={savingBeltRank} data-testid="button-save-belt-rank">
-                            {savingBeltRank ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-                            {editingBeltRank ? "Update" : "Add"} Belt
-                          </Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {loadingBeltRanksForSystem ? (
-                    <div className="flex justify-center py-8">
-                      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-                    </div>
-                  ) : beltRanksForSystem.length > 0 ? (
-                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleBeltRankDragEnd}>
-                      <SortableContext items={beltRanksForSystem.map(b => b.id)} strategy={verticalListSortingStrategy}>
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead className="w-8"></TableHead>
-                              <TableHead>Belt</TableHead>
-                              <TableHead>Name</TableHead>
-                              <TableHead className="text-right">Actions</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {beltRanksForSystem.map((belt) => (
-                              <SortableBeltRow
-                                key={belt.id}
-                                belt={{
-                                  id: belt.id,
-                                  name: belt.name,
-                                  color: belt.color,
-                                  secondaryColor: belt.secondaryColor || undefined,
-                                  stripe: belt.stripe || undefined,
-                                  stripeCount: belt.stripeCount || 0,
-                                }}
-                                onEdit={() => {
-                                  setEditingBeltRank(belt);
-                                  setBeltRankName(belt.name);
-                                  setBeltRankColor(belt.color);
-                                  setBeltRankSecondaryColor(belt.secondaryColor || null);
-                                  setBeltRankStripe(belt.stripe || null);
-                                  setBeltRankStripeCount(belt.stripeCount || 0);
-                                  setIsAddBeltRankOpen(true);
-                                }}
-                                onDelete={() => handleDeleteBeltRank(belt.id)}
-                              />
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </SortableContext>
-                    </DndContext>
-                  ) : (
-                    <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
-                      <p>No belts configured for this belt system yet.</p>
-                      <p className="text-sm mt-1">Add belts to define the ranking progression.</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
-          </div>
+                    }}
+                    data-testid="button-delete-belt-rank"
+                  >
+                    Delete
+                  </Button>
+                )}
+                <Button onClick={handleSaveBeltRank} disabled={savingBeltRank} data-testid="button-save-belt-rank">
+                  {savingBeltRank ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                  {editingBeltRank ? "Update" : "Add"} Belt
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </TabsContent>
 
         <TabsContent value="awards">

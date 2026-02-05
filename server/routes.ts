@@ -1297,6 +1297,16 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/styles/:styleId/default-belt-system", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const system = await storage.getOrCreateDefaultBeltSystem(userId, req.params.styleId);
+      res.json(system);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get default belt system" });
+    }
+  });
+
   app.patch("/api/belt-systems/:id", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);

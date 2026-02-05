@@ -1018,6 +1018,11 @@ export const stylesApi = {
     if (!res.ok) throw new Error("Failed to set default style");
     return res.json();
   },
+  getDefaultBeltSystem: async (styleId: string): Promise<BeltSystem> => {
+    const res = await fetchWithCredentials(`${API_BASE}/styles/${styleId}/default-belt-system`);
+    if (!res.ok) throw new Error("Failed to get default belt system");
+    return res.json();
+  },
 };
 
 // Student Styles (cross-training support)
