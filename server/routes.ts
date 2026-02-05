@@ -480,12 +480,9 @@ export async function registerRoutes(
   app.get("/api/locations", protectedRoute, async (req, res) => {
     try {
       const userId = getUserId(req);
-      console.log("[DEBUG] Fetching locations for userId:", userId);
       const locs = await storage.getLocations(userId);
-      console.log("[DEBUG] Found", locs.length, "locations");
       res.json(locs);
     } catch (error) {
-      console.error("[DEBUG] Error fetching locations:", error);
       res.status(500).json({ message: "Failed to fetch locations" });
     }
   });
@@ -546,7 +543,6 @@ export async function registerRoutes(
       const records = await storage.getAttendanceRecords(userId);
       res.json(records);
     } catch (error) {
-      console.error("[attendance] Error fetching records:", error);
       res.status(500).json({ message: "Failed to fetch attendance" });
     }
   });
