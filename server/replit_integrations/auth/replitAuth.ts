@@ -86,12 +86,17 @@ export async function setupAuth(app: Express) {
     )
   );
 
-  passport.serializeUser((user: any, cb) => cb(null, { id: user.id }));
+  passport.serializeUser((user: any, cb) => {
+    console.log("[session] Serializing user:", user.id);
+    cb(null, { id: user.id });
+  });
   passport.deserializeUser(async (session: any, cb) => {
     try {
+      console.log("[session] Deserializing session:", session);
       // Always fetch fresh user data to ensure ownerId is current
       const user = await authStorage.getUser(session.id);
       if (!user) {
+        console.log("[session] User not found for session ID:", session.id);
         return cb(null, false);
       }
       
