@@ -103,7 +103,9 @@ export const attendanceSessions = pgTable("attendance_sessions", {
   startTime: text("start_time").notNull(), // HH:MM format from class schedule
   createdAt: text("created_at").notNull(), // ISO timestamp when session was created
   instructor: text("instructor").notNull(),
-});
+}, (table) => [
+  unique("attendance_sessions_user_class_date").on(table.userId, table.classId, table.date),
+]);
 
 export const insertAttendanceSessionSchema = createInsertSchema(attendanceSessions).omit({ id: true });
 export type InsertAttendanceSession = z.infer<typeof insertAttendanceSessionSchema>;

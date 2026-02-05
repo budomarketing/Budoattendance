@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
-import { awardTypesApi, studentAwardsApi, attendanceApi, AwardType } from "@/lib/api";
+import { awardTypesApi, studentAwardsApi, attendanceApi, attendanceSessionsApi, AwardType, AttendanceSessionData } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import QRCode from "react-qr-code";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -85,6 +85,8 @@ export default function Classes() {
   const [qrToken, setQrToken] = useState<string | null>(null);
   const [qrLoading, setQrLoading] = useState(false);
   const [qrClassName, setQrClassName] = useState<string>("");
+  const [currentSession, setCurrentSession] = useState<AttendanceSessionData | null>(null);
+  const [deletingSession, setDeletingSession] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -290,20 +292,43 @@ export default function Classes() {
   const handleAttendanceSubmit = async () => {
     if (!selectedClass) return;
     
-    const records: AttendanceRecord[] = Object.entries(attendanceState)
-      .filter(([_, status]) => status !== 'unset')
-      .map(([studentId, status]) => ({
-        id: Math.random().toString(36).substr(2, 9),
-        studentId,
-        classId: selectedClass.id,
-        className: selectedClass.name,
-        date: selectedAttendanceDate,
-        status: status as 'present' | 'absent',
-        instructor: selectedClass.instructor,
-        isCatchUp: catchUpStudents.has(studentId) ? 1 : 0
-      }));
-
     try {
+      // Create or get session
+      let session = currentSession;
+      if (!session) {
+        try {
+          session = await attendanceSessionsApi.create({
+            classId: selectedClass.id,
+            className: selectedClass.name,
+            date: selectedAttendanceDate,
+            startTime: selectedClass.time,
+            instructor: selectedClass.instructor,
+          });
+          setCurrentSession(session);
+        } catch (err: any) {
+          if (err?.code === 'SESSION_EXISTS') {
+            session = err.existingSession;
+            setCurrentSession(session);
+          } else {
+            throw err;
+          }
+        }
+      }
+      
+      const records: AttendanceRecord[] = Object.entries(attendanceState)
+        .filter(([_, status]) => status !== 'unset')
+        .map(([studentId, status]) => ({
+          id: Math.random().toString(36).substr(2, 9),
+          studentId,
+          classId: selectedClass.id,
+          className: selectedClass.name,
+          date: selectedAttendanceDate,
+          status: status as 'present' | 'absent',
+          instructor: selectedClass.instructor,
+          isCatchUp: catchUpStudents.has(studentId) ? 1 : 0,
+          sessionId: session?.id || null
+        }));
+
       await markAttendance(records);
       setIsAttendanceOpen(false);
       toast({
@@ -319,15 +344,57 @@ export default function Classes() {
     }
   };
 
+  const handleDeleteSession = async () => {
+    if (!currentSession) return;
+    
+    setDeletingSession(true);
+    try {
+      await attendanceSessionsApi.delete(currentSession.id);
+      setCurrentSession(null);
+      setAttendanceState({});
+      setAdhocStudentIds([]);
+      toast({
+        title: "Session Deleted",
+        description: "The attendance session and all records have been removed.",
+      });
+      // Reinitialise to get a fresh state
+      if (selectedClass) {
+        initAttendance(selectedClass, selectedAttendanceDate);
+      }
+    } catch (error) {
+      toast({
+        title: "Failed to Delete Session",
+        description: "Could not delete the session. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setDeletingSession(false);
+    }
+  };
+
   const initAttendance = async (session: ClassSession, date: string) => {
     const requestKey = { classId: session.id, date };
     latestRequestRef.current = requestKey;
     setLoadingAttendance(true);
+    setCurrentSession(null);
     
     const initialState: Record<string, 'present' | 'absent' | 'unset'> = {};
     session.studentIds.forEach(id => initialState[id] = 'unset');
     
     try {
+      // Check for existing session
+      const existingSession = await attendanceSessionsApi.getByClassAndDate(session.id, date);
+      
+      // Only apply results if this is still the latest request
+      if (latestRequestRef.current?.classId !== requestKey.classId || 
+          latestRequestRef.current?.date !== requestKey.date) {
+        return; // Stale request, ignore results
+      }
+      
+      if (existingSession) {
+        setCurrentSession(existingSession);
+      }
+      
       const existingRecords = await attendanceApi.getByClass(session.id, date);
       
       // Only apply results if this is still the latest request
@@ -337,15 +404,20 @@ export default function Classes() {
       }
       
       const adhocIds: string[] = [];
+      const catchUps = new Set<string>();
       existingRecords.forEach(record => {
         if (record.status === 'present' || record.status === 'absent') {
           initialState[record.studentId] = record.status;
           if (!session.studentIds.includes(record.studentId)) {
             adhocIds.push(record.studentId);
           }
+          if (record.isCatchUp) {
+            catchUps.add(record.studentId);
+          }
         }
       });
       setAdhocStudentIds(adhocIds);
+      setCatchUpStudents(catchUps);
       setAttendanceState(initialState);
       setAdhocStudentId("");
     } catch (error) {
@@ -1420,9 +1492,33 @@ export default function Classes() {
                             )}
                           </div>
 
-                          <DialogFooter className="mt-4 pt-4 border-t">
-                            <Button variant="outline" onClick={() => setIsAttendanceOpen(false)}>Cancel</Button>
-                            <Button onClick={handleAttendanceSubmit} className="min-w-[120px]">Save Log</Button>
+                          <DialogFooter className="mt-4 pt-4 border-t flex-col sm:flex-row gap-2">
+                            <div className="flex items-center gap-2 flex-1">
+                              {currentSession && (
+                                <>
+                                  <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200">
+                                    Session logged at {new Date(currentSession.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                                  </Badge>
+                                  <Button 
+                                    size="sm" 
+                                    variant="ghost" 
+                                    className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                    onClick={handleDeleteSession}
+                                    disabled={deletingSession}
+                                    data-testid="button-delete-session"
+                                  >
+                                    {deletingSession ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                                    <span className="ml-1 text-xs">Delete Session</span>
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                            <div className="flex gap-2">
+                              <Button variant="outline" onClick={() => setIsAttendanceOpen(false)}>Cancel</Button>
+                              <Button onClick={handleAttendanceSubmit} className="min-w-[120px]" data-testid="button-save-attendance">
+                                {currentSession ? "Update Log" : "Save Log"}
+                              </Button>
+                            </div>
                           </DialogFooter>
                         </DialogContent>
                       </Dialog>
