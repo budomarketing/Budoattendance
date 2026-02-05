@@ -546,6 +546,7 @@ export async function registerRoutes(
       const records = await storage.getAttendanceRecords(userId);
       res.json(records);
     } catch (error) {
+      console.error("[attendance] Error fetching records:", error);
       res.status(500).json({ message: "Failed to fetch attendance" });
     }
   });
