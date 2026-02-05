@@ -181,17 +181,23 @@ export async function setupAuth(app: Express) {
   });
 
   app.post("/api/login", (req, res, next) => {
+    console.log("[login] Login attempt for email:", req.body?.email);
     passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) {
+        console.error("[login] Authentication error:", err);
         return res.status(500).json({ message: "Authentication error" });
       }
       if (!user) {
+        console.log("[login] No user found, info:", info);
         return res.status(401).json({ message: info?.message || "Invalid credentials" });
       }
+      console.log("[login] User found:", user.id, user.email);
       req.login(user, (loginErr) => {
         if (loginErr) {
+          console.error("[login] Login error:", loginErr);
           return res.status(500).json({ message: "Login failed" });
         }
+        console.log("[login] Login successful for:", user.email, "Session ID:", req.sessionID);
         res.json({
           id: user.id,
           email: user.email,
