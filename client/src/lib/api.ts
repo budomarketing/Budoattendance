@@ -60,6 +60,18 @@ export interface AttendanceRecord {
   date: string;
   status: string;
   instructor: string;
+  sessionId?: string | null;
+  isCatchUp?: number | null;
+}
+
+export interface AttendanceSessionData {
+  id: string;
+  classId: string;
+  className: string;
+  date: string;
+  startTime: string;
+  createdAt: string;
+  instructor: string;
 }
 
 export interface Location {
@@ -238,6 +250,53 @@ export const attendanceApi = {
     });
     if (!res.ok) throw new Error("Failed to create attendance records");
     return res.json();
+  },
+};
+
+export const attendanceSessionsApi = {
+  getByClass: async (classId: string): Promise<AttendanceSessionData[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/attendance-sessions/class/${classId}`);
+    if (!res.ok) throw new Error("Failed to fetch attendance sessions");
+    return res.json();
+  },
+
+  getByClassAndDate: async (classId: string, date: string): Promise<AttendanceSessionData | null> => {
+    const res = await fetchWithCredentials(`${API_BASE}/attendance-sessions/class/${classId}/date/${date}`);
+    if (!res.ok) throw new Error("Failed to fetch attendance session");
+    return res.json();
+  },
+
+  get: async (id: string): Promise<AttendanceSessionData> => {
+    const res = await fetchWithCredentials(`${API_BASE}/attendance-sessions/${id}`);
+    if (!res.ok) throw new Error("Failed to fetch attendance session");
+    return res.json();
+  },
+
+  getRecords: async (sessionId: string): Promise<AttendanceRecord[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/attendance-sessions/${sessionId}/records`);
+    if (!res.ok) throw new Error("Failed to fetch session attendance records");
+    return res.json();
+  },
+
+  create: async (data: Omit<AttendanceSessionData, "id" | "createdAt">): Promise<AttendanceSessionData> => {
+    const res = await fetchWithCredentials(`${API_BASE}/attendance-sessions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (res.status === 409) {
+      const error = await res.json();
+      throw { code: 'SESSION_EXISTS', message: error.message, existingSession: error.existingSession };
+    }
+    if (!res.ok) throw new Error("Failed to create attendance session");
+    return res.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/attendance-sessions/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete attendance session");
   },
 };
 

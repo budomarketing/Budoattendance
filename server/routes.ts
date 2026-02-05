@@ -603,6 +603,94 @@ export async function registerRoutes(
     }
   });
 
+  // Attendance Sessions
+  app.get("/api/attendance-sessions/class/:classId", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const sessions = await storage.getAttendanceSessionsForClass(userId, req.params.classId);
+      res.json(sessions);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch attendance sessions" });
+    }
+  });
+
+  app.get("/api/attendance-sessions/class/:classId/date/:date", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const session = await storage.getAttendanceSessionByClassAndDate(userId, req.params.classId, req.params.date);
+      res.json(session || null);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch attendance session" });
+    }
+  });
+
+  app.get("/api/attendance-sessions/:id", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const session = await storage.getAttendanceSession(userId, req.params.id);
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+      res.json(session);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch attendance session" });
+    }
+  });
+
+  app.get("/api/attendance-sessions/:id/records", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const records = await storage.getAttendanceBySession(userId, req.params.id);
+      res.json(records);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch session attendance records" });
+    }
+  });
+
+  app.post("/api/attendance-sessions", protectedRoute, requirePermission("attendance.mark"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const { classId, className, date, startTime, instructor } = body;
+      
+      // Check if session already exists for this class and date
+      const existing = await storage.getAttendanceSessionByClassAndDate(userId, classId, date);
+      if (existing) {
+        return res.status(409).json({ 
+          message: "An attendance session already exists for this class on this date",
+          existingSession: existing
+        });
+      }
+      
+      const session = await storage.createAttendanceSession(userId, {
+        classId,
+        className,
+        date,
+        startTime,
+        instructor,
+        createdAt: new Date().toISOString(),
+      });
+      res.status(201).json(session);
+    } catch (error) {
+      console.error("Failed to create attendance session:", error);
+      res.status(500).json({ message: "Failed to create attendance session" });
+    }
+  });
+
+  app.delete("/api/attendance-sessions/:id", protectedRoute, requirePermission("attendance.mark"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const session = await storage.getAttendanceSession(userId, req.params.id);
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+      await storage.deleteAttendanceSession(userId, req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete attendance session" });
+    }
+  });
+
   // Staff Members
   app.get("/api/staff", protectedRoute, async (req, res) => {
     try {
