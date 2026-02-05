@@ -5,6 +5,7 @@ import {
   students,
   classes,
   locations,
+  attendanceSessions,
   attendanceRecords,
   classEnrollments,
   staffMembers,
@@ -46,6 +47,8 @@ import {
   type InsertClass,
   type Location,
   type InsertLocation,
+  type AttendanceSession,
+  type InsertAttendanceSession,
   type AttendanceRecord,
   type InsertAttendance,
   type StaffMember,
@@ -226,13 +229,22 @@ export interface IStorage {
   updateLocation(userId: string, id: string, data: Partial<Omit<InsertLocation, 'userId'>>): Promise<Location>;
   deleteLocation(userId: string, id: string): Promise<void>;
 
+  // Attendance Sessions
+  getAttendanceSession(userId: string, id: string): Promise<AttendanceSession | undefined>;
+  getAttendanceSessionByClassAndDate(userId: string, classId: string, date: string): Promise<AttendanceSession | undefined>;
+  getAttendanceSessionsForClass(userId: string, classId: string): Promise<AttendanceSession[]>;
+  createAttendanceSession(userId: string, data: Omit<InsertAttendanceSession, 'userId'>): Promise<AttendanceSession>;
+  deleteAttendanceSession(userId: string, id: string): Promise<void>;
+
   // Attendance
   getAttendanceRecords(userId: string): Promise<AttendanceRecord[]>;
   getAttendanceByStudent(userId: string, studentId: string): Promise<AttendanceRecord[]>;
   getWeeklyAttendanceCount(userId: string, studentId: string): Promise<number>;
   getAttendanceByClass(userId: string, classId: string, date: string): Promise<AttendanceRecord[]>;
+  getAttendanceBySession(userId: string, sessionId: string): Promise<AttendanceRecord[]>;
   createAttendance(userId: string, data: Omit<InsertAttendance, 'userId'>): Promise<AttendanceRecord>;
   createAttendanceBatch(userId: string, records: Omit<InsertAttendance, 'userId'>[]): Promise<AttendanceRecord[]>;
+  deleteAttendanceBySession(userId: string, sessionId: string): Promise<void>;
 
   // Staff Members
   getStaffMembers(userId: string, locationId?: string): Promise<(StaffMember & { locations: string[] })[]>;
@@ -877,6 +889,46 @@ export class DatabaseStorage implements IStorage {
     );
   }
 
+  // Attendance Sessions
+  async getAttendanceSession(userId: string, id: string): Promise<AttendanceSession | undefined> {
+    const [session] = await db.select().from(attendanceSessions).where(
+      and(eq(attendanceSessions.id, id), eq(attendanceSessions.userId, userId))
+    );
+    return session;
+  }
+
+  async getAttendanceSessionByClassAndDate(userId: string, classId: string, date: string): Promise<AttendanceSession | undefined> {
+    const [session] = await db.select().from(attendanceSessions).where(
+      and(
+        eq(attendanceSessions.classId, classId),
+        eq(attendanceSessions.date, date),
+        eq(attendanceSessions.userId, userId)
+      )
+    );
+    return session;
+  }
+
+  async getAttendanceSessionsForClass(userId: string, classId: string): Promise<AttendanceSession[]> {
+    return db.select().from(attendanceSessions).where(
+      and(eq(attendanceSessions.classId, classId), eq(attendanceSessions.userId, userId))
+    ).orderBy(desc(attendanceSessions.date));
+  }
+
+  async createAttendanceSession(userId: string, data: Omit<InsertAttendanceSession, 'userId'>): Promise<AttendanceSession> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(attendanceSessions).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async deleteAttendanceSession(userId: string, id: string): Promise<void> {
+    await db.delete(attendanceRecords).where(
+      and(eq(attendanceRecords.sessionId, id), eq(attendanceRecords.userId, userId))
+    );
+    await db.delete(attendanceSessions).where(
+      and(eq(attendanceSessions.id, id), eq(attendanceSessions.userId, userId))
+    );
+  }
+
   // Attendance
   async getAttendanceRecords(userId: string): Promise<AttendanceRecord[]> {
     return db.select().from(attendanceRecords).where(eq(attendanceRecords.userId, userId));
@@ -923,6 +975,21 @@ export class DatabaseStorage implements IStorage {
         eq(attendanceRecords.date, date),
         eq(attendanceRecords.userId, userId)
       )
+    );
+  }
+
+  async getAttendanceBySession(userId: string, sessionId: string): Promise<AttendanceRecord[]> {
+    return db.select().from(attendanceRecords).where(
+      and(
+        eq(attendanceRecords.sessionId, sessionId),
+        eq(attendanceRecords.userId, userId)
+      )
+    );
+  }
+
+  async deleteAttendanceBySession(userId: string, sessionId: string): Promise<void> {
+    await db.delete(attendanceRecords).where(
+      and(eq(attendanceRecords.sessionId, sessionId), eq(attendanceRecords.userId, userId))
     );
   }
 
