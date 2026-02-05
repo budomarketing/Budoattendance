@@ -94,6 +94,21 @@ export const insertLocationSchema = createInsertSchema(locations).omit({ id: tru
 export type InsertLocation = z.infer<typeof insertLocationSchema>;
 export type Location = typeof locations.$inferSelect;
 
+export const attendanceSessions = pgTable("attendance_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  classId: varchar("class_id").notNull(),
+  className: text("class_name").notNull(),
+  date: text("date").notNull(), // YYYY-MM-DD format
+  startTime: text("start_time").notNull(), // HH:MM format from class schedule
+  createdAt: text("created_at").notNull(), // ISO timestamp when session was created
+  instructor: text("instructor").notNull(),
+});
+
+export const insertAttendanceSessionSchema = createInsertSchema(attendanceSessions).omit({ id: true });
+export type InsertAttendanceSession = z.infer<typeof insertAttendanceSessionSchema>;
+export type AttendanceSession = typeof attendanceSessions.$inferSelect;
+
 export const attendanceRecords = pgTable("attendance_records", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(), // Owner (tenant)
@@ -104,6 +119,7 @@ export const attendanceRecords = pgTable("attendance_records", {
   status: text("status").notNull(),
   instructor: text("instructor").notNull(),
   isCatchUp: integer("is_catch_up").default(0), // 1 = catch-up class for missed session
+  sessionId: varchar("session_id"), // Links to class_sessions table for grouped attendance
 });
 
 export const insertAttendanceSchema = createInsertSchema(attendanceRecords).omit({ id: true });
