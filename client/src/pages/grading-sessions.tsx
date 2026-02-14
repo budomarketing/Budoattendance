@@ -439,167 +439,168 @@ function SessionDetail({
             </CardContent>
           </Card>
         ) : (
-          <div className="space-y-4">
-            {sessionStudents.map((ss) => {
-              const student = storeStudents.find((s) => s.id === ss.studentId);
-              const studentName = ss.studentFirstName && ss.studentLastName
-                ? `${ss.studentFirstName} ${ss.studentLastName}`
-                : student
-                ? `${student.firstName} ${student.lastName}`
-                : "Unknown Student";
-              const beltColor = ss.studentBeltColor || student?.beltColor || "";
-              const rank = ss.studentRank || student?.rank || "";
-              const targetBelt = ss.targetBeltId
-                ? beltRanks.find((b) => b.id === ss.targetBeltId)
-                : null;
-              const applicableCriteria = getApplicableCriteria(criteria, ss.targetBeltId);
-              const result = calculateStudentPoints(ss.id, applicableCriteria);
-
-              return (
-                <Card key={ss.id} className="border-2" data-testid={`card-student-sheet-${ss.id}`}>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div>
-                          <CardTitle className="text-lg" data-testid={`text-student-name-${ss.id}`}>
-                            {studentName}
-                          </CardTitle>
-                          <div className="flex items-center gap-2 mt-1">
-                            <BeltBadge color={beltColor}>{rank}</BeltBadge>
-                            {targetBelt && (
-                              <>
-                                <span className="text-xs text-muted-foreground">→</span>
-                                <BeltBadge color={targetBelt.color}>{targetBelt.name}</BeltBadge>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeStudentMutation.mutate(ss.id)}
-                        disabled={removeStudentMutation.isPending}
-                        data-testid={`button-remove-student-${ss.id}`}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <div className="border rounded-lg divide-y">
-                      {applicableCriteria
-                        .slice()
-                        .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
-                        .map((c) => {
-                          const currentScore = getScore(ss.id, c.id);
-                          const isPassed = currentScore === "pass";
-                          const isFailed = currentScore === "fail";
-
-                          if (c.scoringType === "pass_fail") {
-                            return (
-                              <div
-                                key={c.id}
-                                className="flex items-center justify-between px-4 py-3 hover:bg-muted/50 transition-colors"
-                                data-testid={`row-question-${ss.id}-${c.id}`}
-                              >
-                                <div className="flex items-center gap-3 flex-1">
-                                  <Checkbox
-                                    checked={isPassed}
-                                    onCheckedChange={(checked) => {
-                                      handleScoreChange(ss.id, c.id, checked ? "pass" : "fail");
-                                    }}
-                                    data-testid={`checkbox-pass-${ss.id}-${c.id}`}
-                                    className="h-5 w-5"
-                                  />
-                                  <div className="flex-1">
-                                    <span className={`text-sm font-medium ${isPassed ? "text-green-700" : isFailed ? "text-red-500 line-through" : ""}`}>
-                                      {c.name}
-                                    </span>
-                                    {c.description && (
-                                      <p className="text-xs text-muted-foreground">{c.description}</p>
-                                    )}
-                                  </div>
-                                  <span className="text-xs text-muted-foreground">{c.points ?? 0} pts</span>
-                                </div>
-                              </div>
-                            );
-                          }
-
-                          return (
-                            <div
-                              key={c.id}
-                              className="flex items-center justify-between px-4 py-3 hover:bg-muted/50 transition-colors"
-                              data-testid={`row-question-${ss.id}-${c.id}`}
-                            >
-                              <div className="flex items-center gap-3 flex-1">
-                                <div className="flex-1">
-                                  <span className="text-sm font-medium">{c.name}</span>
-                                  {c.description && (
-                                    <p className="text-xs text-muted-foreground">{c.description}</p>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <ScoringInput
-                                    criteria={c}
-                                    currentScore={currentScore}
-                                    onScoreChange={(score, numericScore) =>
-                                      handleScoreChange(ss.id, c.id, score, numericScore)
-                                    }
-                                    sessionStudentId={ss.id}
-                                  />
-                                  <span className="text-xs text-muted-foreground w-12 text-right">{c.points ?? 0} pts</span>
-                                </div>
-                              </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Grading Sheet</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr className="border-b-2">
+                      <th className="text-left px-4 py-3 font-semibold text-sm sticky left-0 bg-card z-10 min-w-[180px] border-r">
+                        Test Question
+                      </th>
+                      <th className="px-2 py-3 text-center text-xs text-muted-foreground font-medium min-w-[40px] border-r">
+                        Pts
+                      </th>
+                      {sessionStudents.map((ss) => {
+                        const student = storeStudents.find((s) => s.id === ss.studentId);
+                        const studentName = ss.studentFirstName && ss.studentLastName
+                          ? `${ss.studentFirstName} ${ss.studentLastName}`
+                          : student
+                          ? `${student.firstName} ${student.lastName}`
+                          : "Unknown";
+                        return (
+                          <th key={ss.id} className="px-3 py-3 text-center min-w-[90px] border-r last:border-r-0">
+                            <div className="text-xs font-semibold truncate" data-testid={`text-student-name-${ss.id}`}>
+                              {studentName}
                             </div>
-                          );
-                        })}
-                    </div>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-5 w-5 mt-1"
+                              onClick={() => removeStudentMutation.mutate(ss.id)}
+                              disabled={removeStudentMutation.isPending}
+                              data-testid={`button-remove-student-${ss.id}`}
+                            >
+                              <Trash2 className="h-3 w-3 text-destructive" />
+                            </Button>
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {criteria
+                      .slice()
+                      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
+                      .map((c, idx) => (
+                        <tr key={c.id} className={`border-b ${idx % 2 === 0 ? "bg-muted/30" : ""}`}>
+                          <td className="px-4 py-2.5 sticky left-0 bg-inherit z-10 border-r">
+                            <span className="text-sm font-medium">{c.name}</span>
+                          </td>
+                          <td className="px-2 py-2.5 text-center text-xs text-muted-foreground border-r">
+                            {c.points ?? 0}
+                          </td>
+                          {sessionStudents.map((ss) => {
+                            const applicableCriteria = getApplicableCriteria(criteria, ss.targetBeltId);
+                            const isApplicable = applicableCriteria.some((ac) => ac.id === c.id);
+                            if (!isApplicable) {
+                              return (
+                                <td key={ss.id} className="px-3 py-2.5 text-center border-r last:border-r-0">
+                                  <span className="text-muted-foreground text-xs">—</span>
+                                </td>
+                              );
+                            }
+                            const currentScore = getScore(ss.id, c.id);
 
-                    <div className="flex items-center justify-between mt-4 pt-3 border-t">
-                      <div className="flex items-center gap-4">
-                        <div data-testid={`text-score-${ss.id}`}>
-                          <span className="text-sm text-muted-foreground">Score: </span>
-                          <span className="font-bold text-lg">{result.earnedPoints}/{result.totalPoints}</span>
-                          <span className={`ml-2 text-sm font-medium ${result.passed ? "text-green-600" : "text-red-500"}`}>
-                            ({result.percentage}%)
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => updateResultMutation.mutate({ id: ss.id, overallResult: "pass" })}
-                          className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold border-2 transition-colors ${
-                            ss.overallResult === "pass"
-                              ? "bg-green-100 border-green-500 text-green-700"
-                              : "bg-white border-gray-300 text-gray-500 hover:border-green-400"
-                          }`}
-                          data-testid={`button-pass-${ss.id}`}
-                        >
-                          <CheckCircle2 className={`h-5 w-5 ${ss.overallResult === "pass" ? "text-green-600" : "text-gray-400"}`} />
-                          Pass
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateResultMutation.mutate({ id: ss.id, overallResult: "fail" })}
-                          className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold border-2 transition-colors ${
-                            ss.overallResult === "fail"
-                              ? "bg-red-100 border-red-500 text-red-700"
-                              : "bg-white border-gray-300 text-gray-500 hover:border-red-400"
-                          }`}
-                          data-testid={`button-fail-${ss.id}`}
-                        >
-                          <XCircle className={`h-5 w-5 ${ss.overallResult === "fail" ? "text-red-600" : "text-gray-400"}`} />
-                          Fail
-                        </button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
+                            if (c.scoringType === "pass_fail") {
+                              const isPassed = currentScore === "pass";
+                              return (
+                                <td key={ss.id} className="px-3 py-2.5 text-center border-r last:border-r-0">
+                                  <div className="flex justify-center">
+                                    <Checkbox
+                                      checked={isPassed}
+                                      onCheckedChange={(checked) => {
+                                        handleScoreChange(ss.id, c.id, checked ? "pass" : "fail");
+                                      }}
+                                      data-testid={`checkbox-${ss.id}-${c.id}`}
+                                      className="h-5 w-5"
+                                    />
+                                  </div>
+                                </td>
+                              );
+                            }
+
+                            return (
+                              <td key={ss.id} className="px-3 py-2.5 text-center border-r last:border-r-0">
+                                <ScoringInput
+                                  criteria={c}
+                                  currentScore={currentScore}
+                                  onScoreChange={(score, numericScore) =>
+                                    handleScoreChange(ss.id, c.id, score, numericScore)
+                                  }
+                                  sessionStudentId={ss.id}
+                                />
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+
+                    <tr className="border-t-2 bg-muted/50 font-semibold">
+                      <td className="px-4 py-3 sticky left-0 bg-muted/50 z-10 border-r text-sm">
+                        Score
+                      </td>
+                      <td className="px-2 py-3 border-r"></td>
+                      {sessionStudents.map((ss) => {
+                        const applicableCriteria = getApplicableCriteria(criteria, ss.targetBeltId);
+                        const result = calculateStudentPoints(ss.id, applicableCriteria);
+                        return (
+                          <td key={ss.id} className="px-3 py-3 text-center border-r last:border-r-0" data-testid={`text-score-${ss.id}`}>
+                            <div className="text-sm font-bold">{result.earnedPoints}/{result.totalPoints}</div>
+                            <div className={`text-xs ${result.passed ? "text-green-600" : "text-red-500"}`}>
+                              {result.percentage}%
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    <tr className="bg-muted/50">
+                      <td className="px-4 py-3 sticky left-0 bg-muted/50 z-10 border-r text-sm font-semibold">
+                        Result
+                      </td>
+                      <td className="px-2 py-3 border-r"></td>
+                      {sessionStudents.map((ss) => (
+                        <td key={ss.id} className="px-2 py-3 text-center border-r last:border-r-0">
+                          <div className="flex justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => updateResultMutation.mutate({ id: ss.id, overallResult: "pass" })}
+                              className={`p-1.5 rounded transition-colors ${
+                                ss.overallResult === "pass"
+                                  ? "bg-green-100 text-green-700"
+                                  : "text-gray-400 hover:text-green-500"
+                              }`}
+                              title="Pass"
+                              data-testid={`button-pass-${ss.id}`}
+                            >
+                              <CheckCircle2 className="h-5 w-5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateResultMutation.mutate({ id: ss.id, overallResult: "fail" })}
+                              className={`p-1.5 rounded transition-colors ${
+                                ss.overallResult === "fail"
+                                  ? "bg-red-100 text-red-700"
+                                  : "text-gray-400 hover:text-red-500"
+                              }`}
+                              title="Fail"
+                              data-testid={`button-fail-${ss.id}`}
+                            >
+                              <XCircle className="h-5 w-5" />
+                            </button>
+                          </div>
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
         )}
       </div>
     </Layout>
