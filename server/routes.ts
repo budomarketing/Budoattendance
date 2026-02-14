@@ -4987,6 +4987,92 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/parent-portal/qr-checkin/:studentId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      const { token, type } = req.body;
+
+      if (!token || !type) {
+        return res.status(400).json({ message: "Token and type are required" });
+      }
+
+      const links = await storage.getParentStudents(schoolId, parentId);
+      const hasAccess = links.some(l => l.studentId === studentId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const student = await storage.getStudent(schoolId, studentId);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+
+      let classId: string;
+      let className: string;
+      let date: string;
+      let instructor: string | null = null;
+
+      if (type === "permanent") {
+        const cls = await storage.getClassByPermanentQrToken(token);
+        if (!cls) {
+          return res.status(404).json({ message: "Invalid QR code" });
+        }
+        if (cls.userId !== schoolId) {
+          return res.status(403).json({ message: "This QR code belongs to a different school" });
+        }
+        classId = cls.id;
+        className = cls.name;
+        date = new Date().toISOString().split('T')[0];
+        instructor = cls.instructor;
+      } else if (type === "session") {
+        const session = await storage.getQrSessionByToken(token);
+        if (!session) {
+          return res.status(404).json({ message: "Invalid or expired QR code" });
+        }
+        if (session.userId !== schoolId) {
+          return res.status(403).json({ message: "This QR code belongs to a different school" });
+        }
+        if (session.status !== "active") {
+          return res.status(400).json({ message: "This QR code is no longer active" });
+        }
+        if (new Date(session.expiresAt) < new Date()) {
+          return res.status(400).json({ message: "This QR code has expired" });
+        }
+        const cls = await storage.getClass(session.userId, session.classId);
+        classId = session.classId;
+        className = cls?.name || "Unknown Class";
+        date = session.date;
+        instructor = cls?.instructor || null;
+      } else {
+        return res.status(400).json({ message: "Invalid QR code type" });
+      }
+
+      const hasExisting = await storage.hasAttendanceRecord(schoolId, classId, studentId, date);
+      if (hasExisting) {
+        return res.status(400).json({ message: "Already checked in for this class today" });
+      }
+
+      await storage.createAttendance(schoolId, {
+        studentId,
+        classId,
+        className,
+        date,
+        status: "present",
+        instructor,
+      });
+
+      res.json({
+        success: true,
+        message: `${student.firstName} is checked in to ${className}!`,
+        className,
+      });
+    } catch (error) {
+      console.error("Portal QR check-in error:", error);
+      res.status(500).json({ message: "Check-in failed. Please try again." });
+    }
+  });
+
   // ==========================================
   // Gamification Badges Endpoints (Admin)
   // ==========================================

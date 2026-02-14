@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Switch, Route, useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,9 @@ import {
   Target,
   Zap,
   Crown,
-  Flame
+  Flame,
+  Camera,
+  QrCode
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -353,6 +355,11 @@ function ParentDashboard({
   const [badgesLoading, setBadgesLoading] = useState(false);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [showInstallDialog, setShowInstallDialog] = useState(false);
+  const [scannerActive, setScannerActive] = useState(false);
+  const [scanResult, setScanResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [scanSubmitting, setScanSubmitting] = useState(false);
+  const scannerRef = useRef<any>(null);
+  const scannerContainerRef = useRef<HTMLDivElement>(null);
 
   const token = localStorage.getItem('parentToken');
 
@@ -396,6 +403,102 @@ function ParentDashboard({
     setShowInstallBanner(false);
     localStorage.setItem('pwa-install-dismissed', 'true');
   };
+
+  const stopScanner = useCallback(() => {
+    if (scannerRef.current) {
+      scannerRef.current.stop().catch(() => {});
+      scannerRef.current = null;
+    }
+    setScannerActive(false);
+  }, []);
+
+  const parseQrUrl = (text: string): { token: string; type: 'permanent' | 'session' } | null => {
+    let pathname = text;
+    try {
+      const parsed = new URL(text, window.location.origin);
+      pathname = parsed.pathname;
+    } catch {}
+    const permanentMatch = pathname.match(/\/permanent-check-in\/(.+)/);
+    if (permanentMatch) return { token: permanentMatch[1], type: 'permanent' };
+    const sessionMatch = pathname.match(/\/check-in\/(.+)/);
+    if (sessionMatch) return { token: sessionMatch[1], type: 'session' };
+    return null;
+  };
+
+  const handleQrScan = useCallback(async (decodedText: string) => {
+    if (scanSubmitting || !selectedChild) return;
+
+    const parsed = parseQrUrl(decodedText);
+    if (!parsed) {
+      setScanResult({ success: false, message: "This doesn't look like a valid attendance QR code." });
+      return;
+    }
+
+    stopScanner();
+    setScanSubmitting(true);
+    setScanResult(null);
+
+    try {
+      const res = await fetch(`/api/parent-portal/qr-checkin/${selectedChild}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ token: parsed.token, type: parsed.type }),
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        setScanResult({ success: true, message: data.message });
+      } else {
+        setScanResult({ success: false, message: data.message });
+      }
+    } catch {
+      setScanResult({ success: false, message: "Check-in failed. Please try again." });
+    } finally {
+      setScanSubmitting(false);
+    }
+  }, [selectedChild, token, scanSubmitting, stopScanner]);
+
+  const startScanner = useCallback(async () => {
+    setScanResult(null);
+    setScannerActive(true);
+
+    setTimeout(async () => {
+      try {
+        const { Html5Qrcode } = await import("html5-qrcode");
+        const scanner = new Html5Qrcode("portal-qr-reader");
+        scannerRef.current = scanner;
+
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          (decodedText: string) => {
+            handleQrScan(decodedText);
+          },
+          () => {}
+        );
+      } catch (err: any) {
+        console.error("Scanner error:", err);
+        setScannerActive(false);
+        toast({
+          title: "Camera Error",
+          description: "Could not access your camera. Please check permissions.",
+          variant: "destructive",
+        });
+      }
+    }, 100);
+  }, [handleQrScan, toast]);
+
+  useEffect(() => {
+    return () => {
+      if (scannerRef.current) {
+        scannerRef.current.stop().catch(() => {});
+        scannerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -1062,6 +1165,10 @@ function ParentDashboard({
             {currentChild && (
               <Tabs defaultValue="overview" className="space-y-6">
                 <TabsList>
+                  <TabsTrigger value="checkin" data-testid="tab-checkin" onClick={() => { stopScanner(); setScanResult(null); }}>
+                    <QrCode className="w-4 h-4 mr-2" />
+                    Check In
+                  </TabsTrigger>
                   <TabsTrigger value="overview" data-testid="tab-overview">
                     <User className="w-4 h-4 mr-2" />
                     Overview
@@ -1104,6 +1211,70 @@ function ParentDashboard({
                     Leaderboard
                   </TabsTrigger>
                 </TabsList>
+
+                <TabsContent value="checkin">
+                  <Card>
+                    <CardHeader className="text-center">
+                      <CardTitle className="flex items-center justify-center gap-2">
+                        <Camera className="w-5 h-5" />
+                        QR Code Check-In
+                      </CardTitle>
+                      <CardDescription>
+                        Scan the QR code displayed by your instructor to check in to class
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {scanResult ? (
+                        <div className="text-center py-6">
+                          {scanResult.success ? (
+                            <>
+                              <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
+                              <h3 className="text-xl font-semibold mb-2">Check-In Successful!</h3>
+                              <p className="text-muted-foreground mb-6">{scanResult.message}</p>
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="w-16 h-16 text-destructive mx-auto mb-4" />
+                              <h3 className="text-xl font-semibold mb-2">Check-In Failed</h3>
+                              <p className="text-muted-foreground mb-6">{scanResult.message}</p>
+                            </>
+                          )}
+                          <Button onClick={() => { setScanResult(null); }} variant="outline" data-testid="button-scan-again">
+                            Scan Another QR Code
+                          </Button>
+                        </div>
+                      ) : scanSubmitting ? (
+                        <div className="text-center py-12">
+                          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-muted-foreground" />
+                          <p className="text-muted-foreground">Checking in...</p>
+                        </div>
+                      ) : scannerActive ? (
+                        <div className="space-y-4">
+                          <div id="portal-qr-reader" ref={scannerContainerRef} className="mx-auto max-w-sm rounded-lg overflow-hidden" />
+                          <div className="text-center">
+                            <p className="text-sm text-muted-foreground mb-3">Point your camera at the QR code</p>
+                            <Button variant="outline" size="sm" onClick={stopScanner} data-testid="button-stop-scanner">
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-center py-6">
+                          <div className="mx-auto mb-6 w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center">
+                            <Camera className="w-10 h-10 text-primary" />
+                          </div>
+                          <p className="text-muted-foreground mb-6">
+                            Tap the button below to open your camera and scan the attendance QR code.
+                          </p>
+                          <Button onClick={startScanner} size="lg" data-testid="button-open-scanner">
+                            <Camera className="w-5 h-5 mr-2" />
+                            Open Camera
+                          </Button>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
 
                 {/* Overview Tab */}
                 <TabsContent value="overview">
