@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -508,23 +507,16 @@ function SessionDetail({
                             if (c.scoringType === "pass_fail") {
                               const isPassed = currentScore === "pass";
                               return (
-                                <td key={ss.id} className="px-3 py-2.5 text-center border-r last:border-r-0" style={{ position: "relative", zIndex: 2 }}>
-                                  <div className="flex justify-center">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        handleScoreChange(ss.id, c.id, isPassed ? "fail" : "pass");
-                                      }}
-                                      className={`h-6 w-6 rounded border-2 flex items-center justify-center transition-colors cursor-pointer ${
-                                        isPassed
-                                          ? "bg-green-500 border-green-600 text-white"
-                                          : "bg-white border-gray-300 hover:border-gray-400"
-                                      }`}
-                                      data-testid={`checkbox-${ss.id}-${c.id}`}
-                                    >
-                                      {isPassed && <CheckCircle2 className="h-4 w-4" />}
-                                    </button>
-                                  </div>
+                                <td key={ss.id} className="px-3 py-2.5 text-center border-r last:border-r-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={isPassed}
+                                    onChange={(e) => {
+                                      handleScoreChange(ss.id, c.id, e.target.checked ? "pass" : "fail");
+                                    }}
+                                    data-testid={`checkbox-${ss.id}-${c.id}`}
+                                    className="h-5 w-5 cursor-pointer accent-green-600"
+                                  />
                                 </td>
                               );
                             }
