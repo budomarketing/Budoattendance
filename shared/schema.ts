@@ -1283,6 +1283,7 @@ export const gradingTemplates = pgTable("grading_templates", {
   styleId: varchar("style_id"),
   beltSystemId: varchar("belt_system_id"),
   description: text("description"),
+  passRate: integer("pass_rate").default(70),
   isActive: integer("is_active").notNull().default(1),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
@@ -1304,6 +1305,7 @@ export const gradingTemplateCriteria = pgTable("grading_template_criteria", {
   maxScore: integer("max_score"),
   passingScore: integer("passing_score"),
   beltRankIds: text("belt_rank_ids"),
+  points: integer("points").default(0),
   sortOrder: integer("sort_order").default(0),
   isRequired: integer("is_required").notNull().default(1),
 });

@@ -5508,9 +5508,9 @@ export async function registerRoutes(
   app.post("/api/grading-templates", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { name, styleId, beltSystemId, description, isActive } = req.body;
+      const { name, styleId, beltSystemId, description, isActive, passRate } = req.body;
       if (!name || typeof name !== 'string') return res.status(400).json({ message: "Name is required" });
-      const created = await storage.createGradingTemplate(userId, { name, styleId, beltSystemId, description, isActive });
+      const created = await storage.createGradingTemplate(userId, { name, styleId, beltSystemId, description, isActive, passRate });
       res.json(created);
     } catch (error) {
       console.error("Error creating grading template:", error);

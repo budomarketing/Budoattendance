@@ -49,6 +49,7 @@ interface GradingTemplate {
   styleId: string | null;
   beltSystemId: string | null;
   description: string | null;
+  passRate: number | null;
   isActive: number;
   criteriaCount?: number;
 }
@@ -63,6 +64,7 @@ interface GradingCriteria {
   maxScore: number | null;
   passingScore: number | null;
   beltRankIds: string | null;
+  points: number | null;
   sortOrder: number | null;
   isRequired: number;
 }
@@ -101,6 +103,7 @@ export default function GradingTemplates() {
     styleId: "",
     beltSystemId: "",
     description: "",
+    passRate: "70",
   });
 
   const [newCriteria, setNewCriteria] = useState({
@@ -110,6 +113,7 @@ export default function GradingTemplates() {
     options: "",
     maxScore: "",
     passingScore: "",
+    points: "10",
     beltRankIds: [] as string[],
     isRequired: true,
     sortOrder: "0",
@@ -157,13 +161,14 @@ export default function GradingTemplates() {
         styleId: data.styleId || null,
         beltSystemId: data.beltSystemId || null,
         description: data.description || null,
+        passRate: parseInt(data.passRate) || 70,
       });
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/grading-templates"] });
       setIsCreateOpen(false);
-      setNewTemplate({ name: "", styleId: "", beltSystemId: "", description: "" });
+      setNewTemplate({ name: "", styleId: "", beltSystemId: "", description: "", passRate: "70" });
       toast({ title: "Template created", description: "Your grading sheet template has been created." });
     },
     onError: () => {
@@ -199,6 +204,7 @@ export default function GradingTemplates() {
         maxScore: data.scoringType !== "pass_fail" && data.scoringType !== "multiple_choice" && data.maxScore ? parseInt(data.maxScore) : null,
         passingScore: data.scoringType !== "pass_fail" && data.scoringType !== "multiple_choice" && data.passingScore ? parseInt(data.passingScore) : null,
         beltRankIds: data.beltRankIds.length > 0 ? JSON.stringify(data.beltRankIds) : null,
+        points: parseInt(data.points) || 0,
         isRequired: data.isRequired ? 1 : 0,
         sortOrder: parseInt(data.sortOrder) || 0,
       };
@@ -227,6 +233,7 @@ export default function GradingTemplates() {
         maxScore: data.scoringType !== "pass_fail" && data.scoringType !== "multiple_choice" && data.maxScore ? parseInt(data.maxScore) : null,
         passingScore: data.scoringType !== "pass_fail" && data.scoringType !== "multiple_choice" && data.passingScore ? parseInt(data.passingScore) : null,
         beltRankIds: data.beltRankIds.length > 0 ? JSON.stringify(data.beltRankIds) : null,
+        points: parseInt(data.points) || 0,
         isRequired: data.isRequired ? 1 : 0,
         sortOrder: parseInt(data.sortOrder) || 0,
       };
@@ -266,6 +273,7 @@ export default function GradingTemplates() {
       options: "",
       maxScore: "",
       passingScore: "",
+      points: "10",
       beltRankIds: [],
       isRequired: true,
       sortOrder: "0",
@@ -297,6 +305,7 @@ export default function GradingTemplates() {
       options: parsedOptions,
       maxScore: c.maxScore?.toString() || "",
       passingScore: c.passingScore?.toString() || "",
+      points: c.points?.toString() || "0",
       beltRankIds: parsedBeltRankIds,
       isRequired: c.isRequired === 1,
       sortOrder: c.sortOrder?.toString() || "0",
@@ -369,6 +378,7 @@ export default function GradingTemplates() {
                 </h1>
                 <p className="text-muted-foreground">
                   {selectedTemplate.description || "Manage criteria for this grading sheet"}
+                  {" "}<span className="text-sm font-medium">| Pass Rate: {selectedTemplate.passRate ?? 70}%</span>
                 </p>
               </div>
             </div>
@@ -432,6 +442,7 @@ export default function GradingTemplates() {
                                 {SCORING_TYPES.find((s) => s.value === c.scoringType)?.label || c.scoringType}
                               </Badge>
                               {c.isRequired === 1 && <Badge variant="secondary">Required</Badge>}
+                              <Badge variant="default" className="text-xs">{c.points ?? 0} pts</Badge>
                               <Badge variant="outline" className="text-xs">Order: {c.sortOrder ?? 0}</Badge>
                             </div>
                             {c.description && (
@@ -587,6 +598,19 @@ export default function GradingTemplates() {
           </div>
         )}
 
+        <div className="space-y-2">
+          <Label>Points</Label>
+          <Input
+            type="number"
+            value={newCriteria.points}
+            onChange={(e) => setNewCriteria({ ...newCriteria, points: e.target.value })}
+            placeholder="10"
+            min="0"
+            data-testid="input-criteria-points"
+          />
+          <p className="text-xs text-muted-foreground">How many points this criterion is worth.</p>
+        </div>
+
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label>Sort Order</Label>
@@ -710,6 +734,19 @@ export default function GradingTemplates() {
                     data-testid="input-template-description"
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label>Pass Rate (%)</Label>
+                  <Input
+                    type="number"
+                    value={newTemplate.passRate}
+                    onChange={(e) => setNewTemplate({ ...newTemplate, passRate: e.target.value })}
+                    placeholder="70"
+                    min="0"
+                    max="100"
+                    data-testid="input-template-pass-rate"
+                  />
+                  <p className="text-xs text-muted-foreground">Percentage of total points a student needs to pass the grading.</p>
+                </div>
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
@@ -777,6 +814,9 @@ export default function GradingTemplates() {
                     <Badge variant="outline" data-testid={`badge-template-criteria-count-${template.id}`}>
                       <ListChecks className="h-3 w-3 mr-1" />
                       {template.criteriaCount ?? 0} {(template.criteriaCount ?? 0) === 1 ? "criterion" : "criteria"}
+                    </Badge>
+                    <Badge variant="outline" data-testid={`badge-template-pass-rate-${template.id}`}>
+                      Pass rate: {template.passRate ?? 70}%
                     </Badge>
                   </div>
                 </CardContent>

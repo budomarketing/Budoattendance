@@ -33,6 +33,7 @@ import {
   ClipboardCheck,
   Play,
   CheckCircle2,
+  XCircle,
 } from "lucide-react";
 
 interface GradingSession {
@@ -52,6 +53,7 @@ interface GradingTemplate {
   id: string;
   name: string;
   description: string | null;
+  passRate: number | null;
   isActive: number;
 }
 
@@ -65,6 +67,7 @@ interface GradingCriteria {
   maxScore: number | null;
   passingScore: number | null;
   beltRankIds: string | null;
+  points: number | null;
   sortOrder: number | null;
   isRequired: number;
 }
@@ -150,6 +153,14 @@ function SessionDetail({
   });
 
   const templateId = session?.templateId;
+  const { data: template } = useQuery<GradingTemplate>({
+    queryKey: ["grading-template-detail", templateId],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/grading-templates/${templateId}`);
+      return res.json();
+    },
+    enabled: !!templateId,
+  });
   const { data: criteria = [] } = useQuery<GradingCriteria[]>({
     queryKey: ["grading-criteria", templateId],
     queryFn: async () => {
@@ -158,6 +169,8 @@ function SessionDetail({
     },
     enabled: !!templateId,
   });
+
+  const passRate = template?.passRate ?? 70;
 
   const addStudentMutation = useMutation({
     mutationFn: async (data: { studentId: string; targetBeltId?: string }) => {
@@ -237,6 +250,35 @@ function SessionDetail({
     return found?.score ?? null;
   };
 
+  const getScoreData = (sessionStudentId: string, criteriaId: string): GradingScore | undefined => {
+    return scores.find((s) => s.sessionStudentId === sessionStudentId && s.criteriaId === criteriaId);
+  };
+
+  const calculateStudentPoints = (sessionStudentId: string, applicableCriteria: GradingCriteria[]) => {
+    let totalPoints = 0;
+    let earnedPoints = 0;
+    for (const c of applicableCriteria) {
+      const pts = c.points ?? 0;
+      totalPoints += pts;
+      const scoreData = getScoreData(sessionStudentId, c.id);
+      if (!scoreData || !scoreData.score) continue;
+      if (c.scoringType === "pass_fail") {
+        if (scoreData.score === "pass") earnedPoints += pts;
+      } else if (c.scoringType === "score_1_to_5" || c.scoringType === "score_1_to_10") {
+        const numScore = scoreData.numericScore ?? parseInt(scoreData.score);
+        const maxScore = c.maxScore || (c.scoringType === "score_1_to_5" ? 5 : 10);
+        if (!isNaN(numScore) && maxScore > 0) {
+          earnedPoints += Math.round((numScore / maxScore) * pts);
+        }
+      } else if (c.scoringType === "multiple_choice") {
+        earnedPoints += pts;
+      }
+    }
+    const percentage = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
+    const passed = percentage >= passRate;
+    return { totalPoints, earnedPoints, percentage, passed };
+  };
+
   const handleScoreChange = (sessionStudentId: string, criteriaId: string, score: string, numericScore?: number) => {
     saveScoreMutation.mutate({ sessionStudentId, criteriaId, score, numericScore });
   };
@@ -302,6 +344,7 @@ function SessionDetail({
               <Badge variant={statusInfo.variant} data-testid="badge-session-status">
                 {statusInfo.label}
               </Badge>
+              <span className="text-xs">Pass rate: {passRate}%</span>
             </div>
           </div>
           <div className="flex gap-2">
@@ -406,9 +449,13 @@ function SessionDetail({
                       <TableHead>Current Belt</TableHead>
                       <TableHead>Target Belt</TableHead>
                       {criteria.map((c) => (
-                        <TableHead key={c.id}>{c.name}</TableHead>
+                        <TableHead key={c.id}>
+                          <div>{c.name}</div>
+                          <div className="text-xs font-normal text-muted-foreground">{c.points ?? 0} pts</div>
+                        </TableHead>
                       ))}
-                      <TableHead>Overall Result</TableHead>
+                      <TableHead>Score</TableHead>
+                      <TableHead>Pass / Fail</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -465,23 +512,51 @@ function SessionDetail({
                               </TableCell>
                             );
                           })}
-                          <TableCell>
-                            <Select
-                              value={ss.overallResult || "pending"}
-                              onValueChange={(v) =>
-                                updateResultMutation.mutate({ id: ss.id, overallResult: v })
-                              }
-                            >
-                              <SelectTrigger className="w-[120px]" data-testid={`select-overall-result-${ss.id}`}>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="pending">Pending</SelectItem>
-                                <SelectItem value="pass">Pass</SelectItem>
-                                <SelectItem value="fail">Fail</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
+                          {(() => {
+                            const result = calculateStudentPoints(ss.id, applicableCriteria);
+                            return (
+                              <>
+                                <TableCell>
+                                  <div className="text-center" data-testid={`text-score-${ss.id}`}>
+                                    <div className="font-semibold">{result.earnedPoints}/{result.totalPoints}</div>
+                                    <div className={`text-xs ${result.passed ? "text-green-600" : "text-red-500"}`}>
+                                      {result.percentage}%
+                                    </div>
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex gap-2 items-center">
+                                    <button
+                                      type="button"
+                                      onClick={() => updateResultMutation.mutate({ id: ss.id, overallResult: "pass" })}
+                                      className={`flex items-center gap-1 px-3 py-1.5 rounded text-sm font-medium border transition-colors ${
+                                        ss.overallResult === "pass"
+                                          ? "bg-green-100 border-green-500 text-green-700"
+                                          : "bg-white border-gray-300 text-gray-500 hover:border-green-400"
+                                      }`}
+                                      data-testid={`button-pass-${ss.id}`}
+                                    >
+                                      <CheckCircle2 className={`h-4 w-4 ${ss.overallResult === "pass" ? "text-green-600" : "text-gray-400"}`} />
+                                      Pass
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => updateResultMutation.mutate({ id: ss.id, overallResult: "fail" })}
+                                      className={`flex items-center gap-1 px-3 py-1.5 rounded text-sm font-medium border transition-colors ${
+                                        ss.overallResult === "fail"
+                                          ? "bg-red-100 border-red-500 text-red-700"
+                                          : "bg-white border-gray-300 text-gray-500 hover:border-red-400"
+                                      }`}
+                                      data-testid={`button-fail-${ss.id}`}
+                                    >
+                                      <XCircle className={`h-4 w-4 ${ss.overallResult === "fail" ? "text-red-600" : "text-gray-400"}`} />
+                                      Fail
+                                    </button>
+                                  </div>
+                                </TableCell>
+                              </>
+                            );
+                          })()}
                           <TableCell className="text-right">
                             <Button
                               variant="ghost"
