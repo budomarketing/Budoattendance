@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -427,156 +427,180 @@ function SessionDetail({
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Students &amp; Scoring</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {studentsLoading ? (
-              <div className="flex justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              </div>
-            ) : sessionStudents.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground" data-testid="text-no-students">
-                No students added yet. Use the section above to add students.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Student</TableHead>
-                      <TableHead>Current Belt</TableHead>
-                      <TableHead>Target Belt</TableHead>
-                      {criteria.map((c) => (
-                        <TableHead key={c.id}>
-                          <div>{c.name}</div>
-                          <div className="text-xs font-normal text-muted-foreground">{c.points ?? 0} pts</div>
-                        </TableHead>
-                      ))}
-                      <TableHead>Score</TableHead>
-                      <TableHead>Pass / Fail</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {sessionStudents.map((ss) => {
-                      const student = storeStudents.find((s) => s.id === ss.studentId);
-                      const studentName = ss.studentFirstName && ss.studentLastName
-                        ? `${ss.studentFirstName} ${ss.studentLastName}`
-                        : student
-                        ? `${student.firstName} ${student.lastName}`
-                        : "Unknown Student";
-                      const beltColor = ss.studentBeltColor || student?.beltColor || "";
-                      const rank = ss.studentRank || student?.rank || "";
-                      const targetBelt = ss.targetBeltId
-                        ? beltRanks.find((b) => b.id === ss.targetBeltId)
-                        : null;
-                      const applicableCriteria = getApplicableCriteria(criteria, ss.targetBeltId);
+        {studentsLoading ? (
+          <div className="flex justify-center py-8">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : sessionStudents.length === 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+              <Users className="h-10 w-10 mb-3" />
+              <p data-testid="text-no-students">No students added yet. Use the section above to add students.</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-4">
+            {sessionStudents.map((ss) => {
+              const student = storeStudents.find((s) => s.id === ss.studentId);
+              const studentName = ss.studentFirstName && ss.studentLastName
+                ? `${ss.studentFirstName} ${ss.studentLastName}`
+                : student
+                ? `${student.firstName} ${student.lastName}`
+                : "Unknown Student";
+              const beltColor = ss.studentBeltColor || student?.beltColor || "";
+              const rank = ss.studentRank || student?.rank || "";
+              const targetBelt = ss.targetBeltId
+                ? beltRanks.find((b) => b.id === ss.targetBeltId)
+                : null;
+              const applicableCriteria = getApplicableCriteria(criteria, ss.targetBeltId);
+              const result = calculateStudentPoints(ss.id, applicableCriteria);
 
-                      return (
-                        <TableRow key={ss.id} data-testid={`row-session-student-${ss.id}`}>
-                          <TableCell className="font-medium" data-testid={`text-student-name-${ss.id}`}>
+              return (
+                <Card key={ss.id} className="border-2" data-testid={`card-student-sheet-${ss.id}`}>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div>
+                          <CardTitle className="text-lg" data-testid={`text-student-name-${ss.id}`}>
                             {studentName}
-                          </TableCell>
-                          <TableCell>
+                          </CardTitle>
+                          <div className="flex items-center gap-2 mt-1">
                             <BeltBadge color={beltColor}>{rank}</BeltBadge>
-                          </TableCell>
-                          <TableCell>
-                            {targetBelt ? (
-                              <BeltBadge color={targetBelt.color}>{targetBelt.name}</BeltBadge>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </TableCell>
-                          {criteria.map((c) => {
-                            const isApplicable = applicableCriteria.some((ac) => ac.id === c.id);
-                            if (!isApplicable) {
-                              return (
-                                <TableCell key={c.id}>
-                                  <span className="text-muted-foreground text-xs">N/A</span>
-                                </TableCell>
-                              );
-                            }
-                            const currentScore = getScore(ss.id, c.id);
-                            return (
-                              <TableCell key={c.id}>
-                                <ScoringInput
-                                  criteria={c}
-                                  currentScore={currentScore}
-                                  onScoreChange={(score, numericScore) =>
-                                    handleScoreChange(ss.id, c.id, score, numericScore)
-                                  }
-                                  sessionStudentId={ss.id}
-                                />
-                              </TableCell>
-                            );
-                          })}
-                          {(() => {
-                            const result = calculateStudentPoints(ss.id, applicableCriteria);
-                            return (
+                            {targetBelt && (
                               <>
-                                <TableCell>
-                                  <div className="text-center" data-testid={`text-score-${ss.id}`}>
-                                    <div className="font-semibold">{result.earnedPoints}/{result.totalPoints}</div>
-                                    <div className={`text-xs ${result.passed ? "text-green-600" : "text-red-500"}`}>
-                                      {result.percentage}%
-                                    </div>
-                                  </div>
-                                </TableCell>
-                                <TableCell>
-                                  <div className="flex gap-2 items-center">
-                                    <button
-                                      type="button"
-                                      onClick={() => updateResultMutation.mutate({ id: ss.id, overallResult: "pass" })}
-                                      className={`flex items-center gap-1 px-3 py-1.5 rounded text-sm font-medium border transition-colors ${
-                                        ss.overallResult === "pass"
-                                          ? "bg-green-100 border-green-500 text-green-700"
-                                          : "bg-white border-gray-300 text-gray-500 hover:border-green-400"
-                                      }`}
-                                      data-testid={`button-pass-${ss.id}`}
-                                    >
-                                      <CheckCircle2 className={`h-4 w-4 ${ss.overallResult === "pass" ? "text-green-600" : "text-gray-400"}`} />
-                                      Pass
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => updateResultMutation.mutate({ id: ss.id, overallResult: "fail" })}
-                                      className={`flex items-center gap-1 px-3 py-1.5 rounded text-sm font-medium border transition-colors ${
-                                        ss.overallResult === "fail"
-                                          ? "bg-red-100 border-red-500 text-red-700"
-                                          : "bg-white border-gray-300 text-gray-500 hover:border-red-400"
-                                      }`}
-                                      data-testid={`button-fail-${ss.id}`}
-                                    >
-                                      <XCircle className={`h-4 w-4 ${ss.overallResult === "fail" ? "text-red-600" : "text-gray-400"}`} />
-                                      Fail
-                                    </button>
-                                  </div>
-                                </TableCell>
+                                <span className="text-xs text-muted-foreground">→</span>
+                                <BeltBadge color={targetBelt.color}>{targetBelt.name}</BeltBadge>
                               </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeStudentMutation.mutate(ss.id)}
+                        disabled={removeStudentMutation.isPending}
+                        data-testid={`button-remove-student-${ss.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="border rounded-lg divide-y">
+                      {applicableCriteria
+                        .slice()
+                        .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
+                        .map((c) => {
+                          const currentScore = getScore(ss.id, c.id);
+                          const isPassed = currentScore === "pass";
+                          const isFailed = currentScore === "fail";
+
+                          if (c.scoringType === "pass_fail") {
+                            return (
+                              <div
+                                key={c.id}
+                                className="flex items-center justify-between px-4 py-3 hover:bg-muted/50 transition-colors"
+                                data-testid={`row-question-${ss.id}-${c.id}`}
+                              >
+                                <div className="flex items-center gap-3 flex-1">
+                                  <Checkbox
+                                    checked={isPassed}
+                                    onCheckedChange={(checked) => {
+                                      handleScoreChange(ss.id, c.id, checked ? "pass" : "fail");
+                                    }}
+                                    data-testid={`checkbox-pass-${ss.id}-${c.id}`}
+                                    className="h-5 w-5"
+                                  />
+                                  <div className="flex-1">
+                                    <span className={`text-sm font-medium ${isPassed ? "text-green-700" : isFailed ? "text-red-500 line-through" : ""}`}>
+                                      {c.name}
+                                    </span>
+                                    {c.description && (
+                                      <p className="text-xs text-muted-foreground">{c.description}</p>
+                                    )}
+                                  </div>
+                                  <span className="text-xs text-muted-foreground">{c.points ?? 0} pts</span>
+                                </div>
+                              </div>
                             );
-                          })()}
-                          <TableCell className="text-right">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => removeStudentMutation.mutate(ss.id)}
-                              disabled={removeStudentMutation.isPending}
-                              data-testid={`button-remove-student-${ss.id}`}
+                          }
+
+                          return (
+                            <div
+                              key={c.id}
+                              className="flex items-center justify-between px-4 py-3 hover:bg-muted/50 transition-colors"
+                              data-testid={`row-question-${ss.id}-${c.id}`}
                             >
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                              <div className="flex items-center gap-3 flex-1">
+                                <div className="flex-1">
+                                  <span className="text-sm font-medium">{c.name}</span>
+                                  {c.description && (
+                                    <p className="text-xs text-muted-foreground">{c.description}</p>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <ScoringInput
+                                    criteria={c}
+                                    currentScore={currentScore}
+                                    onScoreChange={(score, numericScore) =>
+                                      handleScoreChange(ss.id, c.id, score, numericScore)
+                                    }
+                                    sessionStudentId={ss.id}
+                                  />
+                                  <span className="text-xs text-muted-foreground w-12 text-right">{c.points ?? 0} pts</span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+
+                    <div className="flex items-center justify-between mt-4 pt-3 border-t">
+                      <div className="flex items-center gap-4">
+                        <div data-testid={`text-score-${ss.id}`}>
+                          <span className="text-sm text-muted-foreground">Score: </span>
+                          <span className="font-bold text-lg">{result.earnedPoints}/{result.totalPoints}</span>
+                          <span className={`ml-2 text-sm font-medium ${result.passed ? "text-green-600" : "text-red-500"}`}>
+                            ({result.percentage}%)
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => updateResultMutation.mutate({ id: ss.id, overallResult: "pass" })}
+                          className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold border-2 transition-colors ${
+                            ss.overallResult === "pass"
+                              ? "bg-green-100 border-green-500 text-green-700"
+                              : "bg-white border-gray-300 text-gray-500 hover:border-green-400"
+                          }`}
+                          data-testid={`button-pass-${ss.id}`}
+                        >
+                          <CheckCircle2 className={`h-5 w-5 ${ss.overallResult === "pass" ? "text-green-600" : "text-gray-400"}`} />
+                          Pass
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateResultMutation.mutate({ id: ss.id, overallResult: "fail" })}
+                          className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold border-2 transition-colors ${
+                            ss.overallResult === "fail"
+                              ? "bg-red-100 border-red-500 text-red-700"
+                              : "bg-white border-gray-300 text-gray-500 hover:border-red-400"
+                          }`}
+                          data-testid={`button-fail-${ss.id}`}
+                        >
+                          <XCircle className={`h-5 w-5 ${ss.overallResult === "fail" ? "text-red-600" : "text-gray-400"}`} />
+                          Fail
+                        </button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </div>
     </Layout>
   );
