@@ -1,4 +1,4 @@
-import { eq, and, asc, desc, lte, gte, isNotNull } from "drizzle-orm";
+import { eq, and, asc, desc, lte, gte, isNotNull, inArray } from "drizzle-orm";
 import { db } from "./db";
 import { users } from "@shared/models/auth";
 import {
@@ -744,7 +744,10 @@ export class DatabaseStorage implements IStorage {
   // Classes
   async getClasses(userId: string): Promise<(ClassSession & { studentIds: string[] })[]> {
     const allClasses = await db.select().from(classes).where(eq(classes.userId, userId));
-    const allEnrollments = await db.select().from(classEnrollments).where(eq(classEnrollments.userId, userId));
+    const classIds = allClasses.map(c => c.id);
+    const allEnrollments = classIds.length > 0
+      ? await db.select().from(classEnrollments).where(inArray(classEnrollments.classId, classIds))
+      : [];
     
     return allClasses.map(cls => ({
       ...cls,
@@ -761,7 +764,7 @@ export class DatabaseStorage implements IStorage {
     if (!cls) return undefined;
     
     const enrollments = await db.select().from(classEnrollments).where(
-      and(eq(classEnrollments.classId, id), eq(classEnrollments.userId, userId))
+      eq(classEnrollments.classId, id)
     );
     
     return {
@@ -798,7 +801,7 @@ export class DatabaseStorage implements IStorage {
       and(eq(attendanceRecords.classId, id), eq(attendanceRecords.userId, userId))
     );
     await db.delete(classEnrollments).where(
-      and(eq(classEnrollments.classId, id), eq(classEnrollments.userId, userId))
+      eq(classEnrollments.classId, id)
     );
     await db.delete(classes).where(
       and(eq(classes.id, id), eq(classes.userId, userId))
@@ -814,8 +817,7 @@ export class DatabaseStorage implements IStorage {
     const [existing] = await db.select().from(classEnrollments).where(
       and(
         eq(classEnrollments.classId, classId),
-        eq(classEnrollments.studentId, studentId),
-        eq(classEnrollments.userId, userId)
+        eq(classEnrollments.studentId, studentId)
       )
     );
 
@@ -824,7 +826,7 @@ export class DatabaseStorage implements IStorage {
         enrolled: cls.enrolled + 1,
       }).where(and(eq(classes.id, classId), eq(classes.userId, userId)));
 
-      await db.insert(classEnrollments).values({ classId, studentId, userId });
+      await db.insert(classEnrollments).values({ classId, studentId, userId: cls.userId });
     }
   }
 
@@ -837,8 +839,7 @@ export class DatabaseStorage implements IStorage {
     const [existing] = await db.select().from(classEnrollments).where(
       and(
         eq(classEnrollments.classId, classId),
-        eq(classEnrollments.studentId, studentId),
-        eq(classEnrollments.userId, userId)
+        eq(classEnrollments.studentId, studentId)
       )
     );
 
@@ -850,8 +851,7 @@ export class DatabaseStorage implements IStorage {
       await db.delete(classEnrollments).where(
         and(
           eq(classEnrollments.classId, classId),
-          eq(classEnrollments.studentId, studentId),
-          eq(classEnrollments.userId, userId)
+          eq(classEnrollments.studentId, studentId)
         )
       );
     }
