@@ -294,6 +294,13 @@ export default function StaffLeave() {
               <CalendarDays className="h-4 w-4 mr-2" />
               Calendar
             </TabsTrigger>
+            <TabsTrigger value="active" data-testid="tab-active">
+              <Check className="h-4 w-4 mr-2" />
+              Active
+              {approvedRequests.length > 0 && (
+                <Badge variant="default" className="ml-2">{approvedRequests.length}</Badge>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="pending" data-testid="tab-pending">
               <Clock className="h-4 w-4 mr-2" />
               Pending
@@ -362,6 +369,67 @@ export default function StaffLeave() {
                 </div>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="active" className="space-y-4">
+            {isLoading ? (
+              <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>
+            ) : approvedRequests.length === 0 ? (
+              <Card>
+                <CardContent className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                  <CalendarDays className="h-12 w-12 mb-4" />
+                  <h2 className="text-xl font-semibold mb-2">No Active Leave</h2>
+                  <p>There are no approved leave requests at the moment.</p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-4">
+                {approvedRequests.map(request => {
+                  const config = leaveTypeConfig[request.type] || leaveTypeConfig.other;
+                  const Icon = config.icon;
+                  const todayStr = format(new Date(), "yyyy-MM-dd");
+                  const isCurrentlyActive = request.startDate <= todayStr && request.endDate >= todayStr;
+                  const isFuture = request.startDate > todayStr;
+                  return (
+                    <Card key={request.id} className={isCurrentlyActive ? "border-orange-300 bg-orange-50/30" : ""} data-testid={`active-leave-${request.id}`}>
+                      <CardContent className="pt-6">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="flex items-start gap-4">
+                            <div className={`p-3 rounded-lg ${config.color}`}>
+                              <Icon className="h-6 w-6" />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <h3 className="font-semibold">{request.staffName}</h3>
+                                {isCurrentlyActive && <Badge variant="outline" className="border-orange-300 text-orange-600">Currently Off</Badge>}
+                                {isFuture && <Badge variant="outline" className="border-blue-300 text-blue-600">Upcoming</Badge>}
+                              </div>
+                              <p className="text-sm text-muted-foreground">
+                                {format(parseISO(request.startDate), "d MMM yyyy")} — {format(parseISO(request.endDate), "d MMM yyyy")}
+                              </p>
+                              <Badge className={config.color}>{config.label}</Badge>
+                              {request.reason && (
+                                <p className="text-sm mt-2 text-muted-foreground">{request.reason}</p>
+                              )}
+                            </div>
+                          </div>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => cancelMutation.mutate(request.id)}
+                            disabled={cancelMutation.isPending}
+                            data-testid={`button-cancel-active-${request.id}`}
+                          >
+                            <X className="h-4 w-4 mr-1" />
+                            Cancel Leave
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="pending" className="space-y-4">
