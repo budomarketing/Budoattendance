@@ -448,7 +448,7 @@ function SessionDetail({
                 <table className="w-full border-collapse">
                   <thead>
                     <tr className="border-b-2">
-                      <th className="text-left px-4 py-3 font-semibold text-sm sticky left-0 bg-card z-10 min-w-[180px] border-r">
+                      <th className="text-left px-4 py-3 font-semibold text-sm sticky left-0 bg-card min-w-[180px] border-r" style={{ zIndex: 2 }}>
                         Test Question
                       </th>
                       <th className="px-2 py-3 text-center text-xs text-muted-foreground font-medium min-w-[40px] border-r">
@@ -487,7 +487,7 @@ function SessionDetail({
                       .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
                       .map((c, idx) => (
                         <tr key={c.id} className={`border-b ${idx % 2 === 0 ? "bg-muted/30" : ""}`}>
-                          <td className="px-4 py-2.5 sticky left-0 bg-inherit z-10 border-r">
+                          <td className="px-4 py-2.5 sticky left-0 bg-inherit border-r" style={{ zIndex: 1 }}>
                             <span className="text-sm font-medium">{c.name}</span>
                           </td>
                           <td className="px-2 py-2.5 text-center text-xs text-muted-foreground border-r">
@@ -508,16 +508,22 @@ function SessionDetail({
                             if (c.scoringType === "pass_fail") {
                               const isPassed = currentScore === "pass";
                               return (
-                                <td key={ss.id} className="px-3 py-2.5 text-center border-r last:border-r-0">
+                                <td key={ss.id} className="px-3 py-2.5 text-center border-r last:border-r-0" style={{ position: "relative", zIndex: 2 }}>
                                   <div className="flex justify-center">
-                                    <Checkbox
-                                      checked={isPassed}
-                                      onCheckedChange={(checked) => {
-                                        handleScoreChange(ss.id, c.id, checked ? "pass" : "fail");
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        handleScoreChange(ss.id, c.id, isPassed ? "fail" : "pass");
                                       }}
+                                      className={`h-6 w-6 rounded border-2 flex items-center justify-center transition-colors cursor-pointer ${
+                                        isPassed
+                                          ? "bg-green-500 border-green-600 text-white"
+                                          : "bg-white border-gray-300 hover:border-gray-400"
+                                      }`}
                                       data-testid={`checkbox-${ss.id}-${c.id}`}
-                                      className="h-5 w-5"
-                                    />
+                                    >
+                                      {isPassed && <CheckCircle2 className="h-4 w-4" />}
+                                    </button>
                                   </div>
                                 </td>
                               );
@@ -540,7 +546,7 @@ function SessionDetail({
                       ))}
 
                     <tr className="border-t-2 bg-muted/50 font-semibold">
-                      <td className="px-4 py-3 sticky left-0 bg-muted/50 z-10 border-r text-sm">
+                      <td className="px-4 py-3 sticky left-0 bg-muted/50 border-r text-sm" style={{ zIndex: 1 }}>
                         Score
                       </td>
                       <td className="px-2 py-3 border-r"></td>
@@ -559,7 +565,7 @@ function SessionDetail({
                     </tr>
 
                     <tr className="bg-muted/50">
-                      <td className="px-4 py-3 sticky left-0 bg-muted/50 z-10 border-r text-sm font-semibold">
+                      <td className="px-4 py-3 sticky left-0 bg-muted/50 border-r text-sm font-semibold" style={{ zIndex: 1 }}>
                         Result
                       </td>
                       <td className="px-2 py-3 border-r"></td>
