@@ -3,9 +3,8 @@ import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Users, Calendar, Trophy, Activity, ArrowUpRight, ArrowDownRight, AlertTriangle, Download, Smartphone, Share } from "lucide-react";
+import { Users, Calendar, Trophy, Activity, ArrowUpRight, AlertTriangle, Download, Smartphone, Share } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useStore } from "@/lib/store";
 import { useMemo, useState } from "react";
 import { format, subMonths, differenceInDays, parseISO } from "date-fns";
@@ -116,34 +115,70 @@ export default function Dashboard() {
   const currencySymbol = CURRENCY_SYMBOLS[schoolProfile.currency] || schoolProfile.currency;
   const { isInstallable, install } = usePwaInstall();
 
-  // Calculate stats dynamically
   const totalStudents = students.length;
+  const activeStudents = students.filter(s => s.status === 'active');
   const activeClasses = classes.length;
-  
-  const retentionRate = useMemo(() => {
-    // Simple mock calculation: (Active Students / Total Students) * 100
-    // For now, let's assume 'active' status means retained
-    const activeCount = students.filter(s => s.status === 'active').length;
-    return totalStudents > 0 ? ((activeCount / totalStudents) * 100).toFixed(1) : "0.0";
-  }, [students, totalStudents]);
 
-  const attendanceRate = useMemo(() => {
-    if (attendance.length === 0) return 0;
-    const present = attendance.filter(r => r.status === 'present').length;
-    return ((present / attendance.length) * 100).toFixed(1);
+  const retentionRate = useMemo(() => {
+    const activeCount = activeStudents.length;
+    return totalStudents > 0 ? ((activeCount / totalStudents) * 100).toFixed(1) : "0.0";
+  }, [activeStudents.length, totalStudents]);
+
+  const thisMonthAttendance = useMemo(() => {
+    const now = new Date();
+    return attendance.filter(a => {
+      const d = new Date(a.date);
+      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    });
   }, [attendance]);
 
-  // Mock growth data based on total students to show some "dynamic" chart
+  const monthlyAttendanceRate = useMemo(() => {
+    if (thisMonthAttendance.length === 0) return "0.0";
+    const present = thisMonthAttendance.filter(r => r.status === 'present').length;
+    return ((present / thisMonthAttendance.length) * 100).toFixed(1);
+  }, [thisMonthAttendance]);
+
+  const newJoinsThisMonth = useMemo(() => {
+    const now = new Date();
+    return students.filter(s => {
+      if (!s.joinDate) return false;
+      const d = new Date(s.joinDate);
+      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    });
+  }, [students]);
+
   const growthData = useMemo(() => {
     const months = [];
+    const now = new Date();
     for (let i = 5; i >= 0; i--) {
+      const monthDate = subMonths(now, i);
+      const monthEnd = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0);
+      const studentsAtMonth = students.filter(s => {
+        if (!s.joinDate) return true;
+        return new Date(s.joinDate) <= monthEnd;
+      }).length;
       months.push({
-        name: format(subMonths(new Date(), i), 'MMM'),
-        students: Math.max(20, totalStudents - (i * 5)) // Fake historical data relative to current
+        name: format(monthDate, 'MMM'),
+        students: studentsAtMonth
       });
     }
     return months;
-  }, [totalStudents]);
+  }, [students]);
+
+  const recentActivity = useMemo(() => {
+    const sorted = [...attendance]
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 5);
+    return sorted.map(record => {
+      const student = students.find(s => s.id === record.studentId);
+      const cls = classes.find(c => c.id === record.classId);
+      return {
+        ...record,
+        studentName: student ? `${student.firstName} ${student.lastName}` : 'Unknown',
+        className: cls?.name || 'Unknown Class',
+      };
+    });
+  }, [attendance, students, classes]);
 
 
   // Students missing classes for more than 14 days
@@ -179,57 +214,57 @@ export default function Dashboard() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Card className="hover:shadow-md transition-shadow">
+        <Card className="hover:shadow-md transition-shadow" data-testid="card-total-students">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Students</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalStudents}</div>
+            <div className="text-2xl font-bold" data-testid="text-total-students">{totalStudents}</div>
             <p className="text-xs text-muted-foreground flex items-center mt-1">
-              <span className="text-green-500 flex items-center mr-1"><ArrowUpRight className="w-3 h-3" /> +12%</span>
-              from last month
+              {activeStudents.length} active, {totalStudents - activeStudents.length} inactive
             </p>
           </CardContent>
         </Card>
         
-        <Card className="hover:shadow-md transition-shadow">
+        <Card className="hover:shadow-md transition-shadow" data-testid="card-active-classes">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Active Classes</CardTitle>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{activeClasses}</div>
+            <div className="text-2xl font-bold" data-testid="text-active-classes">{activeClasses}</div>
             <p className="text-xs text-muted-foreground flex items-center mt-1">
-              <span className="text-green-500 flex items-center mr-1"><ArrowUpRight className="w-3 h-3" /> +2</span>
-              new this week
+              {newJoinsThisMonth.length > 0 ? (
+                <span className="text-green-500 flex items-center mr-1"><ArrowUpRight className="w-3 h-3" /> {newJoinsThisMonth.length} new</span>
+              ) : null}
+              {newJoinsThisMonth.length > 0 ? "joins this month" : "across all locations"}
             </p>
           </CardContent>
         </Card>
 
-        <Card className="hover:shadow-md transition-shadow">
+        <Card className="hover:shadow-md transition-shadow" data-testid="card-attendance-rate">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Attendance Rate</CardTitle>
             <Activity className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{attendanceRate}%</div>
+            <div className="text-2xl font-bold" data-testid="text-attendance-rate">{monthlyAttendanceRate}%</div>
             <p className="text-xs text-muted-foreground flex items-center mt-1">
-              <span className="text-red-500 flex items-center mr-1"><ArrowDownRight className="w-3 h-3" /> -1.2%</span>
-              from last month
+              this month ({thisMonthAttendance.length} records)
             </p>
           </CardContent>
         </Card>
 
-        <Card className="hover:shadow-md transition-shadow border-primary/20 bg-primary/5">
+        <Card className="hover:shadow-md transition-shadow border-primary/20 bg-primary/5" data-testid="card-retention-rate">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-primary">Retention Rate</CardTitle>
             <Trophy className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-primary">{retentionRate}%</div>
+            <div className="text-2xl font-bold text-primary" data-testid="text-retention-rate">{retentionRate}%</div>
             <p className="text-xs text-primary/70 flex items-center mt-1">
-              Active students retained
+              {activeStudents.length} of {totalStudents} students active
             </p>
           </CardContent>
         </Card>
@@ -240,7 +275,7 @@ export default function Dashboard() {
         <Card className="lg:col-span-4 shadow-sm">
           <CardHeader>
             <CardTitle>Student Growth</CardTitle>
-            <CardDescription>Active students over the last 6 months</CardDescription>
+            <CardDescription>Total students over the last 6 months</CardDescription>
           </CardHeader>
           <CardContent className="pl-2">
             <div className="h-[200px] sm:h-[300px] w-full">
@@ -287,15 +322,35 @@ export default function Dashboard() {
         {/* Recent Activity */}
         <Card className="lg:col-span-3 shadow-sm">
           <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
-            <CardDescription>Latest updates from your school</CardDescription>
+            <CardTitle>Recent Attendance</CardTitle>
+            <CardDescription>Latest attendance records</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
-              <Activity className="w-12 h-12 mb-4 opacity-50" />
-              <p className="text-sm">No recent activity</p>
-              <p className="text-xs mt-1">Activity will appear here as you use the system</p>
-            </div>
+            {recentActivity.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
+                <Activity className="w-12 h-12 mb-4 opacity-50" />
+                <p className="text-sm">No attendance recorded yet</p>
+                <p className="text-xs mt-1">Records will appear here as attendance is taken</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {recentActivity.map(record => (
+                  <div key={record.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-secondary/50 transition-colors" data-testid={`activity-${record.id}`}>
+                    <div className="flex items-center gap-3">
+                      <div className={`w-2 h-2 rounded-full ${record.status === 'present' ? 'bg-green-500' : record.status === 'absent' ? 'bg-red-500' : 'bg-amber-500'}`} />
+                      <div>
+                        <p className="text-sm font-medium">{record.studentName}</p>
+                        <p className="text-xs text-muted-foreground">{record.className}</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xs capitalize text-muted-foreground">{record.status}</p>
+                      <p className="text-xs text-muted-foreground">{format(new Date(record.date), 'd MMM')}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

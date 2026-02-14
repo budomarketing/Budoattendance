@@ -429,7 +429,7 @@ export default function OwnerDashboard() {
     return joinDate.getMonth() === today.getMonth() && joinDate.getFullYear() === today.getFullYear();
   });
 
-  const leaversThisMonth = students.filter(s => s.status === "inactive" || s.status === "cancelled");
+  const leaversTotal = students.filter(s => s.status === "inactive" || s.status === "cancelled");
 
   const thisMonthAttendance = attendance.filter(a => {
     const recordDate = new Date(a.date);
@@ -1159,7 +1159,7 @@ export default function OwnerDashboard() {
               <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Active Students</CardTitle><Users className="h-4 w-4 text-muted-foreground" /></CardHeader><CardContent><div className="text-2xl font-bold">{activeStudents.length}</div><p className="text-xs text-muted-foreground">currently enrolled</p></CardContent></Card>
               <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Attendance This Month</CardTitle><ClipboardCheck className="h-4 w-4 text-muted-foreground" /></CardHeader><CardContent><div className="text-2xl font-bold">{monthlyAttendanceRate}%</div><p className="text-xs text-muted-foreground">average rate</p></CardContent></Card>
               <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">New Joins</CardTitle><UserPlus className="h-4 w-4 text-green-500" /></CardHeader><CardContent><div className="text-2xl font-bold text-green-600">{newJoinsThisMonth.length}</div><p className="text-xs text-muted-foreground">this month</p></CardContent></Card>
-              <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Leavers</CardTitle><TrendingDown className="h-4 w-4 text-red-500" /></CardHeader><CardContent><div className="text-2xl font-bold text-red-600">{leaversThisMonth.length}</div><p className="text-xs text-muted-foreground">inactive/cancelled</p></CardContent></Card>
+              <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Leavers</CardTitle><TrendingDown className="h-4 w-4 text-red-500" /></CardHeader><CardContent><div className="text-2xl font-bold text-red-600">{leaversTotal.length}</div><p className="text-xs text-muted-foreground">inactive/cancelled total</p></CardContent></Card>
             </div>
             <div className="grid gap-4 md:grid-cols-3">
               <Card><CardHeader><CardTitle>Retention Rate</CardTitle></CardHeader><CardContent><div className="text-4xl font-bold text-blue-600">{students.length > 0 ? Math.round((activeStudents.length / students.length) * 100) : 0}%</div><p className="text-muted-foreground text-sm mt-1">Active vs total students</p></CardContent></Card>
