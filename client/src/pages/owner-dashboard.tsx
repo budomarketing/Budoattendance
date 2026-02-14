@@ -414,6 +414,42 @@ export default function OwnerDashboard() {
     },
   });
 
+  const approveLeaveMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/leave-requests/${id}/approve`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests-pending"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests-active-today"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests-upcoming"] });
+      toast({ title: "Leave approved", description: "The leave request has been approved." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to approve leave request.", variant: "destructive" });
+    },
+  });
+
+  const rejectLeaveMutation = useMutation({
+    mutationFn: async ({ id, notes }: { id: string; notes?: string }) => {
+      const res = await apiRequest("POST", `/api/leave-requests/${id}/reject`, { notes });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests-pending"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests-active-today"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests-upcoming"] });
+      toast({ title: "Leave rejected", description: "The leave request has been rejected." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to reject leave request.", variant: "destructive" });
+    },
+  });
+
   const activeStudents = students.filter(s => s.status === "active");
   const inactiveStudents = students.filter(s => s.status !== "active");
   
@@ -622,6 +658,76 @@ export default function OwnerDashboard() {
                 </CardContent>
               </Card>
             </div>
+            {leaveRequests.length > 0 && (
+              <Card className="border-orange-300 bg-orange-50/30">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <CalendarClock className="h-5 w-5 text-orange-500" />
+                    Pending Leave Requests
+                    <Badge variant="secondary" className="ml-auto">{leaveRequests.length}</Badge>
+                  </CardTitle>
+                  <CardDescription>These require your approval</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {leaveRequests.map(request => {
+                      const leaveTypeLabels: Record<string, string> = {
+                        holiday: 'Holiday', sick: 'Sick Leave', personal: 'Personal',
+                        other: 'Other', training: 'Training', compassionate: 'Compassionate',
+                      };
+                      const leaveTypeColors: Record<string, string> = {
+                        holiday: 'bg-blue-100 text-blue-700 border-blue-200',
+                        sick: 'bg-red-100 text-red-700 border-red-200',
+                        personal: 'bg-purple-100 text-purple-700 border-purple-200',
+                        training: 'bg-cyan-100 text-cyan-700 border-cyan-200',
+                        compassionate: 'bg-pink-100 text-pink-700 border-pink-200',
+                        other: 'bg-gray-100 text-gray-700 border-gray-200',
+                      };
+                      return (
+                        <div key={request.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-white rounded-lg border" data-testid={`pending-leave-${request.id}`}>
+                          <div className="flex-1">
+                            <p className="font-medium">{request.staffName}</p>
+                            <div className="flex items-center gap-2 mt-1 flex-wrap">
+                              <Badge variant="outline" className={`text-xs ${leaveTypeColors[request.type] || leaveTypeColors.other}`}>
+                                {leaveTypeLabels[request.type] || request.type}
+                              </Badge>
+                              <span className="text-xs text-muted-foreground">
+                                {new Date(request.startDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} — {new Date(request.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                              </span>
+                            </div>
+                            {request.reason && <p className="text-xs text-muted-foreground mt-1">{request.reason}</p>}
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => rejectLeaveMutation.mutate({ id: request.id })}
+                              disabled={rejectLeaveMutation.isPending}
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                              data-testid={`button-reject-leave-${request.id}`}
+                            >
+                              <X className="h-4 w-4 mr-1" />
+                              Reject
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => approveLeaveMutation.mutate(request.id)}
+                              disabled={approveLeaveMutation.isPending}
+                              className="bg-green-600 hover:bg-green-700"
+                              data-testid={`button-approve-leave-${request.id}`}
+                            >
+                              <CheckCircle2 className="h-4 w-4 mr-1" />
+                              Approve
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             <div className="grid gap-4 md:grid-cols-2">
               <Card>
                 <CardHeader>
@@ -698,6 +804,9 @@ export default function OwnerDashboard() {
                     </Button>
                     <Button variant="outline" className="w-full justify-start" asChild>
                       <Link href="/students"><Users className="h-4 w-4 mr-2" />View All Students</Link>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start" asChild>
+                      <Link href="/staff-leave"><CalendarClock className="h-4 w-4 mr-2" />Manage Staff Leave</Link>
                     </Button>
                   </div>
                 </CardContent>
@@ -873,6 +982,11 @@ export default function OwnerDashboard() {
 
           {/* STAFFING TAB */}
           <TabsContent value="staffing" className="space-y-4">
+            <div className="flex justify-end">
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/staff-leave"><CalendarClock className="h-4 w-4 mr-2" />Manage Staff Leave</Link>
+              </Button>
+            </div>
             <div className="grid gap-4 md:grid-cols-3">
               <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Staff</CardTitle></CardHeader><CardContent><div className="text-3xl font-bold">{staff.length}</div></CardContent></Card>
               <Card className={staffOffToday.length > 0 ? "border-orange-300 bg-orange-50/50" : ""}>
@@ -1033,21 +1147,47 @@ export default function OwnerDashboard() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-2">
-                    {leaveRequests.map(req => (
-                      <div key={req.id} className="flex items-center justify-between p-3 bg-white rounded-lg border">
-                        <div>
-                          <p className="font-medium">{req.staffName}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {req.type} — {new Date(req.startDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} to {new Date(req.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                          </p>
-                          {req.reason && <p className="text-xs text-muted-foreground mt-0.5">{req.reason}</p>}
+                  <div className="space-y-3">
+                    {leaveRequests.map(req => {
+                      const leaveLabels: Record<string, string> = {
+                        holiday: 'Holiday', sick: 'Sick Leave', personal: 'Personal',
+                        other: 'Other', training: 'Training', compassionate: 'Compassionate',
+                      };
+                      return (
+                        <div key={req.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-white rounded-lg border" data-testid={`staffing-pending-leave-${req.id}`}>
+                          <div className="flex-1">
+                            <p className="font-medium">{req.staffName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {leaveLabels[req.type] || req.type} — {new Date(req.startDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} to {new Date(req.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                            </p>
+                            {req.reason && <p className="text-xs text-muted-foreground mt-0.5">{req.reason}</p>}
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => rejectLeaveMutation.mutate({ id: req.id })}
+                              disabled={rejectLeaveMutation.isPending}
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                              data-testid={`button-staffing-reject-${req.id}`}
+                            >
+                              <X className="h-4 w-4 mr-1" />
+                              Reject
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => approveLeaveMutation.mutate(req.id)}
+                              disabled={approveLeaveMutation.isPending}
+                              className="bg-green-600 hover:bg-green-700"
+                              data-testid={`button-staffing-approve-${req.id}`}
+                            >
+                              <CheckCircle2 className="h-4 w-4 mr-1" />
+                              Approve
+                            </Button>
+                          </div>
                         </div>
-                        <Button variant="outline" size="sm" asChild>
-                          <Link href="/staff-leave">Review</Link>
-                        </Button>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </CardContent>
               </Card>
