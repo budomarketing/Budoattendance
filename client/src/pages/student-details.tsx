@@ -745,6 +745,7 @@ export default function StudentDetails() {
     try {
       const style = stylesList.find(s => s.id === newStyleId);
       const belt = beltRanksForNewStyle.find(b => b.id === newBeltIdForStyle);
+      const isPrimary = studentStylesList.length === 0 ? 1 : 0;
       const newStudentStyle = await studentStylesApi.create(studentId, {
         styleId: newStyleId,
         beltSystemId: newBeltSystemIdForStyle || null,
@@ -752,10 +753,18 @@ export default function StudentDetails() {
         beltColor: belt?.color || null,
         beltName: belt?.name || null,
         stripeCount: belt?.stripeCount || 0,
-        isPrimary: studentStylesList.length === 0 ? 1 : 0,
+        isPrimary,
         startedAt: new Date().toISOString().split('T')[0],
       });
       setStudentStylesList(prev => [...prev, newStudentStyle]);
+      if (isPrimary && student && belt) {
+        await updateStudent({
+          ...student,
+          rank: belt.name || student.rank,
+          beltColor: belt.color || student.beltColor,
+          stripeCount: belt.stripeCount || 0,
+        } as any);
+      }
       setIsAddStyleOpen(false);
       setNewStyleId("");
       setNewBeltSystemIdForStyle("");
@@ -784,10 +793,19 @@ export default function StudentDetails() {
     if (!studentId) return;
     try {
       await studentStylesApi.setPrimary(studentId, styleRecordId, styleId);
+      const newPrimaryStyle = studentStylesList.find(s => s.id === styleRecordId);
       setStudentStylesList(prev => prev.map(s => ({
         ...s,
         isPrimary: s.id === styleRecordId ? 1 : 0,
       })));
+      if (newPrimaryStyle && student) {
+        await updateStudent({
+          ...student,
+          rank: newPrimaryStyle.beltName || student.rank,
+          beltColor: newPrimaryStyle.beltColor || student.beltColor,
+          stripeCount: newPrimaryStyle.stripeCount || 0,
+        } as any);
+      }
       toast({ title: "Updated", description: "Primary style set" });
     } catch (error) {
       toast({ title: "Error", description: "Failed to set primary style", variant: "destructive" });
@@ -902,6 +920,14 @@ export default function StudentDetails() {
         stripeCount: selectedBelt?.stripeCount || 0,
       });
       setStudentStylesList(prev => prev.map(s => s.id === editingStyleRecord.id ? updatedStyle : s));
+      if (editingStyleRecord.isPrimary === 1 && student && selectedBelt) {
+        await updateStudent({
+          ...student,
+          rank: selectedBelt.name || student.rank,
+          beltColor: selectedBelt.color || student.beltColor,
+          stripeCount: selectedBelt.stripeCount || 0,
+        } as any);
+      }
       setIsEditStyleOpen(false);
       setEditingStyleRecord(null);
       setEditBeltSystemId("");
