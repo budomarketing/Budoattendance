@@ -1126,48 +1126,48 @@ export default function Classes() {
         </Dialog>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-1 bg-muted/50 rounded-lg p-1" data-testid="view-mode-toggle">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-6 p-3 bg-card border rounded-lg shadow-sm">
+        <div className="flex items-center gap-1 bg-muted rounded-lg p-1 border" data-testid="view-mode-toggle">
           <Button
             variant={viewMode === 'day' ? 'default' : 'ghost'}
             size="sm"
             onClick={() => setViewMode('day')}
-            className="text-xs px-3"
+            className="px-4"
             data-testid="button-view-day"
           >
-            <Calendar className="w-3.5 h-3.5 mr-1.5" />
+            <Calendar className="w-4 h-4 mr-1.5" />
             Day
           </Button>
           <Button
             variant={viewMode === 'week' ? 'default' : 'ghost'}
             size="sm"
             onClick={() => setViewMode('week')}
-            className="text-xs px-3"
+            className="px-4"
             data-testid="button-view-week"
           >
-            <CalendarDays className="w-3.5 h-3.5 mr-1.5" />
+            <CalendarDays className="w-4 h-4 mr-1.5" />
             Week
           </Button>
           <Button
             variant={viewMode === 'month' ? 'default' : 'ghost'}
             size="sm"
             onClick={() => setViewMode('month')}
-            className="text-xs px-3"
+            className="px-4"
             data-testid="button-view-month"
           >
-            <CalendarRange className="w-3.5 h-3.5 mr-1.5" />
+            <CalendarRange className="w-4 h-4 mr-1.5" />
             Month
           </Button>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => navigateDate('prev')} data-testid="button-nav-prev">
+          <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => navigateDate('prev')} data-testid="button-nav-prev">
             <ChevronLeft className="w-4 h-4" />
           </Button>
-          <Button variant="ghost" size="sm" className="text-sm font-medium min-w-[180px] justify-center" onClick={goToToday} data-testid="button-nav-today">
+          <Button variant="ghost" size="sm" className="text-sm font-semibold min-w-[200px] justify-center" onClick={goToToday} data-testid="button-nav-today">
             {getViewLabel()}
           </Button>
-          <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => navigateDate('next')} data-testid="button-nav-next">
+          <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => navigateDate('next')} data-testid="button-nav-next">
             <ChevronRight className="w-4 h-4" />
           </Button>
         </div>
