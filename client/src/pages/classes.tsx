@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw } from "lucide-react";
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { awardTypesApi, studentAwardsApi, attendanceApi, attendanceSessionsApi, AwardType, AttendanceSessionData } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
@@ -603,7 +603,89 @@ export default function Classes() {
     }
   };
 
-  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const allDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  type ViewMode = 'day' | 'week' | 'month';
+  const [viewMode, setViewMode] = useState<ViewMode>('week');
+  const [viewDate, setViewDate] = useState<Date>(new Date());
+
+  const getDayName = (date: Date): string => {
+    return date.toLocaleDateString('en-GB', { weekday: 'long' });
+  };
+
+  const getMonday = (d: Date): Date => {
+    const date = new Date(d);
+    const day = date.getDay();
+    const diff = day === 0 ? -6 : 1 - day;
+    date.setDate(date.getDate() + diff);
+    date.setHours(0, 0, 0, 0);
+    return date;
+  };
+
+  const formatDate = (date: Date): string => {
+    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  };
+
+  const formatDateFull = (date: Date): string => {
+    return date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  };
+
+  const navigateDate = (direction: 'prev' | 'next') => {
+    const d = new Date(viewDate);
+    if (viewMode === 'day') {
+      d.setDate(d.getDate() + (direction === 'next' ? 1 : -1));
+    } else if (viewMode === 'week') {
+      d.setDate(d.getDate() + (direction === 'next' ? 7 : -7));
+    } else {
+      d.setMonth(d.getMonth() + (direction === 'next' ? 1 : -1));
+    }
+    setViewDate(d);
+  };
+
+  const getViewLabel = (): string => {
+    if (viewMode === 'day') {
+      return formatDateFull(viewDate);
+    } else if (viewMode === 'week') {
+      const monday = getMonday(viewDate);
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      return `${formatDate(monday)} – ${formatDate(sunday)} ${sunday.getFullYear()}`;
+    } else {
+      return viewDate.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    }
+  };
+
+  const getVisibleDays = (): { dayName: string; date: Date }[] => {
+    if (viewMode === 'day') {
+      return [{ dayName: getDayName(viewDate), date: new Date(viewDate) }];
+    } else if (viewMode === 'week') {
+      const monday = getMonday(viewDate);
+      return allDays.map((dayName, i) => {
+        const d = new Date(monday);
+        d.setDate(monday.getDate() + i);
+        return { dayName, date: d };
+      });
+    } else {
+      const year = viewDate.getFullYear();
+      const month = viewDate.getMonth();
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+      const startMonday = getMonday(firstDay);
+      const result: { dayName: string; date: Date }[] = [];
+      const current = new Date(startMonday);
+      while (current <= lastDay || current.getDay() !== 1) {
+        result.push({ dayName: getDayName(current), date: new Date(current) });
+        current.setDate(current.getDate() + 1);
+        if (current > lastDay && current.getDay() === 1) break;
+      }
+      return result;
+    }
+  };
+
+  const getClassesForDay = (dayName: string): ClassSession[] => {
+    return classes.filter(c => c.day === dayName);
+  };
+
+  const goToToday = () => setViewDate(new Date());
 
   return (
     <Layout>
@@ -672,7 +754,7 @@ export default function Classes() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {days.map(day => (
+                            {allDays.map(day => (
                               <SelectItem key={day} value={day}>{day}</SelectItem>
                             ))}
                           </SelectContent>
@@ -884,7 +966,7 @@ export default function Classes() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {days.map(day => (
+                            {allDays.map(day => (
                               <SelectItem key={day} value={day}>{day}</SelectItem>
                             ))}
                           </SelectContent>
@@ -1044,24 +1126,117 @@ export default function Classes() {
         </Dialog>
       </div>
 
-      <Tabs defaultValue="Monday" className="w-full">
-        <TabsList className="w-full justify-start overflow-x-auto h-auto p-1 bg-muted/50 rounded-lg mb-6">
-          {days.map((day) => (
-            <TabsTrigger 
-              key={day} 
-              value={day}
-              className="px-6 py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm rounded-md transition-all"
-            >
-              {day}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-6">
+        <div className="flex items-center gap-1 bg-muted/50 rounded-lg p-1" data-testid="view-mode-toggle">
+          <Button
+            variant={viewMode === 'day' ? 'default' : 'ghost'}
+            size="sm"
+            onClick={() => setViewMode('day')}
+            className="text-xs px-3"
+            data-testid="button-view-day"
+          >
+            <Calendar className="w-3.5 h-3.5 mr-1.5" />
+            Day
+          </Button>
+          <Button
+            variant={viewMode === 'week' ? 'default' : 'ghost'}
+            size="sm"
+            onClick={() => setViewMode('week')}
+            className="text-xs px-3"
+            data-testid="button-view-week"
+          >
+            <CalendarDays className="w-3.5 h-3.5 mr-1.5" />
+            Week
+          </Button>
+          <Button
+            variant={viewMode === 'month' ? 'default' : 'ghost'}
+            size="sm"
+            onClick={() => setViewMode('month')}
+            className="text-xs px-3"
+            data-testid="button-view-month"
+          >
+            <CalendarRange className="w-3.5 h-3.5 mr-1.5" />
+            Month
+          </Button>
+        </div>
 
-        {days.map((day) => (
-          <TabsContent key={day} value={day} className="space-y-4 animate-in fade-in duration-300">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {classes.filter(c => c.day === day).length > 0 ? (
-                classes.filter(c => c.day === day).map((session) => (
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => navigateDate('prev')} data-testid="button-nav-prev">
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <Button variant="ghost" size="sm" className="text-sm font-medium min-w-[180px] justify-center" onClick={goToToday} data-testid="button-nav-today">
+            {getViewLabel()}
+          </Button>
+          <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => navigateDate('next')} data-testid="button-nav-next">
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+      </div>
+
+      {viewMode === 'month' ? (
+        <div className="space-y-6">
+          {(() => {
+            const visible = getVisibleDays();
+            const weeks: { dayName: string; date: Date }[][] = [];
+            for (let i = 0; i < visible.length; i += 7) {
+              weeks.push(visible.slice(i, i + 7));
+            }
+            return weeks.map((week, wi) => {
+              const weekStart = formatDate(week[0].date);
+              const weekEnd = formatDate(week[6]?.date || week[week.length - 1].date);
+              const weekClasses = week.flatMap(d => getClassesForDay(d.dayName));
+              const isCurrentMonth = viewDate.getMonth();
+              return (
+                <div key={wi} className="space-y-2">
+                  <h3 className="text-sm font-medium text-muted-foreground">{weekStart} – {weekEnd}</h3>
+                  {weekClasses.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                      {week.map(({ dayName, date }) => {
+                        const dayClasses = getClassesForDay(dayName);
+                        const isOutsideMonth = date.getMonth() !== isCurrentMonth;
+                        if (dayClasses.length === 0) return null;
+                        return dayClasses.map(session => (
+                          <Card key={`${session.id}-${date.toISOString()}`} className={`group hover:shadow-md transition-all duration-200 border-border/60 hover:border-primary/50 relative ${isOutsideMonth ? 'opacity-50' : ''}`}>
+                            <CardHeader className="pb-2 pt-3 px-4">
+                              <div className="flex items-center justify-between">
+                                <Badge variant="outline" className="text-[10px] px-1.5 py-0">{dayName.slice(0, 3)} {formatDate(date)}</Badge>
+                                <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{session.level}</Badge>
+                              </div>
+                              <CardTitle className="text-sm mt-1">{session.name}</CardTitle>
+                            </CardHeader>
+                            <CardContent className="pb-2 px-4">
+                              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                                <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{session.time}</span>
+                                <span className="flex items-center gap-1"><Users className="w-3 h-3" />{session.enrolled}/{session.capacity}</span>
+                              </div>
+                            </CardContent>
+                            <CardFooter className="pt-1 pb-3 px-4 grid grid-cols-2 gap-1.5">
+                              <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => { setSelectedClass(session); setIsManageStudentsOpen(true); }}>
+                                Roster
+                              </Button>
+                              <Button size="sm" className="text-xs h-7" onClick={() => { setSelectedClass(session); setIsAttendanceOpen(true); }}>
+                                Attendance
+                              </Button>
+                            </CardFooter>
+                          </Card>
+                        ));
+                      })}
+                    </div>
+                  ) : (
+                    <div className="py-4 text-center text-sm text-muted-foreground border border-dashed rounded-lg bg-muted/20">
+                      No classes this week
+                    </div>
+                  )}
+                </div>
+              );
+            });
+          })()}
+        </div>
+      ) : viewMode === 'day' ? (
+        <div className="space-y-4 animate-in fade-in duration-300">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {getClassesForDay(getDayName(viewDate)).length > 0 ? (
+              getClassesForDay(getDayName(viewDate)).map((session) => (
                   <Card key={session.id} className="group hover:shadow-lg transition-all duration-300 border-border/60 hover:border-primary/50 relative">
                     <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity">
                       <DropdownMenu>
@@ -1121,432 +1296,528 @@ export default function Classes() {
                       </div>
                     </CardContent>
                     <CardFooter className="pt-2 grid grid-cols-2 gap-2">
-                      <Dialog open={isManageStudentsOpen && selectedClass?.id === session.id} onOpenChange={(open) => {
-                        if (open) {
-                          setSelectedClass(session);
-                          setIsManageStudentsOpen(true);
-                        } else {
-                          setIsManageStudentsOpen(false);
-                          setStudentToAdd("");
-                        }
-                      }}>
-                        <DialogTrigger asChild>
-                          <Button variant="outline" className="w-full">
-                            <UserPlus className="w-4 h-4 mr-2" />
-                            Roster
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
-                          <DialogHeader>
-                            <DialogTitle>Manage Class Roster</DialogTitle>
-                            <DialogDescription>
-                              Add or remove students for {session.name}
-                            </DialogDescription>
-                          </DialogHeader>
-                          
-                          <div className="space-y-4 py-4">
-                            <div className="flex gap-2">
-                              <Select value={studentToAdd} onValueChange={setStudentToAdd}>
-                                <SelectTrigger className="flex-1">
-                                  <SelectValue placeholder="Select student to add..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {students.filter(s => !session.studentIds.includes(s.id)).map(student => (
-                                    <SelectItem key={student.id} value={student.id}>
-                                      {student.firstName} {student.lastName} ({student.rank})
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                              <Button onClick={handleAddStudent} disabled={!studentToAdd}>Add</Button>
-                            </div>
-
-                            <div className="border rounded-md divide-y max-h-[300px] overflow-y-auto">
-                              {session.studentIds.length > 0 ? (
-                                session.studentIds.map(studentId => {
-                                  const student = students.find(s => s.id === studentId);
-                                  if (!student) return null;
-                                  return (
-                                    <div key={student.id} className="flex items-center justify-between p-3">
-                                      <div className="flex items-center gap-3">
-                                        <Avatar className="h-8 w-8 border">
-                                          <AvatarImage src={student.photoUrl || undefined} alt={`${student.firstName} ${student.lastName}`} />
-                                          <AvatarFallback className="text-xs">
-                                            {student.firstName[0]}{student.lastName[0]}
-                                          </AvatarFallback>
-                                        </Avatar>
-                                        <div className="text-sm">
-                                          <p className="font-medium">{student.firstName} {student.lastName}</p>
-                                          <p className="text-xs text-muted-foreground">{student.rank}</p>
-                                        </div>
-                                      </div>
-                                      <Button 
-                                        variant="ghost" 
-                                        size="icon" 
-                                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                                        onClick={() => handleRemoveStudent(student.id)}
-                                      >
-                                        <Trash2 className="w-4 h-4" />
-                                      </Button>
-                                    </div>
-                                  );
-                                })
-                              ) : (
-                                <div className="p-8 text-center text-muted-foreground text-sm">
-                                  No students enrolled in this class yet.
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </DialogContent>
-                      </Dialog>
-
-                      <Dialog open={isAttendanceOpen && selectedClass?.id === session.id} onOpenChange={(open) => {
-                        if (open) {
-                          setSelectedClass(session);
-                          setIsAttendanceOpen(true);
-                        } else {
-                          setIsAttendanceOpen(false);
-                        }
-                      }}>
-                        <DialogTrigger asChild>
-                          <Button className="w-full group-hover:bg-primary group-hover:text-white transition-all">
-                            Attendance
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col">
-                          <DialogHeader className="pb-4 border-b">
-                            <DialogTitle className="flex items-center gap-2">
-                              Mark Attendance
-                              <span className="text-muted-foreground font-normal text-sm ml-2">
-                                {session.name}
-                              </span>
-                            </DialogTitle>
-                            <DialogDescription className="flex items-center justify-between mt-2">
-                              <span>{session.day}, {session.time}</span>
-                              <div className="flex gap-2">
-                                <Dialog open={qrDialogOpen} onOpenChange={(open) => {
-                                  setQrDialogOpen(open);
-                                  if (!open) {
-                                    setQrToken(null);
-                                  }
-                                }}>
-                                  <DialogTrigger asChild>
-                                    <Button size="sm" variant="outline" className="text-xs h-7" data-testid="button-qr-attendance">
-                                      <QrCode className="w-3 h-3 mr-1" />
-                                      QR Check-in
-                                    </Button>
-                                  </DialogTrigger>
-                                  <DialogContent className="sm:max-w-[400px]">
-                                    <DialogHeader>
-                                      <DialogTitle className="flex items-center gap-2">
-                                        <QrCode className="w-5 h-5" />
-                                        QR Code Check-in
-                                      </DialogTitle>
-                                      <DialogDescription>
-                                        Students can scan this QR code to check in instantly.
-                                      </DialogDescription>
-                                    </DialogHeader>
-                                    <div className="py-4">
-                                      {!qrToken ? (
-                                        <div className="text-center py-8">
-                                          <p className="text-muted-foreground mb-4">Get or create a permanent QR code for this class.</p>
-                                          <p className="text-xs text-muted-foreground mb-4">This QR code never expires and can be printed for posters.</p>
-                                          <Button onClick={getPermanentQrCode} disabled={qrLoading} data-testid="button-generate-qr">
-                                            {qrLoading ? (
-                                              <>
-                                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                                Loading...
-                                              </>
-                                            ) : (
-                                              <>
-                                                <QrCode className="w-4 h-4 mr-2" />
-                                                Show QR Code
-                                              </>
-                                            )}
-                                          </Button>
-                                        </div>
-                                      ) : (
-                                        <div className="text-center space-y-4">
-                                          <div id="qr-print-area" className="bg-white p-4 rounded-lg inline-block">
-                                            <QRCode value={getQrUrl()} size={200} data-testid="qr-code-display" />
-                                          </div>
-                                          <p className="text-sm text-muted-foreground">This is a permanent QR code for <strong>{qrClassName}</strong></p>
-                                          <p className="text-xs text-muted-foreground">Students scan this code and enter their enrolment number to check in.</p>
-                                          <div className="flex gap-2 justify-center">
-                                            <Button variant="outline" size="sm" onClick={handlePrintQr}>
-                                              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mr-1"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-                                              Print
-                                            </Button>
-                                          </div>
-                                        </div>
-                                      )}
-                                    </div>
-                                  </DialogContent>
-                                </Dialog>
-                                <Button size="sm" variant="ghost" className="text-xs h-7" onClick={() => markAll('present', session)}>
-                                  Mark All Present
-                                </Button>
-                              </div>
-                            </DialogDescription>
-                          </DialogHeader>
-
-                          <div className="flex items-center justify-between p-2 bg-muted/50 rounded-md border">
-                            <div className="flex items-center gap-2">
-                              <Calendar className="w-4 h-4 text-muted-foreground" />
-                              <span className="text-sm font-medium">Date:</span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <Button 
-                                size="sm" 
-                                variant="ghost" 
-                                className="h-7 px-2"
-                                onClick={() => {
-                                  const d = new Date(selectedAttendanceDate);
-                                  d.setDate(d.getDate() - 7);
-                                  setSelectedAttendanceDate(d.toISOString().split('T')[0]);
-                                }}
-                              >
-                                ← Week
-                              </Button>
-                              <Input
-                                type="date"
-                                value={selectedAttendanceDate}
-                                onChange={(e) => setSelectedAttendanceDate(e.target.value)}
-                                className="h-7 w-36 text-sm"
-                                data-testid="input-attendance-date"
-                              />
-                              <Button 
-                                size="sm" 
-                                variant="ghost" 
-                                className="h-7 px-2"
-                                onClick={() => {
-                                  const d = new Date(selectedAttendanceDate);
-                                  d.setDate(d.getDate() + 7);
-                                  setSelectedAttendanceDate(d.toISOString().split('T')[0]);
-                                }}
-                              >
-                                Week →
-                              </Button>
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
-                                className="h-7 px-2 text-xs"
-                                onClick={() => setSelectedAttendanceDate(new Date().toISOString().split('T')[0])}
-                              >
-                                Today
-                              </Button>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-col gap-2 mb-2 p-2 bg-muted/30 rounded-md">
-                            <div className="flex items-center gap-2">
-                              <Select value={adhocStudentId} onValueChange={setAdhocStudentId}>
-                                  <SelectTrigger className="flex-1 h-8 text-sm">
-                                    <SelectValue placeholder="Add student ad-hoc..." />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {students
-                                      .filter(s => !session.studentIds.includes(s.id) && !adhocStudentIds.includes(s.id))
-                                      .map(student => (
-                                      <SelectItem key={student.id} value={student.id}>
-                                        {student.firstName} {student.lastName}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                              </Select>
-                              <Button size="sm" variant="secondary" className="h-8" onClick={handleAdhocAdd} disabled={!adhocStudentId}>
-                                  <Plus className="w-3 h-3 mr-1" /> Add
-                              </Button>
-                              <div className="w-px h-6 bg-border mx-1" />
-                              <Dialog open={walkinDialogOpen} onOpenChange={setWalkinDialogOpen}>
-                                <DialogTrigger asChild>
-                                    <Button size="sm" variant="outline" className="h-8">
-                                        <UserPlus className="w-3 h-3 mr-1" /> Walk-in
-                                    </Button>
-                                </DialogTrigger>
-                                <DialogContent className="sm:max-w-[400px] max-h-[90vh] overflow-y-auto">
-                                    <DialogHeader>
-                                        <DialogTitle>Walk-in Registration</DialogTitle>
-                                        <DialogDescription>Quickly add a new student for this class.</DialogDescription>
-                                    </DialogHeader>
-                                    <div className="grid gap-3 py-2">
-                                        <div className="grid gap-1">
-                                            <Label>First Name</Label>
-                                            <Input value={walkinForm.firstName} onChange={e => setWalkinForm({...walkinForm, firstName: e.target.value})} />
-                                        </div>
-                                        <div className="grid gap-1">
-                                            <Label>Last Name</Label>
-                                            <Input value={walkinForm.lastName} onChange={e => setWalkinForm({...walkinForm, lastName: e.target.value})} />
-                                        </div>
-                                        <div className="grid gap-1">
-                                            <Label>Email (Optional)</Label>
-                                            <Input value={walkinForm.email} onChange={e => setWalkinForm({...walkinForm, email: e.target.value})} />
-                                        </div>
-                                    </div>
-                                    <DialogFooter>
-                                        <Button onClick={handleWalkinSubmit}>Register & Mark Present</Button>
-                                    </DialogFooter>
-                                </DialogContent>
-                              </Dialog>
-                            </div>
-                            {adhocStudentId && (
-                              <div className="flex items-center gap-2 pl-1">
-                                <Checkbox 
-                                  id="catch-up-checkbox"
-                                  checked={adhocIsCatchUp}
-                                  onCheckedChange={(checked) => setAdhocIsCatchUp(checked === true)}
-                                  data-testid="checkbox-catch-up"
-                                />
-                                <label htmlFor="catch-up-checkbox" className="text-xs text-muted-foreground cursor-pointer">
-                                  Catch-up class (missed previous session)
-                                </label>
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="flex-1 overflow-y-auto py-4 space-y-1 pr-2 relative">
-                            {loadingAttendance && (
-                              <div className="absolute inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-10">
-                                <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                              </div>
-                            )}
-                            {(session.studentIds.length > 0 || adhocStudentIds.length > 0) ? (
-                              [...session.studentIds, ...adhocStudentIds].map((studentId) => {
-                                const student = students.find(s => s.id === studentId);
-                                if (!student) return null;
-                                const status = attendanceState[student.id] || 'unset';
-                                const isAdhoc = adhocStudentIds.includes(studentId);
-                                return (
-                                  <div 
-                                    key={student.id} 
-                                    className={`flex items-center justify-between p-3 rounded-lg transition-colors border cursor-pointer ${
-                                      status === 'present' ? 'bg-green-500/5 border-green-200' :
-                                      status === 'absent' ? 'bg-red-500/5 border-red-200' :
-                                      'hover:bg-muted/50 border-transparent hover:border-border'
-                                    }`}
-                                    onClick={() => toggleStatus(student.id)}
-                                  >
-                                    <div className="flex items-center gap-3">
-                                      <Avatar className="h-9 w-9 border border-border">
-                                        <AvatarImage src={student.photoUrl || undefined} alt={`${student.firstName} ${student.lastName}`} />
-                                        <AvatarFallback className="bg-muted w-full h-full flex items-center justify-center font-bold text-xs">
-                                          {student.firstName[0]}{student.lastName[0]}
-                                        </AvatarFallback>
-                                      </Avatar>
-                                      <div>
-                                        <div className="flex items-center gap-2">
-                                            <p className="font-medium text-sm">{student.firstName} {student.lastName}</p>
-                                            {isAdhoc && <Badge variant="secondary" className="text-[10px] h-4 px-1">Walk-in</Badge>}
-                                            {catchUpStudents.has(studentId) && <Badge variant="outline" className="text-[10px] h-4 px-1 border-orange-300 text-orange-600">Catch-up</Badge>}
-                                        </div>
-                                        <p className="text-xs text-muted-foreground capitalize">{student.rank}</p>
-                                      </div>
-                                    </div>
-                                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                                      <Button 
-                                        size="sm" 
-                                        variant={status === 'present' ? "default" : "outline"} 
-                                        className={`h-8 w-8 p-0 rounded-full ${status === 'present' ? 'bg-green-600 hover:bg-green-700' : 'hover:bg-green-500/10 hover:text-green-600 hover:border-green-500/50'}`}
-                                        onClick={() => setStatus(student.id, 'present')}
-                                      >
-                                        <CheckCircle2 className="w-4 h-4" />
-                                      </Button>
-                                      <Button 
-                                        size="sm" 
-                                        variant={status === 'absent' ? "destructive" : "ghost"}
-                                        className={`h-8 w-8 p-0 rounded-full ${status === 'absent' ? '' : 'text-muted-foreground hover:bg-red-500/10 hover:text-red-600'}`}
-                                        onClick={() => setStatus(student.id, 'absent')}
-                                      >
-                                        <XCircle className="w-4 h-4" />
-                                      </Button>
-                                      {awardTypes.length > 0 && (
-                                        <DropdownMenu open={awardingStudentId === student.id} onOpenChange={(open) => setAwardingStudentId(open ? student.id : null)}>
-                                          <DropdownMenuTrigger asChild>
-                                            <Button 
-                                              size="sm" 
-                                              variant="ghost"
-                                              className="h-8 w-8 p-0 rounded-full text-yellow-600 hover:bg-yellow-500/10"
-                                              title="Award Points"
-                                              data-testid={`button-award-${student.id}`}
-                                            >
-                                              <Star className="w-4 h-4" />
-                                            </Button>
-                                          </DropdownMenuTrigger>
-                                          <DropdownMenuContent align="end">
-                                            <DropdownMenuLabel>Award Points</DropdownMenuLabel>
-                                            <DropdownMenuSeparator />
-                                            {awardTypes.map(awardType => (
-                                              <DropdownMenuItem 
-                                                key={awardType.id}
-                                                onClick={() => handleAwardStudent(student.id, awardType.id)}
-                                              >
-                                                <Star className="w-4 h-4 mr-2 text-yellow-500" />
-                                                {awardType.name} (+{awardType.pointValue})
-                                              </DropdownMenuItem>
-                                            ))}
-                                          </DropdownMenuContent>
-                                        </DropdownMenu>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })
-                            ) : (
-                              <div className="text-center py-8 text-muted-foreground">
-                                <p>No students enrolled in this class.</p>
-                                <Button variant="link" onClick={() => {
-                                  setIsAttendanceOpen(false);
-                                  setIsManageStudentsOpen(true);
-                                }}>Manage Roster</Button>
-                              </div>
-                            )}
-                          </div>
-
-                          <DialogFooter className="mt-4 pt-4 border-t flex-col sm:flex-row gap-2">
-                            <div className="flex items-center gap-2 flex-1">
-                              {currentSession && (
-                                <>
-                                  <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200">
-                                    Session logged at {new Date(currentSession.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-                                  </Badge>
-                                  <Button 
-                                    size="sm" 
-                                    variant="ghost" 
-                                    className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
-                                    onClick={handleDeleteSession}
-                                    disabled={deletingSession}
-                                    data-testid="button-delete-session"
-                                  >
-                                    {deletingSession ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                                    <span className="ml-1 text-xs">Delete Session</span>
-                                  </Button>
-                                </>
-                              )}
-                            </div>
-                            <div className="flex gap-2">
-                              <Button variant="outline" onClick={() => setIsAttendanceOpen(false)}>Cancel</Button>
-                              <Button onClick={handleAttendanceSubmit} className="min-w-[120px]" data-testid="button-save-attendance">
-                                {currentSession ? "Update Log" : "Save Log"}
-                              </Button>
-                            </div>
-                          </DialogFooter>
-                        </DialogContent>
-                      </Dialog>
+                      <Button variant="outline" className="w-full" onClick={() => { setSelectedClass(session); setIsManageStudentsOpen(true); }}>
+                        <UserPlus className="w-4 h-4 mr-2" />
+                        Roster
+                      </Button>
+                      <Button className="w-full" onClick={() => { setSelectedClass(session); setIsAttendanceOpen(true); }}>
+                        Attendance
+                      </Button>
                     </CardFooter>
                   </Card>
                 ))
               ) : (
                 <div className="col-span-full py-12 text-center text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
                   <Calendar className="w-10 h-10 mx-auto mb-3 opacity-20" />
-                  <p>No classes scheduled for {day}</p>
+                  <p>No classes scheduled for {getDayName(viewDate)}</p>
                   <Button variant="link" className="text-primary mt-2" onClick={() => setIsCreateClassOpen(true)}>Add a class to get started</Button>
                 </div>
               )}
             </div>
-          </TabsContent>
-        ))}
-      </Tabs>
+          </div>
+      ) : (
+        <Tabs defaultValue={getDayName(viewDate)} key={getMonday(viewDate).toISOString()} className="w-full">
+          <TabsList className="w-full justify-start overflow-x-auto h-auto p-1 bg-muted/50 rounded-lg mb-6">
+            {getVisibleDays().map(({ dayName, date }) => (
+              <TabsTrigger 
+                key={dayName} 
+                value={dayName}
+                className="px-4 py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm rounded-md transition-all flex flex-col items-center gap-0.5"
+              >
+                <span className="text-xs opacity-60">{formatDate(date)}</span>
+                <span>{dayName}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+
+          {allDays.map((day) => (
+            <TabsContent key={day} value={day} className="space-y-4 animate-in fade-in duration-300">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {getClassesForDay(day).length > 0 ? (
+                  getClassesForDay(day).map((session) => (
+                    <Card key={session.id} className="group hover:shadow-lg transition-all duration-300 border-border/60 hover:border-primary/50 relative">
+                      <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => openEditDialog(session)}>
+                              <Pencil className="mr-2 h-4 w-4" /> Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onDeleteClass(session.id)}>
+                              <Trash className="mr-2 h-4 w-4" /> Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                      <CardHeader className="pb-3 pr-10">
+                        <div className="flex justify-between items-start">
+                          <Badge variant="secondary" className="mb-2 bg-secondary/50 hover:bg-secondary/70">{session.level}</Badge>
+                          {session.enrolled >= session.capacity && (
+                            <Badge variant="destructive" className="bg-red-500/10 text-red-500 hover:bg-red-500/20 border-red-500/20 shadow-none">FULL</Badge>
+                          )}
+                        </div>
+                        <CardTitle className="text-xl group-hover:text-primary transition-colors">{session.name}</CardTitle>
+                        <CardDescription className="flex items-center gap-1">
+                          <Users className="w-3 h-3" /> {session.instructor}
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="flex items-center justify-between text-sm">
+                          <div className="flex items-center gap-2 text-muted-foreground">
+                            <Clock className="w-4 h-4" />
+                            <span>{session.time} ({session.duration}m)</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-muted-foreground">
+                            <MapPin className="w-4 h-4" />
+                            <span>{session.location}</span>
+                          </div>
+                        </div>
+                        
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-xs text-muted-foreground">
+                            <span>Capacity</span>
+                            <span>{session.enrolled} / {session.capacity} Students</span>
+                          </div>
+                          <div className="h-1.5 w-full bg-secondary rounded-full overflow-hidden">
+                            <div 
+                              className={`h-full rounded-full ${
+                                session.enrolled >= session.capacity ? 'bg-red-500' : 'bg-primary'
+                              }`} 
+                              style={{ width: `${(session.enrolled / session.capacity) * 100}%` }}
+                            />
+                          </div>
+                        </div>
+                      </CardContent>
+                      <CardFooter className="pt-2 grid grid-cols-2 gap-2">
+                        <Button variant="outline" className="w-full" onClick={() => { setSelectedClass(session); setIsManageStudentsOpen(true); }}>
+                          <UserPlus className="w-4 h-4 mr-2" />
+                          Roster
+                        </Button>
+                        <Button className="w-full" onClick={() => { setSelectedClass(session); setIsAttendanceOpen(true); }}>
+                          Attendance
+                        </Button>
+                      </CardFooter>
+                    </Card>
+                  ))
+                ) : (
+                  <div className="col-span-full py-12 text-center text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                    <Calendar className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                    <p>No classes scheduled for {day}</p>
+                    <Button variant="link" className="text-primary mt-2" onClick={() => setIsCreateClassOpen(true)}>Add a class to get started</Button>
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+          ))}
+        </Tabs>
+      )}
+
+      {/* Shared Manage Roster Dialog */}
+      {selectedClass && (
+        <Dialog open={isManageStudentsOpen} onOpenChange={(open) => {
+          if (!open) {
+            setIsManageStudentsOpen(false);
+            setStudentToAdd("");
+          }
+        }}>
+          <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Manage Class Roster</DialogTitle>
+              <DialogDescription>
+                Add or remove students for {selectedClass.name}
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="space-y-4 py-4">
+              <div className="flex gap-2">
+                <Select value={studentToAdd} onValueChange={setStudentToAdd}>
+                  <SelectTrigger className="flex-1">
+                    <SelectValue placeholder="Select student to add..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {students.filter(s => !selectedClass.studentIds.includes(s.id)).map(student => (
+                      <SelectItem key={student.id} value={student.id}>
+                        {student.firstName} {student.lastName} ({student.rank})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button onClick={handleAddStudent} disabled={!studentToAdd}>Add</Button>
+              </div>
+
+              <div className="border rounded-md divide-y max-h-[300px] overflow-y-auto">
+                {selectedClass.studentIds.length > 0 ? (
+                  selectedClass.studentIds.map(studentId => {
+                    const student = students.find(s => s.id === studentId);
+                    if (!student) return null;
+                    return (
+                      <div key={student.id} className="flex items-center justify-between p-3">
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-8 w-8 border">
+                            <AvatarImage src={student.photoUrl || undefined} alt={`${student.firstName} ${student.lastName}`} />
+                            <AvatarFallback className="text-xs">
+                              {student.firstName[0]}{student.lastName[0]}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="text-sm">
+                            <p className="font-medium">{student.firstName} {student.lastName}</p>
+                            <p className="text-xs text-muted-foreground">{student.rank}</p>
+                          </div>
+                        </div>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          onClick={() => handleRemoveStudent(student.id)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="p-8 text-center text-muted-foreground text-sm">
+                    No students enrolled in this class yet.
+                  </div>
+                )}
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Shared Attendance Dialog */}
+      {selectedClass && (
+        <Dialog open={isAttendanceOpen} onOpenChange={(open) => {
+          if (!open) {
+            setIsAttendanceOpen(false);
+          }
+        }}>
+          <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col">
+            <DialogHeader className="pb-4 border-b">
+              <DialogTitle className="flex items-center gap-2">
+                Mark Attendance
+                <span className="text-muted-foreground font-normal text-sm ml-2">
+                  {selectedClass.name}
+                </span>
+              </DialogTitle>
+              <DialogDescription className="flex items-center justify-between mt-2">
+                <span>{selectedClass.day}, {selectedClass.time}</span>
+                <div className="flex gap-2">
+                  <Dialog open={qrDialogOpen} onOpenChange={(open) => {
+                    setQrDialogOpen(open);
+                    if (!open) {
+                      setQrToken(null);
+                    }
+                  }}>
+                    <DialogTrigger asChild>
+                      <Button size="sm" variant="outline" className="text-xs h-7" data-testid="button-qr-attendance">
+                        <QrCode className="w-3 h-3 mr-1" />
+                        QR Check-in
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[400px]">
+                      <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                          <QrCode className="w-5 h-5" />
+                          QR Code Check-in
+                        </DialogTitle>
+                        <DialogDescription>
+                          Students can scan this QR code to check in instantly.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="py-4">
+                        {!qrToken ? (
+                          <div className="text-center py-8">
+                            <p className="text-muted-foreground mb-4">Get or create a permanent QR code for this class.</p>
+                            <p className="text-xs text-muted-foreground mb-4">This QR code never expires and can be printed for posters.</p>
+                            <Button onClick={getPermanentQrCode} disabled={qrLoading} data-testid="button-generate-qr">
+                              {qrLoading ? (
+                                <>
+                                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                  Loading...
+                                </>
+                              ) : (
+                                <>
+                                  <QrCode className="w-4 h-4 mr-2" />
+                                  Show QR Code
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="text-center space-y-4">
+                            <div id="qr-print-area" className="bg-white p-4 rounded-lg inline-block">
+                              <QRCode value={getQrUrl()} size={200} data-testid="qr-code-display" />
+                            </div>
+                            <p className="text-sm text-muted-foreground">This is a permanent QR code for <strong>{qrClassName}</strong></p>
+                            <p className="text-xs text-muted-foreground">Students scan this code and enter their enrolment number to check in.</p>
+                            <div className="flex gap-2 justify-center">
+                              <Button variant="outline" size="sm" onClick={handlePrintQr}>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mr-1"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                Print
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                  <Button size="sm" variant="ghost" className="text-xs h-7" onClick={() => markAll('present', selectedClass)}>
+                    Mark All Present
+                  </Button>
+                </div>
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="flex items-center justify-between p-2 bg-muted/50 rounded-md border">
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-muted-foreground" />
+                <span className="text-sm font-medium">Date:</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <Button 
+                  size="sm" 
+                  variant="ghost" 
+                  className="h-7 px-2"
+                  onClick={() => {
+                    const d = new Date(selectedAttendanceDate);
+                    d.setDate(d.getDate() - 7);
+                    setSelectedAttendanceDate(d.toISOString().split('T')[0]);
+                  }}
+                >
+                  ← Week
+                </Button>
+                <Input
+                  type="date"
+                  value={selectedAttendanceDate}
+                  onChange={(e) => setSelectedAttendanceDate(e.target.value)}
+                  className="h-7 w-36 text-sm"
+                  data-testid="input-attendance-date"
+                />
+                <Button 
+                  size="sm" 
+                  variant="ghost" 
+                  className="h-7 px-2"
+                  onClick={() => {
+                    const d = new Date(selectedAttendanceDate);
+                    d.setDate(d.getDate() + 7);
+                    setSelectedAttendanceDate(d.toISOString().split('T')[0]);
+                  }}
+                >
+                  Week →
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="h-7 px-2 text-xs"
+                  onClick={() => setSelectedAttendanceDate(new Date().toISOString().split('T')[0])}
+                >
+                  Today
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 mb-2 p-2 bg-muted/30 rounded-md">
+              <div className="flex items-center gap-2">
+                <Select value={adhocStudentId} onValueChange={setAdhocStudentId}>
+                  <SelectTrigger className="flex-1 h-8 text-sm">
+                    <SelectValue placeholder="Add student ad-hoc..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {students
+                      .filter(s => !selectedClass.studentIds.includes(s.id) && !adhocStudentIds.includes(s.id))
+                      .map(student => (
+                        <SelectItem key={student.id} value={student.id}>
+                          {student.firstName} {student.lastName}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                <Button size="sm" variant="secondary" className="h-8" onClick={handleAdhocAdd} disabled={!adhocStudentId}>
+                  <Plus className="w-3 h-3 mr-1" /> Add
+                </Button>
+                <div className="w-px h-6 bg-border mx-1" />
+                <Dialog open={walkinDialogOpen} onOpenChange={setWalkinDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" variant="outline" className="h-8">
+                      <UserPlus className="w-3 h-3 mr-1" /> Walk-in
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[400px] max-h-[90vh] overflow-y-auto">
+                    <DialogHeader>
+                      <DialogTitle>Walk-in Registration</DialogTitle>
+                      <DialogDescription>Quickly add a new student for this class.</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-3 py-2">
+                      <div className="grid gap-1">
+                        <Label>First Name</Label>
+                        <Input value={walkinForm.firstName} onChange={e => setWalkinForm({...walkinForm, firstName: e.target.value})} />
+                      </div>
+                      <div className="grid gap-1">
+                        <Label>Last Name</Label>
+                        <Input value={walkinForm.lastName} onChange={e => setWalkinForm({...walkinForm, lastName: e.target.value})} />
+                      </div>
+                      <div className="grid gap-1">
+                        <Label>Email (Optional)</Label>
+                        <Input value={walkinForm.email} onChange={e => setWalkinForm({...walkinForm, email: e.target.value})} />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button onClick={handleWalkinSubmit}>Register & Mark Present</Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </div>
+              {adhocStudentId && (
+                <div className="flex items-center gap-2 pl-1">
+                  <Checkbox 
+                    id="catch-up-checkbox"
+                    checked={adhocIsCatchUp}
+                    onCheckedChange={(checked) => setAdhocIsCatchUp(checked === true)}
+                    data-testid="checkbox-catch-up"
+                  />
+                  <label htmlFor="catch-up-checkbox" className="text-xs text-muted-foreground cursor-pointer">
+                    Catch-up class (missed previous session)
+                  </label>
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto py-4 space-y-1 pr-2 relative">
+              {loadingAttendance && (
+                <div className="absolute inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-10">
+                  <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                </div>
+              )}
+              {(selectedClass.studentIds.length > 0 || adhocStudentIds.length > 0) ? (
+                [...selectedClass.studentIds, ...adhocStudentIds].map((studentId) => {
+                  const student = students.find(s => s.id === studentId);
+                  if (!student) return null;
+                  const status = attendanceState[student.id] || 'unset';
+                  const isAdhoc = adhocStudentIds.includes(studentId);
+                  return (
+                    <div 
+                      key={student.id} 
+                      className={`flex items-center justify-between p-3 rounded-lg transition-colors border cursor-pointer ${
+                        status === 'present' ? 'bg-green-500/5 border-green-200' :
+                        status === 'absent' ? 'bg-red-500/5 border-red-200' :
+                        'hover:bg-muted/50 border-transparent hover:border-border'
+                      }`}
+                      onClick={() => toggleStatus(student.id)}
+                    >
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-9 w-9 border border-border">
+                          <AvatarImage src={student.photoUrl || undefined} alt={`${student.firstName} ${student.lastName}`} />
+                          <AvatarFallback className="bg-muted w-full h-full flex items-center justify-center font-bold text-xs">
+                            {student.firstName[0]}{student.lastName[0]}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p className="font-medium text-sm">{student.firstName} {student.lastName}</p>
+                            {isAdhoc && <Badge variant="secondary" className="text-[10px] h-4 px-1">Walk-in</Badge>}
+                            {catchUpStudents.has(studentId) && <Badge variant="outline" className="text-[10px] h-4 px-1 border-orange-300 text-orange-600">Catch-up</Badge>}
+                          </div>
+                          <p className="text-xs text-muted-foreground capitalize">{student.rank}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                        <Button 
+                          size="sm" 
+                          variant={status === 'present' ? "default" : "outline"} 
+                          className={`h-8 w-8 p-0 rounded-full ${status === 'present' ? 'bg-green-600 hover:bg-green-700' : 'hover:bg-green-500/10 hover:text-green-600 hover:border-green-500/50'}`}
+                          onClick={() => setStatus(student.id, 'present')}
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant={status === 'absent' ? "destructive" : "ghost"}
+                          className={`h-8 w-8 p-0 rounded-full ${status === 'absent' ? '' : 'text-muted-foreground hover:bg-red-500/10 hover:text-red-600'}`}
+                          onClick={() => setStatus(student.id, 'absent')}
+                        >
+                          <XCircle className="w-4 h-4" />
+                        </Button>
+                        {awardTypes.length > 0 && (
+                          <DropdownMenu open={awardingStudentId === student.id} onOpenChange={(open) => setAwardingStudentId(open ? student.id : null)}>
+                            <DropdownMenuTrigger asChild>
+                              <Button 
+                                size="sm" 
+                                variant="ghost"
+                                className="h-8 w-8 p-0 rounded-full text-yellow-600 hover:bg-yellow-500/10"
+                                title="Award Points"
+                                data-testid={`button-award-${student.id}`}
+                              >
+                                <Star className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel>Award Points</DropdownMenuLabel>
+                              <DropdownMenuSeparator />
+                              {awardTypes.map(awardType => (
+                                <DropdownMenuItem 
+                                  key={awardType.id}
+                                  onClick={() => handleAwardStudent(student.id, awardType.id)}
+                                >
+                                  <Star className="w-4 h-4 mr-2 text-yellow-500" />
+                                  {awardType.name} (+{awardType.pointValue})
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p>No students enrolled in this class.</p>
+                  <Button variant="link" onClick={() => {
+                    setIsAttendanceOpen(false);
+                    setIsManageStudentsOpen(true);
+                  }}>Manage Roster</Button>
+                </div>
+              )}
+            </div>
+
+            <DialogFooter className="mt-4 pt-4 border-t flex-col sm:flex-row gap-2">
+              <div className="flex items-center gap-2 flex-1">
+                {currentSession && (
+                  <>
+                    <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200">
+                      Session logged at {new Date(currentSession.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                    </Badge>
+                    <Button 
+                      size="sm" 
+                      variant="ghost" 
+                      className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                      onClick={handleDeleteSession}
+                      disabled={deletingSession}
+                      data-testid="button-delete-session"
+                    >
+                      {deletingSession ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                      <span className="ml-1 text-xs">Delete Session</span>
+                    </Button>
+                  </>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => setIsAttendanceOpen(false)}>Cancel</Button>
+                <Button onClick={handleAttendanceSubmit} className="min-w-[120px]" data-testid="button-save-attendance">
+                  {currentSession ? "Update Log" : "Save Log"}
+                </Button>
+              </div>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </Layout>
   );
 }
