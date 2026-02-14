@@ -889,6 +889,17 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/leave-requests/upcoming", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const days = parseInt(req.query.days as string) || 14;
+      const upcoming = await storage.getUpcomingLeave(userId, days);
+      res.json(upcoming);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch upcoming leave" });
+    }
+  });
+
   app.get("/api/leave-requests/:id", protectedRoute, async (req, res) => {
     try {
       const userId = getUserId(req);

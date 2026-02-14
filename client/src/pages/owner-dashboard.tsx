@@ -72,6 +72,7 @@ interface LeaveRequest {
   startDate: string;
   endDate: string;
   type: string;
+  reason?: string;
   status: string;
 }
 
@@ -153,6 +154,16 @@ async function fetchLeaveRequests(): Promise<LeaveRequest[]> {
 async function fetchActiveLeaveToday(): Promise<LeaveRequest[]> {
   try {
     const res = await fetch("/api/leave-requests/active-today", { credentials: "include" });
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
+  }
+}
+
+async function fetchUpcomingLeave(): Promise<LeaveRequest[]> {
+  try {
+    const res = await fetch("/api/leave-requests/upcoming?days=14", { credentials: "include" });
     if (!res.ok) return [];
     return res.json();
   } catch {
@@ -278,6 +289,11 @@ export default function OwnerDashboard() {
   const { data: activeLeaveToday = [] } = useQuery<LeaveRequest[]>({
     queryKey: ["leave-requests-active-today"],
     queryFn: fetchActiveLeaveToday,
+  });
+
+  const { data: upcomingLeave = [] } = useQuery<LeaveRequest[]>({
+    queryKey: ["leave-requests-upcoming"],
+    queryFn: fetchUpcomingLeave,
   });
 
   const { data: attendance = [] } = useQuery({
@@ -541,14 +557,26 @@ export default function OwnerDashboard() {
                   <p className="text-xs text-muted-foreground">scheduled for today</p>
                 </CardContent>
               </Card>
-              <Card>
+              <Card className={staffOffToday.length > 0 ? "border-orange-300 bg-orange-50/30" : ""}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Staff Off Today</CardTitle>
-                  <UserMinus className="h-4 w-4 text-muted-foreground" />
+                  <UserMinus className={`h-4 w-4 ${staffOffToday.length > 0 ? 'text-orange-500' : 'text-muted-foreground'}`} />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold" data-testid="stat-staff-off">{staffOffToday.length}</div>
-                  <p className="text-xs text-muted-foreground">holiday/sick</p>
+                  <div className={`text-2xl font-bold ${staffOffToday.length > 0 ? 'text-orange-600' : ''}`} data-testid="stat-staff-off">{staffOffToday.length}</div>
+                  {staffOffToday.length > 0 ? (
+                    <div className="mt-1 space-y-0.5">
+                      {activeLeaveToday.slice(0, 3).map(l => (
+                        <p key={l.id} className="text-xs text-orange-600 truncate">{l.staffName} — {l.type}</p>
+                      ))}
+                      {staffOffToday.filter(s => !activeLeaveToday.some(l => l.staffMemberId === s.id)).slice(0, 2).map(s => (
+                        <p key={s.id} className="text-xs text-orange-600 truncate">{s.firstName} {s.lastName} — {s.status === 'sick' ? 'sick' : 'off'}</p>
+                      ))}
+                      {staffOffToday.length > 3 && <p className="text-xs text-muted-foreground">+{staffOffToday.length - 3} more</p>}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">all available</p>
+                  )}
                 </CardContent>
               </Card>
               <Card className={leaveRequests.length > 0 ? "border-orange-300 bg-orange-50/50" : ""}>
@@ -830,19 +858,174 @@ export default function OwnerDashboard() {
           <TabsContent value="staffing" className="space-y-4">
             <div className="grid gap-4 md:grid-cols-3">
               <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Staff</CardTitle></CardHeader><CardContent><div className="text-3xl font-bold">{staff.length}</div></CardContent></Card>
+              <Card className={staffOffToday.length > 0 ? "border-orange-300 bg-orange-50/50" : ""}>
+                <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Off Today</CardTitle></CardHeader>
+                <CardContent><div className={`text-3xl font-bold ${staffOffToday.length > 0 ? 'text-orange-600' : 'text-green-600'}`}>{staffOffToday.length}</div></CardContent>
+              </Card>
               <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Available Today</CardTitle></CardHeader><CardContent><div className="text-3xl font-bold text-green-600">{staff.length - staffOffToday.length}</div></CardContent></Card>
-              <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Off Today</CardTitle></CardHeader><CardContent><div className="text-3xl font-bold text-orange-600">{staffOffToday.length}</div></CardContent></Card>
             </div>
+
             <div className="grid gap-4 md:grid-cols-2">
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2"><ExternalLink className="h-5 w-5" />Staffing Links</CardTitle></CardHeader>
-                <CardContent className="space-y-2">
-                  <Button variant="outline" className="w-full justify-start" asChild><Link href="/staff-leave"><CalendarClock className="h-4 w-4 mr-2" />Leave & Holidays{leaveRequests.length > 0 && <Badge variant="secondary" className="ml-auto">{leaveRequests.length} pending</Badge>}</Link></Button>
-                  <Button variant="outline" className="w-full justify-start" asChild><Link href="/classes"><Calendar className="h-4 w-4 mr-2" />Class Schedule</Link></Button>
-                  <Button variant="outline" className="w-full justify-start" asChild><Link href="/users"><Users className="h-4 w-4 mr-2" />Staff Directory</Link></Button>
-                  <Button variant="outline" className="w-full justify-start" asChild><Link href="/settings"><Settings className="h-4 w-4 mr-2" />School Settings</Link></Button>
+              <Card className={activeLeaveToday.length > 0 || staffOffToday.length > 0 ? "border-orange-300" : ""}>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <UserMinus className="h-5 w-5 text-orange-500" />
+                    Staff Off Today
+                    {staffOffToday.length > 0 && <Badge variant="secondary" className="ml-auto">{staffOffToday.length}</Badge>}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {staffOffToday.length === 0 && activeLeaveToday.length === 0 ? (
+                    <div className="flex items-center gap-3 p-4 bg-green-50 rounded-lg">
+                      <CheckCircle2 className="h-5 w-5 text-green-500" />
+                      <p className="text-green-700">All staff available today</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {activeLeaveToday.map(leave => {
+                        const leaveTypeLabels: Record<string, string> = {
+                          holiday: 'Holiday',
+                          sick: 'Sick Leave',
+                          personal: 'Personal',
+                          other: 'Other',
+                          training: 'Training',
+                          compassionate: 'Compassionate',
+                        };
+                        const leaveTypeColors: Record<string, string> = {
+                          holiday: 'bg-blue-100 text-blue-700 border-blue-200',
+                          sick: 'bg-red-100 text-red-700 border-red-200',
+                          personal: 'bg-purple-100 text-purple-700 border-purple-200',
+                          training: 'bg-cyan-100 text-cyan-700 border-cyan-200',
+                          compassionate: 'bg-pink-100 text-pink-700 border-pink-200',
+                          other: 'bg-gray-100 text-gray-700 border-gray-200',
+                        };
+                        const daysRemaining = Math.ceil((new Date(leave.endDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
+                        return (
+                          <div key={leave.id} className="flex items-center justify-between p-3 bg-orange-50 rounded-lg border border-orange-200" data-testid={`staff-off-${leave.id}`}>
+                            <div className="flex-1">
+                              <p className="font-medium">{leave.staffName}</p>
+                              <div className="flex items-center gap-2 mt-1">
+                                <Badge variant="outline" className={`text-xs ${leaveTypeColors[leave.type] || leaveTypeColors.other}`}>
+                                  {leaveTypeLabels[leave.type] || leave.type}
+                                </Badge>
+                                <span className="text-xs text-muted-foreground">
+                                  {new Date(leave.startDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} — {new Date(leave.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                                </span>
+                              </div>
+                              {leave.reason && <p className="text-xs text-muted-foreground mt-1">{leave.reason}</p>}
+                            </div>
+                            <div className="text-right">
+                              {daysRemaining > 0 ? (
+                                <span className="text-xs text-orange-600">{daysRemaining}d left</span>
+                              ) : (
+                                <span className="text-xs text-green-600">Last day</span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {staffOffToday.filter(s => !activeLeaveToday.some(l => l.staffMemberId === s.id)).map(member => (
+                        <div key={member.id} className="flex items-center justify-between p-3 bg-orange-50 rounded-lg border border-orange-200">
+                          <div>
+                            <p className="font-medium">{member.firstName} {member.lastName}</p>
+                            <Badge variant="outline" className="text-xs bg-gray-100 text-gray-700 border-gray-200 mt-1">
+                              {member.status === 'sick' ? 'Sick' : 'On Leave'}
+                            </Badge>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <CalendarClock className="h-5 w-5 text-blue-500" />
+                    Upcoming Leave (Next 14 Days)
+                    {upcomingLeave.filter(l => l.startDate > new Date().toISOString().split('T')[0]).length > 0 && (
+                      <Badge variant="secondary" className="ml-auto">{upcomingLeave.filter(l => l.startDate > new Date().toISOString().split('T')[0]).length}</Badge>
+                    )}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {(() => {
+                    const todayStr = new Date().toISOString().split('T')[0];
+                    const futureLeave = upcomingLeave.filter(l => l.endDate >= todayStr);
+                    if (futureLeave.length === 0) {
+                      return (
+                        <div className="flex items-center gap-3 p-4 bg-green-50 rounded-lg">
+                          <CheckCircle2 className="h-5 w-5 text-green-500" />
+                          <p className="text-green-700">No upcoming leave booked</p>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="space-y-2 max-h-80 overflow-y-auto">
+                        {futureLeave.map(leave => {
+                          const isToday = leave.startDate <= todayStr && leave.endDate >= todayStr;
+                          const leaveTypeLabels: Record<string, string> = {
+                            holiday: 'Holiday', sick: 'Sick', personal: 'Personal',
+                            other: 'Other', training: 'Training', compassionate: 'Compassionate',
+                          };
+                          return (
+                            <div key={leave.id} className={`flex items-center justify-between p-3 rounded-lg border ${isToday ? 'bg-orange-50 border-orange-200' : 'bg-blue-50 border-blue-200'}`}>
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-medium text-sm">{leave.staffName}</p>
+                                  {isToday && <Badge variant="outline" className="text-[10px] h-4 border-orange-300 text-orange-600">Today</Badge>}
+                                </div>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <span className="text-xs text-muted-foreground">
+                                    {leaveTypeLabels[leave.type] || leave.type}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {new Date(leave.startDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} — {new Date(leave.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </CardContent>
+              </Card>
+            </div>
+
+            {leaveRequests.length > 0 && (
+              <Card className="border-orange-300 bg-orange-50/30">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <AlertTriangle className="h-5 w-5 text-orange-500" />
+                    Pending Leave Requests
+                    <Badge variant="secondary" className="ml-auto">{leaveRequests.length} awaiting approval</Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {leaveRequests.map(req => (
+                      <div key={req.id} className="flex items-center justify-between p-3 bg-white rounded-lg border">
+                        <div>
+                          <p className="font-medium">{req.staffName}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {req.type} — {new Date(req.startDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} to {new Date(req.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                          </p>
+                          {req.reason && <p className="text-xs text-muted-foreground mt-0.5">{req.reason}</p>}
+                        </div>
+                        <Button variant="outline" size="sm" asChild>
+                          <Link href="/staff-leave">Review</Link>
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <div className="grid gap-4 md:grid-cols-2">
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-orange-500" />Coverage Alerts</CardTitle></CardHeader>
                 <CardContent>
@@ -860,18 +1043,45 @@ export default function OwnerDashboard() {
                   )}
                 </CardContent>
               </Card>
+              <Card>
+                <CardHeader><CardTitle className="flex items-center gap-2"><ExternalLink className="h-5 w-5" />Staffing Links</CardTitle></CardHeader>
+                <CardContent className="space-y-2">
+                  <Button variant="outline" className="w-full justify-start" asChild><Link href="/staff-leave"><CalendarClock className="h-4 w-4 mr-2" />Leave & Holidays{leaveRequests.length > 0 && <Badge variant="secondary" className="ml-auto">{leaveRequests.length} pending</Badge>}</Link></Button>
+                  <Button variant="outline" className="w-full justify-start" asChild><Link href="/classes"><Calendar className="h-4 w-4 mr-2" />Class Schedule</Link></Button>
+                  <Button variant="outline" className="w-full justify-start" asChild><Link href="/users"><Users className="h-4 w-4 mr-2" />Staff Directory</Link></Button>
+                  <Button variant="outline" className="w-full justify-start" asChild><Link href="/settings"><Settings className="h-4 w-4 mr-2" />School Settings</Link></Button>
+                </CardContent>
+              </Card>
             </div>
+
             <Card>
               <CardHeader><CardTitle>Team Overview</CardTitle></CardHeader>
               <CardContent>
                 {staff.length === 0 ? <p className="text-muted-foreground text-center py-8">No staff members yet.</p> : (
                   <div className="space-y-3">
-                    {staff.map(member => (
-                      <div key={member.id} className="flex items-center justify-between border-b pb-2">
-                        <div><p className="font-medium">{member.firstName} {member.lastName}</p><p className="text-sm text-muted-foreground">{member.email}</p></div>
-                        <Badge variant="outline">{labelsMap[member.role] || member.role}</Badge>
-                      </div>
-                    ))}
+                    {staff.map(member => {
+                      const isOff = staffOffToday.some(s => s.id === member.id);
+                      const memberLeave = activeLeaveToday.find(l => l.staffMemberId === member.id);
+                      return (
+                        <div key={member.id} className={`flex items-center justify-between border-b pb-2 ${isOff ? 'opacity-60' : ''}`}>
+                          <div className="flex items-center gap-3">
+                            <div className={`w-2 h-2 rounded-full ${isOff ? 'bg-orange-500' : 'bg-green-500'}`} />
+                            <div>
+                              <p className="font-medium">{member.firstName} {member.lastName}</p>
+                              <p className="text-sm text-muted-foreground">{member.email}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {isOff && (
+                              <Badge variant="outline" className="text-xs border-orange-300 text-orange-600">
+                                {memberLeave ? (memberLeave.type === 'holiday' ? 'Holiday' : memberLeave.type === 'sick' ? 'Sick' : memberLeave.type) : (member.status === 'sick' ? 'Sick' : 'Off')}
+                              </Badge>
+                            )}
+                            <Badge variant="outline">{labelsMap[member.role] || member.role}</Badge>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
