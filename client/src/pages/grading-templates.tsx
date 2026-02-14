@@ -97,6 +97,8 @@ export default function GradingTemplates() {
   const [deleteTemplateId, setDeleteTemplateId] = useState<string | null>(null);
   const [editingCriteriaId, setEditingCriteriaId] = useState<string | null>(null);
   const [isAddCriteriaOpen, setIsAddCriteriaOpen] = useState(false);
+  const [quickAddName, setQuickAddName] = useState("");
+  const [quickAddPoints, setQuickAddPoints] = useState("10");
 
   const [newTemplate, setNewTemplate] = useState({
     name: "",
@@ -216,10 +218,10 @@ export default function GradingTemplates() {
       queryClient.invalidateQueries({ queryKey: ["/api/grading-templates"] });
       setIsAddCriteriaOpen(false);
       resetCriteriaForm();
-      toast({ title: "Criterion added", description: "The criterion has been added to the grading sheet." });
+      toast({ title: "Test question added", description: "The question has been added to the grading sheet." });
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to add criterion.", variant: "destructive" });
+      toast({ title: "Error", description: "Failed to add question.", variant: "destructive" });
     },
   });
 
@@ -244,10 +246,10 @@ export default function GradingTemplates() {
       queryClient.invalidateQueries({ queryKey: ["grading-criteria", selectedTemplateId] });
       queryClient.invalidateQueries({ queryKey: ["/api/grading-templates"] });
       setEditingCriteriaId(null);
-      toast({ title: "Criterion updated", description: "The criterion has been updated." });
+      toast({ title: "Question updated", description: "The test question has been updated." });
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to update criterion.", variant: "destructive" });
+      toast({ title: "Error", description: "Failed to update question.", variant: "destructive" });
     },
   });
 
@@ -258,12 +260,44 @@ export default function GradingTemplates() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["grading-criteria", selectedTemplateId] });
       queryClient.invalidateQueries({ queryKey: ["/api/grading-templates"] });
-      toast({ title: "Criterion removed", description: "The criterion has been removed from the grading sheet." });
+      toast({ title: "Question removed", description: "The test question has been removed from the grading sheet." });
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to remove criterion.", variant: "destructive" });
+      toast({ title: "Error", description: "Failed to remove question.", variant: "destructive" });
     },
   });
+
+  const quickAddMutation = useMutation({
+    mutationFn: async () => {
+      const payload = {
+        templateId: selectedTemplateId,
+        name: quickAddName.trim(),
+        scoringType: "pass_fail",
+        points: parseInt(quickAddPoints) || 10,
+        isRequired: 1,
+        sortOrder: criteria.length,
+      };
+      const res = await apiRequest("POST", `/api/grading-templates/${selectedTemplateId}/criteria`, payload);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["grading-criteria", selectedTemplateId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/grading-templates"] });
+      setQuickAddName("");
+      toast({ title: "Test question added", description: `"${quickAddName.trim()}" added as a pass/fail question.` });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to add test question.", variant: "destructive" });
+    },
+  });
+
+  function handleQuickAdd() {
+    if (!quickAddName.trim()) {
+      toast({ title: "Error", description: "Please enter a question name.", variant: "destructive" });
+      return;
+    }
+    quickAddMutation.mutate();
+  }
 
   function resetCriteriaForm() {
     setNewCriteria({
@@ -323,7 +357,7 @@ export default function GradingTemplates() {
 
   function handleSaveCriteria() {
     if (!newCriteria.name.trim()) {
-      toast({ title: "Error", description: "Criterion name is required.", variant: "destructive" });
+      toast({ title: "Error", description: "Question name is required.", variant: "destructive" });
       return;
     }
     if (editingCriteriaId) {
@@ -377,16 +411,56 @@ export default function GradingTemplates() {
                   {selectedTemplate.name}
                 </h1>
                 <p className="text-muted-foreground">
-                  {selectedTemplate.description || "Manage criteria for this grading sheet"}
+                  {selectedTemplate.description || "Manage test questions for this grading sheet"}
                   {" "}<span className="text-sm font-medium">| Pass Rate: {selectedTemplate.passRate ?? 70}%</span>
                 </p>
               </div>
             </div>
-            <Button onClick={() => { resetCriteriaForm(); setIsAddCriteriaOpen(true); }} data-testid="button-add-criterion">
+            <Button variant="outline" onClick={() => { resetCriteriaForm(); setIsAddCriteriaOpen(true); }} data-testid="button-add-criterion">
               <Plus className="h-4 w-4 mr-2" />
-              Add Criterion
+              Advanced Question
             </Button>
           </div>
+
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex flex-wrap gap-3 items-end">
+                <div className="flex-1 min-w-[200px] space-y-1">
+                  <Label>Quick Add Test Question (Pass / Fail)</Label>
+                  <Input
+                    value={quickAddName}
+                    onChange={(e) => setQuickAddName(e.target.value)}
+                    placeholder="e.g. Jab, Front Kick, Kata 1..."
+                    onKeyDown={(e) => { if (e.key === "Enter") handleQuickAdd(); }}
+                    data-testid="input-quick-add-name"
+                  />
+                </div>
+                <div className="w-24 space-y-1">
+                  <Label>Points</Label>
+                  <Input
+                    type="number"
+                    value={quickAddPoints}
+                    onChange={(e) => setQuickAddPoints(e.target.value)}
+                    min="0"
+                    data-testid="input-quick-add-points"
+                  />
+                </div>
+                <Button
+                  onClick={handleQuickAdd}
+                  disabled={quickAddMutation.isPending || !quickAddName.trim()}
+                  data-testid="button-quick-add"
+                >
+                  {quickAddMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Plus className="h-4 w-4 mr-2" />
+                  )}
+                  Add
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">Type a technique or skill name and press Enter or click Add. Each question gets a Pass/Fail tick box.</p>
+            </CardContent>
+          </Card>
 
           {criteriaLoading ? (
             <div className="flex justify-center py-12">
@@ -396,8 +470,8 @@ export default function GradingTemplates() {
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12 text-muted-foreground">
                 <ListChecks className="h-12 w-12 mb-4" />
-                <h2 className="text-xl font-semibold mb-2">No Criteria Yet</h2>
-                <p>Add criteria to build your grading sheet.</p>
+                <h2 className="text-xl font-semibold mb-2">No Test Questions Yet</h2>
+                <p>Use the quick add bar above to add test questions like Jab, Front Kick, Kata etc.</p>
               </CardContent>
             </Card>
           ) : (
@@ -503,8 +577,8 @@ export default function GradingTemplates() {
           <Dialog open={isAddCriteriaOpen} onOpenChange={setIsAddCriteriaOpen}>
             <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>Add Criterion</DialogTitle>
-                <DialogDescription>Add a new criterion to the grading sheet.</DialogDescription>
+                <DialogTitle>Add Advanced Test Question</DialogTitle>
+                <DialogDescription>Add a test question with custom scoring options.</DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-4">
                 {renderCriteriaForm()}
@@ -513,7 +587,7 @@ export default function GradingTemplates() {
                 <Button variant="outline" onClick={() => setIsAddCriteriaOpen(false)}>Cancel</Button>
                 <Button onClick={handleSaveCriteria} disabled={createCriteriaMutation.isPending} data-testid="button-submit-criterion">
                   {createCriteriaMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Add Criterion
+                  Add Question
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -527,11 +601,11 @@ export default function GradingTemplates() {
     return (
       <>
         <div className="space-y-2">
-          <Label>Criterion Name</Label>
+          <Label>Question Name</Label>
           <Input
             value={newCriteria.name}
             onChange={(e) => setNewCriteria({ ...newCriteria, name: e.target.value })}
-            placeholder="e.g. Kata Performance"
+            placeholder="e.g. Jab, Front Kick, Kata Performance"
             data-testid="input-criteria-name"
           />
         </div>
