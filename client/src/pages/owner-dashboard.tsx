@@ -397,6 +397,23 @@ export default function OwnerDashboard() {
     },
   });
 
+  const cancelLeaveMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/leave-requests/${id}/cancel`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests-pending"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests-active-today"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests-upcoming"] });
+      toast({ title: "Leave cancelled", description: "The leave has been cancelled." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to cancel leave.", variant: "destructive" });
+    },
+  });
+
   const activeStudents = students.filter(s => s.status === "active");
   const inactiveStudents = students.filter(s => s.status !== "active");
   
@@ -914,12 +931,23 @@ export default function OwnerDashboard() {
                               </div>
                               {leave.reason && <p className="text-xs text-muted-foreground mt-1">{leave.reason}</p>}
                             </div>
-                            <div className="text-right">
+                            <div className="text-right flex flex-col items-end gap-1">
                               {daysRemaining > 0 ? (
                                 <span className="text-xs text-orange-600">{daysRemaining}d left</span>
                               ) : (
                                 <span className="text-xs text-green-600">Last day</span>
                               )}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-6 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 px-2"
+                                onClick={() => cancelLeaveMutation.mutate(leave.id)}
+                                disabled={cancelLeaveMutation.isPending}
+                                data-testid={`button-cancel-leave-${leave.id}`}
+                              >
+                                <X className="h-3 w-3 mr-1" />
+                                Cancel
+                              </Button>
                             </div>
                           </div>
                         );

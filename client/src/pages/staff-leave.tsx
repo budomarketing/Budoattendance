@@ -63,6 +63,7 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
   pending: { label: "Pending", variant: "secondary" },
   approved: { label: "Approved", variant: "default" },
   rejected: { label: "Rejected", variant: "destructive" },
+  cancelled: { label: "Cancelled", variant: "outline" },
 };
 
 export default function StaffLeave() {
@@ -136,6 +137,22 @@ export default function StaffLeave() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
       toast({ title: "Request rejected", description: "The leave request has been rejected." });
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/leave-requests/${id}/cancel`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests-active-today"] });
+      queryClient.invalidateQueries({ queryKey: ["leave-requests-upcoming"] });
+      toast({ title: "Leave cancelled", description: "The leave has been cancelled." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to cancel leave.", variant: "destructive" });
     },
   });
 
@@ -453,16 +470,31 @@ export default function StaffLeave() {
                               )}
                             </div>
                           </div>
-                          {request.status === "pending" && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => deleteMutation.mutate(request.id)}
-                              data-testid={`button-delete-${request.id}`}
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
-                          )}
+                          <div className="flex gap-2 shrink-0">
+                            {request.status === "approved" && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-destructive hover:text-destructive border-destructive/30 hover:bg-destructive/10"
+                                onClick={() => cancelMutation.mutate(request.id)}
+                                disabled={cancelMutation.isPending}
+                                data-testid={`button-cancel-${request.id}`}
+                              >
+                                <X className="h-4 w-4 mr-1" />
+                                Cancel Leave
+                              </Button>
+                            )}
+                            {request.status === "pending" && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => deleteMutation.mutate(request.id)}
+                                data-testid={`button-delete-${request.id}`}
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       </CardContent>
                     </Card>

@@ -962,6 +962,16 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/leave-requests/:id/cancel", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const request = await storage.updateLeaveRequest(userId, req.params.id, { status: "cancelled" });
+      res.json(request);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to cancel leave request" });
+    }
+  });
+
   app.delete("/api/leave-requests/:id", protectedRoute, async (req, res) => {
     try {
       const userId = getUserId(req);
