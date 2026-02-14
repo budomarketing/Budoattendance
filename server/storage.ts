@@ -1438,6 +1438,16 @@ export class DatabaseStorage implements IStorage {
     return student || null;
   }
 
+  async getStudentsByName(userId: string, name: string): Promise<Student[]> {
+    const normalised = name.toLowerCase().replace(/\s+/g, ' ').trim();
+    const allStudents = await db.select().from(students).where(eq(students.userId, userId));
+    return allStudents.filter(s => {
+      const full = `${s.firstName} ${s.lastName}`.toLowerCase().replace(/\s+/g, ' ').trim();
+      const reversed = `${s.lastName} ${s.firstName}`.toLowerCase().replace(/\s+/g, ' ').trim();
+      return full === normalised || reversed === normalised;
+    });
+  }
+
   async isStudentEnrolledInClass(userId: string, classId: string, studentId: string): Promise<boolean> {
     const [enrollment] = await db.select().from(classEnrollments).where(
       and(

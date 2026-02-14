@@ -17,7 +17,7 @@ export default function PermanentCheckIn() {
   const token = params?.token;
   
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
-  const [enrollmentNumber, setEnrollmentNumber] = useState("");
+  const [studentName, setStudentName] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ success: boolean; message: string; studentName?: string } | null>(null);
@@ -41,7 +41,7 @@ export default function PermanentCheckIn() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!enrollmentNumber.trim() || !token) return;
+    if (!studentName.trim() || !token) return;
     
     setSubmitting(true);
     setResult(null);
@@ -50,13 +50,13 @@ export default function PermanentCheckIn() {
       const res = await fetch("/api/permanent-qr-checkin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, enrollmentNumber: enrollmentNumber.trim() }),
+        body: JSON.stringify({ token, studentName: studentName.trim() }),
       });
       const data = await res.json();
       
       if (res.ok) {
         setResult({ success: true, message: data.message, studentName: data.studentName });
-        setEnrollmentNumber("");
+        setStudentName("");
       } else {
         setResult({ success: false, message: data.message });
       }
@@ -69,7 +69,7 @@ export default function PermanentCheckIn() {
 
   const handleCheckAnother = () => {
     setResult(null);
-    setEnrollmentNumber("");
+    setStudentName("");
   };
 
   if (loading) {
@@ -133,15 +133,15 @@ export default function PermanentCheckIn() {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="enrollmentNumber">Enrolment Number</Label>
+              <Label htmlFor="studentName">Your Name</Label>
               <Input
-                id="enrollmentNumber"
+                id="studentName"
                 type="text"
-                placeholder="Enter your enrolment number"
-                value={enrollmentNumber}
-                onChange={(e) => setEnrollmentNumber(e.target.value)}
+                placeholder="Enter your full name"
+                value={studentName}
+                onChange={(e) => setStudentName(e.target.value)}
                 disabled={submitting}
-                data-testid="input-enrollment-number"
+                data-testid="input-student-name"
                 autoFocus
               />
             </div>
@@ -155,7 +155,7 @@ export default function PermanentCheckIn() {
             <Button 
               type="submit" 
               className="w-full" 
-              disabled={submitting || !enrollmentNumber.trim()}
+              disabled={submitting || !studentName.trim()}
               data-testid="button-check-in"
             >
               {submitting ? (
