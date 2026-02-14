@@ -26,7 +26,9 @@ import {
   Home,
   WifiOff,
   CloudUpload,
-  Loader2
+  Loader2,
+  FileEdit,
+  ClipboardList
 } from "lucide-react";
 import { useState } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -138,6 +140,8 @@ export default function Layout({ children }: LayoutProps) {
   ];
 
   const gradingTestingItems: NavItem[] = [
+    { name: t('nav.gradingSheets', 'Grading Sheets'), href: "/grading-templates", icon: FileEdit, permission: "belt_ranks.manage" },
+    { name: t('nav.gradingSessions', 'Grading Sessions'), href: "/grading-sessions", icon: ClipboardList, permission: "belt_ranks.manage" },
     { name: t('nav.testingCandidates'), href: "/testing-candidates", icon: ClipboardCheck, permission: "students.view", feature: "grading_ready.flag" },
     { name: t('nav.bulkPromotions', 'Bulk Promotions'), href: "/bulk-promotions", icon: ArrowUpCircle, permission: "belt_ranks.manage", feature: "belt_requirements" },
   ];
@@ -158,7 +162,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const filteredGradingTestingItems = filterByPermissionAndFeature(gradingTestingItems);
   const showGradingTesting = filteredGradingTestingItems.length > 0;
-  const isGradingTestingActive = location === "/testing-candidates" || location === "/bulk-promotions";
+  const isGradingTestingActive = location === "/testing-candidates" || location === "/bulk-promotions" || location === "/grading-templates" || location === "/grading-sessions";
 
   const filteredStudentsItems = filterByPermissionAndFeature(studentsItems);
   const showStudents = filteredStudentsItems.length > 0;

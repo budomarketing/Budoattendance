@@ -42,6 +42,7 @@ The `shared/` directory contains common definitions like Drizzle table schemas a
 - **Student Portal**: Provides students/parents access to attendance, awards, announcements, and training assignments with separate authentication.
 - **Multi-Style & Instructor Support**: Students can be assigned to multiple martial arts styles, each with independent belt tracking, and can have multiple instructors, potentially linked to specific styles.
 - **Owner Operating System (OOS)**: A unified dashboard for school owners, featuring customisable role labels, AI-generated insights, weekly scorecards, and playbooks.
+- **Grading/Graduation System**: Custom grading sheet builder with belt-dependent criteria, multiple scoring types (pass/fail, numeric scales, multiple choice), grading sessions for testing students with auto-save scoring. Located under Grading/Testing nav menu. Tables: `grading_templates`, `grading_template_criteria`, `grading_sessions`, `grading_session_students`, `grading_scores`.
 
 ## External Dependencies
 

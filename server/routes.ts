@@ -5479,6 +5479,251 @@ export async function registerRoutes(
   });
 
   // ==========================================
+  // Grading Templates Endpoints
+  // ==========================================
+
+  app.get("/api/grading-templates", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const templates = await storage.getGradingTemplates(userId);
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching grading templates:", error);
+      res.status(500).json({ message: "Failed to fetch grading templates" });
+    }
+  });
+
+  app.get("/api/grading-templates/:id", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const template = await storage.getGradingTemplate(userId, req.params.id);
+      if (!template) return res.status(404).json({ message: "Template not found" });
+      res.json(template);
+    } catch (error) {
+      console.error("Error fetching grading template:", error);
+      res.status(500).json({ message: "Failed to fetch grading template" });
+    }
+  });
+
+  app.post("/api/grading-templates", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, styleId, beltSystemId, description, isActive } = req.body;
+      if (!name || typeof name !== 'string') return res.status(400).json({ message: "Name is required" });
+      const created = await storage.createGradingTemplate(userId, { name, styleId, beltSystemId, description, isActive });
+      res.json(created);
+    } catch (error) {
+      console.error("Error creating grading template:", error);
+      res.status(500).json({ message: "Failed to create grading template" });
+    }
+  });
+
+  app.patch("/api/grading-templates/:id", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const updated = await storage.updateGradingTemplate(userId, req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating grading template:", error);
+      res.status(500).json({ message: "Failed to update grading template" });
+    }
+  });
+
+  app.delete("/api/grading-templates/:id", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteGradingTemplate(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting grading template:", error);
+      res.status(500).json({ message: "Failed to delete grading template" });
+    }
+  });
+
+  // Grading Template Criteria
+  app.get("/api/grading-templates/:templateId/criteria", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const criteria = await storage.getGradingTemplateCriteria(userId, req.params.templateId);
+      res.json(criteria);
+    } catch (error) {
+      console.error("Error fetching grading criteria:", error);
+      res.status(500).json({ message: "Failed to fetch grading criteria" });
+    }
+  });
+
+  app.post("/api/grading-templates/:templateId/criteria", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, description, scoringType, options, maxScore, passingScore, beltRankIds, sortOrder, isRequired } = req.body;
+      if (!name || typeof name !== 'string') return res.status(400).json({ message: "Name is required" });
+      const created = await storage.createGradingTemplateCriteria(userId, {
+        templateId: req.params.templateId, name, description, scoringType, options, maxScore, passingScore, beltRankIds, sortOrder, isRequired,
+      });
+      res.json(created);
+    } catch (error) {
+      console.error("Error creating grading criteria:", error);
+      res.status(500).json({ message: "Failed to create grading criteria" });
+    }
+  });
+
+  app.patch("/api/grading-criteria/:id", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const updated = await storage.updateGradingTemplateCriteria(userId, req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating grading criteria:", error);
+      res.status(500).json({ message: "Failed to update grading criteria" });
+    }
+  });
+
+  app.delete("/api/grading-criteria/:id", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteGradingTemplateCriteria(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting grading criteria:", error);
+      res.status(500).json({ message: "Failed to delete grading criteria" });
+    }
+  });
+
+  // ==========================================
+  // Grading Sessions Endpoints
+  // ==========================================
+
+  app.get("/api/grading-sessions", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const sessions = await storage.getGradingSessions(userId);
+      res.json(sessions);
+    } catch (error) {
+      console.error("Error fetching grading sessions:", error);
+      res.status(500).json({ message: "Failed to fetch grading sessions" });
+    }
+  });
+
+  app.get("/api/grading-sessions/:id", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const session = await storage.getGradingSession(userId, req.params.id);
+      if (!session) return res.status(404).json({ message: "Session not found" });
+      res.json(session);
+    } catch (error) {
+      console.error("Error fetching grading session:", error);
+      res.status(500).json({ message: "Failed to fetch grading session" });
+    }
+  });
+
+  app.post("/api/grading-sessions", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { templateId, name, date, locationId, status, notes } = req.body;
+      if (!templateId || !name || !date) return res.status(400).json({ message: "Template, name, and date are required" });
+      const created = await storage.createGradingSession(userId, { templateId, name, date, locationId, status, notes });
+      res.json(created);
+    } catch (error) {
+      console.error("Error creating grading session:", error);
+      res.status(500).json({ message: "Failed to create grading session" });
+    }
+  });
+
+  app.patch("/api/grading-sessions/:id", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const updated = await storage.updateGradingSession(userId, req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating grading session:", error);
+      res.status(500).json({ message: "Failed to update grading session" });
+    }
+  });
+
+  app.delete("/api/grading-sessions/:id", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteGradingSession(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting grading session:", error);
+      res.status(500).json({ message: "Failed to delete grading session" });
+    }
+  });
+
+  // Grading Session Students
+  app.get("/api/grading-sessions/:sessionId/students", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const students = await storage.getGradingSessionStudents(userId, req.params.sessionId);
+      res.json(students);
+    } catch (error) {
+      console.error("Error fetching grading session students:", error);
+      res.status(500).json({ message: "Failed to fetch session students" });
+    }
+  });
+
+  app.post("/api/grading-sessions/:sessionId/students", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentId, targetBeltId } = req.body;
+      if (!studentId) return res.status(400).json({ message: "Student ID is required" });
+      const created = await storage.addGradingSessionStudent(userId, { sessionId: req.params.sessionId, studentId, targetBeltId });
+      res.json(created);
+    } catch (error) {
+      console.error("Error adding student to grading session:", error);
+      res.status(500).json({ message: "Failed to add student to session" });
+    }
+  });
+
+  app.patch("/api/grading-session-students/:id", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const updated = await storage.updateGradingSessionStudent(userId, req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating grading session student:", error);
+      res.status(500).json({ message: "Failed to update session student" });
+    }
+  });
+
+  app.delete("/api/grading-session-students/:id", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.removeGradingSessionStudent(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing student from grading session:", error);
+      res.status(500).json({ message: "Failed to remove student from session" });
+    }
+  });
+
+  // Grading Scores
+  app.get("/api/grading-sessions/:sessionId/scores", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const scores = await storage.getGradingScores(userId, req.params.sessionId);
+      res.json(scores);
+    } catch (error) {
+      console.error("Error fetching grading scores:", error);
+      res.status(500).json({ message: "Failed to fetch grading scores" });
+    }
+  });
+
+  app.post("/api/grading-sessions/:sessionId/scores", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { sessionStudentId, criteriaId, score, numericScore, notes } = req.body;
+      if (!sessionStudentId || !criteriaId) return res.status(400).json({ message: "Student and criteria are required" });
+      const result = await storage.upsertGradingScore(userId, { sessionId: req.params.sessionId, sessionStudentId, criteriaId, score, numericScore, notes });
+      res.json(result);
+    } catch (error) {
+      console.error("Error saving grading score:", error);
+      res.status(500).json({ message: "Failed to save grading score" });
+    }
+  });
+
+  // ==========================================
   // Leadership Levels Endpoints
   // ==========================================
 

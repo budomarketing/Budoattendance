@@ -196,6 +196,21 @@ import {
   type InsertTaskStripeType,
   type StudentTaskStripe,
   type InsertStudentTaskStripe,
+  gradingTemplates,
+  gradingTemplateCriteria,
+  gradingSessions,
+  gradingSessionStudents,
+  gradingScores,
+  type GradingTemplate,
+  type InsertGradingTemplate,
+  type GradingTemplateCriteria,
+  type InsertGradingTemplateCriteria,
+  type GradingSession,
+  type InsertGradingSession,
+  type GradingSessionStudent,
+  type InsertGradingSessionStudent,
+  type GradingScore,
+  type InsertGradingScore,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -668,6 +683,37 @@ export interface IStorage {
   getAllStudentTaskStripes(userId: string): Promise<StudentTaskStripe[]>;
   awardTaskStripe(userId: string, data: Omit<InsertStudentTaskStripe, 'userId'>): Promise<StudentTaskStripe>;
   deleteStudentTaskStripe(userId: string, id: string): Promise<void>;
+
+  // Grading Templates
+  getGradingTemplates(userId: string): Promise<GradingTemplate[]>;
+  getGradingTemplate(userId: string, id: string): Promise<GradingTemplate | undefined>;
+  createGradingTemplate(userId: string, data: Omit<InsertGradingTemplate, 'userId'>): Promise<GradingTemplate>;
+  updateGradingTemplate(userId: string, id: string, data: Partial<Omit<InsertGradingTemplate, 'userId'>>): Promise<GradingTemplate>;
+  deleteGradingTemplate(userId: string, id: string): Promise<void>;
+
+  // Grading Template Criteria
+  getGradingTemplateCriteria(userId: string, templateId: string): Promise<GradingTemplateCriteria[]>;
+  createGradingTemplateCriteria(userId: string, data: Omit<InsertGradingTemplateCriteria, 'userId'>): Promise<GradingTemplateCriteria>;
+  updateGradingTemplateCriteria(userId: string, id: string, data: Partial<Omit<InsertGradingTemplateCriteria, 'userId'>>): Promise<GradingTemplateCriteria>;
+  deleteGradingTemplateCriteria(userId: string, id: string): Promise<void>;
+
+  // Grading Sessions
+  getGradingSessions(userId: string): Promise<GradingSession[]>;
+  getGradingSession(userId: string, id: string): Promise<GradingSession | undefined>;
+  createGradingSession(userId: string, data: Omit<InsertGradingSession, 'userId'>): Promise<GradingSession>;
+  updateGradingSession(userId: string, id: string, data: Partial<Omit<InsertGradingSession, 'userId'>>): Promise<GradingSession>;
+  deleteGradingSession(userId: string, id: string): Promise<void>;
+
+  // Grading Session Students
+  getGradingSessionStudents(userId: string, sessionId: string): Promise<GradingSessionStudent[]>;
+  addGradingSessionStudent(userId: string, data: Omit<InsertGradingSessionStudent, 'userId'>): Promise<GradingSessionStudent>;
+  updateGradingSessionStudent(userId: string, id: string, data: Partial<Omit<InsertGradingSessionStudent, 'userId'>>): Promise<GradingSessionStudent>;
+  removeGradingSessionStudent(userId: string, id: string): Promise<void>;
+
+  // Grading Scores
+  getGradingScores(userId: string, sessionId: string): Promise<GradingScore[]>;
+  upsertGradingScore(userId: string, data: Omit<InsertGradingScore, 'userId'>): Promise<GradingScore>;
+  deleteGradingScoresBySession(userId: string, sessionId: string): Promise<void>;
 }
 
 // Tenant info for master dashboard
@@ -3696,6 +3742,154 @@ export class DatabaseStorage implements IStorage {
 
   async deleteStudentTaskStripe(userId: string, id: string): Promise<void> {
     await db.delete(studentTaskStripes).where(and(eq(studentTaskStripes.id, id), eq(studentTaskStripes.userId, userId)));
+  }
+
+  // Grading Templates
+  async getGradingTemplates(userId: string): Promise<GradingTemplate[]> {
+    return db.select().from(gradingTemplates).where(eq(gradingTemplates.userId, userId)).orderBy(desc(gradingTemplates.createdAt));
+  }
+
+  async getGradingTemplate(userId: string, id: string): Promise<GradingTemplate | undefined> {
+    const [result] = await db.select().from(gradingTemplates)
+      .where(and(eq(gradingTemplates.id, id), eq(gradingTemplates.userId, userId)));
+    return result;
+  }
+
+  async createGradingTemplate(userId: string, data: Omit<InsertGradingTemplate, 'userId'>): Promise<GradingTemplate> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(gradingTemplates).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateGradingTemplate(userId: string, id: string, data: Partial<Omit<InsertGradingTemplate, 'userId'>>): Promise<GradingTemplate> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(gradingTemplates)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(gradingTemplates.id, id), eq(gradingTemplates.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteGradingTemplate(userId: string, id: string): Promise<void> {
+    await db.delete(gradingTemplateCriteria).where(and(eq(gradingTemplateCriteria.templateId, id), eq(gradingTemplateCriteria.userId, userId)));
+    await db.delete(gradingTemplates).where(and(eq(gradingTemplates.id, id), eq(gradingTemplates.userId, userId)));
+  }
+
+  // Grading Template Criteria
+  async getGradingTemplateCriteria(userId: string, templateId: string): Promise<GradingTemplateCriteria[]> {
+    return db.select().from(gradingTemplateCriteria)
+      .where(and(eq(gradingTemplateCriteria.userId, userId), eq(gradingTemplateCriteria.templateId, templateId)))
+      .orderBy(asc(gradingTemplateCriteria.sortOrder));
+  }
+
+  async createGradingTemplateCriteria(userId: string, data: Omit<InsertGradingTemplateCriteria, 'userId'>): Promise<GradingTemplateCriteria> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(gradingTemplateCriteria).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateGradingTemplateCriteria(userId: string, id: string, data: Partial<Omit<InsertGradingTemplateCriteria, 'userId'>>): Promise<GradingTemplateCriteria> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(gradingTemplateCriteria)
+      .set(sanitized)
+      .where(and(eq(gradingTemplateCriteria.id, id), eq(gradingTemplateCriteria.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteGradingTemplateCriteria(userId: string, id: string): Promise<void> {
+    await db.delete(gradingTemplateCriteria).where(and(eq(gradingTemplateCriteria.id, id), eq(gradingTemplateCriteria.userId, userId)));
+  }
+
+  // Grading Sessions
+  async getGradingSessions(userId: string): Promise<GradingSession[]> {
+    return db.select().from(gradingSessions).where(eq(gradingSessions.userId, userId)).orderBy(desc(gradingSessions.date));
+  }
+
+  async getGradingSession(userId: string, id: string): Promise<GradingSession | undefined> {
+    const [result] = await db.select().from(gradingSessions)
+      .where(and(eq(gradingSessions.id, id), eq(gradingSessions.userId, userId)));
+    return result;
+  }
+
+  async createGradingSession(userId: string, data: Omit<InsertGradingSession, 'userId'>): Promise<GradingSession> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(gradingSessions).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateGradingSession(userId: string, id: string, data: Partial<Omit<InsertGradingSession, 'userId'>>): Promise<GradingSession> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(gradingSessions)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(gradingSessions.id, id), eq(gradingSessions.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteGradingSession(userId: string, id: string): Promise<void> {
+    await db.delete(gradingScores).where(and(eq(gradingScores.sessionId, id), eq(gradingScores.userId, userId)));
+    await db.delete(gradingSessionStudents).where(and(eq(gradingSessionStudents.sessionId, id), eq(gradingSessionStudents.userId, userId)));
+    await db.delete(gradingSessions).where(and(eq(gradingSessions.id, id), eq(gradingSessions.userId, userId)));
+  }
+
+  // Grading Session Students
+  async getGradingSessionStudents(userId: string, sessionId: string): Promise<GradingSessionStudent[]> {
+    return db.select().from(gradingSessionStudents)
+      .where(and(eq(gradingSessionStudents.userId, userId), eq(gradingSessionStudents.sessionId, sessionId)));
+  }
+
+  async addGradingSessionStudent(userId: string, data: Omit<InsertGradingSessionStudent, 'userId'>): Promise<GradingSessionStudent> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(gradingSessionStudents).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateGradingSessionStudent(userId: string, id: string, data: Partial<Omit<InsertGradingSessionStudent, 'userId'>>): Promise<GradingSessionStudent> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(gradingSessionStudents)
+      .set(sanitized)
+      .where(and(eq(gradingSessionStudents.id, id), eq(gradingSessionStudents.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async removeGradingSessionStudent(userId: string, id: string): Promise<void> {
+    const [student] = await db.select().from(gradingSessionStudents)
+      .where(and(eq(gradingSessionStudents.id, id), eq(gradingSessionStudents.userId, userId)));
+    if (student) {
+      await db.delete(gradingScores).where(and(eq(gradingScores.sessionStudentId, id), eq(gradingScores.userId, userId)));
+    }
+    await db.delete(gradingSessionStudents).where(and(eq(gradingSessionStudents.id, id), eq(gradingSessionStudents.userId, userId)));
+  }
+
+  // Grading Scores
+  async getGradingScores(userId: string, sessionId: string): Promise<GradingScore[]> {
+    return db.select().from(gradingScores)
+      .where(and(eq(gradingScores.userId, userId), eq(gradingScores.sessionId, sessionId)));
+  }
+
+  async upsertGradingScore(userId: string, data: Omit<InsertGradingScore, 'userId'>): Promise<GradingScore> {
+    const sanitized = sanitizeData(data as any);
+    const existing = await db.select().from(gradingScores)
+      .where(and(
+        eq(gradingScores.userId, userId),
+        eq(gradingScores.sessionStudentId, sanitized.sessionStudentId as string),
+        eq(gradingScores.criteriaId, sanitized.criteriaId as string),
+      ));
+    if (existing.length > 0) {
+      const [updated] = await db.update(gradingScores)
+        .set({ score: sanitized.score as string, numericScore: sanitized.numericScore as number, notes: sanitized.notes as string })
+        .where(eq(gradingScores.id, existing[0].id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(gradingScores).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async deleteGradingScoresBySession(userId: string, sessionId: string): Promise<void> {
+    await db.delete(gradingScores).where(and(eq(gradingScores.sessionId, sessionId), eq(gradingScores.userId, userId)));
   }
 }
 

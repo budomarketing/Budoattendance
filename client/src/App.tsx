@@ -37,6 +37,8 @@ import LeadershipSettings from "@/pages/leadership-settings";
 import FeatureDisabled from "@/pages/feature-disabled";
 import Badges from "@/pages/badges";
 import InstructorManagement from "@/pages/instructor-management";
+import GradingTemplates from "@/pages/grading-templates";
+import GradingSessions from "@/pages/grading-sessions";
 import SubscriptionExpired from "@/pages/subscription-expired";
 import { useSchoolFeatures } from "@/hooks/use-school-features";
 import { Loader2 } from "lucide-react";
@@ -160,6 +162,16 @@ function AuthenticatedRouter() {
         <Route path="/settings">
           <ProtectedRoute permission="settings.view">
             <Settings />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/grading-templates">
+          <ProtectedRoute permission="belt_ranks.manage">
+            <GradingTemplates />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/grading-sessions">
+          <ProtectedRoute permission="belt_ranks.manage">
+            <GradingSessions />
           </ProtectedRoute>
         </Route>
         <Route path="/bulk-promotions">

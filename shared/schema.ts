@@ -1274,3 +1274,89 @@ export const studentTaskStripes = pgTable("student_task_stripes", {
 export const insertStudentTaskStripeSchema = createInsertSchema(studentTaskStripes).omit({ id: true, awardedAt: true });
 export type InsertStudentTaskStripe = z.infer<typeof insertStudentTaskStripeSchema>;
 export type StudentTaskStripe = typeof studentTaskStripes.$inferSelect;
+
+// Grading Templates - owner-defined grading sheets
+export const gradingTemplates = pgTable("grading_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  styleId: varchar("style_id"),
+  beltSystemId: varchar("belt_system_id"),
+  description: text("description"),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertGradingTemplateSchema = createInsertSchema(gradingTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertGradingTemplate = z.infer<typeof insertGradingTemplateSchema>;
+export type GradingTemplate = typeof gradingTemplates.$inferSelect;
+
+// Grading Template Criteria - individual test items within a template
+export const gradingTemplateCriteria = pgTable("grading_template_criteria", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  templateId: varchar("template_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  scoringType: text("scoring_type").notNull().default("pass_fail"),
+  options: text("options"),
+  maxScore: integer("max_score"),
+  passingScore: integer("passing_score"),
+  beltRankIds: text("belt_rank_ids"),
+  sortOrder: integer("sort_order").default(0),
+  isRequired: integer("is_required").notNull().default(1),
+});
+
+export const insertGradingTemplateCriteriaSchema = createInsertSchema(gradingTemplateCriteria).omit({ id: true });
+export type InsertGradingTemplateCriteria = z.infer<typeof insertGradingTemplateCriteriaSchema>;
+export type GradingTemplateCriteria = typeof gradingTemplateCriteria.$inferSelect;
+
+// Grading Sessions - actual grading events
+export const gradingSessions = pgTable("grading_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  templateId: varchar("template_id").notNull(),
+  name: text("name").notNull(),
+  date: text("date").notNull(),
+  locationId: varchar("location_id"),
+  status: text("status").notNull().default("draft"),
+  notes: text("notes"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertGradingSessionSchema = createInsertSchema(gradingSessions).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertGradingSession = z.infer<typeof insertGradingSessionSchema>;
+export type GradingSession = typeof gradingSessions.$inferSelect;
+
+// Grading Session Students - students enrolled in a grading session
+export const gradingSessionStudents = pgTable("grading_session_students", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  sessionId: varchar("session_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  targetBeltId: varchar("target_belt_id"),
+  overallResult: text("overall_result"),
+  notes: text("notes"),
+});
+
+export const insertGradingSessionStudentSchema = createInsertSchema(gradingSessionStudents).omit({ id: true });
+export type InsertGradingSessionStudent = z.infer<typeof insertGradingSessionStudentSchema>;
+export type GradingSessionStudent = typeof gradingSessionStudents.$inferSelect;
+
+// Grading Scores - individual scores for each student per criterion
+export const gradingScores = pgTable("grading_scores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  sessionId: varchar("session_id").notNull(),
+  sessionStudentId: varchar("session_student_id").notNull(),
+  criteriaId: varchar("criteria_id").notNull(),
+  score: text("score"),
+  numericScore: integer("numeric_score"),
+  notes: text("notes"),
+});
+
+export const insertGradingScoreSchema = createInsertSchema(gradingScores).omit({ id: true });
+export type InsertGradingScore = z.infer<typeof insertGradingScoreSchema>;
+export type GradingScore = typeof gradingScores.$inferSelect;
