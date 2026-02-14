@@ -1,4 +1,4 @@
-const CACHE_NAME = 'budo-student-portal-v3';
+const CACHE_NAME = 'budo-attendance-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -9,7 +9,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
-          .filter((name) => (name.startsWith('budo-parent-portal-') || name.startsWith('budo-student-portal-')) && name !== CACHE_NAME)
+          .filter((name) => (name.startsWith('budo-') && name !== CACHE_NAME))
           .map((name) => caches.delete(name))
       );
     })
@@ -30,6 +30,9 @@ self.addEventListener('fetch', (event) => {
   
   const shouldCache = 
     url.pathname.startsWith('/parent-portal') ||
+    url.pathname.startsWith('/classes') ||
+    url.pathname.startsWith('/attendance') ||
+    url.pathname === '/' ||
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname === '/manifest.json' ||

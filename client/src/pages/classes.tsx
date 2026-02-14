@@ -329,18 +329,29 @@ export default function Classes() {
           sessionId: session?.id || null
         }));
 
+      const wasOffline = !navigator.onLine;
       await markAttendance(records);
       setIsAttendanceOpen(false);
       toast({
-        title: "Attendance Saved",
-        description: `Attendance record for ${selectedClass?.name} has been updated.`,
+        title: wasOffline ? "Attendance Saved Locally" : "Attendance Saved",
+        description: wasOffline 
+          ? `Attendance for ${selectedClass?.name} will sync when you're back online.`
+          : `Attendance record for ${selectedClass?.name} has been updated.`,
       });
-    } catch (error) {
-      toast({
-        title: "Failed to Save Attendance",
-        description: "Could not save attendance records. Please try again.",
-        variant: "destructive",
-      });
+    } catch (error: any) {
+      if (error?.message === "QUEUED_OFFLINE") {
+        setIsAttendanceOpen(false);
+        toast({
+          title: "Attendance Saved Locally",
+          description: `Connection issue — attendance for ${selectedClass?.name} has been saved and will sync automatically.`,
+        });
+      } else {
+        toast({
+          title: "Failed to Save Attendance",
+          description: "Could not save attendance records. Please try again.",
+          variant: "destructive",
+        });
+      }
     }
   };
 

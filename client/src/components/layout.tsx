@@ -23,7 +23,10 @@ import {
   ChevronUp,
   GraduationCap,
   Medal,
-  Home
+  Home,
+  WifiOff,
+  CloudUpload,
+  Loader2
 } from "lucide-react";
 import { useState } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -40,6 +43,56 @@ import { useTranslation } from "react-i18next";
 
 interface LayoutProps {
   children: React.ReactNode;
+}
+
+function OfflineBanner() {
+  const { online, pendingOfflineCount, syncOfflineAttendance } = useStore();
+  const [syncing, setSyncing] = useState(false);
+
+  if (online && pendingOfflineCount === 0) return null;
+
+  const handleSync = async () => {
+    setSyncing(true);
+    try {
+      await syncOfflineAttendance();
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto mb-3">
+      {!online && (
+        <div className="flex items-center gap-2 px-4 py-2 bg-amber-500/15 border border-amber-500/30 rounded-lg text-amber-700 dark:text-amber-400 text-sm" data-testid="offline-banner">
+          <WifiOff className="w-4 h-4 flex-shrink-0" />
+          <span className="font-medium">You're offline</span>
+          <span className="text-xs opacity-80">— Attendance will be saved locally and synced when you're back online</span>
+        </div>
+      )}
+      {pendingOfflineCount > 0 && online && (
+        <div className="flex items-center gap-2 px-4 py-2 bg-blue-500/15 border border-blue-500/30 rounded-lg text-blue-700 dark:text-blue-400 text-sm" data-testid="pending-sync-banner">
+          <CloudUpload className="w-4 h-4 flex-shrink-0" />
+          <span>{pendingOfflineCount} attendance record{pendingOfflineCount > 1 ? 's' : ''} waiting to sync</span>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="ml-auto h-7 text-xs"
+            onClick={handleSync}
+            disabled={syncing}
+            data-testid="button-sync-attendance"
+          >
+            {syncing ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <CloudUpload className="w-3 h-3 mr-1" />}
+            Sync Now
+          </Button>
+        </div>
+      )}
+      {pendingOfflineCount > 0 && !online && (
+        <div className="flex items-center gap-1 px-4 py-1 text-xs text-amber-600 dark:text-amber-400 opacity-80" data-testid="pending-count-offline">
+          <span>{pendingOfflineCount} record{pendingOfflineCount > 1 ? 's' : ''} saved locally, will sync when online</span>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function Layout({ children }: LayoutProps) {
@@ -393,6 +446,7 @@ export default function Layout({ children }: LayoutProps) {
 
       {/* Main Content */}
       <main className="min-h-screen pt-16 md:pt-0 md:ml-64 px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden">
+        <OfflineBanner />
         <div className="w-full max-w-7xl mx-auto space-y-4 sm:space-y-6">
           {children}
         </div>

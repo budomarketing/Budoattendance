@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
 import { 
   Student,
   ClassSession,
@@ -11,6 +11,7 @@ import {
   attendanceApi,
   beltRanksApi
 } from "@/lib/api";
+import { queueAttendance, syncPendingAttendance, getPendingCount, isOnline } from "@/lib/offline-queue";
 
 export interface SchoolProfile {
   id?: string;
@@ -60,6 +61,9 @@ interface StoreContextType {
   deleteLocation: (id: string) => Promise<void>;
   
   markAttendance: (records: Omit<AttendanceRecord, "id">[]) => Promise<void>;
+  pendingOfflineCount: number;
+  online: boolean;
+  syncOfflineAttendance: () => Promise<{ synced: number; failed: number }>;
 }
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
@@ -72,6 +76,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [beltRanks, setBeltRanks] = useState<BeltRank[]>([]);
   const [schoolProfile, setSchoolProfile] = useState<SchoolProfile>({ schoolName: "", contactEmail: "", currency: "USD" });
   const [externalLinks, setExternalLinks] = useState<ExternalLink[]>([]);
+  const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
+  const [online, setOnline] = useState(isOnline());
   const [loading, setLoading] = useState(true);
 
   // Load all data on mount
@@ -104,6 +110,49 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
 
     loadData();
+  }, []);
+
+  const refreshPendingCount = useCallback(async () => {
+    try {
+      const count = await getPendingCount();
+      setPendingOfflineCount(count);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    refreshPendingCount();
+  }, [refreshPendingCount]);
+
+  useEffect(() => {
+    const goOnline = async () => {
+      setOnline(true);
+      const pending = await getPendingCount();
+      if (pending > 0) {
+        const result = await syncPendingAttendance();
+        if (result.synced > 0) {
+          await refreshAttendance();
+          await refreshStudents();
+        }
+        await refreshPendingCount();
+      }
+    };
+    const goOffline = () => setOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+
+  const syncOfflineAttendance = useCallback(async () => {
+    const result = await syncPendingAttendance();
+    if (result.synced > 0) {
+      await refreshAttendance();
+      await refreshStudents();
+    }
+    await refreshPendingCount();
+    return result;
   }, []);
 
   // Refresh functions
@@ -286,13 +335,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // Attendance actions
   const markAttendance = async (records: Omit<AttendanceRecord, "id">[]) => {
+    if (!navigator.onLine) {
+      await queueAttendance(records);
+      await refreshPendingCount();
+      return;
+    }
     try {
       await attendanceApi.createBatch(records);
       await refreshAttendance();
-      await refreshStudents(); // Refresh to update lastAttendance
+      await refreshStudents();
     } catch (error) {
-      console.error("Error marking attendance:", error);
-      throw error;
+      await queueAttendance(records);
+      await refreshPendingCount();
+      console.error("Error marking attendance, queued offline:", error);
+      throw new Error("QUEUED_OFFLINE");
     }
   };
 
@@ -324,6 +380,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateLocation,
     deleteLocation,
     markAttendance,
+    pendingOfflineCount,
+    online,
+    syncOfflineAttendance,
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
