@@ -104,6 +104,7 @@ export default function Layout({ children }: LayoutProps) {
   const [gradingTestingOpen, setGradingTestingOpen] = useState(false);
   const [studentsOpen, setStudentsOpen] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [leadershipOpen, setLeadershipOpen] = useState(false);
   const { schoolProfile, externalLinks } = useStore();
   const { user, logout } = useAuth();
   const { t } = useTranslation();
@@ -153,6 +154,11 @@ export default function Layout({ children }: LayoutProps) {
     { name: t('nav.badges', 'Badges'), href: "/badges", icon: Medal, permission: "students.manage" },
   ];
 
+  const leadershipItems: NavItem[] = [
+    { name: t('nav.leadershipSetup', 'Leadership Setup'), href: "/leadership-setup", icon: Swords, permission: "settings.view", feature: "leadership.programme" },
+    { name: t('nav.leadershipSettings', 'Leadership Settings'), href: "/leadership-settings", icon: Settings, permission: "settings.view", feature: "leadership.programme" },
+  ];
+
   const filterByPermissionAndFeature = (items: NavItem[]) => 
     items.filter(item => (user?.isSuperadmin || can(item.permission)) && (user?.isSuperadmin || !item.feature || hasFeature(item.feature)));
 
@@ -167,6 +173,10 @@ export default function Layout({ children }: LayoutProps) {
   const filteredStudentsItems = filterByPermissionAndFeature(studentsItems);
   const showStudents = filteredStudentsItems.length > 0;
   const isStudentsActive = location === "/students" || location === "/leaderboard" || location === "/pending-rewards" || location === "/badges" || location.startsWith("/students/");
+
+  const filteredLeadershipItems = filterByPermissionAndFeature(leadershipItems);
+  const showLeadership = filteredLeadershipItems.length > 0;
+  const isLeadershipActive = location === "/leadership-setup" || location === "/leadership-settings";
 
   const filteredDashboardItems = filterByPermissionAndFeature(dashboardItems);
   const showDashboard = filteredDashboardItems.length > 0;
@@ -313,6 +323,43 @@ export default function Layout({ children }: LayoutProps) {
             </CollapsibleTrigger>
             <CollapsibleContent className="pl-4 space-y-1 mt-1">
               {filteredGradingTestingItems.map((item) => {
+                const isActive = location === item.href;
+                return (
+                  <Link key={item.name} href={item.href}>
+                    <div
+                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                        isActive
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
+                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                      }`}
+                    >
+                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                      {item.name}
+                    </div>
+                  </Link>
+                );
+              })}
+            </CollapsibleContent>
+          </Collapsible>
+        )}
+
+        {showLeadership && (
+          <Collapsible open={leadershipOpen || isLeadershipActive} onOpenChange={setLeadershipOpen}>
+            <CollapsibleTrigger asChild>
+              <div
+                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                  isLeadershipActive
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
+                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                }`}
+              >
+                <Swords className={`w-5 h-5 ${isLeadershipActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                <span className="flex-1">{t('nav.leadership', 'Leadership')}</span>
+                {(leadershipOpen || isLeadershipActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </div>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pl-4 space-y-1 mt-1">
+              {filteredLeadershipItems.map((item) => {
                 const isActive = location === item.href;
                 return (
                   <Link key={item.name} href={item.href}>
