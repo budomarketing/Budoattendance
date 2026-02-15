@@ -108,7 +108,11 @@ export async function registerRoutes(
       if (!student) {
         return res.status(404).json({ message: "Student not found" });
       }
-      res.json(student);
+      const records = await storage.getAttendanceByStudent(userId, req.params.id);
+      const total = records.length;
+      const present = records.filter(r => r.status?.toLowerCase() === 'present').length;
+      const attendanceRate = total > 0 ? Math.round((present / total) * 100) : 0;
+      res.json({ ...student, attendanceRate });
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch student" });
     }

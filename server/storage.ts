@@ -1042,6 +1042,18 @@ export class DatabaseStorage implements IStorage {
     );
   }
 
+  private async recalcStudentAttendanceRate(userId: string, studentId: string): Promise<void> {
+    const allRecords = await db.select().from(attendanceRecords).where(
+      and(eq(attendanceRecords.studentId, studentId), eq(attendanceRecords.userId, userId))
+    );
+    const total = allRecords.length;
+    const present = allRecords.filter(r => r.status?.toLowerCase() === 'present').length;
+    const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+    await db.update(students).set({ attendanceRate: rate }).where(
+      and(eq(students.id, studentId), eq(students.userId, userId))
+    );
+  }
+
   async createAttendance(userId: string, data: Omit<InsertAttendance, 'userId'>): Promise<AttendanceRecord> {
     const sanitized = sanitizeData(data as any);
     const [created] = await db.insert(attendanceRecords).values({ ...sanitized, userId }).returning();
@@ -1049,6 +1061,8 @@ export class DatabaseStorage implements IStorage {
     await db.update(students).set({
       lastAttendance: sanitized.date,
     }).where(and(eq(students.id, sanitized.studentId), eq(students.userId, userId)));
+
+    await this.recalcStudentAttendanceRate(userId, sanitized.studentId);
 
     return created;
   }
@@ -1063,10 +1077,16 @@ export class DatabaseStorage implements IStorage {
     
     const created = await db.insert(attendanceRecords).values(sanitizedRecords).returning();
     
+    const updatedStudentIds = new Set<string>();
     for (const record of sanitizedRecords) {
       await db.update(students).set({
         lastAttendance: record.date,
       }).where(and(eq(students.id, record.studentId), eq(students.userId, userId)));
+      updatedStudentIds.add(record.studentId);
+    }
+
+    for (const studentId of updatedStudentIds) {
+      await this.recalcStudentAttendanceRate(userId, studentId);
     }
 
     return created;
