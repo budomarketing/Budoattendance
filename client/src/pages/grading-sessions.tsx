@@ -1007,13 +1007,13 @@ export default function GradingSessions() {
                           {statusInfo.label}
                         </Badge>
                         <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 px-2 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
                           onClick={(e) => { e.stopPropagation(); setDeleteSessionId(session.id); }}
                           data-testid={`button-delete-session-${session.id}`}
                         >
-                          <Trash2 className="h-4 w-4 text-destructive" />
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
                     </div>
