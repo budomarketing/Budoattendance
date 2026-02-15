@@ -1363,3 +1363,77 @@ export const gradingScores = pgTable("grading_scores", {
 export const insertGradingScoreSchema = createInsertSchema(gradingScores).omit({ id: true });
 export type InsertGradingScore = z.infer<typeof insertGradingScoreSchema>;
 export type GradingScore = typeof gradingScores.$inferSelect;
+
+// ========== Ops & Compliance Vault ==========
+
+export const vaultCategories = pgTable("vault_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  sortOrder: integer("sort_order").default(0),
+  isActive: integer("is_active").notNull().default(1),
+});
+
+export const insertVaultCategorySchema = createInsertSchema(vaultCategories).omit({ id: true });
+export type InsertVaultCategory = z.infer<typeof insertVaultCategorySchema>;
+export type VaultCategory = typeof vaultCategories.$inferSelect;
+
+export const vaultDocuments = pgTable("vault_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  categoryId: varchar("category_id"),
+  title: text("title").notNull(),
+  description: text("description"),
+  isPinned: integer("is_pinned").notNull().default(0),
+  isRequired: integer("is_required").notNull().default(0),
+  scope: text("scope").notNull().default("GLOBAL"),
+  isArchived: integer("is_archived").notNull().default(0),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertVaultDocumentSchema = createInsertSchema(vaultDocuments).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertVaultDocument = z.infer<typeof insertVaultDocumentSchema>;
+export type VaultDocument = typeof vaultDocuments.$inferSelect;
+
+export const vaultDocumentVersions = pgTable("vault_document_versions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  documentId: varchar("document_id").notNull(),
+  versionLabel: text("version_label").notNull(),
+  effectiveDate: text("effective_date"),
+  objectPath: text("object_path").notNull(),
+  fileName: text("file_name").notNull(),
+  fileSize: integer("file_size"),
+  isCurrent: integer("is_current").notNull().default(1),
+  uploadedAt: text("uploaded_at").default(sql`now()`),
+});
+
+export const insertVaultDocumentVersionSchema = createInsertSchema(vaultDocumentVersions).omit({ id: true, uploadedAt: true });
+export type InsertVaultDocumentVersion = z.infer<typeof insertVaultDocumentVersionSchema>;
+export type VaultDocumentVersion = typeof vaultDocumentVersions.$inferSelect;
+
+export const vaultDocumentLocations = pgTable("vault_document_locations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  documentId: varchar("document_id").notNull(),
+  locationId: varchar("location_id").notNull(),
+});
+
+export const insertVaultDocumentLocationSchema = createInsertSchema(vaultDocumentLocations).omit({ id: true });
+export type InsertVaultDocumentLocation = z.infer<typeof insertVaultDocumentLocationSchema>;
+export type VaultDocumentLocation = typeof vaultDocumentLocations.$inferSelect;
+
+export const vaultAcknowledgements = pgTable("vault_acknowledgements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  documentId: varchar("document_id").notNull(),
+  versionId: varchar("version_id").notNull(),
+  staffId: varchar("staff_id").notNull(),
+  acknowledgedAt: text("acknowledged_at").default(sql`now()`),
+});
+
+export const insertVaultAcknowledgementSchema = createInsertSchema(vaultAcknowledgements).omit({ id: true, acknowledgedAt: true });
+export type InsertVaultAcknowledgement = z.infer<typeof insertVaultAcknowledgementSchema>;
+export type VaultAcknowledgement = typeof vaultAcknowledgements.$inferSelect;

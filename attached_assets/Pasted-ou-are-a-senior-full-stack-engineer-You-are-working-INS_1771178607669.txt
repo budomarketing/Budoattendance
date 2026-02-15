@@ -1,0 +1,121 @@
+ou are a senior full-stack engineer. You are working INSIDE an already-built app. You must add a new add-on module called “Ops & Compliance Vault” without breaking existing features.
+
+CONTEXT / CONSTRAINTS
+- The app already has: authentication, user accounts, roles, a database, and a dashboard layout.
+- This module must plug into the existing navigation as: Instructor Section → Operations & Compliance.
+- DO NOT rebuild auth. DO NOT replace the app’s existing layout or routing patterns.
+- Follow the project’s existing patterns for:
+  - API routes / server actions
+  - DB access layer (e.g., Prisma models or existing ORM)
+  - Role checking / middleware
+  - Component library + styling
+- Your work must be additive: new models/tables (if needed), new routes, new pages/components, and any needed migrations.
+
+MODULE GOAL
+Owner uploads PDFs into structured categories/folders; instructors can view/search/filter/download the CURRENT version; required docs can be acknowledged (“I’ve read this”) and logged per instructor; owners can see compliance reports and export CSV.
+
+ROLES
+- OWNER/ADMIN: upload/manage docs, categories, versions, required flags, location scope, compliance reports, CSV export
+- INSTRUCTOR: read-only access to docs + acknowledgement
+
+MVP FEATURES (build these first)
+1) Document list (instructor + owner view)
+   - Search: title/description (case-insensitive)
+   - Filters: category, required-only, pinned-only, location (auto-applied for instructors if they have a location)
+   - Sort: recently updated, A–Z
+2) Document detail
+   - Embedded PDF viewer (iframe/embed ok)
+   - Download button
+   - Shows effective date + version label
+3) Owner upload & manage
+   - Create doc metadata: title, description, category, pinned, required, scope (GLOBAL or LOCATION), assign locations
+   - Upload PDF version (multipart), enforce PDF-only + max size config
+   - Version history + mark current version (newest becomes current by default)
+4) Acknowledgements
+   - “I’ve read & understood” button
+   - Acknowledgement must attach to a specific DocumentVersion
+   - When a new version is uploaded, instructors must re-acknowledge that new version
+5) Compliance report (owner)
+   - Per location + overall completion %
+   - Table: instructors × required docs (acknowledged/missing)
+   - Export CSV
+
+DATA DESIGN (adapt to existing DB/ORM)
+Use these entities, BUT integrate with existing User/Location tables if they already exist.
+If Location doesn’t exist, implement it minimally.
+
+- Category { id, name, sortOrder, isSystemDefault }
+- Document { id, title, description, categoryId, isPinned, isRequired, scope: 'GLOBAL'|'LOCATION', createdById, createdAt, updatedAt, isArchived }
+- DocumentVersion { id, documentId, versionLabel, effectiveDate, fileUrl/path, fileName, fileSize, mimeType='application/pdf', checksum, isCurrent, uploadedById, uploadedAt }
+- DocumentLocation join { documentId, locationId } (only when scope=LOCATION)
+- Acknowledgement { id, userId, documentVersionId, acknowledgedAt }
+- AuditEvent (optional MVP+): { id, actorUserId, type, entityType, entityId, detailsJson, createdAt }
+
+PERMISSIONS (must enforce server-side)
+- INSTRUCTOR can only:
+  - list/view docs that match their location scope
+  - download current version file
+  - create acknowledgement for themselves only
+- OWNER can:
+  - create/edit/archive docs
+  - upload versions
+  - view all acknowledgements and reports
+
+SECURE FILE ACCESS
+Do NOT expose raw storage paths publicly.
+Implement a secure file-serving endpoint that checks permissions before returning the PDF bytes/stream.
+If the app already uses S3/R2/etc, use the existing storage abstraction.
+
+UI INTEGRATION
+Add to existing nav:
+- /instructor/operations-compliance (or matching route convention)
+Pages to add:
+1) Instructor Vault Home
+   - Pinned essentials
+   - Recently updated
+2) Instructor Document List
+3) Instructor Document Detail (PDF + acknowledgement)
+4) Owner Admin: Document Manager
+   - Create/Edit doc
+   - Upload new version
+   - Version history
+5) Owner Admin: Compliance Report + CSV export
+
+BEHAVIOUR RULES
+- “Recently updated” is based on Document.updatedAt, which updates when a new current version is uploaded.
+- Only ONE current version per document at a time.
+- Uploading a new version automatically:
+  - marks old current version as not current
+  - creates new current version
+  - updates Document.updatedAt
+- Soft-delete/archive only; keep audit trail.
+
+IMPLEMENTATION STEPS (follow in order)
+1) Inspect existing codebase structure:
+   - how routes/pages are organised
+   - how auth + role checks are done
+   - how DB models and migrations are handled
+   - how file uploads are handled
+2) Add DB migrations/models required for this module (reusing existing User/Location)
+3) Add API endpoints/server actions for docs, versions, acknowledgements, reports, CSV export
+4) Build UI screens/components using existing layout + components
+5) Add seed/default categories if the app supports seeding
+6) Add tests if the repo already uses a testing setup (otherwise skip)
+7) Update README or internal docs for this module only
+
+API SURFACE (adapt names to app conventions)
+- createDocument(data)
+- updateDocument(id, data)
+- uploadDocumentVersion(documentId, file, versionLabel, effectiveDate)
+- listDocuments(filters)
+- getDocument(id)
+- downloadVersion(versionId) // secure
+- acknowledgeVersion(versionId)
+- getComplianceReport(filters)
+- exportComplianceCsv(filters)
+
+OUTPUT REQUIREMENTS
+- Provide a concise summary of files added/changed
+- Provide the migration/schema changes
+- Provide instructions to run migrations and verify module works end-to-end
+- Ensure no breaking changes to existing app

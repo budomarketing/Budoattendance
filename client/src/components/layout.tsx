@@ -28,7 +28,9 @@ import {
   CloudUpload,
   Loader2,
   FileEdit,
-  ClipboardList
+  ClipboardList,
+  FolderLock,
+  ShieldAlert
 } from "lucide-react";
 import { useState } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -105,6 +107,7 @@ export default function Layout({ children }: LayoutProps) {
   const [studentsOpen, setStudentsOpen] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
   const [leadershipOpen, setLeadershipOpen] = useState(false);
+  const [vaultOpen, setVaultOpen] = useState(false);
   const { schoolProfile, externalLinks } = useStore();
   const { user, logout } = useAuth();
   const { t } = useTranslation();
@@ -159,6 +162,11 @@ export default function Layout({ children }: LayoutProps) {
     { name: t('nav.leadershipSettings', 'Leadership Settings'), href: "/leadership-settings", icon: Settings, permission: "settings.view", feature: "leadership.programme" },
   ];
 
+  const vaultItems: NavItem[] = [
+    { name: 'Vault', href: "/vault", icon: FolderLock, permission: "vault.view" },
+    { name: 'Vault Admin', href: "/vault-admin", icon: ShieldAlert, permission: "vault.manage" },
+  ];
+
   const filterByPermissionAndFeature = (items: NavItem[]) => 
     items.filter(item => (user?.isSuperadmin || can(item.permission)) && (user?.isSuperadmin || !item.feature || hasFeature(item.feature)));
 
@@ -177,6 +185,10 @@ export default function Layout({ children }: LayoutProps) {
   const filteredLeadershipItems = filterByPermissionAndFeature(leadershipItems);
   const showLeadership = filteredLeadershipItems.length > 0;
   const isLeadershipActive = location === "/leadership-setup" || location === "/leadership-settings";
+
+  const filteredVaultItems = filterByPermissionAndFeature(vaultItems);
+  const showVault = filteredVaultItems.length > 0;
+  const isVaultActive = location === "/vault" || location === "/vault-admin";
 
   const filteredDashboardItems = filterByPermissionAndFeature(dashboardItems);
   const showDashboard = filteredDashboardItems.length > 0;
@@ -360,6 +372,43 @@ export default function Layout({ children }: LayoutProps) {
             </CollapsibleTrigger>
             <CollapsibleContent className="pl-4 space-y-1 mt-1">
               {filteredLeadershipItems.map((item) => {
+                const isActive = location === item.href;
+                return (
+                  <Link key={item.name} href={item.href}>
+                    <div
+                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                        isActive
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
+                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                      }`}
+                    >
+                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                      {item.name}
+                    </div>
+                  </Link>
+                );
+              })}
+            </CollapsibleContent>
+          </Collapsible>
+        )}
+
+        {showVault && (
+          <Collapsible open={vaultOpen || isVaultActive} onOpenChange={setVaultOpen}>
+            <CollapsibleTrigger asChild>
+              <div
+                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                  isVaultActive
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
+                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                }`}
+              >
+                <FolderLock className={`w-5 h-5 ${isVaultActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                <span className="flex-1">Operations & Compliance</span>
+                {(vaultOpen || isVaultActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </div>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pl-4 space-y-1 mt-1">
+              {filteredVaultItems.map((item) => {
                 const isActive = location === item.href;
                 return (
                   <Link key={item.name} href={item.href}>

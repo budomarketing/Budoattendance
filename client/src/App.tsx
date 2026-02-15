@@ -40,6 +40,8 @@ import InstructorManagement from "@/pages/instructor-management";
 import GradingTemplates from "@/pages/grading-templates";
 import GradingSessions from "@/pages/grading-sessions";
 import SubscriptionExpired from "@/pages/subscription-expired";
+import Vault from "@/pages/vault";
+import VaultAdmin from "@/pages/vault-admin";
 import { useSchoolFeatures } from "@/hooks/use-school-features";
 import { Loader2 } from "lucide-react";
 
@@ -177,6 +179,16 @@ function AuthenticatedRouter() {
         <Route path="/bulk-promotions">
           <ProtectedRoute permission="belt_ranks.manage" feature="belt_requirements">
             <BulkPromotions />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/vault">
+          <ProtectedRoute permission="vault.view">
+            <Vault />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/vault-admin">
+          <ProtectedRoute permission="vault.manage">
+            <VaultAdmin />
           </ProtectedRoute>
         </Route>
         <Route path="/admin">

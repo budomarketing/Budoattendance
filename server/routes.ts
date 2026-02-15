@@ -2674,6 +2674,309 @@ export async function registerRoutes(
     }
   });
 
+  // ========== Ops & Compliance Vault ==========
+
+  // Vault Categories
+  app.get("/api/vault/categories", protectedRoute, requirePermission("vault.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const categories = await storage.getVaultCategories(userId);
+      res.json(categories);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch vault categories" });
+    }
+  });
+
+  app.post("/api/vault/categories", protectedRoute, requirePermission("vault.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name } = req.body;
+      if (!name || typeof name !== "string") {
+        return res.status(400).json({ message: "Category name is required" });
+      }
+      const category = await storage.createVaultCategory(userId, sanitizeBody(req.body));
+      res.json(category);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create vault category" });
+    }
+  });
+
+  app.patch("/api/vault/categories/:id", protectedRoute, requirePermission("vault.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const category = await storage.updateVaultCategory(userId, req.params.id, sanitizeBody(req.body));
+      res.json(category);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update vault category" });
+    }
+  });
+
+  app.delete("/api/vault/categories/:id", protectedRoute, requirePermission("vault.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteVaultCategory(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete vault category" });
+    }
+  });
+
+  // Vault Documents
+  app.get("/api/vault/documents", protectedRoute, requirePermission("vault.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const documents = await storage.getVaultDocuments(userId);
+      const allLocations = await Promise.all(
+        documents.map(d => storage.getVaultDocumentLocations(userId, d.id))
+      );
+      const allVersions = await Promise.all(
+        documents.map(d => storage.getCurrentVaultVersion(userId, d.id))
+      );
+      const enriched = documents.map((doc, i) => ({
+        ...doc,
+        locations: allLocations[i].map(l => l.locationId),
+        currentVersion: allVersions[i] || null,
+      }));
+      res.json(enriched);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch vault documents" });
+    }
+  });
+
+  app.get("/api/vault/documents/:id", protectedRoute, requirePermission("vault.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const doc = await storage.getVaultDocument(userId, req.params.id);
+      if (!doc) return res.status(404).json({ message: "Document not found" });
+      const locations = await storage.getVaultDocumentLocations(userId, doc.id);
+      const versions = await storage.getVaultDocumentVersions(userId, doc.id);
+      const currentVersion = versions.find(v => v.isCurrent === 1);
+      res.json({ ...doc, locations: locations.map(l => l.locationId), versions, currentVersion: currentVersion || null });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch vault document" });
+    }
+  });
+
+  app.post("/api/vault/documents", protectedRoute, requirePermission("vault.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { locationIds, ...docData } = sanitizeBody(req.body);
+      if (!docData.title || typeof docData.title !== "string") {
+        return res.status(400).json({ message: "Document title is required" });
+      }
+      const doc = await storage.createVaultDocument(userId, docData);
+      if (locationIds && locationIds.length > 0) {
+        await storage.setVaultDocumentLocations(userId, doc.id, locationIds);
+      }
+      res.json(doc);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create vault document" });
+    }
+  });
+
+  app.patch("/api/vault/documents/:id", protectedRoute, requirePermission("vault.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { locationIds, ...docData } = sanitizeBody(req.body);
+      const doc = await storage.updateVaultDocument(userId, req.params.id, docData);
+      if (locationIds !== undefined) {
+        await storage.setVaultDocumentLocations(userId, req.params.id, locationIds);
+      }
+      res.json(doc);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update vault document" });
+    }
+  });
+
+  app.delete("/api/vault/documents/:id", protectedRoute, requirePermission("vault.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.archiveVaultDocument(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to archive vault document" });
+    }
+  });
+
+  // Vault Document Versions
+  app.get("/api/vault/documents/:id/versions", protectedRoute, requirePermission("vault.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const versions = await storage.getVaultDocumentVersions(userId, req.params.id);
+      res.json(versions);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch document versions" });
+    }
+  });
+
+  app.post("/api/vault/documents/:id/versions", protectedRoute, requirePermission("vault.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const version = await storage.createVaultDocumentVersion(userId, {
+        documentId: req.params.id,
+        ...req.body,
+      });
+      res.json(version);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create document version" });
+    }
+  });
+
+  // Vault Acknowledgements
+  app.get("/api/vault/acknowledgements", protectedRoute, requirePermission("vault.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const acks = await storage.getVaultAcknowledgements(userId);
+      res.json(acks);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch acknowledgements" });
+    }
+  });
+
+  app.get("/api/vault/my-staff", protectedRoute, requirePermission("vault.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const staffMembers = await storage.getStaffMembers(userId);
+      if (user?.ownerId && user?.email) {
+        const match = staffMembers.find((s: any) => s.email?.toLowerCase() === user.email.toLowerCase());
+        if (match) return res.json(match);
+      }
+      if (staffMembers.length > 0) return res.json(staffMembers[0]);
+      return res.status(404).json({ message: "No staff record found" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch staff identity" });
+    }
+  });
+
+  app.post("/api/vault/acknowledgements", protectedRoute, requirePermission("vault.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const { staffId, versionId, documentId } = req.body;
+      if (!staffId || !versionId || !documentId) {
+        return res.status(400).json({ message: "staffId, versionId, and documentId are required" });
+      }
+      const staffMembers = await storage.getStaffMembers(userId);
+      const staffMember = staffMembers.find(s => s.id === staffId);
+      if (!staffMember) {
+        return res.status(403).json({ message: "Invalid staff member" });
+      }
+      if (user?.ownerId && user?.email) {
+        if (staffMember.email?.toLowerCase() !== user.email.toLowerCase()) {
+          return res.status(403).json({ message: "You can only acknowledge documents for yourself" });
+        }
+      }
+      const ack = await storage.createVaultAcknowledgement(userId, { staffId, versionId, documentId });
+      res.json(ack);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create acknowledgement" });
+    }
+  });
+
+  // Vault Compliance Report
+  app.get("/api/vault/compliance", protectedRoute, requirePermission("vault.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const [documents, staff, acknowledgements, allLocations] = await Promise.all([
+        storage.getVaultDocuments(userId),
+        storage.getStaffMembers(userId),
+        storage.getVaultAcknowledgements(userId),
+        storage.getLocations(userId),
+      ]);
+      const requiredDocs = documents.filter(d => d.isRequired === 1);
+      const currentVersions = await Promise.all(
+        requiredDocs.map(d => storage.getCurrentVaultVersion(userId, d.id))
+      );
+      const docVersionMap = new Map<string, string>();
+      requiredDocs.forEach((d, i) => {
+        if (currentVersions[i]) docVersionMap.set(d.id, currentVersions[i]!.id);
+      });
+
+      const report = staff.map(s => {
+        const staffAcks = acknowledgements.filter(a => a.staffId === s.id);
+        const docStatuses = requiredDocs.map(d => {
+          const currentVersionId = docVersionMap.get(d.id);
+          const acked = currentVersionId ? staffAcks.some(a => a.versionId === currentVersionId) : false;
+          return { documentId: d.id, title: d.title, acknowledged: acked };
+        });
+        const total = docStatuses.length;
+        const completed = docStatuses.filter(d => d.acknowledged).length;
+        return {
+          staffId: s.id,
+          staffName: s.name,
+          role: s.role,
+          locations: s.locations,
+          documents: docStatuses,
+          total,
+          completed,
+          percentage: total > 0 ? Math.round((completed / total) * 100) : 100,
+        };
+      });
+
+      res.json({ report, requiredDocs: requiredDocs.map(d => ({ id: d.id, title: d.title })) });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate compliance report" });
+    }
+  });
+
+  // Vault Compliance CSV Export
+  app.get("/api/vault/compliance/csv", protectedRoute, requirePermission("vault.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const [documents, staff, acknowledgements] = await Promise.all([
+        storage.getVaultDocuments(userId),
+        storage.getStaffMembers(userId),
+        storage.getVaultAcknowledgements(userId),
+      ]);
+      const requiredDocs = documents.filter(d => d.isRequired === 1);
+      const currentVersions = await Promise.all(
+        requiredDocs.map(d => storage.getCurrentVaultVersion(userId, d.id))
+      );
+      const docVersionMap = new Map<string, string>();
+      requiredDocs.forEach((d, i) => {
+        if (currentVersions[i]) docVersionMap.set(d.id, currentVersions[i]!.id);
+      });
+
+      const headers = ['Staff Name', 'Role', ...requiredDocs.map(d => d.title.replace(/,/g, ' ')), 'Completion %'];
+      const rows = staff.map(s => {
+        const staffAcks = acknowledgements.filter(a => a.staffId === s.id);
+        const statuses = requiredDocs.map(d => {
+          const vId = docVersionMap.get(d.id);
+          return vId && staffAcks.some(a => a.versionId === vId) ? 'Yes' : 'No';
+        });
+        const completed = statuses.filter(s => s === 'Yes').length;
+        const pct = requiredDocs.length > 0 ? Math.round((completed / requiredDocs.length) * 100) : 100;
+        return [s.name.replace(/,/g, ' '), s.role, ...statuses, `${pct}%`].join(',');
+      });
+
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="compliance-report.csv"');
+      res.send([headers.join(','), ...rows].join('\n'));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to export compliance CSV" });
+    }
+  });
+
+  // Secure file download for vault documents
+  app.get("/api/vault/download/:versionId", protectedRoute, requirePermission("vault.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { versionId } = req.params;
+      const documents = await storage.getVaultDocuments(userId);
+      let targetVersion = null;
+      for (const doc of documents) {
+        const versions = await storage.getVaultDocumentVersions(userId, doc.id);
+        const found = versions.find(v => v.id === versionId);
+        if (found) { targetVersion = found; break; }
+      }
+      if (!targetVersion) return res.status(404).json({ message: "Version not found" });
+      res.redirect(targetVersion.objectPath);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to download document" });
+    }
+  });
+
   // QR Attendance
   app.post("/api/qr-sessions", protectedRoute, requirePermission("attendance.mark"), async (req, res) => {
     try {

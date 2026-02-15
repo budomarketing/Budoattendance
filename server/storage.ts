@@ -211,6 +211,21 @@ import {
   type InsertGradingSessionStudent,
   type GradingScore,
   type InsertGradingScore,
+  vaultCategories,
+  vaultDocuments,
+  vaultDocumentVersions,
+  vaultDocumentLocations,
+  vaultAcknowledgements,
+  type VaultCategory,
+  type InsertVaultCategory,
+  type VaultDocument,
+  type InsertVaultDocument,
+  type VaultDocumentVersion,
+  type InsertVaultDocumentVersion,
+  type VaultDocumentLocation,
+  type InsertVaultDocumentLocation,
+  type VaultAcknowledgement,
+  type InsertVaultAcknowledgement,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -716,6 +731,33 @@ export interface IStorage {
   getGradingScoresBySessionStudent(userId: string, sessionStudentId: string): Promise<GradingScore[]>;
   upsertGradingScore(userId: string, data: Omit<InsertGradingScore, 'userId'>): Promise<GradingScore>;
   deleteGradingScoresBySession(userId: string, sessionId: string): Promise<void>;
+
+  // Vault Categories
+  getVaultCategories(userId: string): Promise<VaultCategory[]>;
+  createVaultCategory(userId: string, data: Omit<InsertVaultCategory, 'userId'>): Promise<VaultCategory>;
+  updateVaultCategory(userId: string, id: string, data: Partial<Omit<InsertVaultCategory, 'userId'>>): Promise<VaultCategory>;
+  deleteVaultCategory(userId: string, id: string): Promise<void>;
+
+  // Vault Documents
+  getVaultDocuments(userId: string): Promise<VaultDocument[]>;
+  getVaultDocument(userId: string, id: string): Promise<VaultDocument | undefined>;
+  createVaultDocument(userId: string, data: Omit<InsertVaultDocument, 'userId'>): Promise<VaultDocument>;
+  updateVaultDocument(userId: string, id: string, data: Partial<Omit<InsertVaultDocument, 'userId'>>): Promise<VaultDocument>;
+  archiveVaultDocument(userId: string, id: string): Promise<void>;
+
+  // Vault Document Versions
+  getVaultDocumentVersions(userId: string, documentId: string): Promise<VaultDocumentVersion[]>;
+  getCurrentVaultVersion(userId: string, documentId: string): Promise<VaultDocumentVersion | undefined>;
+  createVaultDocumentVersion(userId: string, data: Omit<InsertVaultDocumentVersion, 'userId'>): Promise<VaultDocumentVersion>;
+
+  // Vault Document Locations
+  getVaultDocumentLocations(userId: string, documentId: string): Promise<VaultDocumentLocation[]>;
+  setVaultDocumentLocations(userId: string, documentId: string, locationIds: string[]): Promise<void>;
+
+  // Vault Acknowledgements
+  getVaultAcknowledgements(userId: string): Promise<VaultAcknowledgement[]>;
+  getVaultAcknowledgementsByStaff(userId: string, staffId: string): Promise<VaultAcknowledgement[]>;
+  createVaultAcknowledgement(userId: string, data: Omit<InsertVaultAcknowledgement, 'userId'>): Promise<VaultAcknowledgement>;
 }
 
 // Tenant info for master dashboard
@@ -3922,6 +3964,132 @@ export class DatabaseStorage implements IStorage {
 
   async deleteGradingScoresBySession(userId: string, sessionId: string): Promise<void> {
     await db.delete(gradingScores).where(and(eq(gradingScores.sessionId, sessionId), eq(gradingScores.userId, userId)));
+  }
+
+  // ========== Vault Categories ==========
+  async getVaultCategories(userId: string): Promise<VaultCategory[]> {
+    return db.select().from(vaultCategories)
+      .where(eq(vaultCategories.userId, userId))
+      .orderBy(asc(vaultCategories.sortOrder));
+  }
+
+  async createVaultCategory(userId: string, data: Omit<InsertVaultCategory, 'userId'>): Promise<VaultCategory> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(vaultCategories).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateVaultCategory(userId: string, id: string, data: Partial<Omit<InsertVaultCategory, 'userId'>>): Promise<VaultCategory> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(vaultCategories)
+      .set(sanitized)
+      .where(and(eq(vaultCategories.id, id), eq(vaultCategories.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteVaultCategory(userId: string, id: string): Promise<void> {
+    await db.delete(vaultCategories).where(and(eq(vaultCategories.id, id), eq(vaultCategories.userId, userId)));
+  }
+
+  // ========== Vault Documents ==========
+  async getVaultDocuments(userId: string): Promise<VaultDocument[]> {
+    return db.select().from(vaultDocuments)
+      .where(and(eq(vaultDocuments.userId, userId), eq(vaultDocuments.isArchived, 0)))
+      .orderBy(desc(vaultDocuments.updatedAt));
+  }
+
+  async getVaultDocument(userId: string, id: string): Promise<VaultDocument | undefined> {
+    const [doc] = await db.select().from(vaultDocuments)
+      .where(and(eq(vaultDocuments.id, id), eq(vaultDocuments.userId, userId)));
+    return doc;
+  }
+
+  async createVaultDocument(userId: string, data: Omit<InsertVaultDocument, 'userId'>): Promise<VaultDocument> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(vaultDocuments).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateVaultDocument(userId: string, id: string, data: Partial<Omit<InsertVaultDocument, 'userId'>>): Promise<VaultDocument> {
+    const sanitized = sanitizeData(data as any);
+    const now = new Date().toISOString();
+    const [updated] = await db.update(vaultDocuments)
+      .set({ ...sanitized, updatedAt: now })
+      .where(and(eq(vaultDocuments.id, id), eq(vaultDocuments.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async archiveVaultDocument(userId: string, id: string): Promise<void> {
+    await db.update(vaultDocuments)
+      .set({ isArchived: 1, updatedAt: new Date().toISOString() })
+      .where(and(eq(vaultDocuments.id, id), eq(vaultDocuments.userId, userId)));
+  }
+
+  // ========== Vault Document Versions ==========
+  async getVaultDocumentVersions(userId: string, documentId: string): Promise<VaultDocumentVersion[]> {
+    return db.select().from(vaultDocumentVersions)
+      .where(and(eq(vaultDocumentVersions.userId, userId), eq(vaultDocumentVersions.documentId, documentId)))
+      .orderBy(desc(vaultDocumentVersions.uploadedAt));
+  }
+
+  async getCurrentVaultVersion(userId: string, documentId: string): Promise<VaultDocumentVersion | undefined> {
+    const [version] = await db.select().from(vaultDocumentVersions)
+      .where(and(
+        eq(vaultDocumentVersions.userId, userId),
+        eq(vaultDocumentVersions.documentId, documentId),
+        eq(vaultDocumentVersions.isCurrent, 1)
+      ));
+    return version;
+  }
+
+  async createVaultDocumentVersion(userId: string, data: Omit<InsertVaultDocumentVersion, 'userId'>): Promise<VaultDocumentVersion> {
+    const sanitized = sanitizeData(data as any);
+    await db.update(vaultDocumentVersions)
+      .set({ isCurrent: 0 })
+      .where(and(
+        eq(vaultDocumentVersions.userId, userId),
+        eq(vaultDocumentVersions.documentId, sanitized.documentId as string)
+      ));
+    const [created] = await db.insert(vaultDocumentVersions).values({ ...sanitized, userId, isCurrent: 1 }).returning();
+    await db.update(vaultDocuments)
+      .set({ updatedAt: new Date().toISOString() })
+      .where(and(eq(vaultDocuments.id, sanitized.documentId as string), eq(vaultDocuments.userId, userId)));
+    return created;
+  }
+
+  // ========== Vault Document Locations ==========
+  async getVaultDocumentLocations(userId: string, documentId: string): Promise<VaultDocumentLocation[]> {
+    return db.select().from(vaultDocumentLocations)
+      .where(and(eq(vaultDocumentLocations.userId, userId), eq(vaultDocumentLocations.documentId, documentId)));
+  }
+
+  async setVaultDocumentLocations(userId: string, documentId: string, locationIds: string[]): Promise<void> {
+    await db.delete(vaultDocumentLocations)
+      .where(and(eq(vaultDocumentLocations.userId, userId), eq(vaultDocumentLocations.documentId, documentId)));
+    if (locationIds.length > 0) {
+      await db.insert(vaultDocumentLocations).values(
+        locationIds.map(locationId => ({ userId, documentId, locationId }))
+      );
+    }
+  }
+
+  // ========== Vault Acknowledgements ==========
+  async getVaultAcknowledgements(userId: string): Promise<VaultAcknowledgement[]> {
+    return db.select().from(vaultAcknowledgements)
+      .where(eq(vaultAcknowledgements.userId, userId));
+  }
+
+  async getVaultAcknowledgementsByStaff(userId: string, staffId: string): Promise<VaultAcknowledgement[]> {
+    return db.select().from(vaultAcknowledgements)
+      .where(and(eq(vaultAcknowledgements.userId, userId), eq(vaultAcknowledgements.staffId, staffId)));
+  }
+
+  async createVaultAcknowledgement(userId: string, data: Omit<InsertVaultAcknowledgement, 'userId'>): Promise<VaultAcknowledgement> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(vaultAcknowledgements).values({ ...sanitized, userId }).returning();
+    return created;
   }
 }
 
