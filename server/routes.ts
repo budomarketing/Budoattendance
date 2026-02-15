@@ -2011,7 +2011,7 @@ export async function registerRoutes(
         
         const studentAttendance = attendanceRecords.filter(a => 
           a.studentId === student.id && 
-          a.status === 'Present' &&
+          a.status?.toLowerCase() === 'present' &&
           new Date(a.date) >= attendanceWindow
         );
         
