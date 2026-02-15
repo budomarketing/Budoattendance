@@ -7499,6 +7499,95 @@ export async function registerRoutes(
     }
   });
 
+  // Instructor portal - get vault documents shared to portal
+  app.get("/api/instructor-portal/vault/documents", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const allDocs = await storage.getVaultDocuments(schoolId);
+      const sharedDocs = allDocs.filter(d => d.sharedToPortal === 1 && d.isArchived === 0);
+      const categories = await storage.getVaultCategories(schoolId);
+
+      const docsWithVersions = await Promise.all(sharedDocs.map(async (doc) => {
+        const versions = await storage.getVaultDocumentVersions(schoolId, doc.id);
+        const raw = versions.find(v => v.isCurrent === 1) || versions[0];
+        const currentVersion = raw ? { id: raw.id, versionLabel: raw.versionLabel, fileName: raw.fileName, fileSize: raw.fileSize, uploadedAt: raw.uploadedAt } : null;
+        const category = categories.find(c => c.id === doc.categoryId);
+        return { id: doc.id, title: doc.title, description: doc.description, categoryName: category?.name || null, isPinned: doc.isPinned, isRequired: doc.isRequired, currentVersion };
+      }));
+
+      res.json(docsWithVersions);
+    } catch (error) {
+      console.error("Error fetching instructor portal vault documents:", error);
+      res.status(500).json({ message: "Failed to fetch documents" });
+    }
+  });
+
+  // Instructor portal - download vault document version
+  app.get("/api/instructor-portal/vault/download/:versionId", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const { versionId } = req.params;
+      const allDocs = await storage.getVaultDocuments(schoolId);
+      const sharedDocs = allDocs.filter(d => d.sharedToPortal === 1 && d.isArchived === 0);
+      let targetVersion = null;
+      for (const doc of sharedDocs) {
+        const versions = await storage.getVaultDocumentVersions(schoolId, doc.id);
+        const found = versions.find(v => v.id === versionId);
+        if (found) { targetVersion = found; break; }
+      }
+      if (!targetVersion) return res.status(404).json({ message: "Version not found" });
+      res.redirect(targetVersion.objectPath);
+    } catch (error) {
+      console.error("Error downloading instructor portal vault document:", error);
+      res.status(500).json({ message: "Failed to download document" });
+    }
+  });
+
+  // Instructor portal - acknowledge vault document
+  app.post("/api/instructor-portal/vault/acknowledge", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId, email, name } = req.instructorUser;
+      const { documentId, versionId } = req.body;
+      if (!documentId || !versionId || typeof documentId !== 'string' || typeof versionId !== 'string') {
+        return res.status(400).json({ message: "documentId and versionId are required strings" });
+      }
+      const doc = await storage.getVaultDocument(schoolId, documentId);
+      if (!doc || doc.sharedToPortal !== 1 || doc.isArchived === 1) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+      const versions = await storage.getVaultDocumentVersions(schoolId, documentId);
+      const versionBelongs = versions.some(v => v.id === versionId);
+      if (!versionBelongs) {
+        return res.status(400).json({ message: "Version does not belong to this document" });
+      }
+      const ack = await storage.createVaultAcknowledgement(schoolId, {
+        userId: schoolId,
+        documentId,
+        versionId,
+        staffName: name || email,
+        staffEmail: email,
+        acknowledgedAt: new Date().toISOString(),
+      });
+      res.status(201).json(ack);
+    } catch (error) {
+      console.error("Error acknowledging instructor portal vault document:", error);
+      res.status(500).json({ message: "Failed to acknowledge document" });
+    }
+  });
+
+  // Instructor portal - get my acknowledgements
+  app.get("/api/instructor-portal/vault/acknowledgements", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId, email } = req.instructorUser;
+      const allAcks = await storage.getVaultAcknowledgements(schoolId);
+      const myAcks = allAcks.filter(a => a.staffEmail === email);
+      res.json(myAcks);
+    } catch (error) {
+      console.error("Error fetching instructor portal vault acknowledgements:", error);
+      res.status(500).json({ message: "Failed to fetch acknowledgements" });
+    }
+  });
+
   // =====================
   // ADMIN INSTRUCTOR MANAGEMENT API
   // (Elite plan only - instructor_portal feature)

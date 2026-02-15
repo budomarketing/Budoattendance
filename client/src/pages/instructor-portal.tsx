@@ -64,6 +64,30 @@ interface InstructorMessage {
   readBy: string[] | null;
 }
 
+interface VaultPortalDocument {
+  id: string;
+  title: string;
+  description: string | null;
+  categoryName: string | null;
+  isPinned: number;
+  isRequired: number;
+  currentVersion: {
+    id: string;
+    versionLabel: string;
+    fileName: string;
+    fileSize: number | null;
+    uploadedAt: string | null;
+  } | null;
+}
+
+interface VaultAcknowledgement {
+  id: string;
+  documentId: string;
+  versionId: string;
+  staffEmail: string;
+  acknowledgedAt: string;
+}
+
 interface SchoolInfo {
   name: string;
   logoUrl?: string | null;
@@ -196,6 +220,9 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [passwordLoading, setPasswordLoading] = useState(false);
+  const [vaultDocuments, setVaultDocuments] = useState<VaultPortalDocument[]>([]);
+  const [vaultAcks, setVaultAcks] = useState<VaultAcknowledgement[]>([]);
+  const [acknowledgingDoc, setAcknowledgingDoc] = useState<string | null>(null);
 
   const authHeaders = {
     'Authorization': `Bearer ${token}`,
@@ -209,10 +236,12 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
   const loadData = async () => {
     setLoading(true);
     try {
-      const [schoolRes, plansRes, messagesRes] = await Promise.all([
+      const [schoolRes, plansRes, messagesRes, vaultRes, acksRes] = await Promise.all([
         fetch('/api/instructor-portal/school', { headers: authHeaders }),
         fetch('/api/instructor-portal/class-plans', { headers: authHeaders }),
         fetch('/api/instructor-portal/messages', { headers: authHeaders }),
+        fetch('/api/instructor-portal/vault/documents', { headers: authHeaders }),
+        fetch('/api/instructor-portal/vault/acknowledgements', { headers: authHeaders }),
       ]);
 
       if (schoolRes.ok) {
@@ -223,6 +252,12 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
       }
       if (messagesRes.ok) {
         setMessages(await messagesRes.json());
+      }
+      if (vaultRes.ok) {
+        setVaultDocuments(await vaultRes.json());
+      }
+      if (acksRes.ok) {
+        setVaultAcks(await acksRes.json());
       }
     } catch (error) {
       console.error("Error loading data:", error);
@@ -310,7 +345,51 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
     }
   };
 
+  const handleAcknowledgeDocument = async (doc: VaultPortalDocument) => {
+    if (!doc.currentVersion) return;
+    setAcknowledgingDoc(doc.id);
+    try {
+      const response = await fetch('/api/instructor-portal/vault/acknowledge', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ documentId: doc.id, versionId: doc.currentVersion.id }),
+      });
+      if (!response.ok) throw new Error('Failed to acknowledge');
+      const ack = await response.json();
+      setVaultAcks(prev => [...prev, ack]);
+      toast({ title: "Document Acknowledged", description: `You have acknowledged "${doc.title}"` });
+    } catch {
+      toast({ title: "Error", description: "Failed to acknowledge document", variant: "destructive" });
+    } finally {
+      setAcknowledgingDoc(null);
+    }
+  };
+
+  const handleDownloadVaultDoc = async (versionId: string) => {
+    try {
+      const response = await fetch(`/api/instructor-portal/vault/download/${versionId}`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+        redirect: 'follow',
+      });
+      if (!response.ok) throw new Error('Download failed');
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch {
+      toast({ title: "Error", description: "Failed to download document", variant: "destructive" });
+    }
+  };
+
+  const isDocAcknowledged = (docId: string) => vaultAcks.some(a => a.documentId === docId);
+
   const unreadMessages = messages.filter(msg => !msg.readBy?.includes(instructor.id));
+  const unacknowledgedDocs = vaultDocuments.filter(d => d.isRequired === 1 && !isDocAcknowledged(d.id));
 
   if (loading) {
     return (
@@ -416,6 +495,13 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
               <FileText className="w-4 h-4" />
               Class Plans ({classPlans.length})
             </TabsTrigger>
+            <TabsTrigger value="documents" className="gap-2" data-testid="tab-documents">
+              <FileText className="w-4 h-4" />
+              Documents
+              {unacknowledgedDocs.length > 0 && (
+                <Badge variant="destructive" className="ml-1">{unacknowledgedDocs.length}</Badge>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="messages" className="gap-2" data-testid="tab-messages">
               <MessageSquare className="w-4 h-4" />
               Messages
@@ -478,6 +564,75 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
                 ))
               )}
             </div>
+          </TabsContent>
+
+          <TabsContent value="documents" className="space-y-4">
+            {vaultDocuments.length === 0 ? (
+              <Card>
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                  <p>No documents shared with you</p>
+                </CardContent>
+              </Card>
+            ) : (
+              vaultDocuments.map(doc => {
+                const acknowledged = isDocAcknowledged(doc.id);
+                return (
+                  <Card key={doc.id} className={doc.isRequired === 1 && !acknowledged ? 'border-amber-200 bg-amber-50/30' : ''}>
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <FileText className="w-5 h-5 text-indigo-600 mt-0.5 flex-shrink-0" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-medium" data-testid={`text-vault-doc-title-${doc.id}`}>{doc.title}</span>
+                              {doc.isRequired === 1 && <Badge variant="destructive" className="text-xs">Required</Badge>}
+                              {doc.categoryName && <Badge variant="outline" className="text-xs">{doc.categoryName}</Badge>}
+                              {acknowledged && <Badge variant="secondary" className="text-xs"><Check className="w-3 h-3 mr-1" />Acknowledged</Badge>}
+                            </div>
+                            {doc.description && <p className="text-sm text-muted-foreground mt-1">{doc.description}</p>}
+                            {doc.currentVersion && (
+                              <p className="text-xs text-muted-foreground mt-1">
+                                v{doc.currentVersion.versionLabel} | {doc.currentVersion.fileName}
+                                {doc.currentVersion.uploadedAt && ` | ${format(new Date(doc.currentVersion.uploadedAt), 'dd MMM yyyy')}`}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {doc.currentVersion && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleDownloadVaultDoc(doc.currentVersion!.id)}
+                              data-testid={`button-download-vault-doc-${doc.id}`}
+                            >
+                              <Download className="w-4 h-4 mr-1" />
+                              Download
+                            </Button>
+                          )}
+                          {doc.isRequired === 1 && !acknowledged && doc.currentVersion && (
+                            <Button
+                              size="sm"
+                              onClick={() => handleAcknowledgeDocument(doc)}
+                              disabled={acknowledgingDoc === doc.id}
+                              data-testid={`button-acknowledge-vault-doc-${doc.id}`}
+                            >
+                              {acknowledgingDoc === doc.id ? (
+                                <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                              ) : (
+                                <Check className="w-4 h-4 mr-1" />
+                              )}
+                              Acknowledge
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })
+            )}
           </TabsContent>
 
           <TabsContent value="messages" className="space-y-4">

@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useStore } from "@/lib/store";
-import { Plus, FileText, Upload, Trash2, Edit, Download, FolderOpen, ShieldCheck, CheckCircle2, XCircle, Pin, AlertCircle, BarChart3 } from "lucide-react";
+import { Plus, FileText, Upload, Trash2, Edit, Download, FolderOpen, ShieldCheck, CheckCircle2, XCircle, Pin, AlertCircle, BarChart3, Share2 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
 interface VaultCategory {
@@ -43,6 +43,7 @@ interface VaultDocument {
   description: string | null;
   isPinned: number;
   isRequired: number;
+  sharedToPortal: number;
   scope: string;
   isArchived: number;
   createdAt: string | null;
@@ -101,6 +102,18 @@ export default function VaultAdmin() {
   const deleteDocMutation = useMutation({
     mutationFn: async (id: string) => { await apiRequest("DELETE", `/api/vault/documents/${id}`); },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/vault/documents"] }); toast({ title: "Document archived" }); },
+  });
+
+  const togglePortalMutation = useMutation({
+    mutationFn: async ({ id, shared }: { id: string; shared: boolean }) => {
+      const res = await apiRequest("PATCH", `/api/vault/documents/${id}`, { sharedToPortal: shared ? 1 : 0 });
+      return res.json();
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vault/documents"] });
+      toast({ title: variables.shared ? "Shared to Instructor Portal" : "Removed from Instructor Portal" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to update portal sharing.", variant: "destructive" }),
   });
 
   const createCatMutation = useMutation({
@@ -266,6 +279,7 @@ export default function VaultAdmin() {
                             <span className="font-medium truncate">{doc.title}</span>
                             {doc.isPinned === 1 && <Pin className="w-3 h-3 text-blue-500" />}
                             {doc.isRequired === 1 && <Badge variant="destructive" className="text-xs">Required</Badge>}
+                            {doc.sharedToPortal === 1 && <Badge variant="secondary" className="text-xs"><Share2 className="w-3 h-3 mr-1" />Portal</Badge>}
                             <Badge variant="outline" className="text-xs">{doc.scope}</Badge>
                           </div>
                           <p className="text-xs text-muted-foreground mt-1">
@@ -274,6 +288,15 @@ export default function VaultAdmin() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => togglePortalMutation.mutate({ id: doc.id, shared: doc.sharedToPortal !== 1 })}
+                          title={doc.sharedToPortal === 1 ? "Remove from Instructor Portal" : "Send to Instructor Portal"}
+                          data-testid={`button-toggle-portal-${doc.id}`}
+                        >
+                          <Share2 className={`w-4 h-4 ${doc.sharedToPortal === 1 ? "text-blue-500" : ""}`} />
+                        </Button>
                         <Button variant="ghost" size="icon" onClick={() => openUploadVersion(doc.id)} title="Upload new version" data-testid={`button-upload-version-${doc.id}`}>
                           <Upload className="w-4 h-4" />
                         </Button>
