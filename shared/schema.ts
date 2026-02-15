@@ -1387,6 +1387,7 @@ export const vaultDocuments = pgTable("vault_documents", {
   description: text("description"),
   isPinned: integer("is_pinned").notNull().default(0),
   isRequired: integer("is_required").notNull().default(0),
+  sharedToPortal: integer("shared_to_portal").notNull().default(0),
   scope: text("scope").notNull().default("GLOBAL"),
   isArchived: integer("is_archived").notNull().default(0),
   createdAt: text("created_at").default(sql`now()`),
