@@ -475,6 +475,47 @@ export default function OwnerDashboard() {
     ? Math.round((thisMonthAttendance.filter(a => a.status === "present").length / thisMonthAttendance.length) * 100)
     : 0;
 
+  const riskStudents = (() => {
+    const now = new Date();
+    const missed2Sessions: typeof activeStudents = [];
+    const missed7Days: typeof activeStudents = [];
+    const missed14Days: typeof activeStudents = [];
+
+    for (const student of activeStudents) {
+      const studentRecords = attendance
+        .filter(a => a.studentId === student.id)
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+      if (studentRecords.length === 0) {
+        if (student.lastAttendance && student.lastAttendance !== "Never") {
+          const daysSince = Math.floor((now.getTime() - new Date(student.lastAttendance).getTime()) / (1000 * 60 * 60 * 24));
+          if (daysSince >= 14) missed14Days.push(student);
+          else if (daysSince >= 7) missed7Days.push(student);
+        }
+        continue;
+      }
+
+      const consecutiveAbsent = studentRecords.findIndex(r => r.status?.toLowerCase() === 'present');
+      const missedConsecutive = consecutiveAbsent === -1 ? studentRecords.length : consecutiveAbsent;
+      if (missedConsecutive >= 2) missed2Sessions.push(student);
+
+      const lastPresent = studentRecords.find(r => r.status?.toLowerCase() === 'present');
+      if (lastPresent) {
+        const daysSince = Math.floor((now.getTime() - new Date(lastPresent.date).getTime()) / (1000 * 60 * 60 * 24));
+        if (daysSince >= 14) missed14Days.push(student);
+        else if (daysSince >= 7) missed7Days.push(student);
+      } else {
+        if (student.lastAttendance && student.lastAttendance !== "Never") {
+          const daysSince = Math.floor((now.getTime() - new Date(student.lastAttendance).getTime()) / (1000 * 60 * 60 * 24));
+          if (daysSince >= 14) missed14Days.push(student);
+          else if (daysSince >= 7) missed7Days.push(student);
+        }
+      }
+    }
+
+    return { missed2Sessions, missed7Days, missed14Days };
+  })();
+
   const staffWithStatusOff = staff.filter(s => s.status === "on_leave" || s.status === "sick");
   const staffIdsOnApprovedLeave = new Set(activeLeaveToday.map(l => l.staffMemberId));
   const staffOnApprovedLeave = staff.filter(s => staffIdsOnApprovedLeave.has(s.id) && s.status !== "on_leave" && s.status !== "sick");
@@ -1315,6 +1356,85 @@ export default function OwnerDashboard() {
               <Card><CardHeader><CardTitle>Class Utilisation</CardTitle></CardHeader><CardContent><div className="text-4xl font-bold text-purple-600">{classes.length > 0 ? Math.round(classes.reduce((sum, c) => sum + (c.enrolled / c.capacity) * 100, 0) / classes.length) : 0}%</div><p className="text-muted-foreground text-sm mt-1">Average capacity used</p></CardContent></Card>
               <Card><CardHeader><CardTitle>Staff Ratio</CardTitle></CardHeader><CardContent><div className="text-4xl font-bold text-green-600">1:{staff.length > 0 ? Math.round(activeStudents.length / staff.length) : 0}</div><p className="text-muted-foreground text-sm mt-1">Staff to student ratio</p></CardContent></Card>
             </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5 text-orange-500" />
+                  Retention & Risk Report
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">Active students showing signs of disengagement</p>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="border rounded-lg p-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="h-3 w-3 rounded-full bg-yellow-500" />
+                      <h4 className="font-semibold text-sm">Missed 2+ Consecutive Sessions</h4>
+                    </div>
+                    <div className="text-3xl font-bold text-yellow-600 mb-2">{riskStudents.missed2Sessions.length}</div>
+                    {riskStudents.missed2Sessions.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">No students at risk</p>
+                    ) : (
+                      <div className="space-y-1 max-h-48 overflow-y-auto">
+                        {riskStudents.missed2Sessions.map(s => (
+                          <Link key={s.id} href={`/students/${s.id}`}>
+                            <div className="flex items-center justify-between p-2 rounded-md hover:bg-yellow-50 dark:hover:bg-yellow-900/10 cursor-pointer text-sm">
+                              <span className="font-medium">{s.firstName} {s.lastName}</span>
+                              <span className="text-xs text-muted-foreground">{s.school}</span>
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="border rounded-lg p-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="h-3 w-3 rounded-full bg-orange-500" />
+                      <h4 className="font-semibold text-sm">Absent 7+ Days</h4>
+                    </div>
+                    <div className="text-3xl font-bold text-orange-600 mb-2">{riskStudents.missed7Days.length}</div>
+                    {riskStudents.missed7Days.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">No students at risk</p>
+                    ) : (
+                      <div className="space-y-1 max-h-48 overflow-y-auto">
+                        {riskStudents.missed7Days.map(s => (
+                          <Link key={s.id} href={`/students/${s.id}`}>
+                            <div className="flex items-center justify-between p-2 rounded-md hover:bg-orange-50 dark:hover:bg-orange-900/10 cursor-pointer text-sm">
+                              <span className="font-medium">{s.firstName} {s.lastName}</span>
+                              <span className="text-xs text-muted-foreground">{s.school}</span>
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="border rounded-lg p-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="h-3 w-3 rounded-full bg-red-500" />
+                      <h4 className="font-semibold text-sm">Absent 14+ Days</h4>
+                    </div>
+                    <div className="text-3xl font-bold text-red-600 mb-2">{riskStudents.missed14Days.length}</div>
+                    {riskStudents.missed14Days.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">No students at risk</p>
+                    ) : (
+                      <div className="space-y-1 max-h-48 overflow-y-auto">
+                        {riskStudents.missed14Days.map(s => (
+                          <Link key={s.id} href={`/students/${s.id}`}>
+                            <div className="flex items-center justify-between p-2 rounded-md hover:bg-red-50 dark:hover:bg-red-900/10 cursor-pointer text-sm">
+                              <span className="font-medium">{s.firstName} {s.lastName}</span>
+                              <span className="text-xs text-muted-foreground">{s.school}</span>
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* STAFF ASSESSMENTS TAB */}
