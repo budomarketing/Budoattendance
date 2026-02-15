@@ -346,13 +346,12 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
   };
 
   const handleAcknowledgeDocument = async (doc: VaultPortalDocument) => {
-    if (!doc.currentVersion) return;
     setAcknowledgingDoc(doc.id);
     try {
       const response = await fetch('/api/instructor-portal/vault/acknowledge', {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({ documentId: doc.id, versionId: doc.currentVersion.id }),
+        body: JSON.stringify({ documentId: doc.id, versionId: doc.currentVersion?.id || null }),
       });
       if (!response.ok) throw new Error('Failed to acknowledge');
       const ack = await response.json();
@@ -611,7 +610,7 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
                               Download
                             </Button>
                           )}
-                          {!acknowledged && doc.currentVersion && (
+                          {!acknowledged && (
                             <Button
                               size="sm"
                               onClick={() => handleAcknowledgeDocument(doc)}

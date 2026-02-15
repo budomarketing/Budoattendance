@@ -2890,14 +2890,14 @@ export async function registerRoutes(
       );
       const docVersionMap = new Map<string, string>();
       requiredDocs.forEach((d, i) => {
-        if (currentVersions[i]) docVersionMap.set(d.id, currentVersions[i]!.id);
+        docVersionMap.set(d.id, currentVersions[i]?.id || `doc-${d.id}`);
       });
 
       const report = staff.map(s => {
         const staffAcks = acknowledgements.filter(a => a.staffId === s.id);
         const docStatuses = requiredDocs.map(d => {
-          const currentVersionId = docVersionMap.get(d.id);
-          const acked = currentVersionId ? staffAcks.some(a => a.versionId === currentVersionId) : false;
+          const currentVersionId = docVersionMap.get(d.id)!;
+          const acked = staffAcks.some(a => a.versionId === currentVersionId || a.documentId === d.id);
           return { documentId: d.id, title: d.title, acknowledged: acked };
         });
         const total = docStatuses.length;
@@ -2935,15 +2935,15 @@ export async function registerRoutes(
       );
       const docVersionMap = new Map<string, string>();
       requiredDocs.forEach((d, i) => {
-        if (currentVersions[i]) docVersionMap.set(d.id, currentVersions[i]!.id);
+        docVersionMap.set(d.id, currentVersions[i]?.id || `doc-${d.id}`);
       });
 
       const headers = ['Staff Name', 'Role', ...requiredDocs.map(d => d.title.replace(/,/g, ' ')), 'Completion %'];
       const rows = staff.map(s => {
         const staffAcks = acknowledgements.filter(a => a.staffId === s.id);
         const statuses = requiredDocs.map(d => {
-          const vId = docVersionMap.get(d.id);
-          return vId && staffAcks.some(a => a.versionId === vId) ? 'Yes' : 'No';
+          const vId = docVersionMap.get(d.id)!;
+          return staffAcks.some(a => a.versionId === vId || a.documentId === d.id) ? 'Yes' : 'No';
         });
         const completed = statuses.filter(s => s === 'Yes').length;
         const pct = requiredDocs.length > 0 ? Math.round((completed / requiredDocs.length) * 100) : 0;
@@ -7548,18 +7548,24 @@ export async function registerRoutes(
   app.post("/api/instructor-portal/vault/acknowledge", verifyInstructorToken, async (req: any, res) => {
     try {
       const { schoolId, email, name } = req.instructorUser;
-      const { documentId, versionId } = req.body;
-      if (!documentId || !versionId || typeof documentId !== 'string' || typeof versionId !== 'string') {
-        return res.status(400).json({ message: "documentId and versionId are required strings" });
+      const { documentId, versionId: rawVersionId } = req.body;
+      if (!documentId || typeof documentId !== 'string') {
+        return res.status(400).json({ message: "documentId is required" });
       }
       const doc = await storage.getVaultDocument(schoolId, documentId);
       if (!doc || doc.sharedToPortal !== 1 || doc.isArchived === 1) {
         return res.status(404).json({ message: "Document not found" });
       }
       const versions = await storage.getVaultDocumentVersions(schoolId, documentId);
-      const versionBelongs = versions.some(v => v.id === versionId);
-      if (!versionBelongs) {
-        return res.status(400).json({ message: "Version does not belong to this document" });
+      let resolvedVersionId = rawVersionId;
+      if (resolvedVersionId && typeof resolvedVersionId === 'string') {
+        const versionBelongs = versions.some(v => v.id === resolvedVersionId);
+        if (!versionBelongs) {
+          return res.status(400).json({ message: "Version does not belong to this document" });
+        }
+      } else {
+        const current = versions.find(v => v.isCurrent === 1) || versions[0];
+        resolvedVersionId = current?.id || `doc-${documentId}`;
       }
       const instructorId = req.instructorUser.id;
       let staffId = instructorId;
@@ -7576,7 +7582,7 @@ export async function registerRoutes(
       } catch {}
       const ack = await storage.createVaultAcknowledgement(schoolId, {
         documentId,
-        versionId,
+        versionId: resolvedVersionId,
         staffId,
       });
       res.status(201).json(ack);
