@@ -43,6 +43,7 @@ import {
   Play,
   CheckCircle2,
   XCircle,
+  Printer,
 } from "lucide-react";
 
 interface GradingSession {
@@ -355,7 +356,7 @@ function SessionDetail({
     <Layout>
       <div className="space-y-6">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={onBack} data-testid="button-back">
+          <Button variant="ghost" size="icon" onClick={onBack} data-testid="button-back" className="print:hidden">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="flex-1">
@@ -379,7 +380,7 @@ function SessionDetail({
               <span className="text-xs">Pass rate: {passRate}%</span>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 print:hidden">
             {session.status === "draft" && (
               <Button
                 onClick={() => updateStatusMutation.mutate("in_progress")}
@@ -401,6 +402,14 @@ function SessionDetail({
               </Button>
             )}
             <Button
+              variant="outline"
+              onClick={() => window.print()}
+              data-testid="button-print-session"
+            >
+              <Printer className="h-4 w-4 mr-2" />
+              Print
+            </Button>
+            <Button
               variant="destructive"
               size="icon"
               onClick={() => setShowDeleteConfirm(true)}
@@ -411,7 +420,7 @@ function SessionDetail({
           </div>
         </div>
 
-        <Card>
+        <Card className="print:hidden">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Users className="h-5 w-5" />
@@ -506,7 +515,7 @@ function SessionDetail({
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-5 w-5 mt-1"
+                              className="h-5 w-5 mt-1 print:hidden"
                               onClick={() => removeStudentMutation.mutate(ss.id)}
                               disabled={removeStudentMutation.isPending}
                               data-testid={`button-remove-student-${ss.id}`}
@@ -596,7 +605,7 @@ function SessionDetail({
                       </td>
                       {sessionStudents.map((ss) => (
                         <td key={ss.id} className="px-2 py-3 text-center border-r last:border-r-0">
-                          <div className="flex justify-center gap-1">
+                          <div className="flex justify-center gap-1 print:hidden">
                             <button
                               type="button"
                               onClick={() => updateResultMutation.mutate({ id: ss.id, overallResult: "pass" })}
@@ -624,6 +633,9 @@ function SessionDetail({
                               <XCircle className="h-5 w-5" />
                             </button>
                           </div>
+                          <span className="hidden print:inline text-xs font-semibold">
+                            {ss.overallResult === "pass" ? "PASS" : ss.overallResult === "fail" ? "FAIL" : "—"}
+                          </span>
                         </td>
                       ))}
                     </tr>
