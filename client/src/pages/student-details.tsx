@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap, Download, FileText, File } from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap, Download, FileText, File, ClipboardCheck } from "lucide-react";
 import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, locationsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor, type Location } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -191,6 +191,38 @@ export default function StudentDetails() {
   const [loadingUploads, setLoadingUploads] = useState(false);
   const [downloadingUploadId, setDownloadingUploadId] = useState<string | null>(null);
 
+  // Grading History state
+  interface GradingHistoryEntry {
+    sessionId: string;
+    sessionName: string;
+    date: string;
+    templateName: string;
+    status: string;
+    targetBeltId: string | null;
+    overallResult: string | null;
+    earnedPoints: number;
+    totalPoints: number;
+    percentage: number;
+  }
+  const [gradingHistory, setGradingHistory] = useState<GradingHistoryEntry[]>([]);
+  const [loadingGradings, setLoadingGradings] = useState(false);
+
+  const fetchGradingHistory = async () => {
+    if (!studentId) return;
+    setLoadingGradings(true);
+    try {
+      const response = await fetch(`/api/students/${studentId}/gradings`, { credentials: 'include' });
+      if (response.ok) {
+        const data = await response.json();
+        setGradingHistory(data);
+      }
+    } catch (error) {
+      console.error("Error fetching grading history:", error);
+    } finally {
+      setLoadingGradings(false);
+    }
+  };
+
   // Task Stripes state
   interface TaskStripeType {
     id: string;
@@ -256,6 +288,7 @@ export default function StudentDetails() {
       fetchTaskStripes();
       fetchStudentUploads();
       fetchOverTrainingStatus();
+      fetchGradingHistory();
     }
   }, [studentId]);
 
@@ -2977,6 +3010,79 @@ export default function StudentDetails() {
                 <div className="text-center py-12 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
                   <Calendar className="w-10 h-10 mx-auto mb-3 opacity-20" />
                   <p>No attendance records found</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Grading History */}
+          <Card className="md:col-span-2" data-testid="card-grading-history">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ClipboardCheck className="w-5 h-5" />
+                Grading History
+              </CardTitle>
+              <CardDescription>
+                Testing and grading session results
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingGradings ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : gradingHistory.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Session</TableHead>
+                      <TableHead>Template</TableHead>
+                      <TableHead>Score</TableHead>
+                      <TableHead>Result</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {gradingHistory.map((entry) => {
+                      const belt = availableBelts.find(b => b.id === entry.targetBeltId);
+                      return (
+                        <TableRow key={entry.sessionId} data-testid={`row-grading-${entry.sessionId}`}>
+                          <TableCell className="font-medium">{entry.date}</TableCell>
+                          <TableCell>
+                            <Link href="/grading-sessions" className="text-primary hover:underline">
+                              {entry.sessionName}
+                            </Link>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground text-sm">
+                            {entry.templateName}
+                            {belt && (
+                              <span className="ml-2">
+                                <BeltBadge color={belt.color || belt.name} />
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <span className="font-medium">{entry.earnedPoints}/{entry.totalPoints}</span>
+                            <span className="text-muted-foreground text-xs ml-1">({entry.percentage}%)</span>
+                          </TableCell>
+                          <TableCell>
+                            {entry.overallResult === "pass" ? (
+                              <Badge variant="default" className="bg-green-600">Pass</Badge>
+                            ) : entry.overallResult === "fail" ? (
+                              <Badge variant="destructive">Fail</Badge>
+                            ) : (
+                              <Badge variant="secondary">Pending</Badge>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="text-center py-12 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
+                  <ClipboardCheck className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                  <p>No grading records found</p>
                 </div>
               )}
             </CardContent>

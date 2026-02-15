@@ -706,12 +706,14 @@ export interface IStorage {
 
   // Grading Session Students
   getGradingSessionStudents(userId: string, sessionId: string): Promise<GradingSessionStudent[]>;
+  getGradingSessionStudentsByStudent(userId: string, studentId: string): Promise<GradingSessionStudent[]>;
   addGradingSessionStudent(userId: string, data: Omit<InsertGradingSessionStudent, 'userId'>): Promise<GradingSessionStudent>;
   updateGradingSessionStudent(userId: string, id: string, data: Partial<Omit<InsertGradingSessionStudent, 'userId'>>): Promise<GradingSessionStudent>;
   removeGradingSessionStudent(userId: string, id: string): Promise<void>;
 
   // Grading Scores
   getGradingScores(userId: string, sessionId: string): Promise<GradingScore[]>;
+  getGradingScoresBySessionStudent(userId: string, sessionStudentId: string): Promise<GradingScore[]>;
   upsertGradingScore(userId: string, data: Omit<InsertGradingScore, 'userId'>): Promise<GradingScore>;
   deleteGradingScoresBySession(userId: string, sessionId: string): Promise<void>;
 }
@@ -3839,6 +3841,11 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(gradingSessionStudents.userId, userId), eq(gradingSessionStudents.sessionId, sessionId)));
   }
 
+  async getGradingSessionStudentsByStudent(userId: string, studentId: string): Promise<GradingSessionStudent[]> {
+    return db.select().from(gradingSessionStudents)
+      .where(and(eq(gradingSessionStudents.userId, userId), eq(gradingSessionStudents.studentId, studentId)));
+  }
+
   async addGradingSessionStudent(userId: string, data: Omit<InsertGradingSessionStudent, 'userId'>): Promise<GradingSessionStudent> {
     const sanitized = sanitizeData(data as any);
     const [created] = await db.insert(gradingSessionStudents).values({ ...sanitized, userId }).returning();
@@ -3867,6 +3874,11 @@ export class DatabaseStorage implements IStorage {
   async getGradingScores(userId: string, sessionId: string): Promise<GradingScore[]> {
     return db.select().from(gradingScores)
       .where(and(eq(gradingScores.userId, userId), eq(gradingScores.sessionId, sessionId)));
+  }
+
+  async getGradingScoresBySessionStudent(userId: string, sessionStudentId: string): Promise<GradingScore[]> {
+    return db.select().from(gradingScores)
+      .where(and(eq(gradingScores.userId, userId), eq(gradingScores.sessionStudentId, sessionStudentId)));
   }
 
   async upsertGradingScore(userId: string, data: Omit<InsertGradingScore, 'userId'>): Promise<GradingScore> {

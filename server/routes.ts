@@ -2478,6 +2478,134 @@ export async function registerRoutes(
     }
   });
 
+  // Get grading history for a specific student
+  app.get("/api/students/:studentId/gradings", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentId } = req.params;
+
+      const sessionStudents = await storage.getGradingSessionStudentsByStudent(userId, studentId);
+      const sessions = await storage.getGradingSessions(userId);
+      const templates = await storage.getGradingTemplates(userId);
+
+      const results = [];
+      for (const ss of sessionStudents) {
+        const session = sessions.find(s => s.id === ss.sessionId);
+        if (!session) continue;
+        const template = templates.find(t => t.id === session.templateId);
+        const criteria = template ? await storage.getGradingTemplateCriteria(userId, template.id) : [];
+        const scores = await storage.getGradingScoresBySessionStudent(userId, ss.id);
+
+        let totalPoints = 0;
+        let earnedPoints = 0;
+        for (const c of criteria) {
+          const maxPts = (c.points && c.points > 0) ? c.points
+            : c.scoringType === "pass_fail" ? 1
+            : c.scoringType === "score_1_to_5" ? 5
+            : c.scoringType === "score_1_to_10" ? 10 : 0;
+          totalPoints += maxPts;
+          const score = scores.find(sc => sc.criteriaId === c.id);
+          if (score) {
+            if (c.scoringType === "pass_fail") {
+              earnedPoints += score.score === "pass" ? 1 : 0;
+            } else {
+              earnedPoints += score.numericScore || 0;
+            }
+          }
+        }
+        const percentage = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
+
+        results.push({
+          sessionId: session.id,
+          sessionName: session.name,
+          date: session.date,
+          templateName: template?.name || 'Unknown',
+          status: session.status,
+          targetBeltId: ss.targetBeltId,
+          overallResult: ss.overallResult,
+          earnedPoints,
+          totalPoints,
+          percentage,
+        });
+      }
+
+      results.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      res.json(results);
+    } catch (error) {
+      console.error("Error fetching student gradings:", error);
+      res.status(500).json({ message: "Failed to fetch student gradings" });
+    }
+  });
+
+  // Grading Results Report
+  app.get("/api/reports/grading", protectedRoute, requirePermission("reports.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const startDate = req.query.startDate as string | undefined;
+      const endDate = req.query.endDate as string | undefined;
+
+      const [sessions, students, templates, belts] = await Promise.all([
+        storage.getGradingSessions(userId),
+        storage.getStudents(userId),
+        storage.getGradingTemplates(userId),
+        storage.getBeltRanks(userId),
+      ]);
+
+      let filteredSessions = sessions;
+      if (startDate) filteredSessions = filteredSessions.filter(s => s.date >= startDate);
+      if (endDate) filteredSessions = filteredSessions.filter(s => s.date <= endDate);
+
+      const csvRows = ['Session Name,Date,Template,Student Name,Target Belt,Score,Percentage,Result'];
+
+      for (const session of filteredSessions) {
+        const sessionStudents = await storage.getGradingSessionStudents(userId, session.id);
+        const scores = await storage.getGradingScores(userId, session.id);
+        const template = templates.find(t => t.id === session.templateId);
+        const criteria = template ? await storage.getGradingTemplateCriteria(userId, template.id) : [];
+
+        for (const ss of sessionStudents) {
+          const student = students.find(s => s.id === ss.studentId);
+          const studentName = student ? `${student.firstName} ${student.lastName}` : 'Unknown';
+
+          let totalPoints = 0;
+          let earnedPoints = 0;
+          for (const c of criteria) {
+            const maxPts = (c.points && c.points > 0) ? c.points
+              : c.scoringType === "pass_fail" ? 1
+              : c.scoringType === "score_1_to_5" ? 5
+              : c.scoringType === "score_1_to_10" ? 10 : 0;
+            totalPoints += maxPts;
+            const score = scores.find(sc => sc.sessionStudentId === ss.id && sc.criteriaId === c.id);
+            if (score) {
+              if (c.scoringType === "pass_fail") {
+                earnedPoints += score.score === "pass" ? 1 : 0;
+              } else {
+                earnedPoints += score.numericScore || 0;
+              }
+            }
+          }
+          const percentage = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
+          const result = ss.overallResult || (percentage >= 70 ? 'pass' : 'fail');
+          const belt = belts.find(b => b.id === ss.targetBeltId);
+          const targetBeltName = belt ? belt.name : '';
+
+          const sessionName = (session.name || '').replace(/,/g, ' ');
+          const templateName = (template?.name || '').replace(/,/g, ' ');
+          const cleanStudentName = studentName.replace(/,/g, ' ');
+
+          csvRows.push(`${sessionName},${session.date},${templateName},${cleanStudentName},${targetBeltName},${earnedPoints}/${totalPoints},${percentage}%,${result.toUpperCase()}`);
+        }
+      }
+
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="grading-results.csv"');
+      res.send(csvRows.join('\n'));
+    } catch (error) {
+      console.error("Error generating grading report:", error);
+      res.status(500).json({ message: "Failed to generate grading report" });
+    }
+  });
+
   // QR Attendance
   app.post("/api/qr-sessions", protectedRoute, requirePermission("attendance.mark"), async (req, res) => {
     try {

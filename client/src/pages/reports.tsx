@@ -2,7 +2,7 @@ import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Download, FileSpreadsheet, Users, Calendar, Star, UserX, Loader2, CalendarIcon } from "lucide-react";
+import { Download, FileSpreadsheet, Users, Calendar, Star, UserX, Loader2, CalendarIcon, ClipboardCheck } from "lucide-react";
 import { useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
@@ -52,6 +52,14 @@ const reports: ReportCard[] = [
     icon: Star,
     endpoint: "/api/reports/points",
     filename: "points-awards.csv"
+  },
+  {
+    id: "grading",
+    title: "Grading Results",
+    description: "Export grading and testing session results including scores, percentages, and pass/fail outcomes.",
+    icon: ClipboardCheck,
+    endpoint: "/api/reports/grading",
+    filename: "grading-results.csv"
   }
 ];
 
