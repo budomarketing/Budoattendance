@@ -2910,7 +2910,7 @@ export async function registerRoutes(
           documents: docStatuses,
           total,
           completed,
-          percentage: total > 0 ? Math.round((completed / total) * 100) : 100,
+          percentage: total > 0 ? Math.round((completed / total) * 100) : 0,
         };
       });
 
@@ -2946,7 +2946,7 @@ export async function registerRoutes(
           return vId && staffAcks.some(a => a.versionId === vId) ? 'Yes' : 'No';
         });
         const completed = statuses.filter(s => s === 'Yes').length;
-        const pct = requiredDocs.length > 0 ? Math.round((completed / requiredDocs.length) * 100) : 100;
+        const pct = requiredDocs.length > 0 ? Math.round((completed / requiredDocs.length) * 100) : 0;
         const fullName = `${s.firstName} ${s.lastName}`.trim().replace(/,/g, ' ');
         return [fullName, s.role, ...statuses, `${pct}%`].join(',');
       });
@@ -7561,13 +7561,23 @@ export async function registerRoutes(
       if (!versionBelongs) {
         return res.status(400).json({ message: "Version does not belong to this document" });
       }
+      const instructorId = req.instructorUser.id;
+      let staffId = instructorId;
+      try {
+        const staffMembers = await storage.getStaffMembers(schoolId);
+        const instructorsList = await storage.getInstructors(schoolId);
+        const instructor = instructorsList.find(i => i.id === instructorId);
+        if (instructor?.linkedStaffId) {
+          staffId = instructor.linkedStaffId;
+        } else {
+          const matchedStaff = staffMembers.find(s => s.email === email);
+          if (matchedStaff) staffId = matchedStaff.id;
+        }
+      } catch {}
       const ack = await storage.createVaultAcknowledgement(schoolId, {
-        userId: schoolId,
         documentId,
         versionId,
-        staffName: name || email,
-        staffEmail: email,
-        acknowledgedAt: new Date().toISOString(),
+        staffId,
       });
       res.status(201).json(ack);
     } catch (error) {

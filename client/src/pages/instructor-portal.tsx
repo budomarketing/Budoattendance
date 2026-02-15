@@ -357,7 +357,7 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
       if (!response.ok) throw new Error('Failed to acknowledge');
       const ack = await response.json();
       setVaultAcks(prev => [...prev, ack]);
-      toast({ title: "Document Acknowledged", description: `You have acknowledged "${doc.title}"` });
+      toast({ title: "Document Accepted", description: `You have accepted "${doc.title}"` });
     } catch {
       toast({ title: "Error", description: "Failed to acknowledge document", variant: "destructive" });
     } finally {
@@ -389,7 +389,7 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
   const isDocAcknowledged = (docId: string) => vaultAcks.some(a => a.documentId === docId);
 
   const unreadMessages = messages.filter(msg => !msg.readBy?.includes(instructor.id));
-  const unacknowledgedDocs = vaultDocuments.filter(d => d.isRequired === 1 && !isDocAcknowledged(d.id));
+  const unacknowledgedDocs = vaultDocuments.filter(d => !isDocAcknowledged(d.id));
 
   if (loading) {
     return (
@@ -588,7 +588,7 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
                               <span className="font-medium" data-testid={`text-vault-doc-title-${doc.id}`}>{doc.title}</span>
                               {doc.isRequired === 1 && <Badge variant="destructive" className="text-xs">Required</Badge>}
                               {doc.categoryName && <Badge variant="outline" className="text-xs">{doc.categoryName}</Badge>}
-                              {acknowledged && <Badge variant="secondary" className="text-xs"><Check className="w-3 h-3 mr-1" />Acknowledged</Badge>}
+                              {acknowledged && <Badge variant="secondary" className="text-xs"><Check className="w-3 h-3 mr-1" />Accepted</Badge>}
                             </div>
                             {doc.description && <p className="text-sm text-muted-foreground mt-1">{doc.description}</p>}
                             {doc.currentVersion && (
@@ -611,7 +611,7 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
                               Download
                             </Button>
                           )}
-                          {doc.isRequired === 1 && !acknowledged && doc.currentVersion && (
+                          {!acknowledged && doc.currentVersion && (
                             <Button
                               size="sm"
                               onClick={() => handleAcknowledgeDocument(doc)}
@@ -623,7 +623,7 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
                               ) : (
                                 <Check className="w-4 h-4 mr-1" />
                               )}
-                              Acknowledge
+                              Accept
                             </Button>
                           )}
                         </div>
