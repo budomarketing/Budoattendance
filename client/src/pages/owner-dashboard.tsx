@@ -1301,8 +1301,17 @@ export default function OwnerDashboard() {
               <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">New Joins</CardTitle><UserPlus className="h-4 w-4 text-green-500" /></CardHeader><CardContent><div className="text-2xl font-bold text-green-600">{newJoinsThisMonth.length}</div><p className="text-xs text-muted-foreground">this month</p></CardContent></Card>
               <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Leavers</CardTitle><TrendingDown className="h-4 w-4 text-red-500" /></CardHeader><CardContent><div className="text-2xl font-bold text-red-600">{leaversTotal.length}</div><p className="text-xs text-muted-foreground">inactive/cancelled total</p></CardContent></Card>
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <Card><CardHeader><CardTitle>Retention Rate</CardTitle></CardHeader><CardContent><div className="text-4xl font-bold text-blue-600">{students.length > 0 ? Math.round((activeStudents.length / students.length) * 100) : 0}%</div><p className="text-muted-foreground text-sm mt-1">Active vs total students</p></CardContent></Card>
+              <Card>
+                <CardHeader><CardTitle className="flex items-center gap-2">Attrition Rate <TrendingDown className="h-4 w-4 text-red-500" /></CardTitle></CardHeader>
+                <CardContent>
+                  <div className={`text-4xl font-bold ${students.length > 0 && Math.round((leaversTotal.length / students.length) * 100) > 20 ? 'text-red-600' : students.length > 0 && Math.round((leaversTotal.length / students.length) * 100) > 10 ? 'text-orange-500' : 'text-green-600'}`}>
+                    {students.length > 0 ? Math.round((leaversTotal.length / students.length) * 100) : 0}%
+                  </div>
+                  <p className="text-muted-foreground text-sm mt-1">{leaversTotal.length} of {students.length} students lost</p>
+                </CardContent>
+              </Card>
               <Card><CardHeader><CardTitle>Class Utilisation</CardTitle></CardHeader><CardContent><div className="text-4xl font-bold text-purple-600">{classes.length > 0 ? Math.round(classes.reduce((sum, c) => sum + (c.enrolled / c.capacity) * 100, 0) / classes.length) : 0}%</div><p className="text-muted-foreground text-sm mt-1">Average capacity used</p></CardContent></Card>
               <Card><CardHeader><CardTitle>Staff Ratio</CardTitle></CardHeader><CardContent><div className="text-4xl font-bold text-green-600">1:{staff.length > 0 ? Math.round(activeStudents.length / staff.length) : 0}</div><p className="text-muted-foreground text-sm mt-1">Staff to student ratio</p></CardContent></Card>
             </div>
