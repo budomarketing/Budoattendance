@@ -491,9 +491,6 @@ function SessionDetail({
                       <th className="text-left px-4 py-3 font-semibold text-sm sticky left-0 bg-card min-w-[180px] border-r" style={{ zIndex: 2 }}>
                         Test Question
                       </th>
-                      <th className="px-2 py-3 text-center text-xs text-muted-foreground font-medium min-w-[40px] border-r">
-                        Pts
-                      </th>
                       {sessionStudents.map((ss) => {
                         const student = storeStudents.find((s) => s.id === ss.studentId);
                         const studentName = ss.studentFirstName && ss.studentLastName
@@ -529,9 +526,6 @@ function SessionDetail({
                         <tr key={c.id} className={`border-b ${idx % 2 === 0 ? "bg-muted/30" : ""}`}>
                           <td className="px-4 py-2.5 sticky left-0 bg-inherit border-r" style={{ zIndex: 1 }}>
                             <span className="text-sm font-medium">{c.name}</span>
-                          </td>
-                          <td className="px-2 py-2.5 text-center text-xs text-muted-foreground border-r">
-                            {getEffectivePoints(c)}
                           </td>
                           {sessionStudents.map((ss) => {
                             const applicableCriteria = getApplicableCriteria(criteria, ss.targetBeltId);
@@ -582,7 +576,6 @@ function SessionDetail({
                       <td className="px-4 py-3 sticky left-0 bg-muted/50 border-r text-sm" style={{ zIndex: 1 }}>
                         Score
                       </td>
-                      <td className="px-2 py-3 border-r"></td>
                       {sessionStudents.map((ss) => {
                         const applicableCriteria = getApplicableCriteria(criteria, ss.targetBeltId);
                         const result = calculateStudentPoints(ss.id, applicableCriteria);
@@ -601,7 +594,6 @@ function SessionDetail({
                       <td className="px-4 py-3 sticky left-0 bg-muted/50 border-r text-sm font-semibold" style={{ zIndex: 1 }}>
                         Result
                       </td>
-                      <td className="px-2 py-3 border-r"></td>
                       {sessionStudents.map((ss) => (
                         <td key={ss.id} className="px-2 py-3 text-center border-r last:border-r-0">
                           <div className="flex justify-center gap-1">
