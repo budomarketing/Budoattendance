@@ -67,6 +67,28 @@ export async function registerRoutes(
   // This ensures access control runs AFTER authentication has populated req.user
   const protectedRoute = [isAuthenticated, requireActiveAccess()];
 
+  // Public endpoint: fetch active subscription plans (no auth required for signup page)
+  app.get("/api/public/plans", async (req, res) => {
+    try {
+      const plans = await storage.getSubscriptionPlans();
+      const activePlans = plans
+        .filter(p => p.isActive === 1)
+        .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+        .map(p => ({
+          id: p.id,
+          name: p.name,
+          slug: p.slug,
+          description: p.description,
+          badgeLabel: p.badgeLabel,
+          badgeColor: p.badgeColor,
+          sortOrder: p.sortOrder,
+        }));
+      res.json(activePlans);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch plans" });
+    }
+  });
+
   // Students
   app.get("/api/students", protectedRoute, async (req, res) => {
     try {

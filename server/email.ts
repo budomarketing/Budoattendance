@@ -76,6 +76,46 @@ export async function sendStaffCredentialsEmail(
   }
 }
 
+export async function sendSignupNotificationEmail(
+  ownerEmail: string,
+  firstName: string,
+  lastName: string,
+  plan: string,
+): Promise<boolean> {
+  try {
+    const { client, fromEmail } = await getUncachableResendClient();
+    const signupDate = new Date().toLocaleDateString('en-GB', { 
+      day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' 
+    });
+    const planLabel = plan.charAt(0).toUpperCase() + plan.slice(1);
+
+    await client.emails.send({
+      from: fromEmail || 'noreply@resend.dev',
+      to: fromEmail || 'noreply@resend.dev',
+      subject: `New Signup: ${firstName} ${lastName} (${planLabel} Plan)`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <h1 style="color: #DC2626;">New School Owner Signup</h1>
+          <p>A new school owner has registered on Budo Attendance.</p>
+          <div style="background-color: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+            <p><strong>Name:</strong> ${firstName} ${lastName}</p>
+            <p><strong>Email:</strong> ${ownerEmail}</p>
+            <p><strong>Selected Plan:</strong> ${planLabel}</p>
+            <p><strong>Date:</strong> ${signupDate}</p>
+          </div>
+          <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;" />
+          <p style="color: #999; font-size: 12px;">This is an automated notification from Budo Attendance.</p>
+        </div>
+      `,
+    });
+
+    return true;
+  } catch (error) {
+    console.error('Failed to send signup notification email:', error);
+    return false;
+  }
+}
+
 export async function sendPasswordResetEmail(
   toEmail: string,
   firstName: string | null,

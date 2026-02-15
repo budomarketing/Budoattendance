@@ -27,6 +27,7 @@ interface RegisterCredentials {
   password: string;
   firstName?: string;
   lastName?: string;
+  plan?: string;
 }
 
 async function loginUser(credentials: LoginCredentials): Promise<User> {

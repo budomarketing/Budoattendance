@@ -6,7 +6,8 @@ import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
 import { isValidRole } from "@shared/permissions";
-import { sendPasswordResetEmail } from "../../email";
+import { sendPasswordResetEmail, sendSignupNotificationEmail } from "../../email";
+import { storage } from "../../storage";
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
@@ -129,7 +130,7 @@ export async function setupAuth(app: Express) {
   // Staff accounts must be created through the staff management workflow
   app.post("/api/register", async (req, res) => {
     try {
-      const { email, password, firstName, lastName } = req.body;
+      const { email, password, firstName, lastName, plan } = req.body;
 
       if (!email || !password) {
         return res.status(400).json({ message: "Email and password are required" });
@@ -153,6 +154,28 @@ export async function setupAuth(app: Express) {
       if (!isValidRole(user.role)) {
         return res.status(500).json({ message: "Account role configuration error" });
       }
+
+      // Validate and create tenant settings with selected plan
+      const validPlans = ["starter", "pro", "elite"];
+      const selectedPlan = validPlans.includes(plan) ? plan : "starter";
+      try {
+        await storage.createOrUpdateTenantSettings(user.id, {
+          plan: selectedPlan,
+          accessMode: "trial",
+          accessStatus: "active",
+          accessStartAt: new Date().toISOString().split('T')[0],
+        });
+      } catch (settingsError) {
+        console.error("Failed to create tenant settings:", settingsError);
+      }
+
+      // Send signup notification email (non-blocking)
+      sendSignupNotificationEmail(
+        email,
+        firstName || "",
+        lastName || "",
+        selectedPlan,
+      ).catch(err => console.error("Failed to send signup notification:", err));
 
       req.login(
         {

@@ -1,14 +1,37 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Swords, ArrowRight, Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ArrowRight, Loader2, Check } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import heroBg from "@assets/generated_images/minimalist_martial_arts_dojo_background.png";
+
+interface Plan {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  badgeLabel: string | null;
+  badgeColor: string | null;
+  sortOrder: number | null;
+}
+
+const planHighlights: Record<string, string[]> = {
+  starter: ["Attendance Tracking", "Student Management", "QR Check-in", "Class Scheduling"],
+  pro: ["Everything in Starter", "Belt Progression", "Grading System", "Reports & Insights"],
+  elite: ["Everything in Pro", "Owner Dashboard (OOS)", "AI Insights", "Staff Management"],
+};
+
+const planColors: Record<string, { border: string; bg: string; text: string; ring: string }> = {
+  starter: { border: "border-zinc-500", bg: "bg-zinc-500/10", text: "text-zinc-300", ring: "ring-zinc-500" },
+  pro: { border: "border-blue-500", bg: "bg-blue-500/10", text: "text-blue-300", ring: "ring-blue-500" },
+  elite: { border: "border-purple-500", bg: "bg-purple-500/10", text: "text-purple-300", ring: "ring-purple-500" },
+};
 
 export default function Login() {
   const { login, register, isLoggingIn, isRegistering } = useAuth();
@@ -22,9 +45,22 @@ export default function Login() {
     firstName: "", 
     lastName: "" 
   });
+  const [selectedPlan, setSelectedPlan] = useState("starter");
+  const [plans, setPlans] = useState<Plan[]>([]);
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState("");
   const [sendingReset, setSendingReset] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/public/plans")
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data) && data.length > 0) {
+          setPlans(data);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,6 +103,7 @@ export default function Login() {
         password: registerForm.password,
         firstName: registerForm.firstName || undefined,
         lastName: registerForm.lastName || undefined,
+        plan: selectedPlan,
       });
       toast({ title: "Welcome!", description: "Your account has been created successfully." });
     } catch (error: any) {
@@ -278,6 +315,58 @@ export default function Login() {
                       data-testid="input-register-confirm"
                     />
                   </div>
+
+                  {plans.length > 0 && (
+                    <div className="space-y-2">
+                      <Label className="text-zinc-300">Choose Your Plan</Label>
+                      <div className="grid grid-cols-1 gap-2">
+                        {plans.map((plan) => {
+                          const colors = planColors[plan.slug] || planColors.starter;
+                          const highlights = planHighlights[plan.slug] || [];
+                          const isSelected = selectedPlan === plan.slug;
+                          return (
+                            <button
+                              key={plan.id}
+                              type="button"
+                              onClick={() => setSelectedPlan(plan.slug)}
+                              className={`relative text-left p-3 rounded-lg border-2 transition-all ${
+                                isSelected 
+                                  ? `${colors.border} ${colors.bg} ring-2 ${colors.ring}` 
+                                  : 'border-zinc-700/50 hover:border-zinc-600 bg-zinc-800/30'
+                              }`}
+                              data-testid={`plan-select-${plan.slug}`}
+                            >
+                              <div className="flex items-center justify-between mb-1">
+                                <div className="flex items-center gap-2">
+                                  <span className={`font-semibold text-sm ${isSelected ? colors.text : 'text-zinc-300'}`}>
+                                    {plan.name}
+                                  </span>
+                                  {plan.badgeLabel && (
+                                    <Badge variant="outline" className={`text-[10px] h-4 px-1.5 ${isSelected ? colors.text : 'text-zinc-500'} border-current`}>
+                                      {plan.badgeLabel}
+                                    </Badge>
+                                  )}
+                                </div>
+                                {isSelected && (
+                                  <div className={`w-5 h-5 rounded-full flex items-center justify-center ${colors.border.replace('border-', 'bg-')}`}>
+                                    <Check className="w-3 h-3 text-white" />
+                                  </div>
+                                )}
+                              </div>
+                              {highlights.length > 0 && (
+                                <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+                                  {highlights.map((h, i) => (
+                                    <span key={i} className="text-[11px] text-zinc-500">{h}</span>
+                                  ))}
+                                </div>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[11px] text-zinc-600 text-center">All plans start with a free trial. You can change your plan later.</p>
+                    </div>
+                  )}
                 </CardContent>
                 <CardFooter>
                   <Button 
@@ -308,7 +397,6 @@ export default function Login() {
         </p>
       </div>
 
-      {/* Forgot Password Dialog */}
       <Dialog open={forgotPasswordOpen} onOpenChange={setForgotPasswordOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
