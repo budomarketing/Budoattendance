@@ -79,6 +79,7 @@ export default function VaultAdmin() {
 
   const [docForm, setDocForm] = useState({
     title: "", description: "", categoryId: "", isPinned: 0, isRequired: 0, scope: "GLOBAL", locationIds: [] as string[],
+    initialFile: { objectPath: "", fileName: "", fileSize: 0, versionLabel: "1.0" },
   });
   const [catForm, setCatForm] = useState({ name: "", description: "", sortOrder: 0 });
   const [versionForm, setVersionForm] = useState({ versionLabel: "", effectiveDate: "", objectPath: "", fileName: "", fileSize: 0 });
@@ -179,7 +180,7 @@ export default function VaultAdmin() {
 
   const openNewDoc = () => {
     setEditingDoc(null);
-    setDocForm({ title: "", description: "", categoryId: "", isPinned: 0, isRequired: 0, scope: "GLOBAL", locationIds: [] });
+    setDocForm({ title: "", description: "", categoryId: "", isPinned: 0, isRequired: 0, scope: "GLOBAL", locationIds: [], initialFile: { objectPath: "", fileName: "", fileSize: 0, versionLabel: "1.0" } });
     setShowDocDialog(true);
   };
 
@@ -188,6 +189,7 @@ export default function VaultAdmin() {
     setDocForm({
       title: doc.title, description: doc.description || "", categoryId: doc.categoryId || "",
       isPinned: doc.isPinned, isRequired: doc.isRequired, scope: doc.scope, locationIds: doc.locations,
+      initialFile: { objectPath: "", fileName: "", fileSize: 0, versionLabel: "1.0" },
     });
     setShowDocDialog(true);
   };
@@ -210,12 +212,49 @@ export default function VaultAdmin() {
     setShowVersionDialog(true);
   };
 
-  const handleSaveDoc = () => {
-    const payload = { ...docForm, categoryId: docForm.categoryId || null };
+  const handleDocFileUpload = async (file: File) => {
+    setUploadingFile(true);
+    try {
+      const urlRes = await fetch("/api/uploads/request-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: "application/pdf" }),
+      });
+      const { uploadURL, objectPath } = await urlRes.json();
+      await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": "application/pdf" } });
+      setDocForm(prev => ({ ...prev, initialFile: { ...prev.initialFile, objectPath: `/objects${objectPath}`, fileName: file.name, fileSize: file.size } }));
+      toast({ title: "File uploaded", description: file.name });
+    } catch {
+      toast({ title: "Upload failed", variant: "destructive" });
+    }
+    setUploadingFile(false);
+  };
+
+  const handleSaveDoc = async () => {
+    const { initialFile, ...rest } = docForm;
+    const payload = { ...rest, categoryId: rest.categoryId || null };
     if (editingDoc) {
       updateDocMutation.mutate({ id: editingDoc.id, data: payload });
     } else {
-      createDocMutation.mutate(payload);
+      try {
+        const res = await apiRequest("POST", "/api/vault/documents", payload);
+        const newDoc = await res.json();
+        if (initialFile.objectPath && initialFile.fileName) {
+          await apiRequest("POST", `/api/vault/documents/${newDoc.id}/versions`, {
+            versionLabel: initialFile.versionLabel || "1.0",
+            effectiveDate: "",
+            objectPath: initialFile.objectPath,
+            fileName: initialFile.fileName,
+            fileSize: initialFile.fileSize,
+          });
+        }
+        queryClient.invalidateQueries({ queryKey: ["/api/vault/documents"] });
+        setShowDocDialog(false);
+        toast({ title: "Document created" });
+      } catch {
+        toast({ title: "Error", description: "Failed to create document.", variant: "destructive" });
+      }
     }
   };
 
@@ -501,10 +540,47 @@ export default function VaultAdmin() {
                 <Label>Required</Label>
               </div>
             </div>
+            {!editingDoc && (
+              <div className="border rounded-lg p-4 bg-muted/30">
+                <Label className="text-sm font-medium">Upload Document (PDF)</Label>
+                <p className="text-xs text-muted-foreground mb-2">Optionally attach a PDF file to this document.</p>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs w-20 flex-shrink-0">Version</Label>
+                    <Input
+                      placeholder="e.g. 1.0"
+                      value={docForm.initialFile.versionLabel}
+                      onChange={e => setDocForm(prev => ({ ...prev, initialFile: { ...prev.initialFile, versionLabel: e.target.value } }))}
+                      className="h-8 text-sm"
+                      data-testid="input-doc-version-label"
+                    />
+                  </div>
+                  <Input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    onChange={e => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        if (file.type !== "application/pdf") {
+                          toast({ title: "Only PDF files are accepted", variant: "destructive" });
+                          return;
+                        }
+                        handleDocFileUpload(file);
+                      }
+                    }}
+                    data-testid="input-doc-file"
+                  />
+                  {uploadingFile && <p className="text-xs text-muted-foreground">Uploading...</p>}
+                  {docForm.initialFile.fileName && !uploadingFile && (
+                    <p className="text-xs text-green-600">Uploaded: {docForm.initialFile.fileName}</p>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDocDialog(false)}>Cancel</Button>
-            <Button onClick={handleSaveDoc} disabled={!docForm.title} data-testid="button-save-document">Save</Button>
+            <Button onClick={handleSaveDoc} disabled={!docForm.title || uploadingFile} data-testid="button-save-document">Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
