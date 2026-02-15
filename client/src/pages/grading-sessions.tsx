@@ -110,6 +110,14 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
   completed: { label: "Completed", variant: "outline" },
 };
 
+function getEffectivePoints(c: GradingCriteria): number {
+  if (c.points && c.points > 0) return c.points;
+  if (c.scoringType === "pass_fail") return 1;
+  if (c.scoringType === "score_1_to_5") return 5;
+  if (c.scoringType === "score_1_to_10") return 10;
+  return 1;
+}
+
 function getApplicableCriteria(criteria: GradingCriteria[], targetBeltId: string | null): GradingCriteria[] {
   return criteria.filter((c) => {
     if (!c.beltRankIds) return true;
@@ -282,8 +290,8 @@ function SessionDetail({
     let totalPoints = 0;
     let earnedPoints = 0;
     for (const c of applicableCriteria) {
-      const maxScore = c.maxScore || (c.scoringType === "score_1_to_5" ? 5 : c.scoringType === "score_1_to_10" ? 10 : 0);
-      const pts = (c.points && c.points > 0) ? c.points : (c.scoringType === "pass_fail" ? 1 : maxScore);
+      const pts = getEffectivePoints(c);
+      const maxScore = c.scoringType === "score_1_to_5" ? 5 : c.scoringType === "score_1_to_10" ? 10 : 1;
       totalPoints += pts;
       const scoreData = getScoreData(sessionStudentId, c.id);
       if (!scoreData || !scoreData.score) continue;
@@ -523,7 +531,7 @@ function SessionDetail({
                             <span className="text-sm font-medium">{c.name}</span>
                           </td>
                           <td className="px-2 py-2.5 text-center text-xs text-muted-foreground border-r">
-                            {c.points ?? 0}
+                            {getEffectivePoints(c)}
                           </td>
                           {sessionStudents.map((ss) => {
                             const applicableCriteria = getApplicableCriteria(criteria, ss.targetBeltId);
