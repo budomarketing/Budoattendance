@@ -17,6 +17,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useStore } from "@/lib/store";
 import { apiRequest } from "@/lib/queryClient";
@@ -126,6 +136,21 @@ function SessionDetail({
   const { students: storeStudents, beltRanks, locations } = useStore();
   const [addStudentId, setAddStudentId] = useState("");
   const [addTargetBeltId, setAddTargetBeltId] = useState("");
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  const deleteSessionMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", `/api/grading-sessions/${sessionId}`);
+    },
+    onSuccess: () => {
+      toast({ title: "Session deleted" });
+      queryClient.invalidateQueries({ queryKey: ["grading-sessions"] });
+      onBack();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete session.", variant: "destructive" });
+    },
+  });
 
   const { data: session, isLoading: sessionLoading } = useQuery<GradingSession>({
     queryKey: ["grading-session", sessionId],
@@ -367,6 +392,14 @@ function SessionDetail({
                 Complete Session
               </Button>
             )}
+            <Button
+              variant="destructive"
+              size="icon"
+              onClick={() => setShowDeleteConfirm(true)}
+              data-testid="button-delete-session"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
           </div>
         </div>
 
@@ -601,6 +634,28 @@ function SessionDetail({
           </Card>
         )}
       </div>
+
+      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Grading Session</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this session? All student scores and results will be permanently removed. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete-session">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteSessionMutation.mutate()}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete-session"
+            >
+              {deleteSessionMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Layout>
   );
 }
@@ -720,6 +775,21 @@ export default function GradingSessions() {
   const { locations } = useStore();
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [deleteSessionId, setDeleteSessionId] = useState<string | null>(null);
+
+  const deleteSessionFromListMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/grading-sessions/${id}`);
+    },
+    onSuccess: () => {
+      toast({ title: "Session deleted" });
+      queryClient.invalidateQueries({ queryKey: ["/api/grading-sessions"] });
+      setDeleteSessionId(null);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete session.", variant: "destructive" });
+    },
+  });
   const [newSession, setNewSession] = useState({
     name: "",
     date: "",
@@ -932,9 +1002,20 @@ export default function GradingSessions() {
                       <CardTitle className="text-lg" data-testid={`text-session-name-${session.id}`}>
                         {session.name}
                       </CardTitle>
-                      <Badge variant={statusInfo.variant} data-testid={`badge-status-${session.id}`}>
-                        {statusInfo.label}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={statusInfo.variant} data-testid={`badge-status-${session.id}`}>
+                          {statusInfo.label}
+                        </Badge>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={(e) => { e.stopPropagation(); setDeleteSessionId(session.id); }}
+                          data-testid={`button-delete-session-${session.id}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-2">
@@ -973,6 +1054,28 @@ export default function GradingSessions() {
           </div>
         )}
       </div>
+
+      <AlertDialog open={!!deleteSessionId} onOpenChange={(open) => { if (!open) setDeleteSessionId(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Grading Session</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this session? All student scores and results will be permanently removed. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete-session-list">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteSessionId && deleteSessionFromListMutation.mutate(deleteSessionId)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete-session-list"
+            >
+              {deleteSessionFromListMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Layout>
   );
 }
