@@ -94,8 +94,18 @@ export async function registerRoutes(
   app.get("/api/students", protectedRoute, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const students = await storage.getStudents(userId);
-      res.json(students);
+      const [studentList, allAttendance] = await Promise.all([
+        storage.getStudents(userId),
+        storage.getAttendanceRecords(userId),
+      ]);
+      const studentsWithRate = studentList.map(s => {
+        const records = allAttendance.filter(a => a.studentId === s.id);
+        const total = records.length;
+        const present = records.filter(r => r.status?.toLowerCase() === 'present').length;
+        const attendanceRate = total > 0 ? Math.round((present / total) * 100) : 0;
+        return { ...s, attendanceRate };
+      });
+      res.json(studentsWithRate);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch students" });
     }
