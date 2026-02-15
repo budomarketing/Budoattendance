@@ -2648,6 +2648,32 @@ export async function registerRoutes(
     }
   });
 
+  // Attendance vs Membership Length Report
+  app.get("/api/reports/attendance-vs-membership", protectedRoute, requirePermission("reports.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const students = await storage.getStudents(userId);
+      const activeStudents = students.filter(s => s.status === "active" && s.joinDate);
+      const now = new Date();
+
+      const csvRows = ['Student Name,Join Date,Membership Length (Months),Attendance Rate (%)'];
+
+      for (const s of activeStudents) {
+        const joinDate = new Date(s.joinDate);
+        const months = Math.max(1, Math.round((now.getTime() - joinDate.getTime()) / (1000 * 60 * 60 * 24 * 30.44)));
+        const name = `${s.firstName} ${s.lastName}`.replace(/,/g, ' ');
+        csvRows.push(`${name},${s.joinDate},${months},${s.attendanceRate}`);
+      }
+
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="attendance-vs-membership.csv"');
+      res.send(csvRows.join('\n'));
+    } catch (error) {
+      console.error("Error generating attendance vs membership report:", error);
+      res.status(500).json({ message: "Failed to generate report" });
+    }
+  });
+
   // QR Attendance
   app.post("/api/qr-sessions", protectedRoute, requirePermission("attendance.mark"), async (req, res) => {
     try {

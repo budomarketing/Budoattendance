@@ -2,14 +2,15 @@ import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Download, FileSpreadsheet, Users, Calendar, Star, UserX, Loader2, CalendarIcon, ClipboardCheck } from "lucide-react";
-import { useState } from "react";
+import { Download, FileSpreadsheet, Users, Calendar, Star, UserX, Loader2, CalendarIcon, ClipboardCheck, TrendingUp } from "lucide-react";
+import { useState, useMemo } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { useStore } from "@/lib/store";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { format } from "date-fns";
+import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
 
 interface ReportCard {
   id: string;
@@ -60,16 +61,57 @@ const reports: ReportCard[] = [
     icon: ClipboardCheck,
     endpoint: "/api/reports/grading",
     filename: "grading-results.csv"
+  },
+  {
+    id: "attendance-vs-membership",
+    title: "Attendance vs Membership Length",
+    description: "Export data showing correlation between attendance rate and how long students have been members.",
+    icon: TrendingUp,
+    endpoint: "/api/reports/attendance-vs-membership",
+    filename: "attendance-vs-membership.csv"
   }
 ];
 
 export default function Reports() {
   const { toast } = useToast();
-  const { locations } = useStore();
+  const { locations, students } = useStore();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<string>("all");
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
+
+  const membershipChartData = useMemo(() => {
+    const now = new Date();
+    const activeStudents = students.filter(s => s.status === "active" && s.joinDate);
+    return activeStudents.map(s => {
+      const joinDate = new Date(s.joinDate);
+      const months = Math.max(1, Math.round((now.getTime() - joinDate.getTime()) / (1000 * 60 * 60 * 24 * 30.44)));
+      return {
+        name: `${s.firstName} ${s.lastName}`,
+        months,
+        attendanceRate: s.attendanceRate,
+      };
+    });
+  }, [students]);
+
+  const membershipBuckets = useMemo(() => {
+    const buckets = [
+      { label: "0-3 months", min: 0, max: 3, students: [] as typeof membershipChartData },
+      { label: "4-6 months", min: 4, max: 6, students: [] as typeof membershipChartData },
+      { label: "7-12 months", min: 7, max: 12, students: [] as typeof membershipChartData },
+      { label: "1-2 years", min: 13, max: 24, students: [] as typeof membershipChartData },
+      { label: "2+ years", min: 25, max: Infinity, students: [] as typeof membershipChartData },
+    ];
+    for (const s of membershipChartData) {
+      const bucket = buckets.find(b => s.months >= b.min && s.months <= b.max);
+      if (bucket) bucket.students.push(s);
+    }
+    return buckets.map(b => ({
+      label: b.label,
+      count: b.students.length,
+      avgAttendance: b.students.length > 0 ? Math.round(b.students.reduce((sum, s) => sum + s.attendanceRate, 0) / b.students.length) : 0,
+    }));
+  }, [membershipChartData]);
 
   const handleDownload = async (report: ReportCard) => {
     setDownloadingId(report.id);
@@ -200,6 +242,96 @@ export default function Reports() {
               </div>
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      <Card className="mb-6">
+        <CardHeader>
+          <div className="flex items-start gap-4">
+            <div className="p-3 rounded-lg bg-primary/10">
+              <TrendingUp className="w-6 h-6 text-primary" />
+            </div>
+            <div className="flex-1">
+              <CardTitle className="text-lg">Attendance vs Membership Length</CardTitle>
+              <CardDescription className="mt-1">
+                See the correlation between how often students attend and how long they stay members. 
+                Consistency = results + confidence + progress.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {membershipChartData.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-8">No active students with attendance data yet.</p>
+          ) : (
+            <>
+              <div className="h-[350px] w-full mb-6">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ScatterChart margin={{ top: 10, right: 30, bottom: 20, left: 10 }}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis
+                      type="number"
+                      dataKey="months"
+                      name="Membership"
+                      unit=" mo"
+                      label={{ value: "Membership Length (Months)", position: "bottom", offset: 5 }}
+                    />
+                    <YAxis
+                      type="number"
+                      dataKey="attendanceRate"
+                      name="Attendance"
+                      unit="%"
+                      domain={[0, 100]}
+                      label={{ value: "Attendance Rate (%)", angle: -90, position: "insideLeft" }}
+                    />
+                    <Tooltip
+                      cursor={{ strokeDasharray: "3 3" }}
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          const data = payload[0].payload;
+                          return (
+                            <div className="bg-popover text-popover-foreground border rounded-lg shadow-lg p-3 text-sm">
+                              <p className="font-semibold">{data.name}</p>
+                              <p>Membership: {data.months} month{data.months !== 1 ? 's' : ''}</p>
+                              <p>Attendance: {data.attendanceRate}%</p>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <Scatter data={membershipChartData} fill="#8884d8">
+                      {membershipChartData.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={entry.attendanceRate >= 80 ? "#22c55e" : entry.attendanceRate >= 50 ? "#f59e0b" : "#ef4444"}
+                        />
+                      ))}
+                    </Scatter>
+                  </ScatterChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="flex items-center gap-4 mb-4 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1"><span className="h-3 w-3 rounded-full bg-green-500 inline-block" /> 80%+ attendance</span>
+                <span className="flex items-center gap-1"><span className="h-3 w-3 rounded-full bg-yellow-500 inline-block" /> 50-79% attendance</span>
+                <span className="flex items-center gap-1"><span className="h-3 w-3 rounded-full bg-red-500 inline-block" /> Below 50%</span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                {membershipBuckets.map((bucket) => (
+                  <div key={bucket.label} className="border rounded-lg p-3 text-center">
+                    <p className="text-xs text-muted-foreground mb-1">{bucket.label}</p>
+                    <p className="text-lg font-bold">{bucket.count}</p>
+                    <p className="text-xs text-muted-foreground">students</p>
+                    <p className={`text-sm font-semibold mt-1 ${bucket.avgAttendance >= 80 ? 'text-green-600' : bucket.avgAttendance >= 50 ? 'text-yellow-600' : 'text-red-600'}`}>
+                      {bucket.avgAttendance}% avg
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
 
