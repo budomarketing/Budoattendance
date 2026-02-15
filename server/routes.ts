@@ -2904,7 +2904,7 @@ export async function registerRoutes(
         const completed = docStatuses.filter(d => d.acknowledged).length;
         return {
           staffId: s.id,
-          staffName: s.name,
+          staffName: `${s.firstName} ${s.lastName}`.trim(),
           role: s.role,
           locations: s.locations,
           documents: docStatuses,
@@ -2947,7 +2947,8 @@ export async function registerRoutes(
         });
         const completed = statuses.filter(s => s === 'Yes').length;
         const pct = requiredDocs.length > 0 ? Math.round((completed / requiredDocs.length) * 100) : 100;
-        return [s.name.replace(/,/g, ' '), s.role, ...statuses, `${pct}%`].join(',');
+        const fullName = `${s.firstName} ${s.lastName}`.trim().replace(/,/g, ' ');
+        return [fullName, s.role, ...statuses, `${pct}%`].join(',');
       });
 
       res.setHeader('Content-Type', 'text/csv');

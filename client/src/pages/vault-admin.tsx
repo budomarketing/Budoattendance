@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useStore } from "@/lib/store";
-import { Plus, FileText, Upload, Trash2, Edit, Download, FolderOpen, ShieldCheck, CheckCircle2, XCircle, Pin, AlertCircle, BarChart3, Share2 } from "lucide-react";
+import { Plus, FileText, Upload, Trash2, Edit, Download, FolderOpen, ShieldCheck, CheckCircle2, XCircle, Pin, AlertCircle, BarChart3, Share2, UserPlus } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
 interface VaultCategory {
@@ -74,6 +74,9 @@ export default function VaultAdmin() {
   const [editingCat, setEditingCat] = useState<VaultCategory | null>(null);
   const [versionDocId, setVersionDocId] = useState<string | null>(null);
 
+  const [showStaffDialog, setShowStaffDialog] = useState(false);
+  const [staffForm, setStaffForm] = useState({ firstName: "", lastName: "", email: "", role: "staff" });
+
   const [docForm, setDocForm] = useState({
     title: "", description: "", categoryId: "", isPinned: 0, isRequired: 0, scope: "GLOBAL", locationIds: [] as string[],
   });
@@ -131,6 +134,17 @@ export default function VaultAdmin() {
   const deleteCatMutation = useMutation({
     mutationFn: async (id: string) => { await apiRequest("DELETE", `/api/vault/categories/${id}`); },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/vault/categories"] }); toast({ title: "Category deleted" }); },
+  });
+
+  const createStaffMutation = useMutation({
+    mutationFn: async (data: any) => { const res = await apiRequest("POST", "/api/staff", data); return res.json(); },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vault/compliance"] });
+      setShowStaffDialog(false);
+      setStaffForm({ firstName: "", lastName: "", email: "", role: "staff" });
+      toast({ title: "Staff member added" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to add staff member.", variant: "destructive" }),
   });
 
   const createVersionMutation = useMutation({
@@ -349,13 +363,29 @@ export default function VaultAdmin() {
               <h2 className="text-lg font-semibold">Compliance Report</h2>
               <p className="text-sm text-muted-foreground">Track staff acknowledgements of required documents</p>
             </div>
-            <Button variant="outline" onClick={handleExportCsv} data-testid="button-export-compliance-csv">
-              <Download className="w-4 h-4 mr-2" /> Export CSV
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button onClick={() => { setStaffForm({ firstName: "", lastName: "", email: "", role: "staff" }); setShowStaffDialog(true); }} data-testid="button-add-compliance-staff">
+                <UserPlus className="w-4 h-4 mr-2" /> Add Staff
+              </Button>
+              <Button variant="outline" onClick={handleExportCsv} data-testid="button-export-compliance-csv">
+                <Download className="w-4 h-4 mr-2" /> Export CSV
+              </Button>
+            </div>
           </div>
 
           {report.length === 0 ? (
-            <Card><CardContent className="p-8 text-center text-muted-foreground">No compliance data available. Add required documents and staff members first.</CardContent></Card>
+            <Card>
+              <CardContent className="p-8 text-center space-y-4">
+                <div className="text-muted-foreground">
+                  <UserPlus className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p className="font-medium">No staff members to track</p>
+                  <p className="text-sm mt-1">Add staff members to start tracking their document compliance.</p>
+                </div>
+                <Button onClick={() => { setStaffForm({ firstName: "", lastName: "", email: "", role: "staff" }); setShowStaffDialog(true); }} data-testid="button-add-first-staff">
+                  <UserPlus className="w-4 h-4 mr-2" /> Add Your First Staff Member
+                </Button>
+              </CardContent>
+            </Card>
           ) : (
             <Card>
               <CardContent className="p-0">
@@ -552,6 +582,57 @@ export default function VaultAdmin() {
             <Button variant="outline" onClick={() => setShowVersionDialog(false)}>Cancel</Button>
             <Button onClick={handleSaveVersion} disabled={!versionForm.versionLabel || !versionForm.objectPath || uploadingFile} data-testid="button-save-version">
               Save Version
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Staff Dialog */}
+      <Dialog open={showStaffDialog} onOpenChange={setShowStaffDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Staff Member</DialogTitle>
+            <DialogDescription>Add a staff member to track their document compliance.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>First Name</Label>
+                <Input value={staffForm.firstName} onChange={e => setStaffForm(prev => ({ ...prev, firstName: e.target.value }))} data-testid="input-staff-first-name" />
+              </div>
+              <div>
+                <Label>Last Name</Label>
+                <Input value={staffForm.lastName} onChange={e => setStaffForm(prev => ({ ...prev, lastName: e.target.value }))} data-testid="input-staff-last-name" />
+              </div>
+            </div>
+            <div>
+              <Label>Email</Label>
+              <Input type="email" value={staffForm.email} onChange={e => setStaffForm(prev => ({ ...prev, email: e.target.value }))} data-testid="input-staff-email" />
+            </div>
+            <div>
+              <Label>Role</Label>
+              <Select value={staffForm.role} onValueChange={v => setStaffForm(prev => ({ ...prev, role: v }))}>
+                <SelectTrigger data-testid="select-staff-role"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="owner">Owner</SelectItem>
+                  <SelectItem value="manager">Manager</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="instructor">Instructor</SelectItem>
+                  <SelectItem value="front_desk">Front Desk</SelectItem>
+                  <SelectItem value="assistant">Assistant</SelectItem>
+                  <SelectItem value="staff">Staff</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowStaffDialog(false)}>Cancel</Button>
+            <Button
+              onClick={() => createStaffMutation.mutate({ ...staffForm, locations: [] })}
+              disabled={!staffForm.firstName || !staffForm.lastName || !staffForm.email}
+              data-testid="button-save-staff"
+            >
+              Add Staff Member
             </Button>
           </DialogFooter>
         </DialogContent>
