@@ -17,7 +17,9 @@ export default function PermanentCheckIn() {
   const token = params?.token;
   
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
+  const [lookupMode, setLookupMode] = useState<"name" | "enrolment">("name");
   const [studentName, setStudentName] = useState("");
+  const [enrollmentNumber, setEnrollmentNumber] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ success: boolean; message: string; studentName?: string } | null>(null);
@@ -41,16 +43,20 @@ export default function PermanentCheckIn() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!studentName.trim() || !token) return;
+    const hasInput = lookupMode === "name" ? studentName.trim() : enrollmentNumber.trim();
+    if (!hasInput || !token) return;
     
     setSubmitting(true);
     setResult(null);
     
     try {
+      const body = lookupMode === "enrolment"
+        ? { token, enrollmentNumber: enrollmentNumber.trim() }
+        : { token, studentName: studentName.trim() };
       const res = await fetch("/api/permanent-qr-checkin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, studentName: studentName.trim() }),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       
@@ -70,6 +76,7 @@ export default function PermanentCheckIn() {
   const handleCheckAnother = () => {
     setResult(null);
     setStudentName("");
+    setEnrollmentNumber("");
   };
 
   if (loading) {
@@ -132,19 +139,54 @@ export default function PermanentCheckIn() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="studentName">Your Name</Label>
-              <Input
-                id="studentName"
-                type="text"
-                placeholder="Enter your full name"
-                value={studentName}
-                onChange={(e) => setStudentName(e.target.value)}
-                disabled={submitting}
-                data-testid="input-student-name"
-                autoFocus
-              />
+            <div className="flex rounded-lg border overflow-hidden mb-2">
+              <button
+                type="button"
+                className={`flex-1 py-2 text-sm font-medium transition-colors ${lookupMode === "name" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}
+                onClick={() => setLookupMode("name")}
+                data-testid="toggle-lookup-name"
+              >
+                Name
+              </button>
+              <button
+                type="button"
+                className={`flex-1 py-2 text-sm font-medium transition-colors ${lookupMode === "enrolment" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}
+                onClick={() => setLookupMode("enrolment")}
+                data-testid="toggle-lookup-enrolment"
+              >
+                Enrolment No.
+              </button>
             </div>
+
+            {lookupMode === "name" ? (
+              <div className="space-y-2">
+                <Label htmlFor="studentName">Your Name</Label>
+                <Input
+                  id="studentName"
+                  type="text"
+                  placeholder="Enter your full name"
+                  value={studentName}
+                  onChange={(e) => setStudentName(e.target.value)}
+                  disabled={submitting}
+                  data-testid="input-student-name"
+                  autoFocus
+                />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Label htmlFor="enrollmentNumber">Enrolment Number</Label>
+                <Input
+                  id="enrollmentNumber"
+                  type="text"
+                  placeholder="Enter your enrolment number"
+                  value={enrollmentNumber}
+                  onChange={(e) => setEnrollmentNumber(e.target.value)}
+                  disabled={submitting}
+                  data-testid="input-enrollment-number"
+                  autoFocus
+                />
+              </div>
+            )}
 
             {result && !result.success && (
               <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm">
@@ -155,7 +197,7 @@ export default function PermanentCheckIn() {
             <Button 
               type="submit" 
               className="w-full" 
-              disabled={submitting || !studentName.trim()}
+              disabled={submitting || !(lookupMode === "name" ? studentName.trim() : enrollmentNumber.trim())}
               data-testid="button-check-in"
             >
               {submitting ? (

@@ -2672,10 +2672,10 @@ export async function registerRoutes(
   // Public check-in endpoint (no auth required - validates via token)
   app.post("/api/qr-checkin", async (req, res) => {
     try {
-      const { token, studentName } = req.body;
+      const { token, studentName, enrollmentNumber } = req.body;
       
-      if (!token || !studentName) {
-        return res.status(400).json({ message: "Token and student name are required" });
+      if (!token || (!studentName && !enrollmentNumber)) {
+        return res.status(400).json({ message: "Token and either student name or enrolment number are required" });
       }
       
       const session = await storage.getQrSessionByToken(token);
@@ -2691,14 +2691,22 @@ export async function registerRoutes(
         return res.status(400).json({ message: "This QR code has expired. Please ask the instructor for a new one." });
       }
       
-      const matches = await storage.getStudentsByName(session.userId, studentName);
-      if (matches.length === 0) {
-        return res.status(404).json({ message: "Student not found. Please check your name and try again." });
+      let student;
+      if (enrollmentNumber) {
+        student = await storage.getStudentByEnrollmentNumber(session.userId, enrollmentNumber.trim());
+        if (!student) {
+          return res.status(404).json({ message: "Student not found. Please check your enrolment number and try again." });
+        }
+      } else {
+        const matches = await storage.getStudentsByName(session.userId, studentName);
+        if (matches.length === 0) {
+          return res.status(404).json({ message: "Student not found. Please check your name and try again." });
+        }
+        if (matches.length > 1) {
+          return res.status(400).json({ message: "Multiple students found with that name. Please speak to the instructor." });
+        }
+        student = matches[0];
       }
-      if (matches.length > 1) {
-        return res.status(400).json({ message: "Multiple students found with that name. Please speak to the instructor." });
-      }
-      const student = matches[0];
       
       const hasExisting = await storage.hasAttendanceRecord(session.userId, session.classId, student.id, session.date);
       if (hasExisting) {
@@ -2800,10 +2808,10 @@ export async function registerRoutes(
   // Public permanent QR check-in endpoint (no auth required - validates via token)
   app.post("/api/permanent-qr-checkin", async (req, res) => {
     try {
-      const { token, studentName } = req.body;
+      const { token, studentName, enrollmentNumber } = req.body;
       
-      if (!token || !studentName) {
-        return res.status(400).json({ message: "Token and student name are required" });
+      if (!token || (!studentName && !enrollmentNumber)) {
+        return res.status(400).json({ message: "Token and either student name or enrolment number are required" });
       }
       
       const cls = await storage.getClassByPermanentQrToken(token);
@@ -2811,14 +2819,22 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Invalid QR code" });
       }
       
-      const matches = await storage.getStudentsByName(cls.userId, studentName);
-      if (matches.length === 0) {
-        return res.status(404).json({ message: "Student not found. Please check your name and try again." });
+      let student;
+      if (enrollmentNumber) {
+        student = await storage.getStudentByEnrollmentNumber(cls.userId, enrollmentNumber.trim());
+        if (!student) {
+          return res.status(404).json({ message: "Student not found. Please check your enrolment number and try again." });
+        }
+      } else {
+        const matches = await storage.getStudentsByName(cls.userId, studentName);
+        if (matches.length === 0) {
+          return res.status(404).json({ message: "Student not found. Please check your name and try again." });
+        }
+        if (matches.length > 1) {
+          return res.status(400).json({ message: "Multiple students found with that name. Please speak to the instructor." });
+        }
+        student = matches[0];
       }
-      if (matches.length > 1) {
-        return res.status(400).json({ message: "Multiple students found with that name. Please speak to the instructor." });
-      }
-      const student = matches[0];
       
       // Use today's date for check-in
       const today = new Date().toISOString().split('T')[0];
