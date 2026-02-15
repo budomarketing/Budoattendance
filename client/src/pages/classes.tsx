@@ -492,8 +492,7 @@ export default function Classes() {
         return;
     }
 
-    const newStudent: Student = {
-        id: Math.random().toString(36).substr(2, 9),
+    const studentData = {
         firstName: walkinForm.firstName,
         lastName: walkinForm.lastName,
         email: walkinForm.email || `walkin-${Date.now()}@example.com`,
@@ -510,15 +509,15 @@ export default function Classes() {
     };
     
     try {
-      await addStudent(newStudent);
+      const createdStudent = await addStudent(studentData);
       
-      // Add to adhoc list immediately
-      setAdhocStudentIds(prev => [...prev, newStudent.id]);
-      setAttendanceState(prev => ({ ...prev, [newStudent.id]: 'present' }));
+      // Use server-generated ID for attendance tracking
+      setAdhocStudentIds(prev => [...prev, createdStudent.id]);
+      setAttendanceState(prev => ({ ...prev, [createdStudent.id]: 'present' }));
       
       setWalkinDialogOpen(false);
       setWalkinForm({ firstName: "", lastName: "", email: "" });
-      toast({ title: "Walk-in Registered", description: `${newStudent.firstName} added to attendance.` });
+      toast({ title: "Walk-in Registered", description: `${walkinForm.firstName} added to attendance.` });
     } catch (error) {
       toast({
         title: "Registration Failed",

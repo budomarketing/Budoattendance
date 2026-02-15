@@ -593,6 +593,11 @@ export async function registerRoutes(
         const sanitized = sanitizeBody(r as any);
         return insertAttendanceSchema.omit({ userId: true }).parse(sanitized);
       });
+      // Delete existing records for this session to prevent duplicates when re-saving
+      const sessionId = parsedRecords.length > 0 ? parsedRecords[0].sessionId : null;
+      if (sessionId) {
+        await storage.deleteAttendanceBySession(userId, sessionId);
+      }
       const created = await storage.createAttendanceBatch(userId, parsedRecords);
       res.status(201).json(created);
     } catch (error) {

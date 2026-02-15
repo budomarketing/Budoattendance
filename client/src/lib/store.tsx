@@ -46,7 +46,7 @@ interface StoreContextType {
   refreshSchoolProfile: () => Promise<void>;
   refreshExternalLinks: () => Promise<void>;
   
-  addStudent: (student: Omit<Student, "id">) => Promise<void>;
+  addStudent: (student: Omit<Student, "id">) => Promise<Student>;
   updateStudent: (student: Student) => Promise<void>;
   deleteStudent: (id: string) => Promise<void>;
   
@@ -220,10 +220,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   // Student actions
-  const addStudent = async (student: Omit<Student, "id">) => {
+  const addStudent = async (student: Omit<Student, "id">): Promise<Student> => {
     try {
-      await studentsApi.create(student);
+      const created = await studentsApi.create(student);
       await refreshStudents();
+      return created;
     } catch (error) {
       console.error("Error adding student:", error);
       throw error;
