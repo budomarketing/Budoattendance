@@ -282,7 +282,8 @@ function SessionDetail({
     let totalPoints = 0;
     let earnedPoints = 0;
     for (const c of applicableCriteria) {
-      const pts = c.points ?? 0;
+      const maxScore = c.maxScore || (c.scoringType === "score_1_to_5" ? 5 : c.scoringType === "score_1_to_10" ? 10 : 0);
+      const pts = (c.points && c.points > 0) ? c.points : (c.scoringType === "pass_fail" ? 1 : maxScore);
       totalPoints += pts;
       const scoreData = getScoreData(sessionStudentId, c.id);
       if (!scoreData || !scoreData.score) continue;
@@ -290,7 +291,6 @@ function SessionDetail({
         if (scoreData.score === "pass") earnedPoints += pts;
       } else if (c.scoringType === "score_1_to_5" || c.scoringType === "score_1_to_10") {
         const numScore = scoreData.numericScore ?? parseInt(scoreData.score);
-        const maxScore = c.maxScore || (c.scoringType === "score_1_to_5" ? 5 : 10);
         if (!isNaN(numScore) && maxScore > 0) {
           earnedPoints += Math.round((numScore / maxScore) * pts);
         }
