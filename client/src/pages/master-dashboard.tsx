@@ -168,6 +168,7 @@ interface SubscriptionPlan {
   badgeColor: string | null;
   isActive: number;
   isDefault: number;
+  paymentLink: string | null;
   sortOrder: number | null;
   features: string[];
 }
@@ -194,7 +195,7 @@ export default function MasterDashboard() {
   const [expandedPlan, setExpandedPlan] = useState<string | null>(null);
   const [planDialogOpen, setPlanDialogOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
-  const [planFormData, setPlanFormData] = useState({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", features: [] as string[] });
+  const [planFormData, setPlanFormData] = useState({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", features: [] as string[] });
   const [deletePlanConfirm, setDeletePlanConfirm] = useState<SubscriptionPlan | null>(null);
   const [editSchoolDialogOpen, setEditSchoolDialogOpen] = useState(false);
   const [editingSchool, setEditingSchool] = useState<TenantInfo | null>(null);
@@ -351,14 +352,14 @@ export default function MasterDashboard() {
   });
 
   const createPlanMutation = useMutation({
-    mutationFn: async (data: { name: string; slug: string; description: string; badgeLabel: string; badgeColor: string; features: string[] }) => {
+    mutationFn: async (data: { name: string; slug: string; description: string; badgeLabel: string; badgeColor: string; paymentLink: string; features: string[] }) => {
       const res = await apiRequest("POST", "/api/admin/subscription-plans", { ...data, isActive: true, sortOrder: subscriptionPlans.length });
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/subscription-plans"] });
       setPlanDialogOpen(false);
-      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", features: [] });
+      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", features: [] });
       toast({ title: "Plan Created", description: "New subscription plan has been created." });
     },
     onError: () => {
@@ -375,7 +376,7 @@ export default function MasterDashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/subscription-plans"] });
       setPlanDialogOpen(false);
       setEditingPlan(null);
-      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", features: [] });
+      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", features: [] });
       toast({ title: "Plan Updated", description: "Subscription plan has been updated." });
     },
     onError: () => {
@@ -1213,7 +1214,7 @@ export default function MasterDashboard() {
                 ) : (
                   <div className="space-y-4">
                     <div className="flex justify-end">
-                      <Button size="sm" onClick={() => { setEditingPlan(null); setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", features: [] }); setPlanDialogOpen(true); }}>
+                      <Button size="sm" onClick={() => { setEditingPlan(null); setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", features: [] }); setPlanDialogOpen(true); }}>
                         <Plus className="w-4 h-4 mr-2" />
                         Add Plan
                       </Button>
@@ -1242,6 +1243,9 @@ export default function MasterDashboard() {
                                 </Badge>
                               </h3>
                               <p className="text-sm text-muted-foreground">{plan.description}</p>
+                              {plan.paymentLink && (
+                                <p className="text-xs text-blue-500 truncate max-w-xs" title={plan.paymentLink}>Payment: {plan.paymentLink}</p>
+                              )}
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1267,6 +1271,7 @@ export default function MasterDashboard() {
                                   description: plan.description || "", 
                                   badgeLabel: plan.badgeLabel || "", 
                                   badgeColor: plan.badgeColor || "bg-gray-500", 
+                                  paymentLink: plan.paymentLink || "",
                                   features: plan.features 
                                 }); 
                                 setPlanDialogOpen(true); 
@@ -1352,6 +1357,19 @@ export default function MasterDashboard() {
                       onChange={(e) => setPlanFormData(prev => ({ ...prev, description: e.target.value }))}
                       placeholder="Brief description of the plan"
                     />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="plan-payment-link">Payment Link</Label>
+                    <Input
+                      id="plan-payment-link"
+                      data-testid="input-plan-payment-link"
+                      value={planFormData.paymentLink}
+                      onChange={(e) => setPlanFormData(prev => ({ ...prev, paymentLink: e.target.value }))}
+                      placeholder="https://pay.stripe.com/... or any payment URL"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      After signing up, new users will be redirected to this link to complete payment. Leave blank if no payment is required.
+                    </p>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">

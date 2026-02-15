@@ -993,6 +993,7 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   badgeColor: varchar("badge_color", { length: 50 }).default("bg-gray-500"),
   isActive: integer("is_active").default(1), // 0=disabled, 1=enabled
   isDefault: integer("is_default").default(0), // 1=assigned to new tenants
+  paymentLink: text("payment_link"),
   sortOrder: integer("sort_order").default(0),
   createdBy: varchar("created_by"),
   createdAt: text("created_at").default(sql`now()`),

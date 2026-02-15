@@ -82,6 +82,7 @@ export async function registerRoutes(
           badgeLabel: p.badgeLabel,
           badgeColor: p.badgeColor,
           sortOrder: p.sortOrder,
+          paymentLink: p.paymentLink,
         }));
       res.json(activePlans);
     } catch (error) {
@@ -3713,7 +3714,7 @@ export async function registerRoutes(
   app.post("/api/admin/subscription-plans", protectedRoute, requireSuperadmin, async (req, res) => {
     try {
       const currentUser = req.user as any;
-      const { name, slug, description, badgeLabel, badgeColor, isActive, isDefault, sortOrder, features } = req.body;
+      const { name, slug, description, badgeLabel, badgeColor, isActive, isDefault, sortOrder, features, paymentLink } = req.body;
       
       if (!name || !slug) {
         return res.status(400).json({ message: "Name and slug are required" });
@@ -3725,6 +3726,7 @@ export async function registerRoutes(
         description,
         badgeLabel,
         badgeColor,
+        paymentLink: paymentLink || null,
         isActive: isActive ? 1 : 0,
         isDefault: isDefault ? 1 : 0,
         sortOrder,
@@ -3746,7 +3748,7 @@ export async function registerRoutes(
   // Update subscription plan
   app.patch("/api/admin/subscription-plans/:id", protectedRoute, requireSuperadmin, async (req, res) => {
     try {
-      const { name, slug, description, badgeLabel, badgeColor, isActive, isDefault, sortOrder, features } = req.body;
+      const { name, slug, description, badgeLabel, badgeColor, isActive, isDefault, sortOrder, features, paymentLink } = req.body;
       
       const updateData: any = {};
       if (name !== undefined) updateData.name = name;
@@ -3757,6 +3759,7 @@ export async function registerRoutes(
       if (isActive !== undefined) updateData.isActive = isActive ? 1 : 0;
       if (isDefault !== undefined) updateData.isDefault = isDefault ? 1 : 0;
       if (sortOrder !== undefined) updateData.sortOrder = sortOrder;
+      if (paymentLink !== undefined) updateData.paymentLink = paymentLink;
       
       await storage.updateSubscriptionPlan(req.params.id, updateData);
       

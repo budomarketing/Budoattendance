@@ -19,6 +19,7 @@ interface Plan {
   badgeLabel: string | null;
   badgeColor: string | null;
   sortOrder: number | null;
+  paymentLink: string | null;
 }
 
 const planHighlights: Record<string, string[]> = {
@@ -105,7 +106,15 @@ export default function Login() {
         lastName: registerForm.lastName || undefined,
         plan: selectedPlan,
       });
-      toast({ title: "Welcome!", description: "Your account has been created successfully." });
+      const chosenPlan = plans.find(p => p.slug === selectedPlan);
+      if (chosenPlan?.paymentLink) {
+        toast({ title: "Account Created!", description: "Redirecting you to complete payment..." });
+        setTimeout(() => {
+          window.location.href = chosenPlan.paymentLink!;
+        }, 1500);
+      } else {
+        toast({ title: "Welcome!", description: "Your account has been created successfully." });
+      }
     } catch (error: any) {
       toast({ 
         title: "Registration Failed", 
