@@ -1700,6 +1700,8 @@ export default function Classes() {
                   if (!student) return null;
                   const status = attendanceState[student.id] || 'unset';
                   const isAdhoc = adhocStudentIds.includes(studentId);
+                  const isWalkIn = isAdhoc && student.country === "Walk-in";
+                  const isGuest = isAdhoc && !isWalkIn;
                   return (
                     <div 
                       key={student.id} 
@@ -1720,7 +1722,8 @@ export default function Classes() {
                         <div>
                           <div className="flex items-center gap-2">
                             <p className="font-medium text-sm">{student.firstName} {student.lastName}</p>
-                            {isAdhoc && <Badge variant="secondary" className="text-[10px] h-4 px-1">Walk-in</Badge>}
+                            {isWalkIn && <Badge variant="secondary" className="text-[10px] h-4 px-1">Walk-in</Badge>}
+                            {isGuest && <Badge variant="outline" className="text-[10px] h-4 px-1 border-blue-300 text-blue-600">Guest</Badge>}
                             {catchUpStudents.has(studentId) && <Badge variant="outline" className="text-[10px] h-4 px-1 border-orange-300 text-orange-600">Catch-up</Badge>}
                           </div>
                           <p className="text-xs text-muted-foreground capitalize">{student.rank}</p>
