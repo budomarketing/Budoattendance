@@ -14,6 +14,9 @@ interface PublicPlan {
   badgeColor: string | null;
   sortOrder: number | null;
   paymentLink: string | null;
+  monthlyPrice: string | null;
+  annualPrice: string | null;
+  billingPeriod: string | null;
   features: string[];
 }
 
@@ -154,8 +157,30 @@ export default function SubscriptionExpiredPage() {
                   )}
                   <CardHeader className="text-center pb-2">
                     <CardTitle className="text-xl">{plan.name}</CardTitle>
+                    {plan.monthlyPrice && (
+                      <div className="mt-3">
+                        <span className="text-3xl font-bold">£{plan.monthlyPrice}</span>
+                        <span className="text-muted-foreground text-sm">/month</span>
+                        {plan.annualPrice && (plan.billingPeriod === "both" || plan.billingPeriod === "annual") && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            or £{plan.annualPrice}/year (save £{(parseFloat(plan.monthlyPrice) * 12 - parseFloat(plan.annualPrice)).toFixed(2)})
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {!plan.monthlyPrice && plan.annualPrice && (
+                      <div className="mt-3">
+                        <span className="text-3xl font-bold">£{plan.annualPrice}</span>
+                        <span className="text-muted-foreground text-sm">/year</span>
+                      </div>
+                    )}
+                    {!plan.monthlyPrice && !plan.annualPrice && (
+                      <div className="mt-3">
+                        <span className="text-lg font-medium text-muted-foreground">Contact for pricing</span>
+                      </div>
+                    )}
                     {plan.badgeLabel && (
-                      <Badge variant="outline" className="mx-auto mt-1 w-fit">
+                      <Badge variant="outline" className="mx-auto mt-2 w-fit">
                         {plan.badgeLabel}
                       </Badge>
                     )}

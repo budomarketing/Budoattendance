@@ -995,6 +995,9 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   isActive: integer("is_active").default(1), // 0=disabled, 1=enabled
   isDefault: integer("is_default").default(0), // 1=assigned to new tenants
   paymentLink: text("payment_link"),
+  monthlyPrice: text("monthly_price"), // e.g. "29.99"
+  annualPrice: text("annual_price"), // e.g. "299.00"
+  billingPeriod: text("billing_period").default("monthly"), // "monthly" | "annual" | "both"
   sortOrder: integer("sort_order").default(0),
   createdBy: varchar("created_by"),
   createdAt: text("created_at").default(sql`now()`),

@@ -169,6 +169,9 @@ interface SubscriptionPlan {
   isActive: number;
   isDefault: number;
   paymentLink: string | null;
+  monthlyPrice: string | null;
+  annualPrice: string | null;
+  billingPeriod: string | null;
   sortOrder: number | null;
   features: string[];
 }
@@ -195,7 +198,7 @@ export default function MasterDashboard() {
   const [expandedPlan, setExpandedPlan] = useState<string | null>(null);
   const [planDialogOpen, setPlanDialogOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
-  const [planFormData, setPlanFormData] = useState({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", features: [] as string[] });
+  const [planFormData, setPlanFormData] = useState({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [] as string[] });
   const [deletePlanConfirm, setDeletePlanConfirm] = useState<SubscriptionPlan | null>(null);
   const [editSchoolDialogOpen, setEditSchoolDialogOpen] = useState(false);
   const [editingSchool, setEditingSchool] = useState<TenantInfo | null>(null);
@@ -352,14 +355,14 @@ export default function MasterDashboard() {
   });
 
   const createPlanMutation = useMutation({
-    mutationFn: async (data: { name: string; slug: string; description: string; badgeLabel: string; badgeColor: string; paymentLink: string; features: string[] }) => {
+    mutationFn: async (data: { name: string; slug: string; description: string; badgeLabel: string; badgeColor: string; paymentLink: string; monthlyPrice: string; annualPrice: string; billingPeriod: string; features: string[] }) => {
       const res = await apiRequest("POST", "/api/admin/subscription-plans", { ...data, isActive: true, sortOrder: subscriptionPlans.length });
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/subscription-plans"] });
       setPlanDialogOpen(false);
-      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", features: [] });
+      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [] });
       toast({ title: "Plan Created", description: "New subscription plan has been created." });
     },
     onError: () => {
@@ -376,7 +379,7 @@ export default function MasterDashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/subscription-plans"] });
       setPlanDialogOpen(false);
       setEditingPlan(null);
-      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", features: [] });
+      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [] });
       toast({ title: "Plan Updated", description: "Subscription plan has been updated." });
     },
     onError: () => {
@@ -1214,7 +1217,7 @@ export default function MasterDashboard() {
                 ) : (
                   <div className="space-y-4">
                     <div className="flex justify-end">
-                      <Button size="sm" onClick={() => { setEditingPlan(null); setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", features: [] }); setPlanDialogOpen(true); }}>
+                      <Button size="sm" onClick={() => { setEditingPlan(null); setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [] }); setPlanDialogOpen(true); }}>
                         <Plus className="w-4 h-4 mr-2" />
                         Add Plan
                       </Button>
@@ -1243,6 +1246,9 @@ export default function MasterDashboard() {
                                 </Badge>
                               </h3>
                               <p className="text-sm text-muted-foreground">{plan.description}</p>
+                              {plan.monthlyPrice && (
+                                <p className="text-xs font-medium text-green-600">£{plan.monthlyPrice}/mo{plan.annualPrice ? ` · £${plan.annualPrice}/yr` : ""}</p>
+                              )}
                               {plan.paymentLink && (
                                 <p className="text-xs text-blue-500 truncate max-w-xs" title={plan.paymentLink}>Payment: {plan.paymentLink}</p>
                               )}
@@ -1272,6 +1278,9 @@ export default function MasterDashboard() {
                                   badgeLabel: plan.badgeLabel || "", 
                                   badgeColor: plan.badgeColor || "bg-gray-500", 
                                   paymentLink: plan.paymentLink || "",
+                                  monthlyPrice: plan.monthlyPrice || "",
+                                  annualPrice: plan.annualPrice || "",
+                                  billingPeriod: plan.billingPeriod || "monthly",
                                   features: plan.features 
                                 }); 
                                 setPlanDialogOpen(true); 
@@ -1370,6 +1379,45 @@ export default function MasterDashboard() {
                     <p className="text-xs text-muted-foreground">
                       After signing up, new users will be redirected to this link to complete payment. Leave blank if no payment is required.
                     </p>
+                  </div>
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="plan-monthly-price">Monthly Price (£)</Label>
+                      <Input
+                        id="plan-monthly-price"
+                        data-testid="input-plan-monthly-price"
+                        type="number"
+                        step="0.01"
+                        value={planFormData.monthlyPrice}
+                        onChange={(e) => setPlanFormData(prev => ({ ...prev, monthlyPrice: e.target.value }))}
+                        placeholder="29.99"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="plan-annual-price">Annual Price (£)</Label>
+                      <Input
+                        id="plan-annual-price"
+                        data-testid="input-plan-annual-price"
+                        type="number"
+                        step="0.01"
+                        value={planFormData.annualPrice}
+                        onChange={(e) => setPlanFormData(prev => ({ ...prev, annualPrice: e.target.value }))}
+                        placeholder="299.00"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="plan-billing-period">Billing Options</Label>
+                      <Select value={planFormData.billingPeriod} onValueChange={(value) => setPlanFormData(prev => ({ ...prev, billingPeriod: value }))}>
+                        <SelectTrigger data-testid="select-plan-billing-period">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="monthly">Monthly Only</SelectItem>
+                          <SelectItem value="annual">Annual Only</SelectItem>
+                          <SelectItem value="both">Monthly & Annual</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
