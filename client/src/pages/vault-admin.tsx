@@ -159,17 +159,24 @@ export default function VaultAdmin() {
     onError: () => toast({ title: "Error", description: "Failed to upload version.", variant: "destructive" }),
   });
 
+  const allowedFileTypes = [
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ];
+
   const handleFileUpload = async (file: File) => {
     setUploadingFile(true);
     try {
+      const contentType = file.type || "application/octet-stream";
       const urlRes = await fetch("/api/uploads/request-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ name: file.name, size: file.size, contentType: "application/pdf" }),
+        body: JSON.stringify({ name: file.name, size: file.size, contentType }),
       });
       const { uploadURL, objectPath } = await urlRes.json();
-      await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": "application/pdf" } });
+      await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": contentType } });
       setVersionForm(prev => ({ ...prev, objectPath: `/objects${objectPath}`, fileName: file.name, fileSize: file.size }));
       toast({ title: "File uploaded", description: file.name });
     } catch {
@@ -215,14 +222,15 @@ export default function VaultAdmin() {
   const handleDocFileUpload = async (file: File) => {
     setUploadingFile(true);
     try {
+      const contentType = file.type || "application/octet-stream";
       const urlRes = await fetch("/api/uploads/request-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ name: file.name, size: file.size, contentType: "application/pdf" }),
+        body: JSON.stringify({ name: file.name, size: file.size, contentType }),
       });
       const { uploadURL, objectPath } = await urlRes.json();
-      await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": "application/pdf" } });
+      await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": contentType } });
       setDocForm(prev => ({ ...prev, initialFile: { ...prev.initialFile, objectPath: `/objects${objectPath}`, fileName: file.name, fileSize: file.size } }));
       toast({ title: "File uploaded", description: file.name });
     } catch {
@@ -557,12 +565,12 @@ export default function VaultAdmin() {
                   </div>
                   <Input
                     type="file"
-                    accept=".pdf,application/pdf"
+                    accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                     onChange={e => {
                       const file = e.target.files?.[0];
                       if (file) {
-                        if (file.type !== "application/pdf") {
-                          toast({ title: "Only PDF files are accepted", variant: "destructive" });
+                        if (!allowedFileTypes.includes(file.type)) {
+                          toast({ title: "Only PDF and Word documents are accepted", variant: "destructive" });
                           return;
                         }
                         handleDocFileUpload(file);
@@ -630,16 +638,16 @@ export default function VaultAdmin() {
               <Input type="date" value={versionForm.effectiveDate} onChange={e => setVersionForm(prev => ({ ...prev, effectiveDate: e.target.value }))} data-testid="input-version-date" />
             </div>
             <div>
-              <Label>PDF File</Label>
+              <Label>File (PDF or Word)</Label>
               <div className="mt-1">
                 <Input
                   type="file"
-                  accept=".pdf,application/pdf"
+                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                   onChange={e => {
                     const file = e.target.files?.[0];
                     if (file) {
-                      if (file.type !== "application/pdf") {
-                        toast({ title: "Only PDF files are accepted", variant: "destructive" });
+                      if (!allowedFileTypes.includes(file.type)) {
+                        toast({ title: "Only PDF and Word documents are accepted", variant: "destructive" });
                         return;
                       }
                       handleFileUpload(file);
