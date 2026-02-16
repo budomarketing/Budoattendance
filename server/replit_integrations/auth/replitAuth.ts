@@ -130,7 +130,7 @@ export async function setupAuth(app: Express) {
   // Staff accounts must be created through the staff management workflow
   app.post("/api/register", async (req, res) => {
     try {
-      const { email, password, firstName, lastName, plan } = req.body;
+      const { email, password, firstName, lastName, plan, freeTrial } = req.body;
 
       if (!email || !password) {
         return res.status(400).json({ message: "Email and password are required" });
@@ -155,20 +155,25 @@ export async function setupAuth(app: Express) {
         return res.status(500).json({ message: "Account role configuration error" });
       }
 
-      // Validate and create tenant settings with selected plan + 14-day free trial
+      // Validate and create tenant settings with selected plan
       const validPlans = ["starter", "pro", "elite"];
       const selectedPlan = validPlans.includes(plan) ? plan : "starter";
-      const trialStart = new Date();
-      const trialEnd = new Date(trialStart);
-      trialEnd.setDate(trialEnd.getDate() + 14);
+      const today = new Date();
+      const settingsData: any = {
+        plan: selectedPlan,
+        accessStatus: "active",
+        accessStartAt: today.toISOString().split('T')[0],
+      };
+      if (freeTrial) {
+        const trialEnd = new Date(today);
+        trialEnd.setDate(trialEnd.getDate() + 14);
+        settingsData.accessMode = "trial";
+        settingsData.accessExpiresAt = trialEnd.toISOString().split('T')[0];
+      } else {
+        settingsData.accessMode = "subscription";
+      }
       try {
-        await storage.createOrUpdateTenantSettings(user.id, {
-          plan: selectedPlan,
-          accessMode: "trial",
-          accessStatus: "active",
-          accessStartAt: trialStart.toISOString().split('T')[0],
-          accessExpiresAt: trialEnd.toISOString().split('T')[0],
-        });
+        await storage.createOrUpdateTenantSettings(user.id, settingsData);
       } catch (settingsError) {
         console.error("Failed to create tenant settings:", settingsError);
       }

@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowRight, Loader2, Check } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -50,6 +51,7 @@ export default function Login() {
     lastName: "" 
   });
   const [selectedPlan, setSelectedPlan] = useState("starter");
+  const [freeTrial, setFreeTrial] = useState(true);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState("");
@@ -108,15 +110,18 @@ export default function Login() {
         firstName: registerForm.firstName || undefined,
         lastName: registerForm.lastName || undefined,
         plan: selectedPlan,
+        freeTrial,
       });
       const chosenPlan = plans.find(p => p.slug === selectedPlan);
-      if (chosenPlan?.paymentLink) {
+      if (!freeTrial && chosenPlan?.paymentLink) {
         toast({ title: "Account Created!", description: "Redirecting you to complete payment..." });
         setTimeout(() => {
           window.location.href = chosenPlan.paymentLink!;
         }, 1500);
-      } else {
+      } else if (freeTrial) {
         toast({ title: "Welcome!", description: "Your 14-day free trial has started. Enjoy full access!" });
+      } else {
+        toast({ title: "Welcome!", description: "Your account has been created successfully." });
       }
     } catch (error: any) {
       toast({ 
@@ -330,10 +335,7 @@ export default function Login() {
 
                   {plans.length > 0 && (
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <Label className="text-zinc-300">Choose Your Plan</Label>
-                        <span className="text-xs font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">14-day free trial</span>
-                      </div>
+                      <Label className="text-zinc-300">Choose Your Plan</Label>
                       <div className="grid grid-cols-1 gap-2">
                         {plans.map((plan) => {
                           const colors = planColors[plan.slug] || planColors.starter;
@@ -394,7 +396,20 @@ export default function Login() {
                           );
                         })}
                       </div>
-                      <p className="text-[11px] text-zinc-600 text-center">All plans include a free 14-day trial. No payment required. You can change your plan later.</p>
+                      <div className="flex items-center gap-2 mt-1 p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/5">
+                        <Checkbox
+                          id="free-trial"
+                          data-testid="checkbox-free-trial"
+                          checked={freeTrial}
+                          onCheckedChange={(checked) => setFreeTrial(checked === true)}
+                          className="border-emerald-500 data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500"
+                        />
+                        <label htmlFor="free-trial" className="text-sm text-zinc-300 cursor-pointer select-none flex-1">
+                          Start with a <span className="font-semibold text-emerald-400">free 14-day trial</span>
+                          <span className="block text-[10px] text-zinc-500 mt-0.5">No payment required. Full access to your chosen plan.</span>
+                        </label>
+                      </div>
+                      <p className="text-[11px] text-zinc-600 text-center">You can change your plan at any time.</p>
                     </div>
                   )}
                 </CardContent>
@@ -412,7 +427,7 @@ export default function Login() {
                       </>
                     ) : (
                       <>
-                        START FREE TRIAL <ArrowRight className="ml-2 w-4 h-4" />
+                        {freeTrial ? "START FREE TRIAL" : "CREATE ACCOUNT"} <ArrowRight className="ml-2 w-4 h-4" />
                       </>
                     )}
                   </Button>
