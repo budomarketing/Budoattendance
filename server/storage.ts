@@ -1973,9 +1973,12 @@ export class DatabaseStorage implements IStorage {
         maxPasses--;
         const failed: string[] = [];
         for (const table of remaining) {
+          await client.query(`SAVEPOINT sp_${table.replace(/[^a-z0-9_]/g, '_')}`);
           try {
             await client.query(`DELETE FROM "${table}" WHERE user_id = $1`, [id]);
+            await client.query(`RELEASE SAVEPOINT sp_${table.replace(/[^a-z0-9_]/g, '_')}`);
           } catch (err: any) {
+            await client.query(`ROLLBACK TO SAVEPOINT sp_${table.replace(/[^a-z0-9_]/g, '_')}`);
             if (err.code === '23503') {
               failed.push(table);
             } else {
