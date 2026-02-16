@@ -116,7 +116,7 @@ export default function Login() {
           window.location.href = chosenPlan.paymentLink!;
         }, 1500);
       } else {
-        toast({ title: "Welcome!", description: "Your account has been created successfully." });
+        toast({ title: "Welcome!", description: "Your 14-day free trial has started. Enjoy full access!" });
       }
     } catch (error: any) {
       toast({ 
@@ -330,7 +330,10 @@ export default function Login() {
 
                   {plans.length > 0 && (
                     <div className="space-y-2">
-                      <Label className="text-zinc-300">Choose Your Plan</Label>
+                      <div className="flex items-center justify-between">
+                        <Label className="text-zinc-300">Choose Your Plan</Label>
+                        <span className="text-xs font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">14-day free trial</span>
+                      </div>
                       <div className="grid grid-cols-1 gap-2">
                         {plans.map((plan) => {
                           const colors = planColors[plan.slug] || planColors.starter;
@@ -391,7 +394,7 @@ export default function Login() {
                           );
                         })}
                       </div>
-                      <p className="text-[11px] text-zinc-600 text-center">All plans start with a free trial. You can change your plan later.</p>
+                      <p className="text-[11px] text-zinc-600 text-center">All plans include a free 14-day trial. No payment required. You can change your plan later.</p>
                     </div>
                   )}
                 </CardContent>
@@ -409,7 +412,7 @@ export default function Login() {
                       </>
                     ) : (
                       <>
-                        CREATE ACCOUNT <ArrowRight className="ml-2 w-4 h-4" />
+                        START FREE TRIAL <ArrowRight className="ml-2 w-4 h-4" />
                       </>
                     )}
                   </Button>

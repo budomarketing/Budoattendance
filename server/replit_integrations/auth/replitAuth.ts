@@ -155,15 +155,19 @@ export async function setupAuth(app: Express) {
         return res.status(500).json({ message: "Account role configuration error" });
       }
 
-      // Validate and create tenant settings with selected plan
+      // Validate and create tenant settings with selected plan + 14-day free trial
       const validPlans = ["starter", "pro", "elite"];
       const selectedPlan = validPlans.includes(plan) ? plan : "starter";
+      const trialStart = new Date();
+      const trialEnd = new Date(trialStart);
+      trialEnd.setDate(trialEnd.getDate() + 14);
       try {
         await storage.createOrUpdateTenantSettings(user.id, {
           plan: selectedPlan,
           accessMode: "trial",
           accessStatus: "active",
-          accessStartAt: new Date().toISOString().split('T')[0],
+          accessStartAt: trialStart.toISOString().split('T')[0],
+          accessExpiresAt: trialEnd.toISOString().split('T')[0],
         });
       } catch (settingsError) {
         console.error("Failed to create tenant settings:", settingsError);
