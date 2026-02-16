@@ -1636,18 +1636,11 @@ export async function registerRoutes(
 
       const createdPromotions = await storage.createBulkPromotions(userId, promotionRecords);
 
-      // Get all belt ranks to look up belt colors
-      const allBeltRanks = await storage.getBeltRanks(userId);
-      const beltRankMap = new Map(allBeltRanks.map(br => [br.id, br]));
-
-      // Update each student's current belt including belt color
+      // Update each student's belt consistently across all records
       for (const promo of studentPromotions) {
-        const targetBelt = beltRankMap.get(promo.toBeltId);
-        await storage.updateStudent(userId, promo.studentId, {
-          currentBeltId: promo.toBeltId,
-          rank: promo.toBeltName,
-          beltColor: targetBelt?.color || promo.toBeltName,
-          lastPromotedAt: promotedAt,
+        await storage.promoteStudentBelt(userId, promo.studentId, promo.toBeltId, {
+          beltSystemId: promo.beltSystemId || undefined,
+          styleId: promo.styleId || undefined,
         });
       }
 
@@ -1948,15 +1941,8 @@ export async function registerRoutes(
         lastModifiedAt: new Date().toISOString(),
       });
       
-      // Update student's current belt and clear override
-      const student = await storage.updateStudent(userId, req.params.id, {
-        rank: beltName,
-        beltColor: beltColor,
-        eligibilityOverride: 0,
-        overrideReason: null,
-        overrideBy: null,
-        overrideDate: null,
-      });
+      // Update student's current belt consistently across all records
+      const student = await storage.promoteStudentBelt(userId, req.params.id, beltRankId);
       
       res.json(student);
     } catch (error) {
@@ -6208,6 +6194,15 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const updated = await storage.updateGradingSessionStudent(userId, req.params.id, req.body);
+
+      if (req.body.overallResult === "pass" && updated.targetBeltId && updated.studentId) {
+        try {
+          await storage.promoteStudentBelt(userId, updated.studentId, updated.targetBeltId);
+        } catch (promoErr) {
+          console.error("Auto-promote after grading pass failed:", promoErr);
+        }
+      }
+
       res.json(updated);
     } catch (error) {
       console.error("Error updating grading session student:", error);

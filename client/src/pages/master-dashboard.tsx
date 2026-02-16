@@ -189,6 +189,7 @@ export default function MasterDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
+  const [planFilter, setPlanFilter] = useState("all");
   const [userSearchTerm, setUserSearchTerm] = useState("");
   const [statusAction, setStatusAction] = useState<{ tenant: TenantInfo; newStatus: 'active' | 'suspended' } | null>(null);
   const [superadminAction, setSuperadminAction] = useState<{ user: UserInfo; newStatus: boolean } | null>(null);
@@ -631,13 +632,20 @@ export default function MasterDashboard() {
 
   const selectedSchool = tenants.find(t => t.id === selectedSchoolId);
 
+  const tenantPlanMap = new Map(tenantsWithAccess.map(t => [t.id, t]));
+
   const filteredTenants = tenants.filter((tenant) => {
     const searchLower = searchTerm.toLowerCase();
-    return (
+    const matchesSearch = (
       tenant.email.toLowerCase().includes(searchLower) ||
       tenant.name?.toLowerCase().includes(searchLower) ||
       tenant.schoolName?.toLowerCase().includes(searchLower)
     );
+    if (!matchesSearch) return false;
+    if (planFilter === "all") return true;
+    const accessInfo = tenantPlanMap.get(tenant.id);
+    if (planFilter === "__none") return !accessInfo || !accessInfo.plan;
+    return accessInfo?.plan === planFilter;
   });
 
   const filteredUsers = allUsers.filter((user) => {
@@ -791,6 +799,18 @@ export default function MasterDashboard() {
                       className="pl-9"
                     />
                   </div>
+                  <Select value={planFilter} onValueChange={setPlanFilter}>
+                    <SelectTrigger className="w-[180px]" data-testid="select-plan-filter">
+                      <SelectValue placeholder="Filter by plan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Plans</SelectItem>
+                      {subscriptionPlans.map(plan => (
+                        <SelectItem key={plan.slug} value={plan.slug}>{plan.name}</SelectItem>
+                      ))}
+                      <SelectItem value="__none">No Plan Assigned</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 {isLoading ? (
@@ -821,6 +841,18 @@ export default function MasterDashboard() {
                             >
                               {tenant.status === 'active' ? 'Active' : 'Suspended'}
                             </Badge>
+                            {(() => {
+                              const accessInfo = tenantPlanMap.get(tenant.id);
+                              if (!accessInfo?.plan) return null;
+                              const matchedPlan = subscriptionPlans.find(p => p.slug === accessInfo.plan);
+                              const badgeColor = matchedPlan?.badgeColor || 'bg-gray-500';
+                              const label = matchedPlan?.badgeLabel || matchedPlan?.name || (accessInfo.plan.charAt(0).toUpperCase() + accessInfo.plan.slice(1));
+                              return (
+                                <Badge variant="outline" className={`text-[10px] ${badgeColor} text-white border-0`} data-testid={`badge-plan-${tenant.id}`}>
+                                  {label}
+                                </Badge>
+                              );
+                            })()}
                           </div>
                           <p className="text-sm text-muted-foreground">{tenant.email}</p>
                           <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">

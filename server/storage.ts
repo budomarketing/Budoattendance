@@ -2748,6 +2748,99 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  async promoteStudentBelt(userId: string, studentId: string, beltRankId: string, opts?: { beltSystemId?: string; styleId?: string }): Promise<Student> {
+    const [belt] = await db.select().from(beltRanks).where(eq(beltRanks.id, beltRankId));
+    if (!belt) throw new Error("Belt rank not found");
+
+    const now = new Date().toISOString();
+
+    return await db.transaction(async (tx) => {
+      const [updated] = await tx.update(students).set({
+        currentBeltId: beltRankId,
+        rank: belt.name,
+        beltColor: belt.color,
+        lastPromotedAt: now,
+        eligibilityOverride: 0,
+        overrideReason: null,
+        overrideBy: null,
+        overrideDate: null,
+      }).where(and(eq(students.id, studentId), eq(students.userId, userId))).returning();
+
+      const resolvedBeltSystemId = opts?.beltSystemId || belt.beltSystemId;
+      if (resolvedBeltSystemId) {
+        const existingBySystem = await tx.select().from(studentStyles).where(
+          and(eq(studentStyles.userId, userId), eq(studentStyles.studentId, studentId), eq(studentStyles.beltSystemId, resolvedBeltSystemId))
+        );
+        if (existingBySystem.length > 0) {
+          await tx.update(studentStyles).set({
+            beltRankId,
+            beltColor: belt.color,
+            beltName: belt.name,
+            lastPromotedAt: now,
+          }).where(eq(studentStyles.id, existingBySystem[0].id));
+        } else if (opts?.styleId) {
+          const matchByStyle = await tx.select().from(studentStyles).where(
+            and(eq(studentStyles.userId, userId), eq(studentStyles.studentId, studentId), eq(studentStyles.styleId, opts.styleId))
+          );
+          if (matchByStyle.length > 0) {
+            await tx.update(studentStyles).set({
+              beltRankId,
+              beltSystemId: resolvedBeltSystemId,
+              beltColor: belt.color,
+              beltName: belt.name,
+              lastPromotedAt: now,
+            }).where(eq(studentStyles.id, matchByStyle[0].id));
+          } else {
+            await tx.insert(studentStyles).values({
+              userId,
+              studentId,
+              styleId: opts.styleId,
+              beltSystemId: resolvedBeltSystemId,
+              beltRankId,
+              beltColor: belt.color,
+              beltName: belt.name,
+              isPrimary: 0,
+              lastPromotedAt: now,
+            });
+          }
+        } else {
+          const [beltSystem] = await tx.select().from(beltSystems).where(eq(beltSystems.id, resolvedBeltSystemId));
+          if (beltSystem) {
+            const matchByStyle = await tx.select().from(studentStyles).where(
+              and(eq(studentStyles.userId, userId), eq(studentStyles.studentId, studentId), eq(studentStyles.styleId, beltSystem.styleId))
+            );
+            if (matchByStyle.length > 0) {
+              await tx.update(studentStyles).set({
+                beltRankId,
+                beltSystemId: resolvedBeltSystemId,
+                beltColor: belt.color,
+                beltName: belt.name,
+                lastPromotedAt: now,
+              }).where(eq(studentStyles.id, matchByStyle[0].id));
+            } else {
+              const existingCount = await tx.select().from(studentStyles).where(
+                and(eq(studentStyles.userId, userId), eq(studentStyles.studentId, studentId))
+              );
+              await tx.insert(studentStyles).values({
+                userId,
+                studentId,
+                styleId: beltSystem.styleId,
+                beltSystemId: resolvedBeltSystemId,
+                beltRankId,
+                beltColor: belt.color,
+                beltName: belt.name,
+                isPrimary: existingCount.length === 0 ? 1 : 0,
+                lastPromotedAt: now,
+              });
+            }
+          }
+        }
+      }
+
+      return updated;
+    });
+  }
+
   // Student Instructors
   async getStudentInstructors(userId: string, studentId: string): Promise<StudentInstructor[]> {
     return db.select().from(studentInstructors)
