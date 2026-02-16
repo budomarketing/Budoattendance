@@ -83,6 +83,7 @@ export async function registerRoutes(
           badgeColor: p.badgeColor,
           sortOrder: p.sortOrder,
           paymentLink: p.paymentLink,
+          features: p.features || [],
         }));
       res.json(activePlans);
     } catch (error) {
