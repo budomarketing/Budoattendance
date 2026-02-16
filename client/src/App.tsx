@@ -42,6 +42,7 @@ import GradingSessions from "@/pages/grading-sessions";
 import SubscriptionExpired from "@/pages/subscription-expired";
 import Vault from "@/pages/vault";
 import VaultAdmin from "@/pages/vault-admin";
+import Prospects from "@/pages/prospects";
 import { useSchoolFeatures } from "@/hooks/use-school-features";
 import { Loader2 } from "lucide-react";
 
@@ -189,6 +190,11 @@ function AuthenticatedRouter() {
         <Route path="/vault-admin">
           <ProtectedRoute permission="vault.manage">
             <VaultAdmin />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/prospects">
+          <ProtectedRoute permission="prospects.view">
+            <Prospects />
           </ProtectedRoute>
         </Route>
         <Route path="/admin">
