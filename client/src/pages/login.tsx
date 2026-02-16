@@ -20,6 +20,9 @@ interface Plan {
   badgeColor: string | null;
   sortOrder: number | null;
   paymentLink: string | null;
+  monthlyPrice: string | null;
+  annualPrice: string | null;
+  billingPeriod: string | null;
 }
 
 const planHighlights: Record<string, string[]> = {
@@ -350,6 +353,16 @@ export default function Login() {
                                   <span className={`font-semibold text-sm ${isSelected ? colors.text : 'text-zinc-300'}`}>
                                     {plan.name}
                                   </span>
+                                  {plan.monthlyPrice && (
+                                    <span className={`font-bold text-sm ${isSelected ? colors.text : 'text-zinc-400'}`}>
+                                      £{plan.monthlyPrice}<span className="text-[10px] font-normal">/mo</span>
+                                    </span>
+                                  )}
+                                  {!plan.monthlyPrice && plan.annualPrice && (
+                                    <span className={`font-bold text-sm ${isSelected ? colors.text : 'text-zinc-400'}`}>
+                                      £{plan.annualPrice}<span className="text-[10px] font-normal">/yr</span>
+                                    </span>
+                                  )}
                                   {plan.badgeLabel && (
                                     <Badge variant="outline" className={`text-[10px] h-4 px-1.5 ${isSelected ? colors.text : 'text-zinc-500'} border-current`}>
                                       {plan.badgeLabel}
@@ -362,6 +375,11 @@ export default function Login() {
                                   </div>
                                 )}
                               </div>
+                              {plan.annualPrice && plan.monthlyPrice && (plan.billingPeriod === "both" || plan.billingPeriod === "annual") && (
+                                <p className="text-[10px] text-zinc-500 mb-0.5">
+                                  or £{plan.annualPrice}/yr (save £{(parseFloat(plan.monthlyPrice) * 12 - parseFloat(plan.annualPrice)).toFixed(2)})
+                                </p>
+                              )}
                               {highlights.length > 0 && (
                                 <div className="flex flex-wrap gap-x-3 gap-y-0.5">
                                   {highlights.map((h, i) => (
