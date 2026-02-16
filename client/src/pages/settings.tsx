@@ -1,4 +1,4 @@
-
+import { useQuery } from "@tanstack/react-query";
 import Layout from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,6 +77,325 @@ function SortableBeltRow({ belt, onEdit, onDelete }: { belt: Belt; onEdit: (belt
         </Button>
       </TableCell>
     </TableRow>
+  );
+}
+
+function ProspectsSettingsTab() {
+  const { toast } = useToast();
+  const [showAddTrialType, setShowAddTrialType] = useState(false);
+  const [showAddStage, setShowAddStage] = useState(false);
+  const [editingTrialType, setEditingTrialType] = useState<any>(null);
+  const [editingStage, setEditingStage] = useState<any>(null);
+
+  const [ttName, setTtName] = useState("");
+  const [ttKind, setTtKind] = useState("FREE");
+  const [ttPrice, setTtPrice] = useState("");
+  const [ttDurationMode, setTtDurationMode] = useState("ONE_CLASS");
+  const [ttDurationValue, setTtDurationValue] = useState(0);
+
+  const [stageKey, setStageKey] = useState("");
+  const [stageLabel, setStageLabel] = useState("");
+
+  const { data: trialTypes = [], isLoading: loadingTT, refetch: refetchTT } = useQuery<any[]>({
+    queryKey: ["/api/trial-types"],
+  });
+
+  const { data: pipelineStages = [], isLoading: loadingStages, refetch: refetchStages } = useQuery<any[]>({
+    queryKey: ["/api/pipeline-stages"],
+  });
+
+  const resetTrialTypeForm = () => {
+    setTtName(""); setTtKind("FREE"); setTtPrice(""); setTtDurationMode("ONE_CLASS"); setTtDurationValue(0);
+    setEditingTrialType(null);
+  };
+
+  const resetStageForm = () => {
+    setStageKey(""); setStageLabel("");
+    setEditingStage(null);
+  };
+
+  const handleSaveTrialType = async () => {
+    if (!ttName.trim()) { toast({ title: "Name is required", variant: "destructive" }); return; }
+    try {
+      const body: any = { name: ttName, trialKind: ttKind, durationMode: ttDurationMode };
+      if (ttKind === "PAID") body.price = ttPrice;
+      if (ttDurationMode !== "ONE_CLASS") body.durationValue = ttDurationValue;
+
+      if (editingTrialType) {
+        await fetch(`/api/trial-types/${editingTrialType.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      } else {
+        await fetch("/api/trial-types", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      }
+      refetchTT();
+      setShowAddTrialType(false);
+      resetTrialTypeForm();
+      toast({ title: editingTrialType ? "Trial type updated" : "Trial type created" });
+    } catch { toast({ title: "Error saving trial type", variant: "destructive" }); }
+  };
+
+  const handleDeleteTrialType = async (id: string) => {
+    try {
+      await fetch(`/api/trial-types/${id}`, { method: "DELETE" });
+      refetchTT();
+      toast({ title: "Trial type removed" });
+    } catch { toast({ title: "Error removing trial type", variant: "destructive" }); }
+  };
+
+  const handleSaveStage = async () => {
+    if (!stageLabel.trim()) { toast({ title: "Label is required", variant: "destructive" }); return; }
+    try {
+      const body: any = { label: stageLabel, key: stageKey || stageLabel.toUpperCase().replace(/\s+/g, "_") };
+      if (editingStage) {
+        await fetch(`/api/pipeline-stages/${editingStage.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      } else {
+        body.sortOrder = pipelineStages.length;
+        await fetch("/api/pipeline-stages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      }
+      refetchStages();
+      setShowAddStage(false);
+      resetStageForm();
+      toast({ title: editingStage ? "Stage updated" : "Stage created" });
+    } catch { toast({ title: "Error saving stage", variant: "destructive" }); }
+  };
+
+  const handleDeleteStage = async (id: string) => {
+    try {
+      await fetch(`/api/pipeline-stages/${id}`, { method: "DELETE" });
+      refetchStages();
+      toast({ title: "Pipeline stage removed" });
+    } catch { toast({ title: "Error removing stage", variant: "destructive" }); }
+  };
+
+  const openEditTrialType = (tt: any) => {
+    setTtName(tt.name); setTtKind(tt.trialKind); setTtPrice(tt.price || ""); setTtDurationMode(tt.durationMode); setTtDurationValue(tt.durationValue || 0);
+    setEditingTrialType(tt);
+    setShowAddTrialType(true);
+  };
+
+  const openEditStage = (s: any) => {
+    setStageKey(s.key); setStageLabel(s.label);
+    setEditingStage(s);
+    setShowAddStage(true);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Trial Types */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Trial Types</CardTitle>
+              <CardDescription>Configure the types of trials you offer to prospective students.</CardDescription>
+            </div>
+            <Button size="sm" onClick={() => { resetTrialTypeForm(); setShowAddTrialType(true); }} data-testid="button-add-trial-type-settings">
+              <Plus className="w-4 h-4 mr-2" /> Add Trial Type
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loadingTT ? (
+            <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+          ) : trialTypes.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-8">No trial types configured. Click "Add Trial Type" to create one.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Kind</TableHead>
+                  <TableHead>Price</TableHead>
+                  <TableHead>Duration</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {trialTypes.map((t: any) => (
+                  <TableRow key={t.id} data-testid={`settings-row-trial-type-${t.id}`}>
+                    <TableCell className="font-medium">{t.name}</TableCell>
+                    <TableCell>
+                      <Badge variant={t.trialKind === "FREE" ? "secondary" : "default"}>
+                        {t.trialKind === "FREE" ? "Free" : "Paid"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{t.trialKind === "PAID" && t.price ? `£${t.price}` : "—"}</TableCell>
+                    <TableCell>
+                      {t.durationMode === "ONE_CLASS" ? "One Class" :
+                       t.durationMode === "DAYS" ? `${t.durationValue} Days` :
+                       `${t.durationValue} Classes`}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" onClick={() => openEditTrialType(t)} data-testid={`button-edit-trial-type-${t.id}`}>
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="text-destructive" onClick={() => handleDeleteTrialType(t.id)} data-testid={`button-delete-trial-type-${t.id}`}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Pipeline Stages */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Pipeline Stages</CardTitle>
+              <CardDescription>Customise the stages prospects move through in your pipeline.</CardDescription>
+            </div>
+            <Button size="sm" onClick={() => { resetStageForm(); setShowAddStage(true); }} data-testid="button-add-stage-settings">
+              <Plus className="w-4 h-4 mr-2" /> Add Stage
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loadingStages ? (
+            <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+          ) : pipelineStages.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-8">No pipeline stages configured yet.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Order</TableHead>
+                  <TableHead>Label</TableHead>
+                  <TableHead>Key</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {[...pipelineStages].sort((a: any, b: any) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)).map((s: any, idx: number) => (
+                  <TableRow key={s.id} data-testid={`settings-row-stage-${s.id}`}>
+                    <TableCell className="text-muted-foreground">{idx + 1}</TableCell>
+                    <TableCell className="font-medium">{s.label}</TableCell>
+                    <TableCell><Badge variant="outline">{s.key}</Badge></TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" onClick={() => openEditStage(s)} data-testid={`button-edit-stage-${s.id}`}>
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="text-destructive" onClick={() => handleDeleteStage(s.id)} data-testid={`button-delete-stage-${s.id}`}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Lead Sources Reference */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Lead Sources</CardTitle>
+          <CardDescription>These are the available lead source options when adding a prospect.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-2">
+            {["Walk-in", "Website", "Social Media", "Referral", "Advert", "Other"].map(s => (
+              <Badge key={s} variant="outline" className="text-sm py-1 px-3">{s}</Badge>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground mt-3">Lead sources are system-defined. Contact support if you need custom sources.</p>
+        </CardContent>
+      </Card>
+
+      {/* Add/Edit Trial Type Dialog */}
+      <Dialog open={showAddTrialType} onOpenChange={v => { if (!v) resetTrialTypeForm(); setShowAddTrialType(v); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editingTrialType ? "Edit Trial Type" : "Add Trial Type"}</DialogTitle>
+            <DialogDescription>
+              {editingTrialType ? "Update this trial type's details." : "Create a new trial type for booking prospects."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Name *</Label>
+              <Input value={ttName} onChange={e => setTtName(e.target.value)} placeholder="e.g. Free Trial Class" data-testid="input-tt-name" />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Kind</Label>
+                <Select value={ttKind} onValueChange={setTtKind}>
+                  <SelectTrigger data-testid="select-tt-kind"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="FREE">Free</SelectItem>
+                    <SelectItem value="PAID">Paid</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {ttKind === "PAID" && (
+                <div>
+                  <Label>Price (£)</Label>
+                  <Input type="number" step="0.01" value={ttPrice} onChange={e => setTtPrice(e.target.value)} placeholder="10.00" data-testid="input-tt-price" />
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Duration Mode</Label>
+                <Select value={ttDurationMode} onValueChange={setTtDurationMode}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ONE_CLASS">One Class</SelectItem>
+                    <SelectItem value="DAYS">Number of Days</SelectItem>
+                    <SelectItem value="CLASSES">Number of Classes</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {ttDurationMode !== "ONE_CLASS" && (
+                <div>
+                  <Label>{ttDurationMode === "DAYS" ? "Days" : "Classes"}</Label>
+                  <Input type="number" value={ttDurationValue} onChange={e => setTtDurationValue(parseInt(e.target.value) || 0)} data-testid="input-tt-duration" />
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowAddTrialType(false); resetTrialTypeForm(); }}>Cancel</Button>
+            <Button onClick={handleSaveTrialType} data-testid="button-save-trial-type">
+              {editingTrialType ? "Update" : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add/Edit Pipeline Stage Dialog */}
+      <Dialog open={showAddStage} onOpenChange={v => { if (!v) resetStageForm(); setShowAddStage(v); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editingStage ? "Edit Pipeline Stage" : "Add Pipeline Stage"}</DialogTitle>
+            <DialogDescription>
+              {editingStage ? "Update this pipeline stage." : "Add a new stage to your prospect pipeline."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Label *</Label>
+              <Input value={stageLabel} onChange={e => setStageLabel(e.target.value)} placeholder="e.g. Follow-Up" data-testid="input-stage-label" />
+            </div>
+            <div>
+              <Label>Key</Label>
+              <Input value={stageKey || stageLabel.toUpperCase().replace(/\s+/g, "_")} onChange={e => setStageKey(e.target.value)} placeholder="Auto-generated from label" data-testid="input-stage-key" />
+              <p className="text-xs text-muted-foreground mt-1">Used internally. Auto-generated from label if left empty.</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowAddStage(false); resetStageForm(); }}>Cancel</Button>
+            <Button onClick={handleSaveStage} data-testid="button-save-stage">
+              {editingStage ? "Update" : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 
@@ -1725,6 +2044,7 @@ export default function Settings() {
           <TabsTrigger value="styles" className="flex-shrink-0" data-testid="tab-styles">Styles & Belts</TabsTrigger>
           <TabsTrigger value="awards" className="flex-shrink-0">Awards</TabsTrigger>
           <TabsTrigger value="task-stripes" className="flex-shrink-0" data-testid="tab-task-stripes">Task Stripes</TabsTrigger>
+          <TabsTrigger value="prospects" className="flex-shrink-0" data-testid="tab-prospects">Prospects</TabsTrigger>
           <TabsTrigger value="notifications" className="flex-shrink-0">Alerts</TabsTrigger>
           <TabsTrigger value="security" className="flex-shrink-0">Security</TabsTrigger>
         </TabsList>
@@ -4012,6 +4332,10 @@ export default function Settings() {
               </CardContent>
             </Card>
           </div>
+        </TabsContent>
+
+        <TabsContent value="prospects">
+          <ProspectsSettingsTab />
         </TabsContent>
 
         <TabsContent value="notifications">
