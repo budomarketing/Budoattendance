@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +13,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient as qc } from "@/lib/queryClient";
-import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2 } from "lucide-react";
+import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
+import { DndContext, DragOverlay, closestCenter, PointerSensor, useSensor, useSensors, type DragStartEvent, type DragEndEvent, type DragOverEvent, useDroppable } from "@dnd-kit/core";
+import { useDraggable } from "@dnd-kit/core";
 import type { Prospect, PipelineStage, TrialType, TrialBooking, ProspectOutcome, ClassSession } from "@shared/schema";
 
 interface KpiData {
@@ -32,6 +34,80 @@ interface KpiData {
 const AGE_GROUPS = ["CHILDREN", "TEENS", "ADULTS"] as const;
 const LEAD_SOURCES = ["WALK_IN", "WEBSITE", "SOCIAL_MEDIA", "REFERRAL", "ADVERT", "OTHER"] as const;
 const STATUSES = ["ACTIVE", "CONVERTED", "LOST", "ARCHIVED"] as const;
+
+function DroppableColumn({ stageKey, children }: { stageKey: string; children: React.ReactNode }) {
+  const { isOver, setNodeRef } = useDroppable({ id: `stage-${stageKey}` });
+  return (
+    <div
+      ref={setNodeRef}
+      className={`min-w-[280px] max-w-[320px] flex-shrink-0 rounded-lg p-2 transition-colors ${isOver ? "bg-primary/10 ring-2 ring-primary/30" : ""}`}
+      data-testid={`pipeline-column-${stageKey}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function DraggableProspectCard({
+  prospect, stageIdx, totalStages, onMoveLeft, onMoveRight, onClick
+}: {
+  prospect: Prospect; stageIdx: number; totalStages: number;
+  onMoveLeft: () => void; onMoveRight: () => void; onClick: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: `prospect-${prospect.id}`,
+    data: { prospect },
+  });
+  const style = transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined;
+
+  return (
+    <Card
+      ref={setNodeRef}
+      style={style}
+      className={`group hover:shadow-md transition-shadow ${isDragging ? "opacity-50 shadow-lg" : ""}`}
+      data-testid={`card-prospect-${prospect.id}`}
+    >
+      <CardContent className="p-3">
+        <div className="flex items-start justify-between gap-1">
+          <div className="flex-1 cursor-grab touch-none" {...listeners} {...attributes}>
+            <p className="font-medium text-sm">{prospect.firstName} {prospect.lastName}</p>
+            <p className="text-xs text-muted-foreground mt-1">{prospect.ageGroup} · {prospect.leadSource || "Unknown"}</p>
+            {prospect.nextActionDueAt && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Next: {new Date(prospect.nextActionDueAt).toLocaleDateString("en-GB")}
+              </p>
+            )}
+          </div>
+          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={onClick} data-testid={`button-view-prospect-${prospect.id}`}>
+            <Eye className="w-3.5 h-3.5" />
+          </Button>
+        </div>
+        <div className="flex items-center justify-between mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 px-2 text-xs"
+            disabled={stageIdx === 0}
+            onClick={(e) => { e.stopPropagation(); onMoveLeft(); }}
+            data-testid={`button-move-left-${prospect.id}`}
+          >
+            <ChevronLeft className="w-3 h-3 mr-1" /> Back
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 px-2 text-xs"
+            disabled={stageIdx >= totalStages - 1}
+            onClick={(e) => { e.stopPropagation(); onMoveRight(); }}
+            data-testid={`button-move-right-${prospect.id}`}
+          >
+            Next <ChevronRight className="w-3 h-3 ml-1" />
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 function stageBadgeVariant(stage: string): "default" | "secondary" | "destructive" | "outline" {
   switch (stage) {
@@ -63,6 +139,10 @@ export default function Prospects() {
   const [selectedProspect, setSelectedProspect] = useState<Prospect | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [newTrialType, setNewTrialType] = useState({ name: "", trialKind: "FREE", price: "", durationMode: "ONE_CLASS", durationValue: 0 });
+  const [draggedProspect, setDraggedProspect] = useState<Prospect | null>(null);
+
+  const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 8 } });
+  const sensors = useSensors(pointerSensor);
 
   const [addForm, setAddForm] = useState({
     firstName: "", lastName: "", phone: "", email: "",
@@ -222,6 +302,37 @@ export default function Prospects() {
     }
     return map;
   }, [prospects, sortedStages]);
+
+  const moveProspectToStage = useCallback(async (prospect: Prospect, newStageKey: string) => {
+    if (!newStageKey || prospect.stage === newStageKey) return;
+    try {
+      await apiRequest("PATCH", `/api/prospects/${prospect.id}`, { stage: newStageKey });
+      queryClient.invalidateQueries({ queryKey: ["/api/prospects"] });
+      const stageLabel = sortedStages.find(s => s.key === newStageKey)?.label || newStageKey;
+      toast({ title: `${prospect.firstName} moved to ${stageLabel}` });
+    } catch {
+      toast({ title: "Failed to move prospect", variant: "destructive" });
+    }
+  }, [sortedStages, queryClient, toast]);
+
+  const handleDragStart = useCallback((event: DragStartEvent) => {
+    const { active } = event;
+    const prospect = (active.data.current as any)?.prospect;
+    if (prospect) setDraggedProspect(prospect);
+  }, []);
+
+  const handleDragEnd = useCallback((event: DragEndEvent) => {
+    const { active, over } = event;
+    setDraggedProspect(null);
+    if (!over) return;
+    const overId = String(over.id);
+    if (!overId.startsWith("stage-")) return;
+    const newStageKey = overId.replace("stage-", "");
+    const prospect = (active.data.current as any)?.prospect as Prospect;
+    if (prospect && prospect.stage !== newStageKey) {
+      moveProspectToStage(prospect, newStageKey);
+    }
+  }, [moveProspectToStage]);
 
   const openDetail = (prospect: Prospect) => {
     setSelectedProspect(prospect);
@@ -444,47 +555,57 @@ export default function Prospects() {
 
         {/* Pipeline Tab */}
         <TabsContent value="pipeline">
-          <div className="flex gap-4 overflow-x-auto pb-4">
-            {sortedStages.map(stage => {
-              const stageProspects = prospectsByStage[stage.key] || [];
-              return (
-                <div key={stage.id} className="min-w-[280px] max-w-[320px] flex-shrink-0" data-testid={`pipeline-column-${stage.key}`}>
-                  <div className="flex items-center justify-between mb-3 px-1">
-                    <h3 className="font-semibold text-sm">{stage.label}</h3>
-                    <Badge variant="secondary" data-testid={`badge-count-${stage.key}`}>{stageProspects.length}</Badge>
-                  </div>
-                  <div className="space-y-2">
-                    {stageProspects.length === 0 ? (
-                      <Card className="border-dashed">
-                        <CardContent className="p-4 text-center text-sm text-muted-foreground">
-                          No prospects
-                        </CardContent>
-                      </Card>
-                    ) : (
-                      stageProspects.map(p => (
-                        <Card
-                          key={p.id}
-                          className="cursor-pointer hover:shadow-md transition-shadow"
-                          onClick={() => openDetail(p)}
-                          data-testid={`card-prospect-${p.id}`}
-                        >
-                          <CardContent className="p-3">
-                            <p className="font-medium text-sm">{p.firstName} {p.lastName}</p>
-                            <p className="text-xs text-muted-foreground mt-1">{p.ageGroup} · {p.leadSource || "Unknown"}</p>
-                            {p.nextActionDueAt && (
-                              <p className="text-xs text-muted-foreground mt-1">
-                                Next: {new Date(p.nextActionDueAt).toLocaleDateString("en-GB")}
-                              </p>
-                            )}
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+          >
+            <div className="flex gap-4 overflow-x-auto pb-4">
+              {sortedStages.map((stage, stageIdx) => {
+                const stageProspects = prospectsByStage[stage.key] || [];
+                return (
+                  <DroppableColumn key={stage.id} stageKey={stage.key}>
+                    <div className="flex items-center justify-between mb-3 px-1">
+                      <h3 className="font-semibold text-sm">{stage.label}</h3>
+                      <Badge variant="secondary" data-testid={`badge-count-${stage.key}`}>{stageProspects.length}</Badge>
+                    </div>
+                    <div className="space-y-2 min-h-[60px]">
+                      {stageProspects.length === 0 ? (
+                        <Card className="border-dashed">
+                          <CardContent className="p-4 text-center text-sm text-muted-foreground">
+                            No prospects
                           </CardContent>
                         </Card>
-                      ))
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                      ) : (
+                        stageProspects.map(p => (
+                          <DraggableProspectCard
+                            key={p.id}
+                            prospect={p}
+                            stageIdx={stageIdx}
+                            totalStages={sortedStages.length}
+                            onMoveLeft={() => moveProspectToStage(p, sortedStages[stageIdx - 1]?.key)}
+                            onMoveRight={() => moveProspectToStage(p, sortedStages[stageIdx + 1]?.key)}
+                            onClick={() => openDetail(p)}
+                          />
+                        ))
+                      )}
+                    </div>
+                  </DroppableColumn>
+                );
+              })}
+            </div>
+            <DragOverlay>
+              {draggedProspect ? (
+                <Card className="shadow-lg border-primary w-[280px] opacity-90">
+                  <CardContent className="p-3">
+                    <p className="font-medium text-sm">{draggedProspect.firstName} {draggedProspect.lastName}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{draggedProspect.ageGroup} · {draggedProspect.leadSource || "Unknown"}</p>
+                  </CardContent>
+                </Card>
+              ) : null}
+            </DragOverlay>
+          </DndContext>
         </TabsContent>
 
         {/* Settings Tab */}
