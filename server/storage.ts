@@ -533,6 +533,8 @@ export interface IStorage {
   deleteStudentStyle(userId: string, id: string): Promise<void>;
   setPrimaryStudentStyle(userId: string, studentId: string, styleId: string): Promise<StudentStyle>;
 
+  promoteStudentBelt(userId: string, studentId: string, beltRankId: string, opts?: { beltSystemId?: string; styleId?: string }): Promise<Student>;
+
   // Student Instructors (cross-training instructor assignments)
   getStudentInstructors(userId: string, studentId: string): Promise<StudentInstructor[]>;
   getStudentInstructor(userId: string, id: string): Promise<StudentInstructor | undefined>;
