@@ -52,6 +52,7 @@ export const students = pgTable("students", {
   // Class limit & over-training settings
   maxClassesPerWeek: integer("max_classes_per_week"), // null = unlimited
   overTrainingWarningEnabled: integer("over_training_warning_enabled").default(1), // 1 = enabled
+  convertedFromProspectId: varchar("converted_from_prospect_id"),
 });
 
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true });
@@ -1438,3 +1439,98 @@ export const vaultAcknowledgements = pgTable("vault_acknowledgements", {
 export const insertVaultAcknowledgementSchema = createInsertSchema(vaultAcknowledgements).omit({ id: true, acknowledgedAt: true });
 export type InsertVaultAcknowledgement = z.infer<typeof insertVaultAcknowledgementSchema>;
 export type VaultAcknowledgement = typeof vaultAcknowledgements.$inferSelect;
+
+// =====================
+// PROSPECTS MANAGEMENT
+// =====================
+
+export const pipelineStages = pgTable("pipeline_stages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  key: varchar("key").notNull(),
+  label: varchar("label").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isActive: integer("is_active").notNull().default(1),
+});
+
+export const insertPipelineStageSchema = createInsertSchema(pipelineStages).omit({ id: true });
+export type InsertPipelineStage = z.infer<typeof insertPipelineStageSchema>;
+export type PipelineStage = typeof pipelineStages.$inferSelect;
+
+export const trialTypes = pgTable("trial_types", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: varchar("name").notNull(),
+  trialKind: varchar("trial_kind").notNull().default("FREE"),
+  price: text("price"),
+  durationMode: varchar("duration_mode").notNull().default("ONE_CLASS"),
+  durationValue: integer("duration_value"),
+  defaultProgrammeId: varchar("default_programme_id"),
+  isActive: integer("is_active").notNull().default(1),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const insertTrialTypeSchema = createInsertSchema(trialTypes).omit({ id: true });
+export type InsertTrialType = z.infer<typeof insertTrialTypeSchema>;
+export type TrialType = typeof trialTypes.$inferSelect;
+
+export const prospects = pgTable("prospects", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  phone: text("phone"),
+  email: text("email"),
+  ageGroup: varchar("age_group").notNull().default("ADULTS"),
+  guardianName: text("guardian_name"),
+  leadSource: varchar("lead_source"),
+  stage: varchar("stage").notNull().default("NEW_LEAD"),
+  status: varchar("status").notNull().default("ACTIVE"),
+  tags: text("tags").array(),
+  notes: text("notes"),
+  nextActionType: varchar("next_action_type").default("NONE"),
+  nextActionDueAt: text("next_action_due_at"),
+  createdByUserId: varchar("created_by_user_id"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertProspectSchema = createInsertSchema(prospects).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertProspect = z.infer<typeof insertProspectSchema>;
+export type Prospect = typeof prospects.$inferSelect;
+
+export const trialBookings = pgTable("trial_bookings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  prospectId: varchar("prospect_id").notNull(),
+  trialTypeId: varchar("trial_type_id").notNull(),
+  classId: varchar("class_id"),
+  startAt: text("start_at").notNull(),
+  status: varchar("status").notNull().default("BOOKED"),
+  paidStatus: varchar("paid_status").notNull().default("NOT_REQUIRED"),
+  amountPaid: text("amount_paid"),
+  bookedByUserId: varchar("booked_by_user_id"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertTrialBookingSchema = createInsertSchema(trialBookings).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertTrialBooking = z.infer<typeof insertTrialBookingSchema>;
+export type TrialBooking = typeof trialBookings.$inferSelect;
+
+export const prospectOutcomes = pgTable("prospect_outcomes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  prospectId: varchar("prospect_id").notNull(),
+  trialBookingId: varchar("trial_booking_id"),
+  outcome: varchar("outcome").notNull(),
+  offerProgrammeId: varchar("offer_programme_id"),
+  offerAmount: text("offer_amount"),
+  notes: text("notes"),
+  createdByUserId: varchar("created_by_user_id"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertProspectOutcomeSchema = createInsertSchema(prospectOutcomes).omit({ id: true, createdAt: true });
+export type InsertProspectOutcome = z.infer<typeof insertProspectOutcomeSchema>;
+export type ProspectOutcome = typeof prospectOutcomes.$inferSelect;

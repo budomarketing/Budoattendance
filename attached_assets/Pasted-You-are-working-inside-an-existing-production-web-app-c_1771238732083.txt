@@ -1,0 +1,262 @@
+You are working inside an existing, production web app called Budo Attendance (budoattendance.pro).
+The app currently handles: schools (multi-tenant), users (owners/staff/instructors), classes/sessions, members, and attendance tracking.
+
+Goal:
+Add a full Prospects Management System that allows school owners and staff to track leads, book trials (free, paid, or course-based), mark trial attendance inside the existing attendance screen, and convert prospects into members.
+
+This must integrate cleanly with the existing data model and UI without breaking current attendance functionality.
+
+1️⃣ Data Models to Add (Multi-Tenant)
+
+Create new tables/collections scoped by school_id:
+
+prospects
+
+id
+
+school_id
+
+first_name
+
+last_name
+
+phone
+
+email
+
+age_group (NINJAS, JUNIORS, TEENS, ADULTS)
+
+guardian_name (nullable)
+
+lead_source
+
+stage (pipeline stage key)
+
+status (ACTIVE, JOINED, NOT_NOW, LOST)
+
+tags (array/json)
+
+notes
+
+next_action_type (CALL, TEXT, EMAIL, NONE)
+
+next_action_due_at (datetime)
+
+created_by_user_id
+
+created_at, updated_at
+
+pipeline_stages (configurable per school)
+
+id
+
+school_id
+
+key (stable internal key e.g. NEW_LEAD, CONTACTED, QUALIFIED, TRIAL_BOOKED, TRIAL_ATTENDED, OFFER_MADE, JOINED)
+
+label (school owner editable)
+
+sort_order
+
+is_active
+
+trial_types (school configurable)
+
+id
+
+school_id
+
+name
+
+trial_kind (FREE, PAID, COURSE)
+
+price (nullable)
+
+duration_mode (ONE_CLASS, ONE_WEEK, X_SESSIONS, FIXED_WEEKS)
+
+duration_value (nullable)
+
+default_programme_id (nullable)
+
+is_active
+
+sort_order
+
+trial_bookings
+
+id
+
+school_id
+
+prospect_id
+
+trial_type_id
+
+class_or_session_id (must link to existing attendance/session system)
+
+start_at (datetime)
+
+status (BOOKED, ATTENDED, NO_SHOW, RESCHEDULED, CANCELLED)
+
+paid_status (NOT_REQUIRED, PENDING, PAID)
+
+amount_paid (nullable)
+
+booked_by_user_id
+
+created_at, updated_at
+
+prospect_outcomes
+
+id
+
+school_id
+
+prospect_id
+
+trial_booking_id (nullable)
+
+outcome (JOINED, CONSIDERING, SPOUSE_APPROVAL, TIME_OBJECTION, MONEY_OBJECTION, NOT_A_FIT)
+
+offer_programme_id (nullable)
+
+offer_amount (nullable)
+
+notes
+
+created_by_user_id
+
+created_at
+
+Extend members:
+
+converted_from_prospect_id (nullable)
+
+joined_at
+
+2️⃣ Core Functional Flows to Implement
+
+Staff-Led Booking Flow
+
+Staff create a Prospect
+
+Staff book a Trial by selecting:
+
+Trial Type (Free / Paid / Course-based)
+
+Class/session + date/time
+
+Prospect stage auto-updates to TRIAL_BOOKED
+
+Attendance Integration
+
+On existing attendance screen, add a panel:
+“Today’s Trials”
+
+For each trial booking in that class/session:
+
+Mark Attended
+
+Mark No Show
+
+Reschedule
+
+Updating attendance should update trial booking status + prospect pipeline stage.
+
+Convert to Member
+
+From Prospect profile, add button: Convert to Member
+
+Creates member record (or links if exists)
+
+Links members.converted_from_prospect_id
+
+Moves prospect status to JOINED
+
+Adds new member to normal attendance system.
+
+3️⃣ UI Components to Add
+
+Add new navigation item: Prospects
+
+Prospects Inbox
+
+Table view with filters:
+
+New Leads
+
+Trial Booked
+
+No Shows
+
+Due Today
+
+Quick actions: call, text (or copy phone), set next action
+
+Pipeline Board
+
+Kanban view using pipeline_stages
+
+Drag and drop prospects between stages
+
+Prospect Profile Page
+
+Details + notes
+
+Book Trial
+
+View trial history
+
+Record outcome
+
+Convert to Member
+
+Trial Types Settings (Owner only)
+
+CRUD trial types
+
+Order + enable/disable
+
+Select default programme pathway
+
+4️⃣ Permissions
+
+OWNER: full access + settings
+
+STAFF: manage prospects, bookings, outcomes, conversion
+
+INSTRUCTOR: mark trial attendance only
+
+5️⃣ KPIs Dashboard (Phase 1)
+
+Add simple metrics per school:
+
+Leads
+
+Trials booked
+
+Show rate
+
+Join rate
+
+Conversion by trial type (Free vs Paid vs Course)
+
+6️⃣ Non-Functional Requirements
+
+Must not break existing attendance features
+
+Must respect multi-tenancy (school_id scoping everywhere)
+
+Use existing auth and role system
+
+Keep UI consistent with current design system
+
+Add basic loading + error states
+
+7️⃣ Seed Defaults (on deployment)
+
+For each school:
+
+Default pipeline stages
+
+Default trial type: “Free Trial” (FREE, ONE_CLASS)
