@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient as qc } from "@/lib/queryClient";
-import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2 } from "lucide-react";
+import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2 } from "lucide-react";
 import type { Prospect, PipelineStage, TrialType, TrialBooking, ProspectOutcome, ClassSession } from "@shared/schema";
 
 interface KpiData {
@@ -280,6 +280,16 @@ export default function Prospects() {
   const handleConvert = () => {
     if (!selectedProspect || !convertForm.enrollmentNumber || !convertForm.rank) return;
     convertMutation.mutate({ id: selectedProspect.id, data: convertForm });
+  };
+
+  const handleMarkContacted = () => {
+    if (!selectedProspect) return;
+    updateMutation.mutate({ id: selectedProspect.id, data: { stage: "CONTACTED" } });
+  };
+
+  const handleMarkTrialAttended = () => {
+    if (!selectedProspect) return;
+    updateMutation.mutate({ id: selectedProspect.id, data: { stage: "TRIAL_ATTENDED" } });
   };
 
   return (
@@ -739,6 +749,16 @@ export default function Prospects() {
 
               {/* Action Buttons */}
               <div className="flex flex-wrap gap-2">
+                {selectedProspect.stage !== "CONTACTED" && selectedProspect.stage !== "TRIAL_BOOKED" && selectedProspect.stage !== "TRIAL_ATTENDED" && selectedProspect.stage !== "FOLLOW_UP" && selectedProspect.stage !== "ENROLLED" && (
+                  <Button variant="outline" onClick={handleMarkContacted} disabled={updateMutation.isPending} data-testid="button-mark-contacted">
+                    <PhoneCall className="w-4 h-4 mr-2" /> Contacted
+                  </Button>
+                )}
+                {selectedProspect.stage !== "TRIAL_ATTENDED" && selectedProspect.stage !== "FOLLOW_UP" && selectedProspect.stage !== "ENROLLED" && (
+                  <Button variant="outline" onClick={handleMarkTrialAttended} disabled={updateMutation.isPending} data-testid="button-mark-trial-attended">
+                    <CheckCircle2 className="w-4 h-4 mr-2" /> Trial Attended
+                  </Button>
+                )}
                 <Button variant="outline" onClick={openBookTrial} data-testid="button-book-trial">
                   <CalendarPlus className="w-4 h-4 mr-2" /> Book Trial
                 </Button>
