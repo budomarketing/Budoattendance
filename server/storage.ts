@@ -403,6 +403,7 @@ export interface IStorage {
   getAllTenants(): Promise<TenantInfo[]>;
   getTenantById(id: string): Promise<TenantInfo | undefined>;
   updateTenantStatus(id: string, status: 'active' | 'suspended'): Promise<void>;
+  deleteTenant(id: string): Promise<void>;
   setUserSuperadmin(id: string, isSuperadmin: boolean): Promise<void>;
 
   // Role Labels
@@ -1951,6 +1952,56 @@ export class DatabaseStorage implements IStorage {
 
   async updateTenantStatus(id: string, status: 'active' | 'suspended'): Promise<void> {
     await db.update(users).set({ status }).where(eq(users.id, id));
+  }
+
+  async deleteTenant(id: string): Promise<void> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const tableResult = await client.query(`
+        SELECT table_name FROM information_schema.columns
+        WHERE column_name = 'user_id' AND table_schema = 'public'
+        AND table_name != 'users' AND table_name != 'session'
+        ORDER BY table_name
+      `);
+      const tablesWithUserId = tableResult.rows.map(r => r.table_name);
+
+      let remaining = [...tablesWithUserId];
+      let maxPasses = remaining.length + 1;
+      while (remaining.length > 0 && maxPasses > 0) {
+        maxPasses--;
+        const failed: string[] = [];
+        for (const table of remaining) {
+          try {
+            await client.query(`DELETE FROM "${table}" WHERE user_id = $1`, [id]);
+          } catch (err: any) {
+            if (err.code === '23503') {
+              failed.push(table);
+            } else {
+              throw err;
+            }
+          }
+        }
+        if (failed.length === remaining.length) break;
+        remaining = failed;
+      }
+
+      if (remaining.length > 0) {
+        for (const table of remaining) {
+          await client.query(`DELETE FROM "${table}" WHERE user_id = $1`, [id]);
+        }
+      }
+
+      await client.query(`DELETE FROM users WHERE owner_id = $1`, [id]);
+      await client.query(`DELETE FROM users WHERE id = $1`, [id]);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async setUserSuperadmin(id: string, isSuperadmin: boolean): Promise<void> {

@@ -3688,6 +3688,21 @@ export async function registerRoutes(
     }
   });
 
+  // Delete tenant and all associated data
+  app.delete("/api/admin/tenants/:id", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const tenant = await storage.getTenantById(req.params.id);
+      if (!tenant) {
+        return res.status(404).json({ message: "Tenant not found" });
+      }
+      await storage.deleteTenant(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to delete tenant:", error);
+      res.status(500).json({ message: "Failed to delete tenant" });
+    }
+  });
+
   // Update tenant's subscription plan
   app.patch("/api/admin/tenants/:id/plan", protectedRoute, requireSuperadmin, async (req, res) => {
     try {

@@ -201,6 +201,7 @@ export default function MasterDashboard() {
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
   const [planFormData, setPlanFormData] = useState({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [] as string[] });
   const [deletePlanConfirm, setDeletePlanConfirm] = useState<SubscriptionPlan | null>(null);
+  const [deleteTenantConfirm, setDeleteTenantConfirm] = useState<TenantInfo | null>(null);
   const [editSchoolDialogOpen, setEditSchoolDialogOpen] = useState(false);
   const [editingSchool, setEditingSchool] = useState<TenantInfo | null>(null);
   const [schoolProfileForm, setSchoolProfileForm] = useState({
@@ -529,6 +530,29 @@ export default function MasterDashboard() {
       toast({
         title: "Update Failed",
         description: "Could not update the school status. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteTenantMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/admin/tenants/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/oos/tenants"] });
+      toast({
+        title: "School Removed",
+        description: "The school and all associated data have been permanently removed.",
+      });
+      setDeleteTenantConfirm(null);
+    },
+    onError: () => {
+      toast({
+        title: "Removal Failed",
+        description: "Could not remove the school. Please try again.",
         variant: "destructive",
       });
     },
@@ -941,6 +965,16 @@ export default function MasterDashboard() {
                               Reactivate
                             </Button>
                           )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            data-testid={`button-remove-${tenant.id}`}
+                            onClick={() => setDeleteTenantConfirm(tenant)}
+                            className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                          >
+                            <Trash2 className="h-4 w-4 mr-1" />
+                            Remove
+                          </Button>
                         </div>
                       </div>
                     ))}
@@ -1955,6 +1989,34 @@ export default function MasterDashboard() {
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : null}
               {statusAction?.newStatus === 'suspended' ? 'Suspend' : 'Reactivate'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!deleteTenantConfirm} onOpenChange={(open) => !open && setDeleteTenantConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove School Permanently?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete <strong>{deleteTenantConfirm?.schoolName || deleteTenantConfirm?.email}</strong> and all their data including students, classes, attendance records, staff, and settings. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deleteTenantConfirm) {
+                  deleteTenantMutation.mutate(deleteTenantConfirm.id);
+                }
+              }}
+              className="bg-destructive hover:bg-destructive/90"
+              data-testid="button-confirm-remove-tenant"
+            >
+              {deleteTenantMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Remove Permanently
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
