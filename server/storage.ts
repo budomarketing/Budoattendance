@@ -226,6 +226,21 @@ import {
   type InsertVaultDocumentLocation,
   type VaultAcknowledgement,
   type InsertVaultAcknowledgement,
+  pipelineStages,
+  type PipelineStage,
+  type InsertPipelineStage,
+  trialTypes,
+  type TrialType,
+  type InsertTrialType,
+  prospects,
+  type Prospect,
+  type InsertProspect,
+  trialBookings,
+  type TrialBooking,
+  type InsertTrialBooking,
+  prospectOutcomes,
+  type ProspectOutcome,
+  type InsertProspectOutcome,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -758,6 +773,39 @@ export interface IStorage {
   getVaultAcknowledgements(userId: string): Promise<VaultAcknowledgement[]>;
   getVaultAcknowledgementsByStaff(userId: string, staffId: string): Promise<VaultAcknowledgement[]>;
   createVaultAcknowledgement(userId: string, data: Omit<InsertVaultAcknowledgement, 'userId'>): Promise<VaultAcknowledgement>;
+
+  // Pipeline Stages
+  getPipelineStages(userId: string): Promise<PipelineStage[]>;
+  createPipelineStage(userId: string, data: Omit<InsertPipelineStage, 'userId'>): Promise<PipelineStage>;
+  updatePipelineStage(userId: string, id: string, data: Partial<Omit<InsertPipelineStage, 'userId'>>): Promise<PipelineStage>;
+  deletePipelineStage(userId: string, id: string): Promise<void>;
+  seedDefaultPipelineStages(userId: string): Promise<PipelineStage[]>;
+
+  // Trial Types
+  getTrialTypes(userId: string): Promise<TrialType[]>;
+  createTrialType(userId: string, data: Omit<InsertTrialType, 'userId'>): Promise<TrialType>;
+  updateTrialType(userId: string, id: string, data: Partial<Omit<InsertTrialType, 'userId'>>): Promise<TrialType>;
+  deleteTrialType(userId: string, id: string): Promise<void>;
+
+  // Prospects
+  getProspects(userId: string): Promise<Prospect[]>;
+  getProspect(userId: string, id: string): Promise<Prospect | undefined>;
+  createProspect(userId: string, data: Omit<InsertProspect, 'userId'>): Promise<Prospect>;
+  updateProspect(userId: string, id: string, data: Partial<Omit<InsertProspect, 'userId'>>): Promise<Prospect>;
+  deleteProspect(userId: string, id: string): Promise<void>;
+
+  // Trial Bookings
+  getTrialBookings(userId: string): Promise<TrialBooking[]>;
+  getTrialBookingsByProspect(userId: string, prospectId: string): Promise<TrialBooking[]>;
+  createTrialBooking(userId: string, data: Omit<InsertTrialBooking, 'userId'>): Promise<TrialBooking>;
+  updateTrialBooking(userId: string, id: string, data: Partial<Omit<InsertTrialBooking, 'userId'>>): Promise<TrialBooking>;
+
+  // Prospect Outcomes
+  getProspectOutcomes(userId: string, prospectId: string): Promise<ProspectOutcome[]>;
+  createProspectOutcome(userId: string, data: Omit<InsertProspectOutcome, 'userId'>): Promise<ProspectOutcome>;
+
+  // Prospect Conversion
+  convertProspectToStudent(userId: string, prospectId: string, studentData: Omit<InsertStudent, 'userId'>): Promise<Student>;
 }
 
 // Tenant info for master dashboard
@@ -4090,6 +4138,170 @@ export class DatabaseStorage implements IStorage {
     const sanitized = sanitizeData(data as any);
     const [created] = await db.insert(vaultAcknowledgements).values({ ...sanitized, userId }).returning();
     return created;
+  }
+
+  // ========== Pipeline Stages ==========
+  async getPipelineStages(userId: string): Promise<PipelineStage[]> {
+    return db.select().from(pipelineStages)
+      .where(eq(pipelineStages.userId, userId))
+      .orderBy(asc(pipelineStages.sortOrder));
+  }
+
+  async createPipelineStage(userId: string, data: Omit<InsertPipelineStage, 'userId'>): Promise<PipelineStage> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(pipelineStages).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updatePipelineStage(userId: string, id: string, data: Partial<Omit<InsertPipelineStage, 'userId'>>): Promise<PipelineStage> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(pipelineStages)
+      .set(sanitized)
+      .where(and(eq(pipelineStages.id, id), eq(pipelineStages.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deletePipelineStage(userId: string, id: string): Promise<void> {
+    await db.delete(pipelineStages)
+      .where(and(eq(pipelineStages.id, id), eq(pipelineStages.userId, userId)));
+  }
+
+  async seedDefaultPipelineStages(userId: string): Promise<PipelineStage[]> {
+    const existing = await this.getPipelineStages(userId);
+    if (existing.length > 0) return existing;
+    const defaults = [
+      { key: "NEW_LEAD", label: "New Lead", sortOrder: 0, isActive: 1 },
+      { key: "CONTACTED", label: "Contacted", sortOrder: 1, isActive: 1 },
+      { key: "TRIAL_BOOKED", label: "Trial Booked", sortOrder: 2, isActive: 1 },
+      { key: "TRIAL_ATTENDED", label: "Trial Attended", sortOrder: 3, isActive: 1 },
+      { key: "FOLLOW_UP", label: "Follow-Up", sortOrder: 4, isActive: 1 },
+      { key: "ENROLLED", label: "Enrolled", sortOrder: 5, isActive: 1 },
+      { key: "LOST", label: "Lost", sortOrder: 6, isActive: 1 },
+    ];
+    const created: PipelineStage[] = [];
+    for (const s of defaults) {
+      const [stage] = await db.insert(pipelineStages).values({ ...s, userId }).returning();
+      created.push(stage);
+    }
+    return created;
+  }
+
+  // ========== Trial Types ==========
+  async getTrialTypes(userId: string): Promise<TrialType[]> {
+    return db.select().from(trialTypes)
+      .where(eq(trialTypes.userId, userId))
+      .orderBy(asc(trialTypes.sortOrder));
+  }
+
+  async createTrialType(userId: string, data: Omit<InsertTrialType, 'userId'>): Promise<TrialType> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(trialTypes).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateTrialType(userId: string, id: string, data: Partial<Omit<InsertTrialType, 'userId'>>): Promise<TrialType> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(trialTypes)
+      .set(sanitized)
+      .where(and(eq(trialTypes.id, id), eq(trialTypes.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteTrialType(userId: string, id: string): Promise<void> {
+    await db.update(trialTypes)
+      .set({ isActive: 0 })
+      .where(and(eq(trialTypes.id, id), eq(trialTypes.userId, userId)));
+  }
+
+  // ========== Prospects ==========
+  async getProspects(userId: string): Promise<Prospect[]> {
+    return db.select().from(prospects)
+      .where(eq(prospects.userId, userId))
+      .orderBy(desc(prospects.createdAt));
+  }
+
+  async getProspect(userId: string, id: string): Promise<Prospect | undefined> {
+    const [prospect] = await db.select().from(prospects)
+      .where(and(eq(prospects.id, id), eq(prospects.userId, userId)));
+    return prospect;
+  }
+
+  async createProspect(userId: string, data: Omit<InsertProspect, 'userId'>): Promise<Prospect> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(prospects).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateProspect(userId: string, id: string, data: Partial<Omit<InsertProspect, 'userId'>>): Promise<Prospect> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(prospects)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(prospects.id, id), eq(prospects.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteProspect(userId: string, id: string): Promise<void> {
+    await db.update(prospects)
+      .set({ status: "ARCHIVED" })
+      .where(and(eq(prospects.id, id), eq(prospects.userId, userId)));
+  }
+
+  // ========== Trial Bookings ==========
+  async getTrialBookings(userId: string): Promise<TrialBooking[]> {
+    return db.select().from(trialBookings)
+      .where(eq(trialBookings.userId, userId))
+      .orderBy(desc(trialBookings.startAt));
+  }
+
+  async getTrialBookingsByProspect(userId: string, prospectId: string): Promise<TrialBooking[]> {
+    return db.select().from(trialBookings)
+      .where(and(eq(trialBookings.userId, userId), eq(trialBookings.prospectId, prospectId)))
+      .orderBy(desc(trialBookings.startAt));
+  }
+
+  async createTrialBooking(userId: string, data: Omit<InsertTrialBooking, 'userId'>): Promise<TrialBooking> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(trialBookings).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateTrialBooking(userId: string, id: string, data: Partial<Omit<InsertTrialBooking, 'userId'>>): Promise<TrialBooking> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(trialBookings)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(trialBookings.id, id), eq(trialBookings.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  // ========== Prospect Outcomes ==========
+  async getProspectOutcomes(userId: string, prospectId: string): Promise<ProspectOutcome[]> {
+    return db.select().from(prospectOutcomes)
+      .where(and(eq(prospectOutcomes.userId, userId), eq(prospectOutcomes.prospectId, prospectId)))
+      .orderBy(desc(prospectOutcomes.createdAt));
+  }
+
+  async createProspectOutcome(userId: string, data: Omit<InsertProspectOutcome, 'userId'>): Promise<ProspectOutcome> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(prospectOutcomes).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  // ========== Prospect Conversion ==========
+  async convertProspectToStudent(userId: string, prospectId: string, studentData: Omit<InsertStudent, 'userId'>): Promise<Student> {
+    const sanitized = sanitizeData(studentData as any);
+    const [student] = await db.insert(students).values({
+      ...sanitized,
+      userId,
+      convertedFromProspectId: prospectId,
+    }).returning();
+    await db.update(prospects)
+      .set({ stage: "ENROLLED", status: "CONVERTED", updatedAt: new Date().toISOString() })
+      .where(and(eq(prospects.id, prospectId), eq(prospects.userId, userId)));
+    return student;
   }
 }
 

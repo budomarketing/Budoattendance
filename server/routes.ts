@@ -7904,6 +7904,317 @@ export async function registerRoutes(
     }
   });
 
+  // ==========================================
+  // PROSPECTS MANAGEMENT SYSTEM
+  // ==========================================
+
+  // Pipeline Stages
+  app.get("/api/pipeline-stages", protectedRoute, requirePermission("prospects.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      let stages = await storage.getPipelineStages(userId);
+      if (stages.length === 0) {
+        stages = await storage.seedDefaultPipelineStages(userId);
+      }
+      res.json(stages);
+    } catch (error) {
+      console.error("Error fetching pipeline stages:", error);
+      res.status(500).json({ message: "Failed to fetch pipeline stages" });
+    }
+  });
+
+  app.post("/api/pipeline-stages", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const created = await storage.createPipelineStage(userId, body);
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error creating pipeline stage:", error);
+      res.status(500).json({ message: "Failed to create pipeline stage" });
+    }
+  });
+
+  app.patch("/api/pipeline-stages/:id", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const body = sanitizeBody(req.body);
+      const updated = await storage.updatePipelineStage(userId, id, body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating pipeline stage:", error);
+      res.status(500).json({ message: "Failed to update pipeline stage" });
+    }
+  });
+
+  app.delete("/api/pipeline-stages/:id", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      await storage.deletePipelineStage(userId, id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting pipeline stage:", error);
+      res.status(500).json({ message: "Failed to delete pipeline stage" });
+    }
+  });
+
+  // Trial Types
+  app.get("/api/trial-types", protectedRoute, requirePermission("prospects.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const types = await storage.getTrialTypes(userId);
+      res.json(types);
+    } catch (error) {
+      console.error("Error fetching trial types:", error);
+      res.status(500).json({ message: "Failed to fetch trial types" });
+    }
+  });
+
+  app.post("/api/trial-types", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const created = await storage.createTrialType(userId, body);
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error creating trial type:", error);
+      res.status(500).json({ message: "Failed to create trial type" });
+    }
+  });
+
+  app.patch("/api/trial-types/:id", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const body = sanitizeBody(req.body);
+      const updated = await storage.updateTrialType(userId, id, body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating trial type:", error);
+      res.status(500).json({ message: "Failed to update trial type" });
+    }
+  });
+
+  app.delete("/api/trial-types/:id", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      await storage.deleteTrialType(userId, id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting trial type:", error);
+      res.status(500).json({ message: "Failed to delete trial type" });
+    }
+  });
+
+  // Prospects
+  app.get("/api/prospects", protectedRoute, requirePermission("prospects.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const prospectsList = await storage.getProspects(userId);
+      res.json(prospectsList);
+    } catch (error) {
+      console.error("Error fetching prospects:", error);
+      res.status(500).json({ message: "Failed to fetch prospects" });
+    }
+  });
+
+  app.get("/api/prospects/:id", protectedRoute, requirePermission("prospects.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const prospect = await storage.getProspect(userId, id);
+      if (!prospect) {
+        return res.status(404).json({ message: "Prospect not found" });
+      }
+      res.json(prospect);
+    } catch (error) {
+      console.error("Error fetching prospect:", error);
+      res.status(500).json({ message: "Failed to fetch prospect" });
+    }
+  });
+
+  app.post("/api/prospects", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const created = await storage.createProspect(userId, body);
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error creating prospect:", error);
+      res.status(500).json({ message: "Failed to create prospect" });
+    }
+  });
+
+  app.patch("/api/prospects/:id", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const body = sanitizeBody(req.body);
+      const updated = await storage.updateProspect(userId, id, body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating prospect:", error);
+      res.status(500).json({ message: "Failed to update prospect" });
+    }
+  });
+
+  app.delete("/api/prospects/:id", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      await storage.deleteProspect(userId, id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting prospect:", error);
+      res.status(500).json({ message: "Failed to delete prospect" });
+    }
+  });
+
+  // Trial Bookings
+  app.get("/api/trial-bookings", protectedRoute, requirePermission("prospects.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const bookings = await storage.getTrialBookings(userId);
+      res.json(bookings);
+    } catch (error) {
+      console.error("Error fetching trial bookings:", error);
+      res.status(500).json({ message: "Failed to fetch trial bookings" });
+    }
+  });
+
+  app.get("/api/trial-bookings/prospect/:prospectId", protectedRoute, requirePermission("prospects.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { prospectId } = req.params;
+      const bookings = await storage.getTrialBookingsByProspect(userId, prospectId);
+      res.json(bookings);
+    } catch (error) {
+      console.error("Error fetching trial bookings for prospect:", error);
+      res.status(500).json({ message: "Failed to fetch trial bookings" });
+    }
+  });
+
+  app.post("/api/trial-bookings", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const created = await storage.createTrialBooking(userId, body);
+      await storage.updateProspect(userId, body.prospectId, { stage: "TRIAL_BOOKED" });
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error creating trial booking:", error);
+      res.status(500).json({ message: "Failed to create trial booking" });
+    }
+  });
+
+  app.patch("/api/trial-bookings/:id", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const body = sanitizeBody(req.body);
+      const updated = await storage.updateTrialBooking(userId, id, body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating trial booking:", error);
+      res.status(500).json({ message: "Failed to update trial booking" });
+    }
+  });
+
+  // Prospect Outcomes
+  app.get("/api/prospect-outcomes/:prospectId", protectedRoute, requirePermission("prospects.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { prospectId } = req.params;
+      const outcomes = await storage.getProspectOutcomes(userId, prospectId);
+      res.json(outcomes);
+    } catch (error) {
+      console.error("Error fetching prospect outcomes:", error);
+      res.status(500).json({ message: "Failed to fetch prospect outcomes" });
+    }
+  });
+
+  app.post("/api/prospect-outcomes", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const created = await storage.createProspectOutcome(userId, body);
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error creating prospect outcome:", error);
+      res.status(500).json({ message: "Failed to create prospect outcome" });
+    }
+  });
+
+  // Convert Prospect to Student
+  app.post("/api/prospects/:id/convert", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const body = sanitizeBody(req.body);
+      const student = await storage.convertProspectToStudent(userId, id, body);
+      res.status(201).json(student);
+    } catch (error) {
+      console.error("Error converting prospect to student:", error);
+      res.status(500).json({ message: "Failed to convert prospect" });
+    }
+  });
+
+  // Prospect KPIs
+  app.get("/api/prospects-kpis", protectedRoute, requirePermission("prospects.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const [allProspects, allBookings] = await Promise.all([
+        storage.getProspects(userId),
+        storage.getTrialBookings(userId),
+      ]);
+
+      const now = new Date();
+      const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+      const activeProspects = allProspects.filter(p => p.status === "ACTIVE");
+      const recentProspects = allProspects.filter(p => p.createdAt && p.createdAt >= thirtyDaysAgo);
+      const recentBookings = allBookings.filter(b => b.createdAt && b.createdAt >= thirtyDaysAgo);
+      const attended = allBookings.filter(b => b.status === "ATTENDED");
+      const recentAttended = recentBookings.filter(b => b.status === "ATTENDED");
+      const converted = allProspects.filter(p => p.status === "CONVERTED");
+      const recentConverted = recentProspects.filter(p => p.status === "CONVERTED");
+      const lost = allProspects.filter(p => p.stage === "LOST");
+
+      const showRate = recentBookings.length > 0 ? Math.round((recentAttended.length / recentBookings.length) * 100) : 0;
+      const joinRate = recentProspects.length > 0 ? Math.round((recentConverted.length / recentProspects.length) * 100) : 0;
+
+      const stageBreakdown: Record<string, number> = {};
+      for (const p of activeProspects) {
+        stageBreakdown[p.stage] = (stageBreakdown[p.stage] || 0) + 1;
+      }
+
+      const sourceBreakdown: Record<string, number> = {};
+      for (const p of allProspects) {
+        const src = p.leadSource || "Unknown";
+        sourceBreakdown[src] = (sourceBreakdown[src] || 0) + 1;
+      }
+
+      res.json({
+        totalActive: activeProspects.length,
+        newLeadsLast30: recentProspects.length,
+        trialsBookedLast30: recentBookings.length,
+        trialsAttendedLast30: recentAttended.length,
+        showRate,
+        joinRate,
+        totalConverted: converted.length,
+        totalLost: lost.length,
+        stageBreakdown,
+        sourceBreakdown,
+      });
+    } catch (error) {
+      console.error("Error computing prospect KPIs:", error);
+      res.status(500).json({ message: "Failed to compute KPIs" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 
