@@ -37,7 +37,9 @@ export type Permission =
   | 'master_dashboard.manage'
   | 'oos.full'
   | 'vault.view'
-  | 'vault.manage';
+  | 'vault.manage'
+  | 'prospects.view'
+  | 'prospects.manage';
 
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   owner: [
@@ -70,6 +72,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'oos.full',
     'vault.view',
     'vault.manage',
+    'prospects.view',
+    'prospects.manage',
   ],
   manager: [
     'dashboard.view',
@@ -95,6 +99,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'settings.manage',
     'vault.view',
     'vault.manage',
+    'prospects.view',
+    'prospects.manage',
   ],
   admin: [
     'dashboard.view',
@@ -120,6 +126,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'settings.manage',
     'vault.view',
     'vault.manage',
+    'prospects.view',
+    'prospects.manage',
   ],
   instructor: [
     'dashboard.view',
@@ -142,6 +150,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'leaderboard.view',
     'awards.view',
     'awards.manage',
+    'prospects.view',
+    'prospects.manage',
   ],
   assistant: [
     'dashboard.view',
