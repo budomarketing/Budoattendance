@@ -7964,7 +7964,10 @@ export async function registerRoutes(
   app.get("/api/trial-types", protectedRoute, requirePermission("prospects.view"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const types = await storage.getTrialTypes(userId);
+      let types = await storage.getTrialTypes(userId);
+      if (types.length === 0) {
+        types = await storage.seedDefaultTrialTypes(userId);
+      }
       res.json(types);
     } catch (error) {
       console.error("Error fetching trial types:", error);

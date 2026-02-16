@@ -59,8 +59,10 @@ export default function Prospects() {
   const [showDetailDialog, setShowDetailDialog] = useState(false);
   const [showBookTrialDialog, setShowBookTrialDialog] = useState(false);
   const [showConvertDialog, setShowConvertDialog] = useState(false);
+  const [showAddTrialTypeDialog, setShowAddTrialTypeDialog] = useState(false);
   const [selectedProspect, setSelectedProspect] = useState<Prospect | null>(null);
   const [isEditing, setIsEditing] = useState(false);
+  const [newTrialType, setNewTrialType] = useState({ name: "", trialKind: "FREE", price: "", durationMode: "ONE_CLASS", durationValue: 0 });
 
   const [addForm, setAddForm] = useState({
     firstName: "", lastName: "", phone: "", email: "",
@@ -152,6 +154,31 @@ export default function Prospects() {
       toast({ title: "Trial booked" });
     },
     onError: () => toast({ title: "Error", description: "Failed to book trial.", variant: "destructive" }),
+  });
+
+  const createTrialTypeMutation = useMutation({
+    mutationFn: async (data: Record<string, unknown>) => {
+      const res = await apiRequest("POST", "/api/trial-types", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trial-types"] });
+      setShowAddTrialTypeDialog(false);
+      setNewTrialType({ name: "", trialKind: "FREE", price: "", durationMode: "ONE_CLASS", durationValue: 0 });
+      toast({ title: "Trial type created" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to create trial type.", variant: "destructive" }),
+  });
+
+  const deleteTrialTypeMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/trial-types/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trial-types"] });
+      toast({ title: "Trial type removed" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to remove trial type.", variant: "destructive" }),
   });
 
   const convertMutation = useMutation({
@@ -300,6 +327,7 @@ export default function Prospects() {
         <TabsList className="mb-4">
           <TabsTrigger value="inbox" data-testid="tab-inbox">Inbox</TabsTrigger>
           <TabsTrigger value="pipeline" data-testid="tab-pipeline">Pipeline</TabsTrigger>
+          <TabsTrigger value="settings" data-testid="tab-settings">Settings</TabsTrigger>
         </TabsList>
 
         {/* Inbox Tab */}
@@ -447,6 +475,66 @@ export default function Prospects() {
               );
             })}
           </div>
+        </TabsContent>
+
+        {/* Settings Tab */}
+        <TabsContent value="settings">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg">Trial Types</CardTitle>
+                <Button size="sm" onClick={() => setShowAddTrialTypeDialog(true)} data-testid="button-settings-add-trial-type">
+                  <Plus className="w-4 h-4 mr-2" /> Add Trial Type
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {trialTypes.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8">No trial types set up yet. Click "Add Trial Type" to create one.</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Kind</TableHead>
+                      <TableHead>Price</TableHead>
+                      <TableHead>Duration</TableHead>
+                      <TableHead className="w-20">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {trialTypes.map(t => (
+                      <TableRow key={t.id} data-testid={`row-trial-type-${t.id}`}>
+                        <TableCell className="font-medium">{t.name}</TableCell>
+                        <TableCell>
+                          <Badge variant={t.trialKind === "FREE" ? "secondary" : "default"}>
+                            {t.trialKind === "FREE" ? "Free" : "Paid"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{t.trialKind === "PAID" && t.price ? `£${t.price}` : "—"}</TableCell>
+                        <TableCell>
+                          {t.durationMode === "ONE_CLASS" ? "One Class" :
+                           t.durationMode === "DAYS" ? `${t.durationValue} Days` :
+                           `${t.durationValue} Classes`}
+                        </TableCell>
+                        <TableCell>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => deleteTrialTypeMutation.mutate(t.id)}
+                            data-testid={`button-delete-trial-type-${t.id}`}
+                          >
+                            Remove
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 
@@ -723,11 +811,16 @@ export default function Prospects() {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Trial Type *</Label>
+              <div className="flex items-center justify-between mb-1">
+                <Label>Trial Type *</Label>
+                <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={() => setShowAddTrialTypeDialog(true)} data-testid="button-add-trial-type">
+                  <Plus className="w-3 h-3 mr-1" /> Add Type
+                </Button>
+              </div>
               <Select value={bookingForm.trialTypeId} onValueChange={v => setBookingForm(f => ({ ...f, trialTypeId: v }))}>
                 <SelectTrigger data-testid="select-trial-type"><SelectValue placeholder="Select trial type" /></SelectTrigger>
                 <SelectContent>
-                  {trialTypes.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+                  {trialTypes.map(t => <SelectItem key={t.id} value={t.id}>{t.name} {t.trialKind === "PAID" && t.price ? `(£${t.price})` : "(Free)"}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -819,6 +912,75 @@ export default function Prospects() {
             <Button onClick={handleConvert} disabled={convertMutation.isPending} data-testid="button-submit-convert">
               {convertMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Convert to Member
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* Add Trial Type Dialog */}
+      <Dialog open={showAddTrialTypeDialog} onOpenChange={setShowAddTrialTypeDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add Trial Type</DialogTitle>
+            <DialogDescription>Create a new trial type for booking prospects.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Name *</Label>
+              <Input value={newTrialType.name} onChange={e => setNewTrialType(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Free Trial Class" data-testid="input-trial-type-name" />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Kind</Label>
+                <Select value={newTrialType.trialKind} onValueChange={v => setNewTrialType(f => ({ ...f, trialKind: v }))}>
+                  <SelectTrigger data-testid="select-trial-kind"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="FREE">Free</SelectItem>
+                    <SelectItem value="PAID">Paid</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {newTrialType.trialKind === "PAID" && (
+                <div>
+                  <Label>Price (£)</Label>
+                  <Input type="number" step="0.01" value={newTrialType.price} onChange={e => setNewTrialType(f => ({ ...f, price: e.target.value }))} placeholder="10.00" data-testid="input-trial-type-price" />
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Duration Mode</Label>
+                <Select value={newTrialType.durationMode} onValueChange={v => setNewTrialType(f => ({ ...f, durationMode: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ONE_CLASS">One Class</SelectItem>
+                    <SelectItem value="DAYS">Number of Days</SelectItem>
+                    <SelectItem value="CLASSES">Number of Classes</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {newTrialType.durationMode !== "ONE_CLASS" && (
+                <div>
+                  <Label>{newTrialType.durationMode === "DAYS" ? "Days" : "Classes"}</Label>
+                  <Input type="number" value={newTrialType.durationValue} onChange={e => setNewTrialType(f => ({ ...f, durationValue: parseInt(e.target.value) || 0 }))} data-testid="input-trial-type-duration" />
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddTrialTypeDialog(false)}>Cancel</Button>
+            <Button
+              onClick={() => {
+                if (!newTrialType.name.trim()) {
+                  toast({ title: "Name is required", variant: "destructive" });
+                  return;
+                }
+                createTrialTypeMutation.mutate(newTrialType);
+              }}
+              disabled={createTrialTypeMutation.isPending}
+              data-testid="button-submit-trial-type"
+            >
+              {createTrialTypeMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Create Trial Type
             </Button>
           </DialogFooter>
         </DialogContent>

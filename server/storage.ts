@@ -786,6 +786,7 @@ export interface IStorage {
   createTrialType(userId: string, data: Omit<InsertTrialType, 'userId'>): Promise<TrialType>;
   updateTrialType(userId: string, id: string, data: Partial<Omit<InsertTrialType, 'userId'>>): Promise<TrialType>;
   deleteTrialType(userId: string, id: string): Promise<void>;
+  seedDefaultTrialTypes(userId: string): Promise<TrialType[]>;
 
   // Prospects
   getProspects(userId: string): Promise<Prospect[]>;
@@ -4213,6 +4214,21 @@ export class DatabaseStorage implements IStorage {
     await db.update(trialTypes)
       .set({ isActive: 0 })
       .where(and(eq(trialTypes.id, id), eq(trialTypes.userId, userId)));
+  }
+
+  async seedDefaultTrialTypes(userId: string): Promise<TrialType[]> {
+    const existing = await this.getTrialTypes(userId);
+    if (existing.length > 0) return existing;
+    const defaults = [
+      { name: "Free Trial Class", trialKind: "FREE", durationMode: "ONE_CLASS", sortOrder: 0, isActive: 1 },
+      { name: "Paid Trial (1 Week)", trialKind: "PAID", price: "10.00", durationMode: "DAYS", durationValue: 7, sortOrder: 1, isActive: 1 },
+    ];
+    const created: TrialType[] = [];
+    for (const t of defaults) {
+      const [tt] = await db.insert(trialTypes).values({ ...t, userId }).returning();
+      created.push(tt);
+    }
+    return created;
   }
 
   // ========== Prospects ==========
