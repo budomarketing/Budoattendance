@@ -1165,7 +1165,7 @@ function ParentDashboard({
 
             {currentChild && (
               <Tabs defaultValue="overview" className="space-y-6">
-                <TabsList>
+                <TabsList className="flex flex-wrap h-auto gap-1">
                   <TabsTrigger value="checkin" data-testid="tab-checkin" onClick={() => { stopScanner(); setScanResult(null); }}>
                     <QrCode className="w-4 h-4 mr-2" />
                     Check In
