@@ -5791,10 +5791,11 @@ export async function registerRoutes(
       const settingsMap = new Map(allSettings.map(s => [s.classId, s]));
       
       const bookableClasses = allClasses
-        .filter(c => eligibleClassIds.includes(c.id))
         .filter(c => {
           const settings = settingsMap.get(c.id);
-          return settings && settings.isEnabled === 1;
+          if (!settings || settings.isEnabled !== 1) return false;
+          if (eligibleClassIds.length === 0) return true;
+          return eligibleClassIds.includes(c.id);
         })
         .map(c => ({
           ...c,
@@ -5903,9 +5904,9 @@ export async function registerRoutes(
       const cls = await storage.getClass(schoolId, instance.classId);
       if (!cls) return res.status(404).json({ message: "Class not found" });
       
-      // Check eligibility
+      // Check eligibility (if programmes are set up, enforce them; otherwise allow all)
       const eligible = await storage.getStudentEligibleClasses(schoolId, studentId);
-      if (!eligible.includes(instance.classId)) return res.status(403).json({ message: "Student is not eligible for this class" });
+      if (eligible.length > 0 && !eligible.includes(instance.classId)) return res.status(403).json({ message: "Student is not eligible for this class" });
       
       // Check duplicate
       const existingBookings = await storage.getSessionBookings(schoolId, sessionInstanceId);
