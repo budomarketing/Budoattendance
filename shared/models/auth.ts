@@ -25,6 +25,7 @@ export const users = pgTable("users", {
   ownerId: varchar("owner_id"), // Links staff to the owner whose data they can access
   isSuperadmin: boolean("is_superadmin").default(false), // Platform-wide admin access
   status: varchar("status").default("active"), // active, suspended
+  calendarToken: varchar("calendar_token").unique(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
