@@ -530,6 +530,14 @@ export default function Settings() {
   const [testingProvider, setTestingProvider] = useState<string | null>(null);
   const [showSecrets, setShowSecrets] = useState<Record<string, boolean>>({});
 
+  // Security State
+  const [securityCurrentPassword, setSecurityCurrentPassword] = useState("");
+  const [securityNewPassword, setSecurityNewPassword] = useState("");
+  const [securityConfirmPassword, setSecurityConfirmPassword] = useState("");
+  const [securityNewEmail, setSecurityNewEmail] = useState("");
+  const [securityEmailPassword, setSecurityEmailPassword] = useState("");
+  const [securitySaving, setSecuritySaving] = useState(false);
+
   // School Profile State
   const [schoolName, setSchoolName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -4393,26 +4401,79 @@ export default function Settings() {
         </TabsContent>
 
         <TabsContent value="security">
-          <Card>
-            <CardHeader>
-              <CardTitle>Security</CardTitle>
-              <CardDescription>Manage your account security.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-2">
-                <Label htmlFor="current">Current Password</Label>
-                <Input id="current" type="password" />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="new">New Password</Label>
-                <Input id="new" type="password" />
-              </div>
-              <Button variant="outline" className="w-full">Enable Two-Factor Authentication</Button>
-            </CardContent>
-            <CardFooter className="border-t bg-muted/50 px-6 py-4">
-              <Button onClick={() => handleSave("Security")}>Update Password</Button>
-            </CardFooter>
-          </Card>
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Change Password</CardTitle>
+                <CardDescription>Update your login password.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="current-password">Current Password</Label>
+                  <Input id="current-password" type="password" data-testid="input-current-password" value={securityCurrentPassword} onChange={e => setSecurityCurrentPassword(e.target.value)} />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="new-password">New Password</Label>
+                  <Input id="new-password" type="password" data-testid="input-new-password" value={securityNewPassword} onChange={e => setSecurityNewPassword(e.target.value)} placeholder="At least 6 characters" />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="confirm-password">Confirm New Password</Label>
+                  <Input id="confirm-password" type="password" data-testid="input-confirm-password" value={securityConfirmPassword} onChange={e => setSecurityConfirmPassword(e.target.value)} />
+                </div>
+              </CardContent>
+              <CardFooter className="border-t bg-muted/50 px-6 py-4">
+                <Button data-testid="button-update-password" disabled={securitySaving} onClick={async () => {
+                  if (!securityCurrentPassword || !securityNewPassword) { toast({ title: "Please fill in all password fields", variant: "destructive" }); return; }
+                  if (securityNewPassword.length < 6) { toast({ title: "New password must be at least 6 characters", variant: "destructive" }); return; }
+                  if (securityNewPassword !== securityConfirmPassword) { toast({ title: "New passwords do not match", variant: "destructive" }); return; }
+                  setSecuritySaving(true);
+                  try {
+                    const res = await fetch("/api/account/change-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ currentPassword: securityCurrentPassword, newPassword: securityNewPassword }) });
+                    const data = await res.json();
+                    if (!res.ok) { toast({ title: data.message || "Failed to update password", variant: "destructive" }); return; }
+                    toast({ title: "Password updated successfully" });
+                    setSecurityCurrentPassword(""); setSecurityNewPassword(""); setSecurityConfirmPassword("");
+                  } catch { toast({ title: "Failed to update password", variant: "destructive" }); } finally { setSecuritySaving(false); }
+                }}>
+                  {securitySaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                  Update Password
+                </Button>
+              </CardFooter>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Change Login Email</CardTitle>
+                <CardDescription>Update the email address you use to sign in. You will need to enter your password to confirm this change.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="new-email">New Email Address</Label>
+                  <Input id="new-email" type="email" data-testid="input-new-email" value={securityNewEmail} onChange={e => setSecurityNewEmail(e.target.value)} placeholder="your@email.com" />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="email-password">Password</Label>
+                  <Input id="email-password" type="password" data-testid="input-email-change-password" value={securityEmailPassword} onChange={e => setSecurityEmailPassword(e.target.value)} placeholder="Enter your current password" />
+                </div>
+              </CardContent>
+              <CardFooter className="border-t bg-muted/50 px-6 py-4">
+                <Button data-testid="button-update-email" disabled={securitySaving} onClick={async () => {
+                  if (!securityNewEmail || !securityEmailPassword) { toast({ title: "Please fill in all fields", variant: "destructive" }); return; }
+                  setSecuritySaving(true);
+                  try {
+                    const res = await fetch("/api/account/change-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ newEmail: securityNewEmail, password: securityEmailPassword }) });
+                    const data = await res.json();
+                    if (!res.ok) { toast({ title: data.message || "Failed to update email", variant: "destructive" }); return; }
+                    toast({ title: "Login email updated successfully" });
+                    setSecurityNewEmail(""); setSecurityEmailPassword("");
+                  } catch { toast({ title: "Failed to update email", variant: "destructive" }); } finally { setSecuritySaving(false); }
+                }}>
+                  {securitySaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                  Update Email
+                </Button>
+              </CardFooter>
+            </Card>
+          </div>
         </TabsContent>
       </Tabs>
 

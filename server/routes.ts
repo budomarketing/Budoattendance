@@ -63,6 +63,49 @@ export async function registerRoutes(
   await setupAuth(app);
   registerAuthRoutes(app);
 
+  app.post("/api/account/change-password", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ message: "Not authenticated" });
+      const { currentPassword, newPassword } = req.body;
+      if (!currentPassword || !newPassword) return res.status(400).json({ message: "Current password and new password are required" });
+      if (newPassword.length < 6) return res.status(400).json({ message: "New password must be at least 6 characters" });
+      const user = await authStorage.getUser(userId);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      const isValid = await bcrypt.compare(currentPassword, user.password);
+      if (!isValid) return res.status(400).json({ message: "Current password is incorrect" });
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+      await authStorage.updateUserPassword(userId, hashedPassword);
+      res.json({ message: "Password updated successfully" });
+    } catch (error) {
+      console.error("Change password error:", error);
+      res.status(500).json({ message: "Failed to update password" });
+    }
+  });
+
+  app.post("/api/account/change-email", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ message: "Not authenticated" });
+      const { newEmail, password } = req.body;
+      if (!newEmail || !password) return res.status(400).json({ message: "New email and password are required" });
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(newEmail)) return res.status(400).json({ message: "Please enter a valid email address" });
+      const user = await authStorage.getUser(userId);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      const isValid = await bcrypt.compare(password, user.password);
+      if (!isValid) return res.status(400).json({ message: "Password is incorrect" });
+      const existing = await authStorage.getUserByEmail(newEmail);
+      if (existing && existing.id !== userId) return res.status(400).json({ message: "This email is already in use" });
+      await authStorage.updateUserEmail(userId, newEmail);
+      if (req.user) req.user.email = newEmail;
+      res.json({ message: "Email updated successfully" });
+    } catch (error) {
+      console.error("Change email error:", error);
+      res.status(500).json({ message: "Failed to update email" });
+    }
+  });
+
   // Create middleware that chains isAuthenticated with access control check
   // This ensures access control runs AFTER authentication has populated req.user
   const protectedRoute = [isAuthenticated, requireActiveAccess()];

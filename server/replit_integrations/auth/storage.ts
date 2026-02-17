@@ -9,6 +9,7 @@ export interface IAuthStorage {
   createUser(userData: UpsertUser): Promise<User>;
   upsertUser(user: UpsertUser): Promise<User>;
   updateUserPassword(id: string, hashedPassword: string): Promise<void>;
+  updateUserEmail(id: string, newEmail: string): Promise<void>;
   createPasswordResetToken(userId: string): Promise<string>;
   getValidPasswordResetToken(token: string): Promise<PasswordResetToken | undefined>;
   markTokenAsUsed(token: string): Promise<void>;
@@ -47,6 +48,10 @@ class AuthStorage implements IAuthStorage {
 
   async updateUserPassword(id: string, hashedPassword: string): Promise<void> {
     await db.update(users).set({ password: hashedPassword, updatedAt: new Date() }).where(eq(users.id, id));
+  }
+
+  async updateUserEmail(id: string, newEmail: string): Promise<void> {
+    await db.update(users).set({ email: newEmail, updatedAt: new Date() }).where(eq(users.id, id));
   }
 
   async createPasswordResetToken(userId: string): Promise<string> {
