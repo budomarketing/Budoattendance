@@ -184,8 +184,16 @@ export default function SchoolCalendar() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState<Date>(getMonday(today));
 
+  const { data: schoolProfile } = useQuery<{ calendarShowClasses?: boolean; calendarShowGradingSessions?: boolean }>({
+    queryKey: ["/api/school-profile"],
+  });
+
+  const showClasses = schoolProfile?.calendarShowClasses !== false;
+  const showGrading = schoolProfile?.calendarShowGradingSessions !== false;
+
   const { data: allClasses = [] } = useQuery<ClassSession[]>({
     queryKey: ["/api/classes"],
+    enabled: showClasses,
   });
 
   const classes = useMemo(() => allClasses.filter(c => c.recurrence === "weekly"), [allClasses]);
@@ -193,6 +201,7 @@ export default function SchoolCalendar() {
 
   const { data: gradingSessions = [] } = useQuery<GradingSession[]>({
     queryKey: ["/api/grading-sessions"],
+    enabled: showGrading,
   });
 
   const eventsByDate = useMemo(() => {

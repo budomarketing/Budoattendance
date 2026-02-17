@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Switch, Route, useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,9 @@ import {
   Flame,
   Camera,
   CalendarCheck,
-  QrCode
+  QrCode,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -1215,6 +1217,10 @@ function ParentDashboard({
                     <CalendarCheck className="w-4 h-4 mr-2" />
                     Bookings
                   </TabsTrigger>
+                  <TabsTrigger value="calendar" data-testid="tab-calendar">
+                    <Calendar className="w-4 h-4 mr-2" />
+                    Calendar
+                  </TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="checkin">
@@ -2111,6 +2117,9 @@ function ParentDashboard({
                 <TabsContent value="bookings">
                   <BookingsTab studentId={selectedChild!} token={token} />
                 </TabsContent>
+                <TabsContent value="calendar">
+                  <ParentCalendarTab token={token} />
+                </TabsContent>
               </Tabs>
             )}
           </>
@@ -2513,4 +2522,283 @@ export default function ParentPortal() {
   }
 
   return <ParentDashboard user={user} onLogout={handleLogout} />;
+}
+
+const CAL_DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const CAL_SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const CAL_MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+function calGetMonday(d: Date): Date {
+  const date = new Date(d);
+  const day = date.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  date.setDate(date.getDate() + diff);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+function calFormatDateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+
+function calGetGrid(year: number, month: number): Date[][] {
+  const first = new Date(year, month, 1);
+  let startDow = first.getDay();
+  startDow = startDow === 0 ? 6 : startDow - 1;
+  const grid: Date[][] = [];
+  let week: Date[] = [];
+  for (let i = 0; i < startDow; i++) week.push(new Date(year, month, -(startDow - 1 - i)));
+  const d = new Date(year, month, 1);
+  while (d.getMonth() === month) {
+    if (week.length === 7) { grid.push(week); week = []; }
+    week.push(new Date(d));
+    d.setDate(d.getDate() + 1);
+  }
+  let next = 1;
+  while (week.length < 7) week.push(new Date(year, month + 1, next++));
+  grid.push(week);
+  return grid;
+}
+
+type CalEvent = {
+  id: string; title: string; type: "class" | "grading";
+  time?: string; duration?: number; instructor?: string;
+  location?: string; level?: string; classType?: string; status?: string;
+};
+
+function ParentCalendarTab({ token }: { token: string }) {
+  const today = new Date();
+  const [year, setYear] = useState(today.getFullYear());
+  const [month, setMonth] = useState(today.getMonth());
+  const [viewMode, setViewMode] = useState<"month"|"week">("month");
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [weekStart, setWeekStart] = useState(calGetMonday(today));
+  const [calData, setCalData] = useState<{ classes: any[]; gradingSessions: any[] }>({ classes: [], gradingSessions: [] });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/parent-portal/calendar", {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(r => r.json())
+      .then(data => setCalData(data))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  const eventsByDate = useMemo(() => {
+    const map: Record<string, CalEvent[]> = {};
+    const add = (k: string, e: CalEvent) => { if (!map[k]) map[k] = []; map[k].push(e); };
+
+    const startRange = viewMode === "month" ? new Date(year, month - 1, 1) : new Date(weekStart);
+    const endRange = viewMode === "month" ? new Date(year, month + 2, 0) : (() => { const d = new Date(weekStart); d.setDate(d.getDate() + 7); return d; })();
+
+    for (const cls of calData.classes) {
+      if (cls.recurrence !== "weekly" && cls.recurrence !== "one_off") continue;
+      const dayIndex = CAL_DAY_NAMES.indexOf(cls.day);
+      if (dayIndex === -1) continue;
+      const cursor = new Date(startRange);
+      const targetDow = dayIndex === 6 ? 0 : dayIndex + 1;
+      let diff = targetDow - cursor.getDay();
+      if (diff < 0) diff += 7;
+      cursor.setDate(cursor.getDate() + diff);
+      if (cls.recurrence === "one_off") {
+        const dk = calFormatDateKey(cursor);
+        add(dk, { id: `c-${cls.id}-${dk}`, title: cls.name, type: "class", time: cls.time, duration: cls.duration, instructor: cls.instructor, location: cls.location, level: cls.level, classType: cls.classType });
+      } else {
+        while (cursor <= endRange) {
+          const dk = calFormatDateKey(cursor);
+          add(dk, { id: `c-${cls.id}-${dk}`, title: cls.name, type: "class", time: cls.time, duration: cls.duration, instructor: cls.instructor, location: cls.location, level: cls.level, classType: cls.classType });
+          cursor.setDate(cursor.getDate() + 7);
+        }
+      }
+    }
+
+    for (const gs of calData.gradingSessions) {
+      if (gs.date) add(gs.date, { id: `g-${gs.id}`, title: gs.name, type: "grading", status: gs.status });
+    }
+
+    for (const k of Object.keys(map)) {
+      map[k].sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+    }
+    return map;
+  }, [calData, year, month, viewMode, weekStart]);
+
+  const grid = calGetGrid(year, month);
+  const todayKey = calFormatDateKey(today);
+
+  const weekDays = useMemo(() => {
+    const days: Date[] = [];
+    for (let i = 0; i < 7; i++) { const d = new Date(weekStart); d.setDate(d.getDate() + i); days.push(d); }
+    return days;
+  }, [weekStart]);
+
+  const navigateMonth = (delta: number) => {
+    let nm = month + delta, ny = year;
+    if (nm < 0) { nm = 11; ny--; }
+    if (nm > 11) { nm = 0; ny++; }
+    setMonth(nm); setYear(ny); setSelectedDate(null);
+  };
+
+  const navigateWeek = (delta: number) => {
+    const ns = new Date(weekStart);
+    ns.setDate(ns.getDate() + delta * 7);
+    setWeekStart(ns); setSelectedDate(null);
+  };
+
+  const selectedEvents = selectedDate ? (eventsByDate[selectedDate] || []) : [];
+  const selectedDateObj = selectedDate ? new Date(selectedDate + "T00:00:00") : null;
+
+  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+
+  return (
+    <div className="space-y-4" data-testid="parent-calendar-tab">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => {
+            const now = new Date();
+            setYear(now.getFullYear()); setMonth(now.getMonth());
+            setWeekStart(calGetMonday(now)); setSelectedDate(calFormatDateKey(now));
+          }} data-testid="button-portal-today">Today</Button>
+          <Select value={viewMode} onValueChange={(v) => {
+            const mode = v as "month"|"week";
+            if (mode === "week") {
+              const target = selectedDate ? new Date(selectedDate + "T00:00:00") : new Date(year, month, 1);
+              setWeekStart(calGetMonday(target));
+            }
+            setViewMode(mode);
+          }}>
+            <SelectTrigger className="w-[100px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="month">Month</SelectItem>
+              <SelectItem value="week">Week</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between">
+            <Button variant="ghost" size="icon" onClick={() => viewMode === "month" ? navigateMonth(-1) : navigateWeek(-1)} data-testid="button-portal-prev">
+              <ChevronLeft className="w-5 h-5" />
+            </Button>
+            <CardTitle className="text-base">
+              {viewMode === "month" ? `${CAL_MONTHS[month]} ${year}` : (() => {
+                const end = new Date(weekStart); end.setDate(end.getDate() + 6);
+                return `${weekStart.getDate()} ${CAL_MONTHS[weekStart.getMonth()].slice(0,3)} — ${end.getDate()} ${CAL_MONTHS[end.getMonth()].slice(0,3)} ${end.getFullYear()}`;
+              })()}
+            </CardTitle>
+            <Button variant="ghost" size="icon" onClick={() => viewMode === "month" ? navigateMonth(1) : navigateWeek(1)} data-testid="button-portal-next">
+              <ChevronRight className="w-5 h-5" />
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="p-2">
+          {viewMode === "month" ? (
+            <div className="grid grid-cols-7 gap-px bg-border rounded-lg overflow-hidden">
+              {CAL_SHORT_DAYS.map(d => (
+                <div key={d} className="bg-muted px-1 py-1.5 text-center text-xs font-medium text-muted-foreground">{d}</div>
+              ))}
+              {grid.flat().map(date => {
+                const dk = calFormatDateKey(date);
+                const isToday = dk === todayKey;
+                const isSelected = dk === selectedDate;
+                const isCurrent = date.getMonth() === month;
+                const events = eventsByDate[dk] || [];
+                const cc = events.filter(e => e.type === "class").length;
+                const gc = events.filter(e => e.type === "grading").length;
+                return (
+                  <div key={dk} data-testid={`portal-cal-day-${dk}`}
+                    className={`bg-background p-1 min-h-[60px] cursor-pointer transition-colors hover:bg-accent/50 ${!isCurrent ? "opacity-40" : ""} ${isSelected ? "ring-2 ring-primary ring-inset" : ""}`}
+                    onClick={() => setSelectedDate(isSelected ? null : dk)}>
+                    <div className={`text-xs font-medium w-5 h-5 flex items-center justify-center rounded-full ${isToday ? "bg-primary text-primary-foreground" : ""}`}>
+                      {date.getDate()}
+                    </div>
+                    <div className="flex gap-0.5 mt-0.5 flex-wrap">
+                      {cc > 0 && <span className="w-2 h-2 rounded-full bg-blue-500" title={`${cc} classes`} />}
+                      {gc > 0 && <span className="w-2 h-2 rounded-full bg-amber-500" title={`${gc} grading`} />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-7 gap-px bg-border rounded-lg overflow-hidden">
+              {weekDays.map((date, i) => {
+                const dk = calFormatDateKey(date);
+                const isToday = dk === todayKey;
+                const isSelected = dk === selectedDate;
+                const events = eventsByDate[dk] || [];
+                return (
+                  <div key={dk} data-testid={`portal-cal-week-${dk}`}
+                    className={`bg-background p-1.5 min-h-[150px] cursor-pointer transition-colors hover:bg-accent/50 ${isSelected ? "ring-2 ring-primary ring-inset" : ""}`}
+                    onClick={() => setSelectedDate(isSelected ? null : dk)}>
+                    <div className="text-center mb-1">
+                      <div className="text-xs text-muted-foreground">{CAL_SHORT_DAYS[i]}</div>
+                      <div className={`text-sm font-semibold mx-auto w-6 h-6 flex items-center justify-center rounded-full ${isToday ? "bg-primary text-primary-foreground" : ""}`}>{date.getDate()}</div>
+                    </div>
+                    <div className="space-y-0.5">
+                      {events.map(e => (
+                        <div key={e.id} className={`text-xs px-1 py-0.5 rounded truncate ${e.type === "class" ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300" : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"}`}>
+                          {e.time && <span className="font-medium">{e.time} </span>}{e.title}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="flex items-center gap-4 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 h-3 rounded-sm bg-blue-100 border border-blue-200 dark:bg-blue-900/30 dark:border-blue-800" />
+          Classes
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 h-3 rounded-sm bg-amber-100 border border-amber-200 dark:bg-amber-900/30 dark:border-amber-800" />
+          Grading Sessions
+        </span>
+      </div>
+
+      {selectedDate && (
+        <Card data-testid="portal-selected-day-detail">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">
+              {selectedDateObj && `${CAL_DAY_NAMES[(selectedDateObj.getDay()+6)%7]}, ${selectedDateObj.getDate()} ${CAL_MONTHS[selectedDateObj.getMonth()]} ${selectedDateObj.getFullYear()}`}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {selectedEvents.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">No events on this day</p>
+            ) : (
+              <div className="space-y-2">
+                {selectedEvents.map(event => {
+                  const isClass = event.type === "class";
+                  return (
+                    <div key={event.id} className={`p-3 rounded-lg border-l-4 border ${isClass ? "border-l-blue-500 bg-blue-50 dark:bg-blue-900/20" : "border-l-amber-500 bg-amber-50 dark:bg-amber-900/20"}`}>
+                      <div className="flex items-center gap-2 mb-1">
+                        <Badge variant="outline" className={`text-xs ${isClass ? "border-blue-300 text-blue-700 dark:border-blue-700 dark:text-blue-300" : "border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-300"}`}>
+                          {isClass ? (event.classType === "workshop" ? "Workshop" : event.classType === "seminar" ? "Seminar" : "Class") : "Grading"}
+                        </Badge>
+                      </div>
+                      <h4 className="font-medium text-sm">{event.title}</h4>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1 text-xs text-muted-foreground">
+                        {event.time && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{event.time}{event.duration ? ` (${event.duration} min)` : ""}</span>}
+                        {event.instructor && <span className="flex items-center gap-1"><User className="w-3 h-3" />{event.instructor}</span>}
+                        {event.location && <span>{event.location}</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
 }

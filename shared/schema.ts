@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, unique } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, unique, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -213,6 +213,8 @@ export const schoolProfile = pgTable("school_profile", {
   address: text("address").default(""),
   currency: text("currency").default("USD"),
   logoUrl: text("logo_url"),
+  calendarShowClasses: boolean("calendar_show_classes").notNull().default(true),
+  calendarShowGradingSessions: boolean("calendar_show_grading_sessions").notNull().default(true),
 });
 
 export const insertSchoolProfileSchema = createInsertSchema(schoolProfile).omit({ id: true });

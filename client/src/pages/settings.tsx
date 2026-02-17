@@ -564,6 +564,9 @@ export default function Settings() {
   const [address, setAddress] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [calendarShowClasses, setCalendarShowClasses] = useState(true);
+  const [calendarShowGradingSessions, setCalendarShowGradingSessions] = useState(true);
+  const [savingCalendarSettings, setSavingCalendarSettings] = useState(false);
   const [language, setLanguage] = useState("en");
   const [savingLanguage, setSavingLanguage] = useState(false);
   const { i18n, t } = useTranslation();
@@ -1654,6 +1657,8 @@ export default function Settings() {
         setPhoneNumber(data.phoneNumber || "");
         setAddress(data.address || "");
         setCurrency(data.currency || "USD");
+        setCalendarShowClasses(data.calendarShowClasses !== false);
+        setCalendarShowGradingSessions(data.calendarShowGradingSessions !== false);
       }
     } catch (error) {
       console.error('Failed to fetch school profile:', error);
@@ -1725,6 +1730,30 @@ export default function Settings() {
       });
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const saveCalendarSettings = async (showClasses: boolean, showGrading: boolean) => {
+    setSavingCalendarSettings(true);
+    try {
+      const response = await fetch('/api/school-profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          schoolName, contactEmail, phoneNumber, address, currency,
+          calendarShowClasses: showClasses,
+          calendarShowGradingSessions: showGrading,
+        }),
+      });
+      if (response.ok) {
+        toast({ title: "Calendar Settings Saved", description: "Calendar visibility has been updated." });
+      } else {
+        throw new Error("Failed to save");
+      }
+    } catch (error: any) {
+      toast({ title: "Error", description: error?.message || "Failed to update calendar settings", variant: "destructive" });
+    } finally {
+      setSavingCalendarSettings(false);
     }
   };
 
@@ -3145,6 +3174,50 @@ export default function Settings() {
                     </Button>
                   </div>
                 )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CalendarDays className="w-5 h-5" />
+                  Calendar Display
+                </CardTitle>
+                <CardDescription>
+                  Control which event types are visible on the School Calendar and the Parent Portal calendar.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label>Show Classes</Label>
+                    <p className="text-xs text-muted-foreground">Display recurring class sessions on the calendar</p>
+                  </div>
+                  <Switch
+                    data-testid="switch-calendar-show-classes"
+                    checked={calendarShowClasses}
+                    disabled={savingCalendarSettings}
+                    onCheckedChange={(checked) => {
+                      setCalendarShowClasses(checked);
+                      saveCalendarSettings(checked, calendarShowGradingSessions);
+                    }}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label>Show Grading Sessions</Label>
+                    <p className="text-xs text-muted-foreground">Display grading/testing sessions on the calendar</p>
+                  </div>
+                  <Switch
+                    data-testid="switch-calendar-show-grading"
+                    checked={calendarShowGradingSessions}
+                    disabled={savingCalendarSettings}
+                    onCheckedChange={(checked) => {
+                      setCalendarShowGradingSessions(checked);
+                      saveCalendarSettings(calendarShowClasses, checked);
+                    }}
+                  />
+                </div>
               </CardContent>
             </Card>
           </div>

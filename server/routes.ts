@@ -5704,6 +5704,35 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/parent-portal/calendar", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.parentUser;
+      const profile = await storage.getSchoolProfile(schoolId);
+      const showClasses = profile?.calendarShowClasses !== false;
+      const showGrading = profile?.calendarShowGradingSessions !== false;
+
+      const result: { classes: any[]; gradingSessions: any[] } = { classes: [], gradingSessions: [] };
+
+      if (showClasses) {
+        result.classes = await storage.getClasses(schoolId);
+      }
+      if (showGrading) {
+        const sessions = await storage.getGradingSessions(schoolId);
+        result.gradingSessions = sessions.map(s => ({
+          id: s.id,
+          name: s.name,
+          date: s.date,
+          status: s.status,
+        }));
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching parent portal calendar:", error);
+      res.status(500).json({ message: "Failed to fetch calendar data" });
+    }
+  });
+
   app.post("/api/parent-portal/qr-checkin/:studentId", verifyParentToken, async (req: any, res) => {
     try {
       const { schoolId, id: parentId } = req.parentUser;
