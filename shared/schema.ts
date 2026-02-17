@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, unique, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, unique, boolean, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -89,6 +89,7 @@ export const locations = pgTable("locations", {
   logo: text("logo"),
   email: text("email"),
   phone: text("phone"),
+  schedule: jsonb("schedule").$type<{ day: string; time: string; activity: string }[]>(),
 });
 
 export const insertLocationSchema = createInsertSchema(locations).omit({ id: true });

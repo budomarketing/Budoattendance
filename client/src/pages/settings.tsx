@@ -2041,6 +2041,7 @@ export default function Settings() {
         address: locationFormAddress,
         country: locationFormCountry,
         logo: locationFormLogo || undefined,
+        schedule: locationFormSchedule,
       });
       resetLocationForm();
       setIsAddLocationOpen(false);

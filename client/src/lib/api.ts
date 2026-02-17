@@ -82,6 +82,7 @@ export interface Location {
   logo?: string | null;
   email?: string | null;
   phone?: string | null;
+  schedule?: LocationSchedule[] | null;
 }
 
 export interface LocationSchedule {
