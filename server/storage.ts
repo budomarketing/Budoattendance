@@ -241,6 +241,27 @@ import {
   prospectOutcomes,
   type ProspectOutcome,
   type InsertProspectOutcome,
+  classBookingSettings,
+  type ClassBookingSettings,
+  type InsertClassBookingSettings,
+  classSessionInstances,
+  type ClassSessionInstance,
+  type InsertClassSessionInstance,
+  classBookings,
+  type ClassBooking,
+  type InsertClassBooking,
+  classWaitlist,
+  type ClassWaitlistEntry,
+  type InsertClassWaitlist,
+  bookingForms,
+  type BookingForm,
+  type InsertBookingForm,
+  bookingFormVersions,
+  type BookingFormVersion,
+  type InsertBookingFormVersion,
+  bookingFormResponses,
+  type BookingFormResponse,
+  type InsertBookingFormResponse,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -4467,6 +4488,271 @@ export class DatabaseStorage implements IStorage {
       .set({ stage: "ENROLLED", status: "CONVERTED", updatedAt: new Date().toISOString() })
       .where(and(eq(prospects.id, prospectId), eq(prospects.userId, userId)));
     return student;
+  }
+
+  // ========== Class Booking System ==========
+  
+  async getClassBookingSettings(userId: string, classId: string): Promise<ClassBookingSettings | undefined> {
+    const [settings] = await db.select().from(classBookingSettings).where(
+      and(eq(classBookingSettings.userId, userId), eq(classBookingSettings.classId, classId))
+    );
+    return settings;
+  }
+
+  async getAllClassBookingSettings(userId: string): Promise<ClassBookingSettings[]> {
+    return db.select().from(classBookingSettings).where(eq(classBookingSettings.userId, userId));
+  }
+
+  async upsertClassBookingSettings(userId: string, classId: string, data: Partial<Omit<InsertClassBookingSettings, 'userId' | 'classId'>>): Promise<ClassBookingSettings> {
+    const existing = await this.getClassBookingSettings(userId, classId);
+    if (existing) {
+      const [updated] = await db.update(classBookingSettings).set(data).where(
+        and(eq(classBookingSettings.userId, userId), eq(classBookingSettings.classId, classId))
+      ).returning();
+      return updated;
+    }
+    const [created] = await db.insert(classBookingSettings).values({ ...data, userId, classId }).returning();
+    return created;
+  }
+
+  async getOrCreateSessionInstance(userId: string, classId: string, sessionDate: string, startTime: string, endTime: string): Promise<ClassSessionInstance> {
+    const [existing] = await db.select().from(classSessionInstances).where(
+      and(
+        eq(classSessionInstances.userId, userId),
+        eq(classSessionInstances.classId, classId),
+        eq(classSessionInstances.sessionDate, sessionDate)
+      )
+    );
+    if (existing) return existing;
+    const [created] = await db.insert(classSessionInstances).values({
+      userId, classId, sessionDate, startTime, endTime
+    }).returning();
+    return created;
+  }
+
+  async getSessionInstances(userId: string, classId: string, fromDate?: string, toDate?: string): Promise<ClassSessionInstance[]> {
+    let query = db.select().from(classSessionInstances).where(
+      and(
+        eq(classSessionInstances.userId, userId),
+        eq(classSessionInstances.classId, classId),
+        ...(fromDate ? [gte(classSessionInstances.sessionDate, fromDate)] : []),
+        ...(toDate ? [lte(classSessionInstances.sessionDate, toDate)] : [])
+      )
+    );
+    return query;
+  }
+
+  async getSessionInstance(userId: string, sessionInstanceId: string): Promise<ClassSessionInstance | undefined> {
+    const [instance] = await db.select().from(classSessionInstances).where(
+      and(eq(classSessionInstances.id, sessionInstanceId), eq(classSessionInstances.userId, userId))
+    );
+    return instance;
+  }
+
+  async updateSessionInstance(userId: string, id: string, data: Partial<Omit<InsertClassSessionInstance, 'userId'>>): Promise<ClassSessionInstance> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(classSessionInstances).set(sanitized).where(
+      and(eq(classSessionInstances.id, id), eq(classSessionInstances.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async getSessionBookingsCount(sessionInstanceId: string): Promise<number> {
+    const bookings = await db.select().from(classBookings).where(
+      and(eq(classBookings.sessionInstanceId, sessionInstanceId), eq(classBookings.status, "booked"))
+    );
+    return bookings.length;
+  }
+
+  async getSessionBookings(userId: string, sessionInstanceId: string): Promise<ClassBooking[]> {
+    return db.select().from(classBookings).where(
+      and(eq(classBookings.userId, userId), eq(classBookings.sessionInstanceId, sessionInstanceId))
+    );
+  }
+
+  async getStudentBookings(userId: string, studentId: string): Promise<(ClassBooking & { session?: ClassSessionInstance })[]> {
+    const bookings = await db.select().from(classBookings).where(
+      and(eq(classBookings.userId, userId), eq(classBookings.studentId, studentId))
+    );
+    const results: (ClassBooking & { session?: ClassSessionInstance })[] = [];
+    for (const booking of bookings) {
+      const [session] = await db.select().from(classSessionInstances).where(eq(classSessionInstances.id, booking.sessionInstanceId));
+      results.push({ ...booking, session });
+    }
+    return results;
+  }
+
+  async createBooking(userId: string, data: Omit<InsertClassBooking, 'userId'>): Promise<ClassBooking> {
+    const [created] = await db.insert(classBookings).values({ ...data, userId }).returning();
+    return created;
+  }
+
+  async cancelBooking(userId: string, bookingId: string): Promise<ClassBooking> {
+    const [updated] = await db.update(classBookings).set({
+      status: "cancelled",
+      cancelledAt: new Date().toISOString()
+    }).where(
+      and(eq(classBookings.id, bookingId), eq(classBookings.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async getBooking(userId: string, bookingId: string): Promise<ClassBooking | undefined> {
+    const [booking] = await db.select().from(classBookings).where(
+      and(eq(classBookings.id, bookingId), eq(classBookings.userId, userId))
+    );
+    return booking;
+  }
+
+  async getSessionWaitlist(userId: string, sessionInstanceId: string): Promise<ClassWaitlistEntry[]> {
+    return db.select().from(classWaitlist).where(
+      and(
+        eq(classWaitlist.userId, userId),
+        eq(classWaitlist.sessionInstanceId, sessionInstanceId),
+        eq(classWaitlist.status, "waiting")
+      )
+    ).orderBy(asc(classWaitlist.position));
+  }
+
+  async joinWaitlist(userId: string, data: Omit<InsertClassWaitlist, 'userId'>): Promise<ClassWaitlistEntry> {
+    const [created] = await db.insert(classWaitlist).values({ ...data, userId }).returning();
+    return created;
+  }
+
+  async getNextWaitlistPosition(sessionInstanceId: string): Promise<number> {
+    const entries = await db.select().from(classWaitlist).where(
+      eq(classWaitlist.sessionInstanceId, sessionInstanceId)
+    );
+    return entries.length + 1;
+  }
+
+  async promoteWaitlistEntry(userId: string, waitlistId: string): Promise<{ booking: ClassBooking; waitlistEntry: ClassWaitlistEntry } | null> {
+    const [entry] = await db.select().from(classWaitlist).where(
+      and(eq(classWaitlist.id, waitlistId), eq(classWaitlist.userId, userId), eq(classWaitlist.status, "waiting"))
+    );
+    if (!entry) return null;
+    const booking = await this.createBooking(userId, {
+      sessionInstanceId: entry.sessionInstanceId,
+      studentId: entry.studentId,
+      status: "booked",
+      source: "waitlist",
+    });
+    const [updatedEntry] = await db.update(classWaitlist).set({
+      status: "promoted",
+      promotedToBookingId: booking.id,
+    }).where(eq(classWaitlist.id, waitlistId)).returning();
+    return { booking, waitlistEntry: updatedEntry };
+  }
+
+  async removeWaitlistEntry(userId: string, waitlistId: string): Promise<void> {
+    await db.update(classWaitlist).set({ status: "removed" }).where(
+      and(eq(classWaitlist.id, waitlistId), eq(classWaitlist.userId, userId))
+    );
+  }
+
+  async getStudentWaitlistEntries(userId: string, studentId: string): Promise<(ClassWaitlistEntry & { session?: ClassSessionInstance })[]> {
+    const entries = await db.select().from(classWaitlist).where(
+      and(eq(classWaitlist.userId, userId), eq(classWaitlist.studentId, studentId), eq(classWaitlist.status, "waiting"))
+    );
+    const results: (ClassWaitlistEntry & { session?: ClassSessionInstance })[] = [];
+    for (const entry of entries) {
+      const [session] = await db.select().from(classSessionInstances).where(eq(classSessionInstances.id, entry.sessionInstanceId));
+      results.push({ ...entry, session });
+    }
+    return results;
+  }
+
+  async autoPromoteWaitlist(userId: string, sessionInstanceId: string, capacity: number): Promise<{ booking: ClassBooking; waitlistEntry: ClassWaitlistEntry } | null> {
+    const bookedCount = await this.getSessionBookingsCount(sessionInstanceId);
+    if (bookedCount >= capacity) return null;
+    const waitlist = await this.getSessionWaitlist(userId, sessionInstanceId);
+    if (waitlist.length === 0) return null;
+    return this.promoteWaitlistEntry(userId, waitlist[0].id);
+  }
+
+  // ========== Booking Forms ==========
+
+  async getBookingForms(userId: string): Promise<BookingForm[]> {
+    return db.select().from(bookingForms).where(eq(bookingForms.userId, userId));
+  }
+
+  async getBookingForm(userId: string, formId: string): Promise<BookingForm | undefined> {
+    const [form] = await db.select().from(bookingForms).where(
+      and(eq(bookingForms.id, formId), eq(bookingForms.userId, userId))
+    );
+    return form;
+  }
+
+  async createBookingForm(userId: string, data: Omit<InsertBookingForm, 'userId'>): Promise<BookingForm> {
+    const [created] = await db.insert(bookingForms).values({ ...data, userId }).returning();
+    return created;
+  }
+
+  async updateBookingForm(userId: string, formId: string, data: Partial<Omit<InsertBookingForm, 'userId'>>): Promise<BookingForm> {
+    const [updated] = await db.update(bookingForms).set(data).where(
+      and(eq(bookingForms.id, formId), eq(bookingForms.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async getBookingFormVersions(userId: string, formId: string): Promise<BookingFormVersion[]> {
+    return db.select().from(bookingFormVersions).where(
+      and(eq(bookingFormVersions.userId, userId), eq(bookingFormVersions.formId, formId))
+    ).orderBy(desc(bookingFormVersions.versionNumber));
+  }
+
+  async getLatestBookingFormVersion(userId: string, formId: string): Promise<BookingFormVersion | undefined> {
+    const versions = await this.getBookingFormVersions(userId, formId);
+    return versions[0];
+  }
+
+  async createBookingFormVersion(userId: string, data: Omit<InsertBookingFormVersion, 'userId'>): Promise<BookingFormVersion> {
+    const existing = await this.getBookingFormVersions(userId, data.formId);
+    const nextVersion = existing.length > 0 ? (existing[0].versionNumber + 1) : 1;
+    const [created] = await db.insert(bookingFormVersions).values({
+      ...data, userId, versionNumber: nextVersion
+    }).returning();
+    return created;
+  }
+
+  async createBookingFormResponse(userId: string, data: Omit<InsertBookingFormResponse, 'userId'>): Promise<BookingFormResponse> {
+    const [created] = await db.insert(bookingFormResponses).values({ ...data, userId }).returning();
+    return created;
+  }
+
+  async getBookingFormResponse(userId: string, responseId: string): Promise<BookingFormResponse | undefined> {
+    const [response] = await db.select().from(bookingFormResponses).where(
+      and(eq(bookingFormResponses.id, responseId), eq(bookingFormResponses.userId, userId))
+    );
+    return response;
+  }
+
+  async getBookingFormResponseByBooking(userId: string, bookingId: string): Promise<BookingFormResponse | undefined> {
+    const [response] = await db.select().from(bookingFormResponses).where(
+      and(eq(bookingFormResponses.userId, userId), eq(bookingFormResponses.bookingId, bookingId))
+    );
+    return response;
+  }
+
+  // ========== Student Eligibility for Booking ==========
+  
+  async getStudentEligibleClasses(userId: string, studentId: string): Promise<string[]> {
+    const studentProgs = await db.select().from(studentProgrammes).where(
+      and(
+        eq(studentProgrammes.userId, userId),
+        eq(studentProgrammes.studentId, studentId),
+        eq(studentProgrammes.status, "active")
+      )
+    );
+    if (studentProgs.length === 0) return [];
+    const progIds = studentProgs.map(sp => sp.programmeId);
+    const classProgs = await db.select().from(classProgrammes).where(
+      and(
+        eq(classProgrammes.userId, userId),
+        inArray(classProgrammes.programmeId, progIds)
+      )
+    );
+    return [...new Set(classProgs.map(cp => cp.classId))];
   }
 }
 

@@ -5774,6 +5774,563 @@ export async function registerRoutes(
   });
 
   // ==========================================
+  // Class Booking System - Parent Portal
+  // ==========================================
+
+  // Get eligible classes for a student to book
+  app.get("/api/parent-portal/bookable-classes/:studentId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      const links = await storage.getParentStudents(schoolId, parentId);
+      if (!links.some(l => l.studentId === studentId)) return res.status(403).json({ message: "Access denied" });
+      
+      const eligibleClassIds = await storage.getStudentEligibleClasses(schoolId, studentId);
+      const allClasses = await storage.getClasses(schoolId);
+      const allSettings = await storage.getAllClassBookingSettings(schoolId);
+      const settingsMap = new Map(allSettings.map(s => [s.classId, s]));
+      
+      const bookableClasses = allClasses
+        .filter(c => eligibleClassIds.includes(c.id))
+        .filter(c => {
+          const settings = settingsMap.get(c.id);
+          return settings && settings.isEnabled === 1;
+        })
+        .map(c => ({
+          ...c,
+          bookingSettings: settingsMap.get(c.id),
+        }));
+      
+      res.json(bookableClasses);
+    } catch (error) {
+      console.error("Error fetching bookable classes:", error);
+      res.status(500).json({ message: "Failed to fetch bookable classes" });
+    }
+  });
+
+  // Get upcoming sessions for a class (generates session instances for next N weeks)
+  app.get("/api/parent-portal/class-sessions/:studentId/:classId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId, classId } = req.params;
+      const links = await storage.getParentStudents(schoolId, parentId);
+      if (!links.some(l => l.studentId === studentId)) return res.status(403).json({ message: "Access denied" });
+      
+      const cls = await storage.getClass(schoolId, classId);
+      if (!cls) return res.status(404).json({ message: "Class not found" });
+      
+      const settings = await storage.getClassBookingSettings(schoolId, classId);
+      const openDays = settings?.bookingOpenDaysAhead || 14;
+      const closeMins = settings?.bookingCloseMinutesBefore || 60;
+      
+      const dayMap: Record<string, number> = { "Sunday": 0, "Monday": 1, "Tuesday": 2, "Wednesday": 3, "Thursday": 4, "Friday": 5, "Saturday": 6 };
+      const dayNum = dayMap[cls.day];
+      if (dayNum === undefined) return res.json([]);
+      
+      const [hours, minutes] = (cls.time || "09:00").split(":").map(Number);
+      const durMins = cls.duration || 60;
+      const endH = hours + Math.floor((minutes + durMins) / 60);
+      const endM = (minutes + durMins) % 60;
+      const endTime = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+      
+      const now = new Date();
+      const sessions = [];
+      
+      for (let w = 0; w < Math.ceil(openDays / 7) + 1; w++) {
+        const sessionDate = new Date(now);
+        sessionDate.setDate(now.getDate() + ((dayNum - now.getDay() + 7) % 7) + (w * 7));
+        
+        const daysAhead = Math.floor((sessionDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        if (daysAhead > openDays) continue;
+        if (daysAhead < 0) continue;
+        
+        const sessionDateTime = new Date(sessionDate);
+        sessionDateTime.setHours(hours, minutes, 0, 0);
+        const minsUntilSession = (sessionDateTime.getTime() - now.getTime()) / (1000 * 60);
+        if (minsUntilSession < closeMins) continue;
+        
+        const dateStr = sessionDate.toISOString().split('T')[0];
+        const instance = await storage.getOrCreateSessionInstance(schoolId, classId, dateStr, cls.time, endTime);
+        
+        if (instance.status === 'open') {
+          const bookedCount = await storage.getSessionBookingsCount(instance.id);
+          const capacity = instance.capacityOverride || cls.capacity;
+          const existingBookings = await storage.getSessionBookings(schoolId, instance.id);
+          const studentBooked = existingBookings.some(b => b.studentId === studentId && b.status === 'booked');
+          const waitlist = await storage.getSessionWaitlist(schoolId, instance.id);
+          const studentWaitlisted = waitlist.some(w => w.studentId === studentId);
+          
+          sessions.push({
+            ...instance,
+            className: cls.name,
+            instructor: cls.instructor,
+            location: cls.location,
+            level: cls.level,
+            day: cls.day,
+            capacity,
+            bookedCount,
+            spacesLeft: Math.max(0, capacity - bookedCount),
+            isFull: bookedCount >= capacity,
+            allowWaitlist: settings?.allowWaitlist === 1,
+            studentBooked,
+            studentWaitlisted,
+            waitlistPosition: waitlist.find(w => w.studentId === studentId)?.position,
+          });
+        }
+      }
+      
+      res.json(sessions);
+    } catch (error) {
+      console.error("Error fetching class sessions:", error);
+      res.status(500).json({ message: "Failed to fetch class sessions" });
+    }
+  });
+
+  // Create a booking
+  app.post("/api/parent-portal/bookings/:studentId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      const { sessionInstanceId, answersJson, formVersionId } = req.body;
+      
+      const links = await storage.getParentStudents(schoolId, parentId);
+      if (!links.some(l => l.studentId === studentId)) return res.status(403).json({ message: "Access denied" });
+      if (!sessionInstanceId) return res.status(400).json({ message: "sessionInstanceId is required" });
+      
+      const instance = await storage.getSessionInstance(schoolId, sessionInstanceId);
+      if (!instance || instance.status !== 'open') return res.status(400).json({ message: "Session not available" });
+      
+      const cls = await storage.getClass(schoolId, instance.classId);
+      if (!cls) return res.status(404).json({ message: "Class not found" });
+      
+      // Check eligibility
+      const eligible = await storage.getStudentEligibleClasses(schoolId, studentId);
+      if (!eligible.includes(instance.classId)) return res.status(403).json({ message: "Student is not eligible for this class" });
+      
+      // Check duplicate
+      const existingBookings = await storage.getSessionBookings(schoolId, sessionInstanceId);
+      if (existingBookings.some(b => b.studentId === studentId && b.status === 'booked')) {
+        return res.status(400).json({ message: "Already booked for this session" });
+      }
+      
+      // Check capacity
+      const bookedCount = await storage.getSessionBookingsCount(sessionInstanceId);
+      const capacity = instance.capacityOverride || cls.capacity;
+      if (bookedCount >= capacity) return res.status(400).json({ message: "Session is full" });
+      
+      // Check booking window
+      const settings = await storage.getClassBookingSettings(schoolId, instance.classId);
+      const closeMins = settings?.bookingCloseMinutesBefore || 60;
+      const [hours, minutes] = (instance.startTime || "09:00").split(":").map(Number);
+      const sessionDateTime = new Date(instance.sessionDate + 'T' + instance.startTime + ':00');
+      const now = new Date();
+      const minsUntil = (sessionDateTime.getTime() - now.getTime()) / (1000 * 60);
+      if (minsUntil < closeMins) return res.status(400).json({ message: "Booking window has closed for this session" });
+      
+      // Check overlapping bookings
+      const studentBookings = await storage.getStudentBookings(schoolId, studentId);
+      for (const existing of studentBookings) {
+        if (existing.status !== 'booked' || !existing.session) continue;
+        if (existing.session.sessionDate !== instance.sessionDate) continue;
+        const existStart = existing.session.startTime;
+        const existEnd = existing.session.endTime;
+        if (instance.startTime < existEnd && instance.endTime > existStart) {
+          return res.status(400).json({ message: "This session overlaps with another booking" });
+        }
+      }
+      
+      let formResponseId = null;
+      if (answersJson && formVersionId) {
+        const response = await storage.createBookingFormResponse(schoolId, {
+          bookingId: "pending",
+          formVersionId,
+          answersJson: typeof answersJson === 'string' ? answersJson : JSON.stringify(answersJson),
+        });
+        formResponseId = response.id;
+      }
+      
+      const booking = await storage.createBooking(schoolId, {
+        sessionInstanceId,
+        studentId,
+        status: "booked",
+        source: "portal",
+        formResponseId,
+      });
+      
+      res.json(booking);
+    } catch (error: any) {
+      if (error.message?.includes('duplicate key')) {
+        return res.status(400).json({ message: "Already booked for this session" });
+      }
+      console.error("Error creating booking:", error);
+      res.status(500).json({ message: "Failed to create booking" });
+    }
+  });
+
+  // Cancel a booking
+  app.delete("/api/parent-portal/bookings/:studentId/:bookingId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId, bookingId } = req.params;
+      
+      const links = await storage.getParentStudents(schoolId, parentId);
+      if (!links.some(l => l.studentId === studentId)) return res.status(403).json({ message: "Access denied" });
+      
+      const booking = await storage.getBooking(schoolId, bookingId);
+      if (!booking || booking.studentId !== studentId) return res.status(404).json({ message: "Booking not found" });
+      if (booking.status !== 'booked') return res.status(400).json({ message: "Booking cannot be cancelled" });
+      
+      const instance = await storage.getSessionInstance(schoolId, booking.sessionInstanceId);
+      if (instance) {
+        const settings = await storage.getClassBookingSettings(schoolId, instance.classId);
+        const cancelMins = settings?.cancelCloseMinutesBefore || 120;
+        const sessionDateTime = new Date(instance.sessionDate + 'T' + instance.startTime + ':00');
+        const now = new Date();
+        const minsUntil = (sessionDateTime.getTime() - now.getTime()) / (1000 * 60);
+        if (minsUntil < cancelMins) return res.status(400).json({ message: "Cancellation window has closed" });
+      }
+      
+      const cancelled = await storage.cancelBooking(schoolId, bookingId);
+      
+      // Auto-promote waitlist
+      if (instance) {
+        const cls = await storage.getClass(schoolId, instance.classId);
+        if (cls) {
+          const capacity = instance.capacityOverride || cls.capacity;
+          await storage.autoPromoteWaitlist(schoolId, instance.id, capacity);
+        }
+      }
+      
+      res.json(cancelled);
+    } catch (error) {
+      console.error("Error cancelling booking:", error);
+      res.status(500).json({ message: "Failed to cancel booking" });
+    }
+  });
+
+  // Join waitlist
+  app.post("/api/parent-portal/waitlist/:studentId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      const { sessionInstanceId, message } = req.body;
+      
+      const links = await storage.getParentStudents(schoolId, parentId);
+      if (!links.some(l => l.studentId === studentId)) return res.status(403).json({ message: "Access denied" });
+      if (!sessionInstanceId) return res.status(400).json({ message: "sessionInstanceId is required" });
+      
+      const instance = await storage.getSessionInstance(schoolId, sessionInstanceId);
+      if (!instance) return res.status(404).json({ message: "Session not found" });
+      
+      const settings = await storage.getClassBookingSettings(schoolId, instance.classId);
+      if (settings?.allowWaitlist !== 1) return res.status(400).json({ message: "Waitlist is not enabled for this class" });
+      
+      const position = await storage.getNextWaitlistPosition(sessionInstanceId);
+      
+      const entry = await storage.joinWaitlist(schoolId, {
+        sessionInstanceId,
+        studentId,
+        position,
+        status: "waiting",
+        message: message || null,
+      });
+      
+      res.json(entry);
+    } catch (error: any) {
+      if (error.message?.includes('duplicate key')) {
+        return res.status(400).json({ message: "Already on waitlist for this session" });
+      }
+      console.error("Error joining waitlist:", error);
+      res.status(500).json({ message: "Failed to join waitlist" });
+    }
+  });
+
+  // Get student's bookings and waitlist entries
+  app.get("/api/parent-portal/my-bookings/:studentId", verifyParentToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: parentId } = req.parentUser;
+      const { studentId } = req.params;
+      
+      const links = await storage.getParentStudents(schoolId, parentId);
+      if (!links.some(l => l.studentId === studentId)) return res.status(403).json({ message: "Access denied" });
+      
+      const bookings = await storage.getStudentBookings(schoolId, studentId);
+      const waitlist = await storage.getStudentWaitlistEntries(schoolId, studentId);
+      
+      // Enrich bookings with class info
+      const allClasses = await storage.getClasses(schoolId);
+      const classMap = new Map(allClasses.map(c => [c.id, c]));
+      
+      const enrichedBookings = bookings.map(b => {
+        const cls = b.session ? classMap.get(b.session.classId) : null;
+        return {
+          ...b,
+          className: cls?.name,
+          instructor: cls?.instructor,
+          location: cls?.location,
+        };
+      });
+      
+      const enrichedWaitlist = waitlist.map(w => {
+        const cls = w.session ? classMap.get(w.session.classId) : null;
+        return {
+          ...w,
+          className: cls?.name,
+          instructor: cls?.instructor,
+          location: cls?.location,
+        };
+      });
+      
+      res.json({ bookings: enrichedBookings, waitlist: enrichedWaitlist });
+    } catch (error) {
+      console.error("Error fetching student bookings:", error);
+      res.status(500).json({ message: "Failed to fetch bookings" });
+    }
+  });
+
+  // ==========================================
+  // Class Booking System - Admin
+  // ==========================================
+
+  // Get/update booking settings for a class
+  app.get("/api/class-booking-settings/:classId", protectedRoute, requirePermission("classes.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const settings = await storage.getClassBookingSettings(userId, req.params.classId);
+      res.json(settings || null);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch booking settings" });
+    }
+  });
+
+  app.put("/api/class-booking-settings/:classId", protectedRoute, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { bookingOpenDaysAhead, bookingCloseMinutesBefore, cancelCloseMinutesBefore, allowWaitlist, defaultFormId, isEnabled } = req.body;
+      const settings = await storage.upsertClassBookingSettings(userId, req.params.classId, {
+        bookingOpenDaysAhead, bookingCloseMinutesBefore, cancelCloseMinutesBefore, allowWaitlist, defaultFormId, isEnabled,
+      });
+      res.json(settings);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update booking settings" });
+    }
+  });
+
+  // Session roster (bookings + waitlist for a session)
+  app.get("/api/session-roster/:sessionInstanceId", protectedRoute, requirePermission("classes.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { sessionInstanceId } = req.params;
+      const instance = await storage.getSessionInstance(userId, sessionInstanceId);
+      if (!instance) return res.status(404).json({ message: "Session not found" });
+      
+      const bookings = await storage.getSessionBookings(userId, sessionInstanceId);
+      const waitlist = await storage.getSessionWaitlist(userId, sessionInstanceId);
+      
+      // Enrich with student info
+      const allStudents = await storage.getStudents(userId);
+      const studentMap = new Map(allStudents.map(s => [s.id, s]));
+      
+      const enrichedBookings = bookings.map(b => ({
+        ...b,
+        student: studentMap.get(b.studentId),
+      }));
+      
+      const enrichedWaitlist = waitlist.map(w => ({
+        ...w,
+        student: studentMap.get(w.studentId),
+      }));
+      
+      res.json({ session: instance, bookings: enrichedBookings, waitlist: enrichedWaitlist });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch roster" });
+    }
+  });
+
+  // Generate sessions for a class (admin tool to see upcoming sessions)
+  app.get("/api/class-sessions/:classId", protectedRoute, requirePermission("classes.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const cls = await storage.getClass(userId, req.params.classId);
+      if (!cls) return res.status(404).json({ message: "Class not found" });
+      
+      const settings = await storage.getClassBookingSettings(userId, req.params.classId);
+      const openDays = settings?.bookingOpenDaysAhead || 14;
+      
+      const dayMap: Record<string, number> = { "Sunday": 0, "Monday": 1, "Tuesday": 2, "Wednesday": 3, "Thursday": 4, "Friday": 5, "Saturday": 6 };
+      const dayNum = dayMap[cls.day];
+      if (dayNum === undefined) return res.json([]);
+      
+      const [hours, minutes] = (cls.time || "09:00").split(":").map(Number);
+      const durMins = cls.duration || 60;
+      const endH = hours + Math.floor((minutes + durMins) / 60);
+      const endM = (minutes + durMins) % 60;
+      const endTime = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+      
+      const now = new Date();
+      const sessions = [];
+      
+      for (let w = 0; w < Math.ceil(openDays / 7) + 1; w++) {
+        const sessionDate = new Date(now);
+        sessionDate.setDate(now.getDate() + ((dayNum - now.getDay() + 7) % 7) + (w * 7));
+        if (sessionDate < new Date(now.getTime() - 24 * 60 * 60 * 1000)) continue;
+        
+        const dateStr = sessionDate.toISOString().split('T')[0];
+        const instance = await storage.getOrCreateSessionInstance(userId, req.params.classId, dateStr, cls.time, endTime);
+        const bookedCount = await storage.getSessionBookingsCount(instance.id);
+        const waitlist = await storage.getSessionWaitlist(userId, instance.id);
+        
+        sessions.push({
+          ...instance,
+          className: cls.name,
+          instructor: cls.instructor,
+          location: cls.location,
+          capacity: instance.capacityOverride || cls.capacity,
+          bookedCount,
+          waitlistCount: waitlist.length,
+        });
+      }
+      
+      res.json(sessions);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch sessions" });
+    }
+  });
+
+  // Admin create booking for student
+  app.post("/api/admin/bookings", protectedRoute, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { sessionInstanceId, studentId } = req.body;
+      if (!sessionInstanceId || !studentId) return res.status(400).json({ message: "sessionInstanceId and studentId required" });
+      
+      const booking = await storage.createBooking(userId, {
+        sessionInstanceId, studentId, status: "booked", source: "admin",
+      });
+      res.json(booking);
+    } catch (error: any) {
+      if (error.message?.includes('duplicate key')) return res.status(400).json({ message: "Student already booked" });
+      res.status(500).json({ message: "Failed to create booking" });
+    }
+  });
+
+  // Admin cancel booking
+  app.delete("/api/admin/bookings/:bookingId", protectedRoute, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const cancelled = await storage.cancelBooking(userId, req.params.bookingId);
+      
+      // Auto-promote waitlist
+      if (cancelled) {
+        const instance = await storage.getSessionInstance(userId, cancelled.sessionInstanceId);
+        if (instance) {
+          const cls = await storage.getClass(userId, instance.classId);
+          if (cls) {
+            const capacity = instance.capacityOverride || cls.capacity;
+            await storage.autoPromoteWaitlist(userId, instance.id, capacity);
+          }
+        }
+      }
+      
+      res.json(cancelled);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to cancel booking" });
+    }
+  });
+
+  // Admin promote waitlist entry
+  app.post("/api/admin/waitlist/:waitlistId/promote", protectedRoute, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const result = await storage.promoteWaitlistEntry(userId, req.params.waitlistId);
+      if (!result) return res.status(404).json({ message: "Waitlist entry not found or already promoted" });
+      res.json(result);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to promote waitlist entry" });
+    }
+  });
+
+  // Admin remove waitlist entry
+  app.delete("/api/admin/waitlist/:waitlistId", protectedRoute, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.removeWaitlistEntry(userId, req.params.waitlistId);
+      res.json({ message: "Removed from waitlist" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to remove from waitlist" });
+    }
+  });
+
+  // ===== Booking Forms CRUD =====
+  app.get("/api/booking-forms", protectedRoute, requirePermission("classes.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const forms = await storage.getBookingForms(userId);
+      res.json(forms);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch forms" });
+    }
+  });
+
+  app.post("/api/booking-forms", protectedRoute, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, description } = req.body;
+      if (!name) return res.status(400).json({ message: "Name is required" });
+      const form = await storage.createBookingForm(userId, { name, description, isActive: 1 });
+      res.json(form);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create form" });
+    }
+  });
+
+  app.patch("/api/booking-forms/:formId", protectedRoute, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const updated = await storage.updateBookingForm(userId, req.params.formId, req.body);
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update form" });
+    }
+  });
+
+  app.get("/api/booking-forms/:formId/versions", protectedRoute, requirePermission("classes.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const versions = await storage.getBookingFormVersions(userId, req.params.formId);
+      res.json(versions);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch form versions" });
+    }
+  });
+
+  app.post("/api/booking-forms/:formId/versions", protectedRoute, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { schemaJson } = req.body;
+      if (!schemaJson) return res.status(400).json({ message: "schemaJson is required" });
+      const version = await storage.createBookingFormVersion(userId, {
+        formId: req.params.formId,
+        schemaJson: typeof schemaJson === 'string' ? schemaJson : JSON.stringify(schemaJson),
+      });
+      res.json(version);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create form version" });
+    }
+  });
+
+  // Get form response for a booking
+  app.get("/api/booking-form-responses/:bookingId", protectedRoute, requirePermission("classes.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const response = await storage.getBookingFormResponseByBooking(userId, req.params.bookingId);
+      res.json(response || null);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch form response" });
+    }
+  });
+
+  // ==========================================
   // Gamification Badges Endpoints (Admin)
   // ==========================================
 

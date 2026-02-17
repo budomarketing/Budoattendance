@@ -1,0 +1,336 @@
+uild a “Class Booking” system inside our martial arts attendance web app.
+
+Current context
+
+We already have: Student Portal, Parent Portal, Class Scheduling, Attendance Logging, QR Check-in, Multi-Location Support, Programmes Management, Student Management.
+
+New requirement: students can book themselves into classes from their Student Portal.
+
+Students must only see/book classes that match their membership type (not all timetable classes).
+
+If class is full: students can join a waitlist and include a message to staff.
+
+We also need a way for staff/admin to build custom booking forms inside the main app and attach them to classes/programmes/templates so students fill out questions during booking.
+
+1) Student booking UX requirements
+Student Portal navigation
+
+Add a new menu item: “Book a Class”
+
+Book a Class page
+
+Show a timetable/list of upcoming class sessions the student is eligible for.
+
+Eligibility rule (must all pass):
+
+student membership is active (trial active also counts)
+
+student membership type is allowed for that class
+
+student programme group matches the class (Ninjas 4–6 / Juniors 7–9 / Teens 10–15 / Adults 16+)
+
+if multi-location is enabled, only show student’s home location unless cross-training flag allows other locations
+
+Each session card shows:
+
+Class name, programme group, instructor, location
+
+Date/time
+
+Capacity + “Spaces left” OR “Full”
+
+Button:
+
+“Book” if open + capacity available
+
+“Join waitlist” if full + waitlist enabled
+
+“Unavailable” if outside booking window
+
+Booking flow
+
+When student clicks “Book”:
+
+If a booking form is attached to that session/template/programme, show the form.
+
+Form submit creates booking and stores answers.
+
+Show confirmation screen + “Add to calendar” optional.
+
+My bookings page
+
+Add “My Bookings” section:
+
+Upcoming bookings (with cancel button if allowed)
+
+Waitlist entries (show position + their message)
+
+2) Booking rules & behaviour
+Booking windows
+
+Each ClassTemplate can define:
+
+booking_open_days_ahead (e.g. 14)
+
+booking_close_minutes_before (e.g. 60)
+
+cancel_close_minutes_before (e.g. 120)
+
+Enforce server-side.
+
+Prevent duplicates / overlaps
+
+A student cannot book the same session twice.
+
+Prevent booking into overlapping sessions (start/end overlap).
+
+Cancellation
+
+Allow cancellation only if outside cancel cut-off, unless staff override.
+
+When a booking is cancelled and a spot opens, trigger waitlist promotion logic.
+
+3) Waitlist with messaging
+
+If a session is full and waitlist is enabled:
+
+Student can join waitlist.
+
+Show a message input box:
+
+label: “Message to staff (optional)”
+
+placeholder: “Anything we should know? e.g., can only attend if a spot opens before 4pm…”
+
+Store this message and show it in staff admin roster view.
+
+Promotion logic
+
+When a spot opens:
+
+Promote the first waitlisted student (FIFO by position) to a booking automatically.
+
+Mark waitlist row as promoted and link promoted booking id.
+
+Notify:
+
+Student: “You’re in!”
+
+Staff: “Waitlist promoted”
+
+Include staff tools:
+
+Staff can manually promote/skip/remove waitlist entries from admin roster view.
+
+4) Booking Form Builder (Admin/Main App)
+
+Create an admin section: Forms → Booking Forms
+
+Form builder MVP
+
+Allow staff/admin to:
+
+Create form: name, description/instructions
+
+Add fields with types:
+
+short_text
+
+long_text
+
+dropdown
+
+radio
+
+checkboxes (multi-select)
+
+yes_no
+
+consent_checkbox (required option)
+
+For each field:
+
+label
+
+required boolean
+
+help text (optional)
+
+options array for dropdown/radio/checkboxes
+
+validation basic (min/max length for text)
+
+Form versioning
+
+When editing a form, create a new version. Bookings must store which form version was used.
+
+Attach forms
+
+Allow assigning a form to:
+
+ClassTemplate (default)
+
+ClassSession (override)
+(If both exist, session override wins.)
+
+5) Data model (implement or adapt to our DB)
+
+Create/extend tables/collections:
+
+ClassTemplate (existing or new fields)
+
+id
+
+name
+
+programme_group (ninjas/juniors/teens/adults)
+
+location_id
+
+instructor_id
+
+default_capacity
+
+allowed_membership_types (array of strings)
+
+booking_open_days_ahead (int)
+
+booking_close_minutes_before (int)
+
+cancel_close_minutes_before (int)
+
+allow_waitlist (bool)
+
+default_form_id (nullable)
+
+ClassSession
+
+id
+
+template_id
+
+start_at, end_at
+
+capacity_override (nullable)
+
+status (open/cancelled/locked)
+
+session_form_id (nullable)
+
+Booking
+
+id
+
+session_id
+
+student_id
+
+status (booked/cancelled/attended/no_show)
+
+source (student/staff/admin)
+
+created_at, cancelled_at
+
+form_response_id (nullable)
+
+Waitlist
+
+id
+
+session_id
+
+student_id
+
+position
+
+status (waiting/promoted/removed/expired)
+
+message (text nullable)
+
+created_at
+
+promoted_to_booking_id (nullable)
+
+Forms
+
+Form: id, name, description, active
+
+FormVersion: id, form_id, version_number, schema_json, created_at
+
+FormResponse: id, booking_id, form_version_id, answers_json, created_at
+
+6) API endpoints (or server actions) to implement
+
+Student portal:
+
+GET /portal/sessions?from=&to= → returns only eligible sessions for current user
+
+POST /portal/bookings { session_id, answers_json } → creates booking
+
+DELETE /portal/bookings/:id → cancel booking (rules enforced)
+
+POST /portal/waitlist { session_id, message } → join waitlist
+
+GET /portal/my-bookings → bookings + waitlist entries
+
+Admin:
+
+GET /admin/sessions/:id/roster → booked + waitlist (include waitlist messages)
+
+POST /admin/waitlist/:id/promote
+
+POST /admin/waitlist/:id/skip (or remove)
+
+CRUD /admin/forms
+
+POST /admin/forms/:id/versions
+
+Assign form to template/session
+
+7) Notifications (minimal)
+
+Create internal notification events (even if only logged first):
+
+booking.created
+
+booking.cancelled
+
+waitlist.joined (include message)
+
+waitlist.promoted
+
+If we already have messaging/notifications, hook into it. Otherwise implement in-app notification list + optional email later.
+
+8) Acceptance tests (must pass)
+
+Student with membership type “member” only sees sessions whose template allows “member”.
+
+Student cannot book session outside booking window.
+
+Student cannot double-book the same session.
+
+Student cannot book overlapping sessions.
+
+Full session shows “Join waitlist” and accepts a message.
+
+Waitlist position increments correctly.
+
+Cancelling a booking promotes first waitlisted student to booked automatically.
+
+Staff roster view shows waitlist entries + their messages.
+
+Booking form responses save correctly and are tied to the booking + form version.
+
+Editing a form creates a new version; old bookings still reference old version.
+
+Output required
+
+Implement UI pages (Student Portal + Admin)
+
+Implement DB schema migrations
+
+Implement server/API logic
+
+Include seed/demo data for one template, a few sessions, and one form
+
+Add clear comments and keep code consistent with existing project patterns

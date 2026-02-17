@@ -45,6 +45,7 @@ import {
   Crown,
   Flame,
   Camera,
+  CalendarCheck,
   QrCode
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -1210,6 +1211,10 @@ function ParentDashboard({
                     <Trophy className="w-4 h-4 mr-2" />
                     Leaderboard
                   </TabsTrigger>
+                  <TabsTrigger value="bookings" data-testid="tab-bookings">
+                    <CalendarCheck className="w-4 h-4 mr-2" />
+                    Bookings
+                  </TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="checkin">
@@ -2103,12 +2108,316 @@ function ParentDashboard({
                     </CardContent>
                   </Card>
                 </TabsContent>
+                <TabsContent value="bookings">
+                  <BookingsTab studentId={selectedChild!} token={token} />
+                </TabsContent>
               </Tabs>
             )}
           </>
         )}
       </main>
     </div>
+  );
+}
+
+function BookingsTab({ studentId, token }: { studentId: string; token: string }) {
+  const [view, setView] = useState<"browse" | "mybookings">("browse");
+  const [bookableClasses, setBookableClasses] = useState<any[]>([]);
+  const [sessions, setSessions] = useState<any[]>([]);
+  const [myBookings, setMyBookings] = useState<any>({ bookings: [], waitlist: [] });
+  const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const { toast } = useToast();
+  const headers = { 'Authorization': `Bearer ${token}` };
+
+  useEffect(() => {
+    loadBookableClasses();
+    loadMyBookings();
+  }, [studentId]);
+
+  const loadBookableClasses = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/parent-portal/bookable-classes/${studentId}`, { headers });
+      if (res.ok) setBookableClasses(await res.json());
+    } catch (e) { console.error(e); }
+    setLoading(false);
+  };
+
+  const loadSessions = async (classId: string) => {
+    setSelectedClassId(classId);
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/parent-portal/class-sessions/${studentId}/${classId}`, { headers });
+      if (res.ok) setSessions(await res.json());
+    } catch (e) { console.error(e); }
+    setLoading(false);
+  };
+
+  const loadMyBookings = async () => {
+    try {
+      const res = await fetch(`/api/parent-portal/my-bookings/${studentId}`, { headers });
+      if (res.ok) setMyBookings(await res.json());
+    } catch (e) { console.error(e); }
+  };
+
+  const handleBook = async (sessionInstanceId: string) => {
+    setActionLoading(sessionInstanceId);
+    try {
+      const res = await fetch(`/api/parent-portal/bookings/${studentId}`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionInstanceId }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast({ title: "Booked!", description: "Session booked successfully." });
+        if (selectedClassId) loadSessions(selectedClassId);
+        loadMyBookings();
+      } else {
+        toast({ title: "Cannot Book", description: data.message, variant: "destructive" });
+      }
+    } catch (e) {
+      toast({ title: "Error", description: "Failed to book session", variant: "destructive" });
+    }
+    setActionLoading(null);
+  };
+
+  const handleCancel = async (bookingId: string) => {
+    setActionLoading(bookingId);
+    try {
+      const res = await fetch(`/api/parent-portal/bookings/${studentId}/${bookingId}`, {
+        method: "DELETE",
+        headers,
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast({ title: "Cancelled", description: "Booking cancelled successfully." });
+        if (selectedClassId) loadSessions(selectedClassId);
+        loadMyBookings();
+      } else {
+        toast({ title: "Cannot Cancel", description: data.message, variant: "destructive" });
+      }
+    } catch (e) {
+      toast({ title: "Error", description: "Failed to cancel", variant: "destructive" });
+    }
+    setActionLoading(null);
+  };
+
+  const handleJoinWaitlist = async (sessionInstanceId: string) => {
+    setActionLoading(`wl-${sessionInstanceId}`);
+    try {
+      const res = await fetch(`/api/parent-portal/waitlist/${studentId}`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionInstanceId }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast({ title: "Waitlisted", description: `Added to waitlist at position ${data.position}.` });
+        if (selectedClassId) loadSessions(selectedClassId);
+        loadMyBookings();
+      } else {
+        toast({ title: "Cannot Join", description: data.message, variant: "destructive" });
+      }
+    } catch (e) {
+      toast({ title: "Error", description: "Failed to join waitlist", variant: "destructive" });
+    }
+    setActionLoading(null);
+  };
+
+  const formatDate = (dateStr: string) => {
+    const d = new Date(dateStr + 'T00:00:00');
+    return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <CalendarCheck className="w-5 h-5" />
+          Class Bookings
+        </CardTitle>
+        <CardDescription>Book into upcoming sessions and manage your bookings</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex gap-2 mb-6">
+          <Button variant={view === "browse" ? "default" : "outline"} size="sm" onClick={() => setView("browse")} data-testid="btn-browse-sessions">
+            Browse Sessions
+          </Button>
+          <Button variant={view === "mybookings" ? "default" : "outline"} size="sm" onClick={() => setView("mybookings")} data-testid="btn-my-bookings">
+            My Bookings
+            {myBookings.bookings.filter((b: any) => b.status === 'booked').length > 0 && (
+              <Badge variant="secondary" className="ml-2">{myBookings.bookings.filter((b: any) => b.status === 'booked').length}</Badge>
+            )}
+          </Button>
+        </div>
+
+        {view === "browse" && (
+          <div className="space-y-4">
+            {loading && !selectedClassId ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : bookableClasses.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <CalendarCheck className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                <p>No bookable classes available</p>
+                <p className="text-sm mt-2">Classes with online booking enabled will appear here</p>
+              </div>
+            ) : !selectedClassId ? (
+              <div className="grid gap-3">
+                {bookableClasses.map((cls: any) => (
+                  <button
+                    key={cls.id}
+                    onClick={() => loadSessions(cls.id)}
+                    className="flex items-center justify-between p-4 rounded-lg border hover:bg-muted/50 transition-colors text-left w-full"
+                    data-testid={`bookable-class-${cls.id}`}
+                  >
+                    <div>
+                      <h4 className="font-medium">{cls.name}</h4>
+                      <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
+                        <span>{cls.day} {cls.time}</span>
+                        {cls.instructor && <span>{cls.instructor}</span>}
+                        {cls.location && <span>{cls.location}</span>}
+                      </div>
+                    </div>
+                    <Badge variant="outline">{cls.duration || 60} min</Badge>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <Button variant="ghost" size="sm" onClick={() => { setSelectedClassId(null); setSessions([]); }} data-testid="btn-back-classes">
+                  ← Back to Classes
+                </Button>
+                {loading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : sessions.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Clock className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p>No upcoming sessions available for booking</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {sessions.map((session: any) => (
+                      <div key={session.id} className="flex items-center justify-between p-4 rounded-lg border" data-testid={`session-${session.id}`}>
+                        <div>
+                          <h4 className="font-medium">{session.className}</h4>
+                          <div className="text-sm text-muted-foreground">
+                            {formatDate(session.sessionDate)} &middot; {session.startTime} - {session.endTime}
+                          </div>
+                          <div className="flex items-center gap-2 mt-1">
+                            <Badge variant={session.isFull ? "destructive" : "secondary"}>
+                              {session.spacesLeft} / {session.capacity} spaces
+                            </Badge>
+                            {session.instructor && <span className="text-xs text-muted-foreground">{session.instructor}</span>}
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          {session.studentBooked ? (
+                            <Badge variant="default" className="bg-green-600">
+                              <CheckCircle className="w-3 h-3 mr-1" /> Booked
+                            </Badge>
+                          ) : session.studentWaitlisted ? (
+                            <Badge variant="outline">
+                              <Clock className="w-3 h-3 mr-1" /> Waitlisted #{session.waitlistPosition}
+                            </Badge>
+                          ) : session.isFull ? (
+                            session.allowWaitlist ? (
+                              <Button size="sm" variant="outline" disabled={actionLoading === `wl-${session.id}`} onClick={() => handleJoinWaitlist(session.id)} data-testid={`btn-waitlist-${session.id}`}>
+                                {actionLoading === `wl-${session.id}` ? <Loader2 className="w-4 h-4 animate-spin" /> : "Join Waitlist"}
+                              </Button>
+                            ) : (
+                              <Badge variant="destructive">Full</Badge>
+                            )
+                          ) : (
+                            <Button size="sm" disabled={actionLoading === session.id} onClick={() => handleBook(session.id)} data-testid={`btn-book-${session.id}`}>
+                              {actionLoading === session.id ? <Loader2 className="w-4 h-4 animate-spin" /> : "Book"}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {view === "mybookings" && (
+          <div className="space-y-6">
+            <div>
+              <h3 className="font-semibold text-sm uppercase text-muted-foreground mb-3">Upcoming Bookings</h3>
+              {myBookings.bookings.filter((b: any) => b.status === 'booked').length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4">No upcoming bookings</p>
+              ) : (
+                <div className="space-y-3">
+                  {myBookings.bookings.filter((b: any) => b.status === 'booked').map((booking: any) => (
+                    <div key={booking.id} className="flex items-center justify-between p-4 rounded-lg border" data-testid={`my-booking-${booking.id}`}>
+                      <div>
+                        <h4 className="font-medium">{booking.className || 'Class'}</h4>
+                        <div className="text-sm text-muted-foreground">
+                          {booking.session ? formatDate(booking.session.sessionDate) : ''} &middot; {booking.session?.startTime} - {booking.session?.endTime}
+                        </div>
+                        {booking.instructor && <span className="text-xs text-muted-foreground">{booking.instructor}</span>}
+                      </div>
+                      <Button size="sm" variant="destructive" disabled={actionLoading === booking.id} onClick={() => handleCancel(booking.id)} data-testid={`btn-cancel-${booking.id}`}>
+                        {actionLoading === booking.id ? <Loader2 className="w-4 h-4 animate-spin" /> : "Cancel"}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {myBookings.waitlist.length > 0 && (
+              <div>
+                <h3 className="font-semibold text-sm uppercase text-muted-foreground mb-3">Waitlisted</h3>
+                <div className="space-y-3">
+                  {myBookings.waitlist.map((entry: any) => (
+                    <div key={entry.id} className="flex items-center justify-between p-4 rounded-lg border" data-testid={`my-waitlist-${entry.id}`}>
+                      <div>
+                        <h4 className="font-medium">{entry.className || 'Class'}</h4>
+                        <div className="text-sm text-muted-foreground">
+                          {entry.session ? formatDate(entry.session.sessionDate) : ''} &middot; {entry.session?.startTime} - {entry.session?.endTime}
+                        </div>
+                      </div>
+                      <Badge variant="outline">
+                        <Clock className="w-3 h-3 mr-1" /> Position #{entry.position}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {myBookings.bookings.filter((b: any) => b.status === 'cancelled').length > 0 && (
+              <div>
+                <h3 className="font-semibold text-sm uppercase text-muted-foreground mb-3">Past / Cancelled</h3>
+                <div className="space-y-2">
+                  {myBookings.bookings.filter((b: any) => b.status === 'cancelled').map((booking: any) => (
+                    <div key={booking.id} className="flex items-center justify-between p-3 rounded-lg border opacity-60" data-testid={`cancelled-booking-${booking.id}`}>
+                      <div>
+                        <h4 className="font-medium text-sm">{booking.className || 'Class'}</h4>
+                        <div className="text-xs text-muted-foreground">
+                          {booking.session ? formatDate(booking.session.sessionDate) : ''}
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="text-xs">Cancelled</Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

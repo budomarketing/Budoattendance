@@ -1537,3 +1537,116 @@ export const prospectOutcomes = pgTable("prospect_outcomes", {
 export const insertProspectOutcomeSchema = createInsertSchema(prospectOutcomes).omit({ id: true, createdAt: true });
 export type InsertProspectOutcome = z.infer<typeof insertProspectOutcomeSchema>;
 export type ProspectOutcome = typeof prospectOutcomes.$inferSelect;
+
+// ===== CLASS BOOKING SYSTEM =====
+
+export const classBookingSettings = pgTable("class_booking_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  classId: varchar("class_id").notNull().unique(),
+  bookingOpenDaysAhead: integer("booking_open_days_ahead").notNull().default(14),
+  bookingCloseMinutesBefore: integer("booking_close_minutes_before").notNull().default(60),
+  cancelCloseMinutesBefore: integer("cancel_close_minutes_before").notNull().default(120),
+  allowWaitlist: integer("allow_waitlist").notNull().default(1),
+  allowedMembershipTypes: text("allowed_membership_types").array().default([]),
+  defaultFormId: varchar("default_form_id"),
+  isEnabled: integer("is_enabled").notNull().default(1),
+});
+
+export const insertClassBookingSettingsSchema = createInsertSchema(classBookingSettings).omit({ id: true });
+export type InsertClassBookingSettings = z.infer<typeof insertClassBookingSettingsSchema>;
+export type ClassBookingSettings = typeof classBookingSettings.$inferSelect;
+
+export const classSessionInstances = pgTable("class_session_instances", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  classId: varchar("class_id").notNull(),
+  sessionDate: text("session_date").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  capacityOverride: integer("capacity_override"),
+  status: text("status").notNull().default("open"),
+  sessionFormId: varchar("session_form_id"),
+  createdAt: text("created_at").default(sql`now()`),
+}, (table) => [
+  unique("class_session_instances_unique").on(table.userId, table.classId, table.sessionDate),
+]);
+
+export const insertClassSessionInstanceSchema = createInsertSchema(classSessionInstances).omit({ id: true, createdAt: true });
+export type InsertClassSessionInstance = z.infer<typeof insertClassSessionInstanceSchema>;
+export type ClassSessionInstance = typeof classSessionInstances.$inferSelect;
+
+export const classBookings = pgTable("class_bookings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  sessionInstanceId: varchar("session_instance_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  status: text("status").notNull().default("booked"),
+  source: text("source").notNull().default("portal"),
+  formResponseId: varchar("form_response_id"),
+  createdAt: text("created_at").default(sql`now()`),
+  cancelledAt: text("cancelled_at"),
+}, (table) => [
+  unique("class_bookings_unique").on(table.sessionInstanceId, table.studentId),
+]);
+
+export const insertClassBookingSchema = createInsertSchema(classBookings).omit({ id: true, createdAt: true, cancelledAt: true });
+export type InsertClassBooking = z.infer<typeof insertClassBookingSchema>;
+export type ClassBooking = typeof classBookings.$inferSelect;
+
+export const classWaitlist = pgTable("class_waitlist", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  sessionInstanceId: varchar("session_instance_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  position: integer("position").notNull(),
+  status: text("status").notNull().default("waiting"),
+  message: text("message"),
+  promotedToBookingId: varchar("promoted_to_booking_id"),
+  createdAt: text("created_at").default(sql`now()`),
+}, (table) => [
+  unique("class_waitlist_unique").on(table.sessionInstanceId, table.studentId),
+]);
+
+export const insertClassWaitlistSchema = createInsertSchema(classWaitlist).omit({ id: true, createdAt: true, promotedToBookingId: true });
+export type InsertClassWaitlist = z.infer<typeof insertClassWaitlistSchema>;
+export type ClassWaitlistEntry = typeof classWaitlist.$inferSelect;
+
+export const bookingForms = pgTable("booking_forms", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertBookingFormSchema = createInsertSchema(bookingForms).omit({ id: true, createdAt: true });
+export type InsertBookingForm = z.infer<typeof insertBookingFormSchema>;
+export type BookingForm = typeof bookingForms.$inferSelect;
+
+export const bookingFormVersions = pgTable("booking_form_versions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  formId: varchar("form_id").notNull(),
+  versionNumber: integer("version_number").notNull().default(1),
+  schemaJson: text("schema_json").notNull(),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertBookingFormVersionSchema = createInsertSchema(bookingFormVersions).omit({ id: true, createdAt: true });
+export type InsertBookingFormVersion = z.infer<typeof insertBookingFormVersionSchema>;
+export type BookingFormVersion = typeof bookingFormVersions.$inferSelect;
+
+export const bookingFormResponses = pgTable("booking_form_responses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  bookingId: varchar("booking_id").notNull(),
+  formVersionId: varchar("form_version_id").notNull(),
+  answersJson: text("answers_json").notNull(),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertBookingFormResponseSchema = createInsertSchema(bookingFormResponses).omit({ id: true, createdAt: true });
+export type InsertBookingFormResponse = z.infer<typeof insertBookingFormResponseSchema>;
+export type BookingFormResponse = typeof bookingFormResponses.$inferSelect;

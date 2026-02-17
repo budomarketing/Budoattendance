@@ -31,7 +31,8 @@ import {
   ClipboardList,
   FolderLock,
   ShieldAlert,
-  UserSearch
+  UserSearch,
+  CalendarCheck
 } from "lucide-react";
 import { useState } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -130,6 +131,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: t('nav.attendance', 'Attendance'), href: "/classes", icon: Calendar, permission: "classes.view", feature: "attendance.log" },
     { name: t('nav.instructorPortal', 'Instructor Portal'), href: "/instructor-management", icon: GraduationCap, permission: "staff.manage", feature: "instructor_portal" },
     { name: t('nav.prospects', 'Prospects'), href: "/prospects", icon: UserSearch, permission: "prospects.view" },
+    { name: t('nav.classBookings', 'Class Bookings'), href: "/class-bookings", icon: CalendarCheck, permission: "classes.manage" },
     { name: t('nav.settings'), href: "/settings", icon: Settings, permission: "settings.view" },
   ];
 

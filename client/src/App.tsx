@@ -43,6 +43,7 @@ import SubscriptionExpired from "@/pages/subscription-expired";
 import Vault from "@/pages/vault";
 import VaultAdmin from "@/pages/vault-admin";
 import Prospects from "@/pages/prospects";
+import ClassBookings from "@/pages/class-bookings";
 import { useSchoolFeatures } from "@/hooks/use-school-features";
 import { Loader2 } from "lucide-react";
 
@@ -195,6 +196,11 @@ function AuthenticatedRouter() {
         <Route path="/prospects">
           <ProtectedRoute permission="prospects.view">
             <Prospects />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/class-bookings">
+          <ProtectedRoute permission="classes.manage">
+            <ClassBookings />
           </ProtectedRoute>
         </Route>
         <Route path="/admin">
