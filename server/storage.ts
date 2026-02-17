@@ -311,6 +311,7 @@ export interface IStorage {
   createAttendance(userId: string, data: Omit<InsertAttendance, 'userId'>): Promise<AttendanceRecord>;
   createAttendanceBatch(userId: string, records: Omit<InsertAttendance, 'userId'>[]): Promise<AttendanceRecord[]>;
   deleteAttendanceBySession(userId: string, sessionId: string): Promise<void>;
+  deleteAttendanceByClassAndDate(userId: string, classId: string, date: string): Promise<void>;
 
   // Staff Members
   getStaffMembers(userId: string, locationId?: string): Promise<(StaffMember & { locations: string[] })[]>;
@@ -1158,6 +1159,16 @@ export class DatabaseStorage implements IStorage {
   async deleteAttendanceBySession(userId: string, sessionId: string): Promise<void> {
     await db.delete(attendanceRecords).where(
       and(eq(attendanceRecords.sessionId, sessionId), eq(attendanceRecords.userId, userId))
+    );
+  }
+
+  async deleteAttendanceByClassAndDate(userId: string, classId: string, date: string): Promise<void> {
+    await db.delete(attendanceRecords).where(
+      and(
+        eq(attendanceRecords.classId, classId),
+        eq(attendanceRecords.date, date),
+        eq(attendanceRecords.userId, userId)
+      )
     );
   }
 

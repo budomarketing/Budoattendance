@@ -801,10 +801,14 @@ export async function registerRoutes(
         const sanitized = sanitizeBody(r as any);
         return insertAttendanceSchema.omit({ userId: true }).parse(sanitized);
       });
-      // Delete existing records for this session to prevent duplicates when re-saving
-      const sessionId = parsedRecords.length > 0 ? parsedRecords[0].sessionId : null;
-      if (sessionId) {
-        await storage.deleteAttendanceBySession(userId, sessionId);
+      // Delete ALL existing records for this class + date to prevent duplicates
+      // This cleans up both session-based records AND QR-created records (which have no sessionId)
+      if (parsedRecords.length > 0) {
+        const classId = parsedRecords[0].classId;
+        const date = parsedRecords[0].date;
+        if (classId && date) {
+          await storage.deleteAttendanceByClassAndDate(userId, classId, date);
+        }
       }
       const created = await storage.createAttendanceBatch(userId, parsedRecords);
       res.status(201).json(created);

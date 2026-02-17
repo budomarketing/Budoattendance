@@ -1506,6 +1506,10 @@ export default function Classes() {
         <Dialog open={isAttendanceOpen} onOpenChange={(open) => {
           if (!open) {
             setIsAttendanceOpen(false);
+            setAdhocStudentIds([]);
+            setAttendanceState({});
+            setCatchUpStudents(new Set());
+            setCurrentSession(null);
           }
         }}>
           <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col">
