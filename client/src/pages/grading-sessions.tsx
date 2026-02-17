@@ -44,6 +44,7 @@ import {
   CheckCircle2,
   XCircle,
   Printer,
+  UserCog,
 } from "lucide-react";
 
 interface GradingSession {
@@ -52,6 +53,7 @@ interface GradingSession {
   name: string;
   date: string;
   locationId: string | null;
+  instructorId: string | null;
   status: string;
   notes: string | null;
   templateName?: string;
@@ -153,7 +155,7 @@ function SessionDetail({
     },
     onSuccess: () => {
       toast({ title: "Session deleted" });
-      queryClient.invalidateQueries({ queryKey: ["grading-sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/grading-sessions"] });
       onBack();
     },
     onError: () => {
@@ -420,6 +422,7 @@ function SessionDetail({
           </div>
         </div>
 
+        {session.status === "draft" && (
         <Card className="print:hidden">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -475,6 +478,7 @@ function SessionDetail({
             </div>
           </CardContent>
         </Card>
+        )}
 
         {studentsLoading ? (
           <div className="flex justify-center py-8">
@@ -517,7 +521,7 @@ function SessionDetail({
                               size="icon"
                               className="h-5 w-5 mt-1 print:hidden"
                               onClick={() => removeStudentMutation.mutate(ss.id)}
-                              disabled={removeStudentMutation.isPending}
+                              disabled={removeStudentMutation.isPending || session.status !== 'draft'}
                               data-testid={`button-remove-student-${ss.id}`}
                             >
                               <Trash2 className="h-3 w-3 text-destructive" />
@@ -807,6 +811,7 @@ export default function GradingSessions() {
     date: "",
     templateId: "",
     locationId: "",
+    instructorId: "",
     notes: "",
   });
 
@@ -826,6 +831,14 @@ export default function GradingSessions() {
     },
   });
 
+  const { data: staffList = [] } = useQuery<any[]>({
+    queryKey: ["/api/staff"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/staff");
+      return res.json();
+    },
+  });
+
   const createMutation = useMutation({
     mutationFn: async (data: typeof newSession) => {
       const payload: Record<string, string | undefined> = {
@@ -837,13 +850,16 @@ export default function GradingSessions() {
       if (data.locationId && data.locationId !== "none") {
         payload.locationId = data.locationId;
       }
+      if (data.instructorId && data.instructorId !== "none") {
+        payload.instructorId = data.instructorId;
+      }
       const res = await apiRequest("POST", "/api/grading-sessions", payload);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/grading-sessions"] });
       setIsCreateOpen(false);
-      setNewSession({ name: "", date: "", templateId: "", locationId: "", notes: "" });
+      setNewSession({ name: "", date: "", templateId: "", locationId: "", instructorId: "", notes: "" });
       toast({ title: "Session created", description: "Grading session has been created." });
     },
     onError: () => {
@@ -959,6 +975,25 @@ export default function GradingSessions() {
                   </Select>
                 </div>
                 <div className="space-y-2">
+                  <Label>Instructor (optional)</Label>
+                  <Select
+                    value={newSession.instructorId}
+                    onValueChange={(v) => setNewSession({ ...newSession, instructorId: v })}
+                  >
+                    <SelectTrigger data-testid="select-session-instructor">
+                      <SelectValue placeholder="Select instructor..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No instructor</SelectItem>
+                      {staffList.map((s: any) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.firstName} {s.lastName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
                   <Label>Notes (optional)</Label>
                   <Textarea
                     value={newSession.notes}
@@ -1048,6 +1083,16 @@ export default function GradingSessions() {
                         <MapPin className="h-4 w-4" />
                         <span data-testid={`text-session-location-${session.id}`}>
                           {session.locationName || location?.name}
+                        </span>
+                      </div>
+                    )}
+                    {session.instructorId && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <UserCog className="h-4 w-4" />
+                        <span data-testid={`text-session-instructor-${session.id}`}>
+                          {staffList.find((s: any) => s.id === session.instructorId)
+                            ? `${staffList.find((s: any) => s.id === session.instructorId)?.firstName} ${staffList.find((s: any) => s.id === session.instructorId)?.lastName}`
+                            : 'Instructor assigned'}
                         </span>
                       </div>
                     )}

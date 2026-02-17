@@ -3047,7 +3047,9 @@ export default function StudentDetails() {
                       const belt = availableBelts.find(b => b.id === entry.targetBeltId);
                       return (
                         <TableRow key={entry.sessionId} data-testid={`row-grading-${entry.sessionId}`}>
-                          <TableCell className="font-medium">{entry.date}</TableCell>
+                          <TableCell className="font-medium">
+                            {entry.date ? new Date(entry.date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                          </TableCell>
                           <TableCell>
                             <Link href="/grading-sessions" className="text-primary hover:underline">
                               {entry.sessionName}

@@ -2700,7 +2700,9 @@ export async function registerRoutes(
         results.push({
           sessionId: session.id,
           sessionName: session.name,
-          date: session.date,
+          date: session.status === 'completed' && session.updatedAt
+            ? new Date(session.updatedAt).toISOString().split('T')[0]
+            : session.date,
           templateName: template?.name || 'Unknown',
           status: session.status,
           targetBeltId: ss.targetBeltId,
