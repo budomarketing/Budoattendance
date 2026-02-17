@@ -1446,7 +1446,7 @@ export default function Settings() {
   };
 
   const formatAmount = (amount: number, currency: string) => {
-    const symbols: Record<string, string> = { GBP: "£", USD: "$", EUR: "€" };
+    const symbols: Record<string, string> = { GBP: "£", USD: "$", EUR: "€", NOK: "kr ", DKK: "kr ", SEK: "kr " };
     return `${symbols[currency] || currency}${(amount / 100).toFixed(2)}`;
   };
 
@@ -2181,6 +2181,9 @@ export default function Settings() {
                     <SelectItem value="JPY">JPY (¥)</SelectItem>
                     <SelectItem value="AUD">AUD ($)</SelectItem>
                     <SelectItem value="CAD">CAD ($)</SelectItem>
+                    <SelectItem value="NOK">NOK (kr)</SelectItem>
+                    <SelectItem value="DKK">DKK (kr)</SelectItem>
+                    <SelectItem value="SEK">SEK (kr)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -2371,6 +2374,9 @@ export default function Settings() {
                             <SelectItem value="GBP">GBP (£)</SelectItem>
                             <SelectItem value="USD">USD ($)</SelectItem>
                             <SelectItem value="EUR">EUR (€)</SelectItem>
+                            <SelectItem value="NOK">NOK (kr)</SelectItem>
+                            <SelectItem value="DKK">DKK (kr)</SelectItem>
+                            <SelectItem value="SEK">SEK (kr)</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
