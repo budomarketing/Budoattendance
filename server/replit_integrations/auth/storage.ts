@@ -10,6 +10,8 @@ export interface IAuthStorage {
   upsertUser(user: UpsertUser): Promise<User>;
   updateUserPassword(id: string, hashedPassword: string): Promise<void>;
   updateUserEmail(id: string, newEmail: string): Promise<void>;
+  generateCalendarToken(id: string): Promise<string>;
+  getUserByCalendarToken(token: string): Promise<User | undefined>;
   createPasswordResetToken(userId: string): Promise<string>;
   getValidPasswordResetToken(token: string): Promise<PasswordResetToken | undefined>;
   markTokenAsUsed(token: string): Promise<void>;
@@ -52,6 +54,17 @@ class AuthStorage implements IAuthStorage {
 
   async updateUserEmail(id: string, newEmail: string): Promise<void> {
     await db.update(users).set({ email: newEmail, updatedAt: new Date() }).where(eq(users.id, id));
+  }
+
+  async generateCalendarToken(id: string): Promise<string> {
+    const token = crypto.randomBytes(32).toString('hex');
+    await db.update(users).set({ calendarToken: token, updatedAt: new Date() }).where(eq(users.id, id));
+    return token;
+  }
+
+  async getUserByCalendarToken(token: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.calendarToken, token));
+    return user;
   }
 
   async createPasswordResetToken(userId: string): Promise<string> {

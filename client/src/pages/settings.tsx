@@ -15,7 +15,7 @@ import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -537,6 +537,17 @@ export default function Settings() {
   const [securityNewEmail, setSecurityNewEmail] = useState("");
   const [securityEmailPassword, setSecurityEmailPassword] = useState("");
   const [securitySaving, setSecuritySaving] = useState(false);
+
+  // Calendar Sync State
+  const [calendarFeedUrl, setCalendarFeedUrl] = useState<string | null>(null);
+  const [calendarLoading, setCalendarLoading] = useState(true);
+  const [calendarCopied, setCalendarCopied] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/account/calendar-token").then(r => r.json()).then(data => {
+      setCalendarFeedUrl(data.feedUrl || null);
+    }).catch(() => {}).finally(() => setCalendarLoading(false));
+  }, []);
 
   // School Profile State
   const [schoolName, setSchoolName] = useState("");
@@ -2969,6 +2980,114 @@ export default function Settings() {
                     </p>
                   </div>
                 </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CalendarDays className="w-5 h-5" />
+                  Calendar Sync
+                </CardTitle>
+                <CardDescription>
+                  Subscribe to your class schedule in Google Calendar, Apple Calendar, Outlook, or any calendar app. The feed updates automatically as you change your timetable.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {calendarLoading ? (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="w-4 h-4 animate-spin" /> Loading...
+                  </div>
+                ) : calendarFeedUrl ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label>Your Calendar Feed URL</Label>
+                      <div className="flex items-center gap-2">
+                        <Input readOnly value={calendarFeedUrl} className="font-mono text-xs" data-testid="input-calendar-feed-url" />
+                        <Button variant="outline" size="icon" data-testid="button-copy-calendar-url" onClick={() => {
+                          navigator.clipboard.writeText(calendarFeedUrl);
+                          setCalendarCopied(true);
+                          toast({ title: "Copied to clipboard" });
+                          setTimeout(() => setCalendarCopied(false), 2000);
+                        }}>
+                          {calendarCopied ? <CheckCircle2 className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">Copy this URL and paste it into your calendar app as a subscription.</p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Quick Subscribe</Label>
+                      <div className="flex flex-wrap gap-2">
+                        <Button variant="outline" size="sm" data-testid="button-subscribe-google" onClick={() => {
+                          window.open(`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(calendarFeedUrl)}`, '_blank');
+                        }}>
+                          <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
+                          Google Calendar
+                        </Button>
+                        <Button variant="outline" size="sm" data-testid="button-subscribe-outlook" onClick={() => {
+                          window.open(`https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(calendarFeedUrl)}&name=Class+Schedule`, '_blank');
+                        }}>
+                          <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
+                          Outlook
+                        </Button>
+                        <Button variant="outline" size="sm" data-testid="button-subscribe-apple" onClick={() => {
+                          window.open(`webcal://${calendarFeedUrl.replace(/^https?:\/\//, '')}`, '_self');
+                        }}>
+                          <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
+                          Apple Calendar
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2 pt-2 border-t">
+                      <Button variant="outline" size="sm" data-testid="button-regenerate-calendar" onClick={async () => {
+                        setCalendarLoading(true);
+                        try {
+                          const res = await fetch("/api/account/calendar-token", { method: "POST" });
+                          const data = await res.json();
+                          if (res.ok) {
+                            setCalendarFeedUrl(data.feedUrl);
+                            toast({ title: "Calendar feed URL regenerated", description: "Your old URL will no longer work. Update your calendar subscription." });
+                          }
+                        } catch {} finally { setCalendarLoading(false); }
+                      }}>
+                        <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                        Regenerate URL
+                      </Button>
+                      <Button variant="outline" size="sm" className="text-destructive" data-testid="button-disable-calendar" onClick={async () => {
+                        setCalendarLoading(true);
+                        try {
+                          const res = await fetch("/api/account/calendar-token", { method: "DELETE" });
+                          if (res.ok) {
+                            setCalendarFeedUrl(null);
+                            toast({ title: "Calendar feed disabled" });
+                          }
+                        } catch {} finally { setCalendarLoading(false); }
+                      }}>
+                        Disable Feed
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-center py-4 space-y-3">
+                    <p className="text-sm text-muted-foreground">Generate a calendar feed URL to sync your class schedule with your favourite calendar app.</p>
+                    <Button data-testid="button-enable-calendar" onClick={async () => {
+                      setCalendarLoading(true);
+                      try {
+                        const res = await fetch("/api/account/calendar-token", { method: "POST" });
+                        const data = await res.json();
+                        if (res.ok) {
+                          setCalendarFeedUrl(data.feedUrl);
+                          toast({ title: "Calendar feed enabled", description: "You can now subscribe to your class schedule." });
+                        }
+                      } catch {} finally { setCalendarLoading(false); }
+                    }}>
+                      <Link2 className="w-4 h-4 mr-2" />
+                      Enable Calendar Feed
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>

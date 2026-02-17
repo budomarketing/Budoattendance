@@ -106,6 +106,113 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/account/calendar-token", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ message: "Not authenticated" });
+      const token = await authStorage.generateCalendarToken(userId);
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const feedUrl = `${baseUrl}/api/calendar/${token}/feed.ics`;
+      res.json({ token, feedUrl });
+    } catch (error) {
+      console.error("Generate calendar token error:", error);
+      res.status(500).json({ message: "Failed to generate calendar token" });
+    }
+  });
+
+  app.get("/api/account/calendar-token", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ message: "Not authenticated" });
+      const user = await authStorage.getUser(userId);
+      if (!user || !user.calendarToken) return res.json({ token: null, feedUrl: null });
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const feedUrl = `${baseUrl}/api/calendar/${user.calendarToken}/feed.ics`;
+      res.json({ token: user.calendarToken, feedUrl });
+    } catch (error) {
+      console.error("Get calendar token error:", error);
+      res.status(500).json({ message: "Failed to get calendar token" });
+    }
+  });
+
+  app.delete("/api/account/calendar-token", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ message: "Not authenticated" });
+      const user = await authStorage.getUser(userId);
+      if (user) {
+        await db.update(users).set({ calendarToken: null, updatedAt: new Date() }).where(eq(users.id, userId));
+      }
+      res.json({ message: "Calendar feed disabled" });
+    } catch (error) {
+      console.error("Delete calendar token error:", error);
+      res.status(500).json({ message: "Failed to disable calendar feed" });
+    }
+  });
+
+  app.get("/api/calendar/:token/feed.ics", async (req, res) => {
+    try {
+      const { token } = req.params;
+      const user = await authStorage.getUserByCalendarToken(token);
+      if (!user) return res.status(404).send("Calendar feed not found");
+      if (user.status === 'suspended') return res.status(403).send("Account suspended");
+      const ownerId = user.ownerId || user.id;
+      const allClasses = await storage.getClasses(ownerId);
+      const dayMap: Record<string, number> = { "Sunday": 0, "Monday": 1, "Tuesday": 2, "Wednesday": 3, "Thursday": 4, "Friday": 5, "Saturday": 6 };
+      const now = new Date();
+      const weeksAhead = 8;
+      const events: string[] = [];
+      const pad = (n: number) => n.toString().padStart(2, '0');
+      for (const cls of allClasses) {
+        const dayNum = dayMap[cls.day];
+        if (dayNum === undefined) continue;
+        const [hours, minutes] = (cls.time || "09:00").split(":").map(Number);
+        const h = hours || 9;
+        const m = minutes || 0;
+        const durMins = cls.duration || 60;
+        const endH = h + Math.floor((m + durMins) / 60);
+        const endM = (m + durMins) % 60;
+        for (let w = 0; w < weeksAhead; w++) {
+          const eventDate = new Date(now);
+          eventDate.setDate(now.getDate() + ((dayNum - now.getDay() + 7) % 7) + (w * 7));
+          if (eventDate < new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)) continue;
+          const y = eventDate.getFullYear();
+          const mo = pad(eventDate.getMonth() + 1);
+          const d = pad(eventDate.getDate());
+          const dtStart = `${y}${mo}${d}T${pad(h)}${pad(m)}00`;
+          const dtEnd = `${y}${mo}${d}T${pad(endH)}${pad(endM)}00`;
+          const uid = `${cls.id}-w${w}@budoattendance`;
+          events.push([
+            "BEGIN:VEVENT",
+            `UID:${uid}`,
+            `DTSTART:${dtStart}`,
+            `DTEND:${dtEnd}`,
+            `SUMMARY:${cls.name}`,
+            `DESCRIPTION:Instructor: ${cls.instructor}\\nLevel: ${cls.level}\\nType: ${cls.classType}`,
+            `LOCATION:${cls.location}`,
+            "END:VEVENT"
+          ].join("\r\n"));
+        }
+      }
+      const ical = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Budo Attendance//Class Schedule//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        `X-WR-CALNAME:${user.firstName ? user.firstName + "'s " : ""}Class Schedule`,
+        ...events,
+        "END:VCALENDAR"
+      ].join("\r\n");
+      res.set("Content-Type", "text/calendar; charset=utf-8");
+      res.set("Content-Disposition", 'attachment; filename="schedule.ics"');
+      res.send(ical);
+    } catch (error) {
+      console.error("Calendar feed error:", error);
+      res.status(500).send("Failed to generate calendar feed");
+    }
+  });
+
   // Create middleware that chains isAuthenticated with access control check
   // This ensures access control runs AFTER authentication has populated req.user
   const protectedRoute = [isAuthenticated, requireActiveAccess()];
