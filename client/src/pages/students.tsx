@@ -50,7 +50,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { BeltBadge } from "@/components/belt-badge";
 import { useStore } from "@/lib/store";
 
@@ -655,6 +655,18 @@ type StudentFormValues = z.infer<typeof studentSchema>;
 
 export default function Students() {
   const { students, addStudent, deleteStudent, beltRanks, locations } = useStore();
+  const searchString = useSearch();
+  const urlParams = new URLSearchParams(searchString);
+  const initialTab = urlParams.get("tab") === "leadership" ? "leadership" : "students";
+  const [activeTab, setActiveTab] = useState(initialTab);
+
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    const tab = params.get("tab");
+    if (tab === "leadership") {
+      setActiveTab("leadership");
+    }
+  }, [searchString]);
   
   // Use saved belt ranks if available, otherwise fall back to defaults
   const availableBelts = beltRanks.length > 0 ? beltRanks : MOCK_BELTS;
@@ -1328,7 +1340,7 @@ export default function Students() {
         </div>
       </div>
 
-      <Tabs defaultValue="students" className="w-full">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList>
           <TabsTrigger value="students" data-testid="tab-students">
             <Users className="h-4 w-4 mr-2" />

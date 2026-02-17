@@ -158,14 +158,13 @@ export default function Layout({ children }: LayoutProps) {
 
   const studentsItems: NavItem[] = [
     { name: t('nav.students'), href: "/students", icon: Users, permission: "students.view" },
+    { name: t('nav.leadership', 'Leadership'), href: "/students?tab=leadership", icon: Swords, permission: "settings.view", feature: "leadership.programme" },
     { name: t('nav.starRankings'), href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
     { name: t('nav.pendingRewards'), href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
     { name: t('nav.badges', 'Badges'), href: "/badges", icon: Medal, permission: "students.manage" },
   ];
 
   const leadershipItems: NavItem[] = [
-    { name: t('nav.leadershipSetup', 'Leadership Setup'), href: "/leadership-setup", icon: Swords, permission: "settings.view", feature: "leadership.programme" },
-    { name: t('nav.leadershipSettings', 'Leadership Settings'), href: "/leadership-settings", icon: Settings, permission: "settings.view", feature: "leadership.programme" },
   ];
 
   const vaultItems: NavItem[] = [
@@ -186,7 +185,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const filteredStudentsItems = filterByPermissionAndFeature(studentsItems);
   const showStudents = filteredStudentsItems.length > 0;
-  const isStudentsActive = location === "/students" || location === "/leaderboard" || location === "/pending-rewards" || location === "/badges" || location.startsWith("/students/");
+  const isStudentsActive = location === "/students" || location.startsWith("/students?") || location === "/leaderboard" || location === "/pending-rewards" || location === "/badges" || location.startsWith("/students/");
 
   const filteredLeadershipItems = filterByPermissionAndFeature(leadershipItems);
   const showLeadership = filteredLeadershipItems.length > 0;
@@ -286,7 +285,9 @@ export default function Layout({ children }: LayoutProps) {
             </CollapsibleTrigger>
             <CollapsibleContent className="pl-4 space-y-1 mt-1">
               {filteredStudentsItems.map((item) => {
-                const isActive = location === item.href;
+                const isActive = item.href.includes('?')
+                  ? location === item.href.split('?')[0] && window.location.search === '?' + item.href.split('?')[1]
+                  : location === item.href && !window.location.search.includes('tab=');
                 return (
                   <Link key={item.name} href={item.href}>
                     <div
