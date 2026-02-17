@@ -2105,18 +2105,18 @@ export default function Settings() {
       </div>
 
       <Tabs defaultValue="general" className="w-full max-w-4xl">
-        <TabsList className="mb-6 w-full h-auto flex-wrap sm:flex-nowrap overflow-x-auto">
-          <TabsTrigger value="general" className="flex-shrink-0">General</TabsTrigger>
-          <TabsTrigger value="programmes" data-testid="tab-programmes" className="flex-shrink-0">Programmes</TabsTrigger>
-          <TabsTrigger value="integrations" data-testid="tab-integrations" className="flex-shrink-0">Integrations</TabsTrigger>
-          <TabsTrigger value="locations" className="flex-shrink-0">Locations</TabsTrigger>
-          <TabsTrigger value="links" className="flex-shrink-0">Links</TabsTrigger>
-          <TabsTrigger value="styles" className="flex-shrink-0" data-testid="tab-styles">Styles & Belts</TabsTrigger>
-          <TabsTrigger value="awards" className="flex-shrink-0">Awards</TabsTrigger>
-          <TabsTrigger value="task-stripes" className="flex-shrink-0" data-testid="tab-task-stripes">Task Stripes</TabsTrigger>
-          <TabsTrigger value="prospects" className="flex-shrink-0" data-testid="tab-prospects">Prospects</TabsTrigger>
-          <TabsTrigger value="notifications" className="flex-shrink-0">Alerts</TabsTrigger>
-          <TabsTrigger value="security" className="flex-shrink-0">Security</TabsTrigger>
+        <TabsList className="mb-6 w-full h-auto flex-nowrap overflow-x-auto justify-start">
+          <TabsTrigger value="general" className="flex-shrink-0 text-xs sm:text-sm">General</TabsTrigger>
+          <TabsTrigger value="programmes" data-testid="tab-programmes" className="flex-shrink-0 text-xs sm:text-sm">Programmes</TabsTrigger>
+          <TabsTrigger value="integrations" data-testid="tab-integrations" className="flex-shrink-0 text-xs sm:text-sm">Integrations</TabsTrigger>
+          <TabsTrigger value="locations" className="flex-shrink-0 text-xs sm:text-sm">Locations</TabsTrigger>
+          <TabsTrigger value="links" className="flex-shrink-0 text-xs sm:text-sm">Links</TabsTrigger>
+          <TabsTrigger value="styles" className="flex-shrink-0 text-xs sm:text-sm" data-testid="tab-styles">Styles & Belts</TabsTrigger>
+          <TabsTrigger value="awards" className="flex-shrink-0 text-xs sm:text-sm">Awards</TabsTrigger>
+          <TabsTrigger value="task-stripes" className="flex-shrink-0 text-xs sm:text-sm" data-testid="tab-task-stripes">Task Stripes</TabsTrigger>
+          <TabsTrigger value="prospects" className="flex-shrink-0 text-xs sm:text-sm" data-testid="tab-prospects">Prospects</TabsTrigger>
+          <TabsTrigger value="notifications" className="flex-shrink-0 text-xs sm:text-sm">Alerts</TabsTrigger>
+          <TabsTrigger value="security" className="flex-shrink-0 text-xs sm:text-sm">Security</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general">
