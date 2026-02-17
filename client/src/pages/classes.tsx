@@ -212,6 +212,17 @@ export default function Classes() {
     },
   });
 
+  useEffect(() => {
+    fetch("/api/school-profile", { credentials: "include" })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data?.defaultClassCapacity) {
+          form.setValue("capacity", data.defaultClassCapacity);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const onCreateClass = async (data: ClassFormValues) => {
     const newClass: ClassSession = {
       id: Math.random().toString(36).substr(2, 9),

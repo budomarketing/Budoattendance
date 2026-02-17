@@ -667,8 +667,10 @@ export async function registerRoutes(
       const userId = getUserId(req);
       await storage.enrollStudent(userId, req.params.classId, req.params.studentId);
       res.status(200).json({ message: "Student enrolled" });
-    } catch (error) {
-      res.status(500).json({ message: "Failed to enroll student" });
+    } catch (error: any) {
+      const msg = error?.message || "Failed to enrol student";
+      const status = msg.includes("full") ? 400 : 500;
+      res.status(status).json({ message: msg });
     }
   });
 

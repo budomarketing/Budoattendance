@@ -567,6 +567,8 @@ export default function Settings() {
   const [calendarShowClasses, setCalendarShowClasses] = useState(true);
   const [calendarShowGradingSessions, setCalendarShowGradingSessions] = useState(true);
   const [savingCalendarSettings, setSavingCalendarSettings] = useState(false);
+  const [defaultClassCapacity, setDefaultClassCapacity] = useState(20);
+  const [savingCapacity, setSavingCapacity] = useState(false);
   const [language, setLanguage] = useState("en");
   const [savingLanguage, setSavingLanguage] = useState(false);
   const { i18n, t } = useTranslation();
@@ -1659,6 +1661,7 @@ export default function Settings() {
         setCurrency(data.currency || "USD");
         setCalendarShowClasses(data.calendarShowClasses !== false);
         setCalendarShowGradingSessions(data.calendarShowGradingSessions !== false);
+        setDefaultClassCapacity(data.defaultClassCapacity || 20);
       }
     } catch (error) {
       console.error('Failed to fetch school profile:', error);
@@ -1698,6 +1701,26 @@ export default function Settings() {
       toast({ title: t('common.error'), description: t('settings.languageUpdateFailed'), variant: "destructive" });
     } finally {
       setSavingLanguage(false);
+    }
+  };
+
+  const saveDefaultCapacity = async (capacity: number) => {
+    setSavingCapacity(true);
+    try {
+      const response = await fetch('/api/school-profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ defaultClassCapacity: capacity }),
+      });
+      if (response.ok) {
+        toast({ title: "Saved", description: "Default class capacity updated." });
+      } else {
+        throw new Error("Failed to save");
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to update default class capacity.", variant: "destructive" });
+    } finally {
+      setSavingCapacity(false);
     }
   };
 
@@ -2233,6 +2256,39 @@ export default function Settings() {
                 )}
               </Button>
             </CardFooter>
+          </Card>
+
+          <Card className="mt-6">
+            <CardHeader>
+              <CardTitle>Class Settings</CardTitle>
+              <CardDescription>Set the default maximum number of students allowed per class.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-2">
+                <Label htmlFor="default-capacity">Default Class Capacity</Label>
+                <p className="text-xs text-muted-foreground">New classes will use this as their maximum student limit. You can override it per class.</p>
+                <div className="flex items-center gap-3">
+                  <Input
+                    id="default-capacity"
+                    data-testid="input-default-class-capacity"
+                    type="number"
+                    min={1}
+                    max={500}
+                    className="w-32"
+                    value={defaultClassCapacity}
+                    onChange={(e) => setDefaultClassCapacity(Number(e.target.value) || 1)}
+                  />
+                  <Button
+                    data-testid="button-save-default-capacity"
+                    onClick={() => saveDefaultCapacity(defaultClassCapacity)}
+                    disabled={savingCapacity}
+                    size="sm"
+                  >
+                    {savingCapacity ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
           </Card>
 
           <Card className="mt-6">

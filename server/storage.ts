@@ -986,6 +986,10 @@ export class DatabaseStorage implements IStorage {
     );
 
     if (!existing) {
+      if (cls.enrolled >= cls.capacity) {
+        throw new Error("Class is full — capacity of " + cls.capacity + " has been reached");
+      }
+
       await db.update(classes).set({
         enrolled: cls.enrolled + 1,
       }).where(and(eq(classes.id, classId), eq(classes.userId, userId)));
