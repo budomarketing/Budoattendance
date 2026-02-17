@@ -215,6 +215,7 @@ export const schoolProfile = pgTable("school_profile", {
   logoUrl: text("logo_url"),
   calendarShowClasses: boolean("calendar_show_classes").notNull().default(true),
   calendarShowGradingSessions: boolean("calendar_show_grading_sessions").notNull().default(true),
+  defaultClassCapacity: integer("default_class_capacity").default(20),
 });
 
 export const insertSchoolProfileSchema = createInsertSchema(schoolProfile).omit({ id: true });
