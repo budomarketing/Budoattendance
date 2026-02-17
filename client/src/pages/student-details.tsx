@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap, Download, FileText, File, ClipboardCheck } from "lucide-react";
-import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, locationsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor, type Location } from "@/lib/api";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, beltRanksApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, locationsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor, type Location } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -352,18 +352,51 @@ export default function StudentDetails() {
     const requirementsMap: Record<string, BeltRequirement[]> = {};
     const beltRanksMap: Record<string, any[]> = {};
     
-    await Promise.all(uniqueBeltSystemIds.map(async (beltSystemId) => {
-      try {
-        const [requirements, ranks] = await Promise.all([
-          beltRequirementsApi.getAll(beltSystemId),
-          beltSystemsApi.getBeltRanks(beltSystemId),
-        ]);
-        requirementsMap[beltSystemId] = requirements;
-        beltRanksMap[beltSystemId] = ranks.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
-      } catch (error) {
-        console.error(`Failed to fetch eligibility for belt system ${beltSystemId}:`, error);
+    const [allRequirements, allBeltRanks, ...systemResults] = await Promise.all([
+      beltRequirementsApi.getAll(),
+      beltRanksApi.getAll(),
+      ...uniqueBeltSystemIds.map(async (beltSystemId) => {
+        try {
+          const ranks = await beltSystemsApi.getBeltRanks(beltSystemId);
+          return { beltSystemId, ranks: ranks.sort((a: any, b: any) => (a.sortOrder || 0) - (b.sortOrder || 0)) };
+        } catch (error) {
+          console.error(`Failed to fetch belt ranks for system ${beltSystemId}:`, error);
+          return { beltSystemId, ranks: [] };
+        }
+      }),
+    ]);
+    
+    const rankNameMap: Record<string, string> = {};
+    for (const rank of allBeltRanks) {
+      rankNameMap[rank.id] = (rank.name || '').trim().toLowerCase();
+    }
+    
+    for (const result of systemResults as { beltSystemId: string; ranks: any[] }[]) {
+      beltRanksMap[result.beltSystemId] = result.ranks;
+      const systemRankIds = new Set(result.ranks.map((r: any) => r.id));
+      const combinedRequirements: BeltRequirement[] = [];
+      
+      for (const rank of result.ranks) {
+        const directReq = allRequirements.find((r: BeltRequirement) => r.beltRankId === rank.id);
+        if (directReq) {
+          combinedRequirements.push(directReq);
+        } else {
+          const normName = (rank.name || '').trim().toLowerCase().replace(/\s*belt\s*/gi, '').trim();
+          if (normName) {
+            const legacyReq = allRequirements.find((r: BeltRequirement) => {
+              if (systemRankIds.has(r.beltRankId)) return false;
+              const legacyName = (rankNameMap[r.beltRankId] || '').replace(/\s*belt\s*/gi, '').trim();
+              return legacyName === normName;
+            });
+            if (legacyReq) {
+              combinedRequirements.push({ ...legacyReq, beltRankId: rank.id });
+            }
+          }
+        }
       }
-    }));
+      
+      requirementsMap[result.beltSystemId] = combinedRequirements;
+    }
     
     setStyleRequirements(requirementsMap);
     setStyleBeltRanks(beltRanksMap);
@@ -1077,10 +1110,10 @@ export default function StudentDetails() {
     const now = new Date();
     let attendanceCount = 0;
     if (attendanceWindowDays === 0) {
-      attendanceCount = attendance.filter(a => a.studentId === studentId).length;
+      attendanceCount = attendance.filter(a => a.studentId === studentId && a.status === 'present').length;
     } else {
       const cutoff = new Date(now.getTime() - attendanceWindowDays * 24 * 60 * 60 * 1000);
-      attendanceCount = attendance.filter(a => a.studentId === studentId && new Date(a.date) >= cutoff).length;
+      attendanceCount = attendance.filter(a => a.studentId === studentId && a.status === 'present' && new Date(a.date) >= cutoff).length;
     }
     
     let workshopCount = 0;
@@ -1109,18 +1142,24 @@ export default function StudentDetails() {
     if (!nextBelt) return { currentBelt, nextBelt: null, attendanceCount: 0, requiredAttendance: 0, workshopCount: 0, requiredWorkshops: 0 };
     
     const requirement = requirementsForSystem.find(r => r.beltRankId === nextBelt.id);
-    const requiredAttendance = requirement?.requiredAttendanceCount || 0;
-    const requiredWorkshops = requirement?.requiredWorkshopCount || 0;
-    const attendanceWindowDays = requirement?.attendanceWindowDays || 0;
-    const workshopWindowDays = requirement?.workshopWindowDays || 0;
+    
+    if (!requirement) {
+      const presentCount = attendance.filter(a => a.studentId === studentId && a.status === 'present').length;
+      return { currentBelt, nextBelt, attendanceCount: presentCount, requiredAttendance: null, workshopCount: workshopRecords.length, requiredWorkshops: null, noRequirementsConfigured: true };
+    }
+    
+    const requiredAttendance = requirement.requiredAttendanceCount || 0;
+    const requiredWorkshops = requirement.requiredWorkshopCount || 0;
+    const attendanceWindowDays = requirement.attendanceWindowDays || 0;
+    const workshopWindowDays = requirement.workshopWindowDays || 0;
     
     const now = new Date();
     let attendanceCount = 0;
     if (attendanceWindowDays === 0) {
-      attendanceCount = attendance.filter(a => a.studentId === studentId).length;
+      attendanceCount = attendance.filter(a => a.studentId === studentId && a.status === 'present').length;
     } else {
       const cutoff = new Date(now.getTime() - attendanceWindowDays * 24 * 60 * 60 * 1000);
-      attendanceCount = attendance.filter(a => a.studentId === studentId && new Date(a.date) >= cutoff).length;
+      attendanceCount = attendance.filter(a => a.studentId === studentId && a.status === 'present' && new Date(a.date) >= cutoff).length;
     }
     
     let workshopCount = 0;
@@ -1131,7 +1170,7 @@ export default function StudentDetails() {
       workshopCount = workshopRecords.filter(w => new Date(w.date) >= cutoff).length;
     }
     
-    return { currentBelt, nextBelt, attendanceCount, requiredAttendance, workshopCount, requiredWorkshops };
+    return { currentBelt, nextBelt, attendanceCount, requiredAttendance, workshopCount, requiredWorkshops, noRequirementsConfigured: false };
   };
 
   const eligibilityProgress = getEligibilityProgress();
@@ -3153,7 +3192,13 @@ export default function StudentDetails() {
                               )}
                             </div>
                             
-                            {styleProgress.nextBelt && (
+                            {styleProgress.nextBelt && styleProgress.noRequirementsConfigured && (
+                              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                                <p className="text-sm text-amber-700">No belt requirements configured for {styleProgress.nextBelt.name}. Set up requirements in Belt Management to track eligibility progress.</p>
+                                <p className="text-xs text-amber-600 mt-1">Total attendance (present): {styleProgress.attendanceCount}</p>
+                              </div>
+                            )}
+                            {styleProgress.nextBelt && !styleProgress.noRequirementsConfigured && (
                               <div className="grid md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                   <div className="flex justify-between items-center">
