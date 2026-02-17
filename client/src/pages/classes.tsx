@@ -757,7 +757,7 @@ export default function Classes() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Day of Week</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select day" />
@@ -821,7 +821,7 @@ export default function Classes() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Level</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select level" />
@@ -845,7 +845,7 @@ export default function Classes() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Class Type</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="select-class-type">
                               <SelectValue placeholder="Select class type" />
@@ -869,7 +869,7 @@ export default function Classes() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Recurrence</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="select-recurrence">
                               <SelectValue placeholder="Select recurrence" />
@@ -895,7 +895,7 @@ export default function Classes() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Location</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select location" />
@@ -969,7 +969,7 @@ export default function Classes() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Day of Week</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select day" />
@@ -1033,7 +1033,7 @@ export default function Classes() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Level</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select level" />
@@ -1057,7 +1057,7 @@ export default function Classes() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Class Type</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="edit-select-class-type">
                               <SelectValue placeholder="Select class type" />
@@ -1081,7 +1081,7 @@ export default function Classes() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Recurrence</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="edit-select-recurrence">
                               <SelectValue placeholder="Select recurrence" />
@@ -1107,7 +1107,7 @@ export default function Classes() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Location</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select location" />
