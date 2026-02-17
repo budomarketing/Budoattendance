@@ -54,6 +54,8 @@ interface GradingSession {
   date: string;
   locationId: string | null;
   instructorId: string | null;
+  styleId: string | null;
+  beltSystemId: string | null;
   status: string;
   notes: string | null;
   templateName?: string;
@@ -205,6 +207,38 @@ function SessionDetail({
     enabled: !!templateId,
   });
 
+  const sessionStyleId = session?.styleId;
+  const sessionBeltSystemId = session?.beltSystemId;
+
+  const { data: styleStudentIds } = useQuery<string[]>({
+    queryKey: ["students-by-style", sessionStyleId],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/students-by-style/${sessionStyleId}`);
+      return res.json();
+    },
+    enabled: !!sessionStyleId,
+  });
+
+  const { data: allStyles = [] } = useQuery<any[]>({
+    queryKey: ["/api/styles"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/styles");
+      return res.json();
+    },
+  });
+
+  const { data: allBeltSystems = [] } = useQuery<any[]>({
+    queryKey: ["/api/belt-systems"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/belt-systems");
+      return res.json();
+    },
+  });
+
+  const filteredBeltRanks = sessionBeltSystemId
+    ? beltRanks.filter(b => b.beltSystemId === sessionBeltSystemId)
+    : beltRanks;
+
   const passRate = template?.passRate ?? 70;
 
   const addStudentMutation = useMutation({
@@ -329,7 +363,13 @@ function SessionDetail({
   };
 
   const enrolledStudentIds = new Set(sessionStudents.map((ss) => ss.studentId));
-  const availableStudents = storeStudents.filter((s) => !enrolledStudentIds.has(s.id));
+  const availableStudents = storeStudents.filter((s) => {
+    if (enrolledStudentIds.has(s.id)) return false;
+    if (sessionStyleId && styleStudentIds) {
+      return styleStudentIds.includes(s.id);
+    }
+    return true;
+  });
 
   if (sessionLoading) {
     return (
@@ -352,6 +392,12 @@ function SessionDetail({
   const locationName = session.locationId
     ? locations.find((l) => l.id === session.locationId)?.name
     : null;
+  const styleName = session.styleId
+    ? allStyles.find((s: any) => s.id === session.styleId)?.name
+    : null;
+  const beltSystemName = session.beltSystemId
+    ? allBeltSystems.find((bs: any) => bs.id === session.beltSystemId)?.name
+    : null;
   const statusInfo = statusConfig[session.status] || statusConfig.draft;
 
   return (
@@ -370,6 +416,11 @@ function SessionDetail({
                 <Calendar className="h-4 w-4" />
                 {session.date}
               </span>
+              {styleName && (
+                <span className="flex items-center gap-1" data-testid="text-session-style">
+                  {styleName}{beltSystemName ? ` — ${beltSystemName}` : ''}
+                </span>
+              )}
               {locationName && (
                 <span className="flex items-center gap-1">
                   <MapPin className="h-4 w-4" />
@@ -455,7 +506,7 @@ function SessionDetail({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">No target belt</SelectItem>
-                    {beltRanks.map((b) => (
+                    {filteredBeltRanks.map((b) => (
                       <SelectItem key={b.id} value={b.id}>
                         {b.name}
                       </SelectItem>
@@ -812,6 +863,8 @@ export default function GradingSessions() {
     templateId: "",
     locationId: "",
     instructorId: "",
+    styleId: "",
+    beltSystemId: "",
     notes: "",
   });
 
@@ -839,6 +892,26 @@ export default function GradingSessions() {
     },
   });
 
+  const { data: stylesList = [] } = useQuery<any[]>({
+    queryKey: ["/api/styles"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/styles");
+      return res.json();
+    },
+  });
+
+  const { data: beltSystemsList = [] } = useQuery<any[]>({
+    queryKey: ["/api/belt-systems"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/belt-systems");
+      return res.json();
+    },
+  });
+
+  const filteredBeltSystemsForCreate = newSession.styleId && newSession.styleId !== "none"
+    ? beltSystemsList.filter((bs: any) => bs.styleId === newSession.styleId)
+    : beltSystemsList;
+
   const createMutation = useMutation({
     mutationFn: async (data: typeof newSession) => {
       const payload: Record<string, string | undefined> = {
@@ -853,13 +926,19 @@ export default function GradingSessions() {
       if (data.instructorId && data.instructorId !== "none") {
         payload.instructorId = data.instructorId;
       }
+      if (data.styleId && data.styleId !== "none") {
+        payload.styleId = data.styleId;
+      }
+      if (data.beltSystemId && data.beltSystemId !== "none") {
+        payload.beltSystemId = data.beltSystemId;
+      }
       const res = await apiRequest("POST", "/api/grading-sessions", payload);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/grading-sessions"] });
       setIsCreateOpen(false);
-      setNewSession({ name: "", date: "", templateId: "", locationId: "", instructorId: "", notes: "" });
+      setNewSession({ name: "", date: "", templateId: "", locationId: "", instructorId: "", styleId: "", beltSystemId: "", notes: "" });
       toast({ title: "Session created", description: "Grading session has been created." });
     },
     onError: () => {
@@ -955,6 +1034,50 @@ export default function GradingSessions() {
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="space-y-2">
+                  <Label>Style (optional)</Label>
+                  <Select
+                    value={newSession.styleId}
+                    onValueChange={(v) => setNewSession({ ...newSession, styleId: v, beltSystemId: "" })}
+                  >
+                    <SelectTrigger data-testid="select-session-style">
+                      <SelectValue placeholder="Select style..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">All styles</SelectItem>
+                      {stylesList
+                        .filter((s: any) => s.isActive === 1)
+                        .map((s: any) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.name}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {filteredBeltSystemsForCreate.length > 0 && (
+                <div className="space-y-2">
+                  <Label>Belt System</Label>
+                  <Select
+                    value={newSession.beltSystemId}
+                    onValueChange={(v) => setNewSession({ ...newSession, beltSystemId: v })}
+                  >
+                    <SelectTrigger data-testid="select-session-belt-system">
+                      <SelectValue placeholder="Select belt system..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">All belt systems</SelectItem>
+                      {filteredBeltSystemsForCreate
+                        .filter((bs: any) => bs.isActive === 1)
+                        .map((bs: any) => (
+                          <SelectItem key={bs.id} value={bs.id}>
+                            {bs.name}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                )}
                 <div className="space-y-2">
                   <Label>Location (optional)</Label>
                   <Select

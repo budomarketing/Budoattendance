@@ -2,7 +2,7 @@ import type { Express, Request } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { users } from "@shared/models/auth";
 import {
   insertStudentSchema,
@@ -25,6 +25,7 @@ import {
   insertAssessmentResponseSchema,
   insertSchoolProfileSchema,
   schoolProfile,
+  studentStyles,
 } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -421,6 +422,20 @@ export async function registerRoutes(
       res.json(styles);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch student styles" });
+    }
+  });
+
+  app.get("/api/students-by-style/:styleId", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const allStudentStyles = await db
+        .select({ studentId: studentStyles.studentId })
+        .from(studentStyles)
+        .where(and(eq(studentStyles.userId, userId), eq(studentStyles.styleId, req.params.styleId)));
+      const studentIds = [...new Set(allStudentStyles.map(s => s.studentId))];
+      res.json(studentIds);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch students by style" });
     }
   });
 
@@ -6858,9 +6873,9 @@ export async function registerRoutes(
   app.post("/api/grading-sessions", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { templateId, name, date, locationId, status, notes } = req.body;
+      const { templateId, name, date, locationId, instructorId, styleId, beltSystemId, status, notes } = req.body;
       if (!templateId || !name || !date) return res.status(400).json({ message: "Template, name, and date are required" });
-      const created = await storage.createGradingSession(userId, { templateId, name, date, locationId, status, notes });
+      const created = await storage.createGradingSession(userId, { templateId, name, date, locationId, instructorId, styleId, beltSystemId, status, notes });
       res.json(created);
     } catch (error) {
       console.error("Error creating grading session:", error);

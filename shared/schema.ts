@@ -1328,6 +1328,8 @@ export const gradingSessions = pgTable("grading_sessions", {
   date: text("date").notNull(),
   locationId: varchar("location_id"),
   instructorId: varchar("instructor_id"),
+  styleId: varchar("style_id"),
+  beltSystemId: varchar("belt_system_id"),
   status: text("status").notNull().default("draft"),
   notes: text("notes"),
   createdAt: text("created_at").default(sql`now()`),
