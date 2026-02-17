@@ -1,5 +1,5 @@
 import { eq, and, asc, desc, lte, gte, isNotNull, inArray } from "drizzle-orm";
-import { db } from "./db";
+import { db, pool } from "./db";
 import { users } from "@shared/models/auth";
 import {
   students,
