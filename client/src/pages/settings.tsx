@@ -1670,7 +1670,7 @@ export default function Settings() {
 
   const fetchLocale = async () => {
     try {
-      const response = await fetch('/api/locale');
+      const response = await fetch('/api/locale', { credentials: 'include' });
       if (response.ok) {
         const data = await response.json();
         const locale = data.locale || 'en';
@@ -1687,6 +1687,7 @@ export default function Settings() {
     try {
       const response = await fetch('/api/locale', {
         method: 'PUT',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ locale: newLocale }),
       });
