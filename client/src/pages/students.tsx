@@ -637,6 +637,7 @@ const studentSchema = z.object({
   lastName: z.string().min(2, "Last name is required"),
   enrollmentNumber: z.string().min(2, "Enrollment Number is required"),
   email: z.string().email("Invalid email address"),
+  dateOfBirth: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),
   role: z.string().min(1, "Role is required"),
   rank: z.string().min(1, "Rank is required"),
@@ -860,6 +861,7 @@ export default function Students() {
       lastName: "",
       enrollmentNumber: "",
       email: "",
+      dateOfBirth: "",
       phone: "",
       role: "Student",
       rank: "",
@@ -1103,6 +1105,35 @@ export default function Students() {
                         <FormLabel>Email</FormLabel>
                         <FormControl>
                           <Input placeholder="john@example.com" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="dateOfBirth"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Date of Birth</FormLabel>
+                        <FormControl>
+                          <Input type="date" data-testid="input-date-of-birth" {...field} value={field.value || ''} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="phone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Phone</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Optional" data-testid="input-phone-add" {...field} value={field.value || ''} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
