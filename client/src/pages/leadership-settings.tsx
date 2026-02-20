@@ -67,6 +67,10 @@ export default function LeadershipSettings() {
   
   const [formName, setFormName] = useState("");
   const [formDescription, setFormDescription] = useState("");
+  const [formRequirements, setFormRequirements] = useState("");
+  const [formMinMonths, setFormMinMonths] = useState("");
+  const [formColour, setFormColour] = useState("");
+  const [formBadgeLabel, setFormBadgeLabel] = useState("");
 
   const [responsibilities, setResponsibilities] = useState<Responsibility[]>([]);
   const [showAddResponsibilityDialog, setShowAddResponsibilityDialog] = useState(false);
@@ -251,11 +255,17 @@ export default function LeadershipSettings() {
     if (!formName.trim()) return;
     setSaving(true);
     try {
-      await leadershipLevelsApi.create({ name: formName.trim(), description: formDescription.trim() || undefined });
+      await leadershipLevelsApi.create({
+        name: formName.trim(),
+        description: formDescription.trim() || undefined,
+        requirements: formRequirements.trim() || undefined,
+        minMonths: formMinMonths ? parseInt(formMinMonths) : undefined,
+        colour: formColour.trim() || undefined,
+        badgeLabel: formBadgeLabel.trim() || undefined,
+      });
       toast({ title: "Success", description: "Leadership level created" });
       setShowAddDialog(false);
-      setFormName("");
-      setFormDescription("");
+      resetLevelForm();
       loadLevels();
     } catch (error) {
       toast({ title: "Error", description: "Failed to create level", variant: "destructive" });
@@ -268,11 +278,17 @@ export default function LeadershipSettings() {
     if (!editingLevel || !formName.trim()) return;
     setSaving(true);
     try {
-      await leadershipLevelsApi.update(editingLevel.id, { name: formName.trim(), description: formDescription.trim() || undefined });
+      await leadershipLevelsApi.update(editingLevel.id, {
+        name: formName.trim(),
+        description: formDescription.trim() || undefined,
+        requirements: formRequirements.trim() || undefined,
+        minMonths: formMinMonths ? parseInt(formMinMonths) : undefined,
+        colour: formColour.trim() || undefined,
+        badgeLabel: formBadgeLabel.trim() || undefined,
+      });
       toast({ title: "Success", description: "Leadership level updated" });
       setEditingLevel(null);
-      setFormName("");
-      setFormDescription("");
+      resetLevelForm();
       loadLevels();
     } catch (error) {
       toast({ title: "Error", description: "Failed to update level", variant: "destructive" });
@@ -322,17 +338,29 @@ export default function LeadershipSettings() {
     }
   };
 
+  const resetLevelForm = () => {
+    setFormName("");
+    setFormDescription("");
+    setFormRequirements("");
+    setFormMinMonths("");
+    setFormColour("");
+    setFormBadgeLabel("");
+  };
+
   const openEditDialog = (level: LeadershipLevel) => {
     setFormName(level.name);
     setFormDescription(level.description || "");
+    setFormRequirements(level.requirements || "");
+    setFormMinMonths(level.minMonths ? String(level.minMonths) : "");
+    setFormColour(level.colour || "");
+    setFormBadgeLabel(level.badgeLabel || "");
     setEditingLevel(level);
   };
 
   const closeDialogs = () => {
     setShowAddDialog(false);
     setEditingLevel(null);
-    setFormName("");
-    setFormDescription("");
+    resetLevelForm();
   };
 
   const handleAddResponsibility = () => {
@@ -622,10 +650,26 @@ export default function LeadershipSettings() {
                           </Button>
                         </div>
                         <GripVertical className="h-5 w-5 text-muted-foreground" />
-                        <div className="flex-1">
-                          <div className="font-medium">{level.name}</div>
+                        {level.colour && (
+                          <div className="h-8 w-2 rounded-full" style={{ backgroundColor: level.colour }} />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">{level.name}</span>
+                            {level.badgeLabel && (
+                              <Badge variant="secondary" className="text-xs">{level.badgeLabel}</Badge>
+                            )}
+                            {level.minMonths != null && level.minMonths > 0 && (
+                              <Badge variant="outline" className="text-xs">{level.minMonths} mo min</Badge>
+                            )}
+                          </div>
                           {level.description && (
                             <div className="text-sm text-muted-foreground">{level.description}</div>
+                          )}
+                          {level.requirements && (
+                            <div className="text-xs text-muted-foreground mt-1">
+                              <span className="font-medium">Requirements:</span> {level.requirements}
+                            </div>
                           )}
                         </div>
                         <div className="flex items-center gap-2">
@@ -916,21 +960,33 @@ export default function LeadershipSettings() {
         </Tabs>
 
         <Dialog open={showAddDialog} onOpenChange={(open) => !open && closeDialogs()}>
-          <DialogContent>
+          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Add Leadership Level</DialogTitle>
               <DialogDescription>Create a new leadership level for your programme.</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="level-name">Level Name</Label>
-                <Input
-                  id="level-name"
-                  placeholder="e.g. Junior Leader, Senior Leader"
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  data-testid="input-level-name"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="level-name">Level Name</Label>
+                  <Input
+                    id="level-name"
+                    placeholder="e.g. Junior Leader"
+                    value={formName}
+                    onChange={(e) => setFormName(e.target.value)}
+                    data-testid="input-level-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="level-badge">Badge Label (optional)</Label>
+                  <Input
+                    id="level-badge"
+                    placeholder="e.g. JL, SL"
+                    value={formBadgeLabel}
+                    onChange={(e) => setFormBadgeLabel(e.target.value)}
+                    data-testid="input-level-badge"
+                  />
+                </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="level-description">Description (optional)</Label>
@@ -941,6 +997,50 @@ export default function LeadershipSettings() {
                   onChange={(e) => setFormDescription(e.target.value)}
                   data-testid="input-level-description"
                 />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="level-requirements">Requirements (optional)</Label>
+                <Textarea
+                  id="level-requirements"
+                  placeholder="What is needed to reach this level..."
+                  value={formRequirements}
+                  onChange={(e) => setFormRequirements(e.target.value)}
+                  data-testid="input-level-requirements"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="level-min-months">Minimum Months (optional)</Label>
+                  <Input
+                    id="level-min-months"
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 6"
+                    value={formMinMonths}
+                    onChange={(e) => setFormMinMonths(e.target.value)}
+                    data-testid="input-level-min-months"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="level-colour">Colour (optional)</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="level-colour"
+                      type="color"
+                      value={formColour || "#6366f1"}
+                      onChange={(e) => setFormColour(e.target.value)}
+                      className="w-12 h-9 p-1 cursor-pointer"
+                      data-testid="input-level-colour"
+                    />
+                    <Input
+                      placeholder="#6366f1"
+                      value={formColour}
+                      onChange={(e) => setFormColour(e.target.value)}
+                      className="flex-1"
+                      data-testid="input-level-colour-text"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
             <DialogFooter>
@@ -954,20 +1054,31 @@ export default function LeadershipSettings() {
         </Dialog>
 
         <Dialog open={!!editingLevel} onOpenChange={(open) => !open && closeDialogs()}>
-          <DialogContent>
+          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Edit Leadership Level</DialogTitle>
               <DialogDescription>Update the level details.</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="edit-level-name">Level Name</Label>
-                <Input
-                  id="edit-level-name"
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  data-testid="input-edit-level-name"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-level-name">Level Name</Label>
+                  <Input
+                    id="edit-level-name"
+                    value={formName}
+                    onChange={(e) => setFormName(e.target.value)}
+                    data-testid="input-edit-level-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-level-badge">Badge Label (optional)</Label>
+                  <Input
+                    id="edit-level-badge"
+                    value={formBadgeLabel}
+                    onChange={(e) => setFormBadgeLabel(e.target.value)}
+                    data-testid="input-edit-level-badge"
+                  />
+                </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-level-description">Description (optional)</Label>
@@ -977,6 +1088,47 @@ export default function LeadershipSettings() {
                   onChange={(e) => setFormDescription(e.target.value)}
                   data-testid="input-edit-level-description"
                 />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-level-requirements">Requirements (optional)</Label>
+                <Textarea
+                  id="edit-level-requirements"
+                  value={formRequirements}
+                  onChange={(e) => setFormRequirements(e.target.value)}
+                  data-testid="input-edit-level-requirements"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-level-min-months">Minimum Months (optional)</Label>
+                  <Input
+                    id="edit-level-min-months"
+                    type="number"
+                    min="0"
+                    value={formMinMonths}
+                    onChange={(e) => setFormMinMonths(e.target.value)}
+                    data-testid="input-edit-level-min-months"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-level-colour">Colour (optional)</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="edit-level-colour"
+                      type="color"
+                      value={formColour || "#6366f1"}
+                      onChange={(e) => setFormColour(e.target.value)}
+                      className="w-12 h-9 p-1 cursor-pointer"
+                      data-testid="input-edit-level-colour"
+                    />
+                    <Input
+                      value={formColour}
+                      onChange={(e) => setFormColour(e.target.value)}
+                      className="flex-1"
+                      data-testid="input-edit-level-colour-text"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
             <DialogFooter>

@@ -1442,6 +1442,10 @@ export interface LeadershipLevel {
   userId: string;
   name: string;
   description: string | null;
+  requirements: string | null;
+  minMonths: number | null;
+  colour: string | null;
+  badgeLabel: string | null;
   sortOrder: number;
   isActive: number;
   createdAt: string | null;
@@ -1457,7 +1461,7 @@ export const leadershipLevelsApi = {
     }
     return res.json();
   },
-  create: async (data: { name: string; description?: string }): Promise<LeadershipLevel> => {
+  create: async (data: { name: string; description?: string; requirements?: string; minMonths?: number; colour?: string; badgeLabel?: string }): Promise<LeadershipLevel> => {
     const res = await fetchWithCredentials(`${API_BASE}/leadership/levels`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1466,7 +1470,7 @@ export const leadershipLevelsApi = {
     if (!res.ok) throw new Error("Failed to create leadership level");
     return res.json();
   },
-  update: async (id: string, data: { name?: string; description?: string }): Promise<LeadershipLevel> => {
+  update: async (id: string, data: { name?: string; description?: string; requirements?: string; minMonths?: number; colour?: string; badgeLabel?: string }): Promise<LeadershipLevel> => {
     const res = await fetchWithCredentials(`${API_BASE}/leadership/levels/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

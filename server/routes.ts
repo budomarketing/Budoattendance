@@ -7041,11 +7041,19 @@ export async function registerRoutes(
   app.post("/api/leadership/levels", protectedRoute, requireSchoolFeature("feature_leadership_module"), requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { name, description } = req.body;
+      const { name, description, requirements, minMonths, colour, badgeLabel } = req.body;
       if (!name || typeof name !== 'string') {
         return res.status(400).json({ message: "Name is required" });
       }
-      const created = await storage.createLeadershipLevel(userId, { name, description });
+      const parsedMinMonths = minMonths != null ? parseInt(String(minMonths)) : undefined;
+      const created = await storage.createLeadershipLevel(userId, {
+        name,
+        description: description || undefined,
+        requirements: requirements || undefined,
+        minMonths: parsedMinMonths && !isNaN(parsedMinMonths) ? parsedMinMonths : undefined,
+        colour: colour || undefined,
+        badgeLabel: badgeLabel || undefined,
+      });
       res.json(created);
     } catch (error) {
       console.error("Error creating leadership level:", error);
@@ -7058,8 +7066,16 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const { id } = req.params;
-      const { name, description } = req.body;
-      const updated = await storage.updateLeadershipLevel(userId, id, { name, description });
+      const { name, description, requirements, minMonths, colour, badgeLabel } = req.body;
+      const parsedMinMonths = minMonths != null ? parseInt(String(minMonths)) : undefined;
+      const updated = await storage.updateLeadershipLevel(userId, id, {
+        name,
+        description: description || undefined,
+        requirements: requirements || undefined,
+        minMonths: parsedMinMonths && !isNaN(parsedMinMonths) ? parsedMinMonths : undefined,
+        colour: colour || undefined,
+        badgeLabel: badgeLabel || undefined,
+      });
       res.json(updated);
     } catch (error) {
       console.error("Error updating leadership level:", error);
