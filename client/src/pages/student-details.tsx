@@ -52,6 +52,7 @@ const studentSchema = z.object({
   beltStripe: z.string().nullable().optional(),
   stripeCount: z.number().min(0).max(10).default(0),
   dateOfBirth: z.string().optional().nullable(),
+  joinDate: z.string().optional().nullable(),
   country: z.string().min(1, "Country is required"),
   school: z.string().min(1, "School is required"),
   status: z.enum(["active", "inactive", "suspended"]),
@@ -1380,6 +1381,7 @@ export default function StudentDetails() {
         beltStripe: student.beltStripe || null,
         stripeCount: student.stripeCount || 0,
         dateOfBirth: student.dateOfBirth || "",
+        joinDate: student.joinDate || "",
         country: student.country,
         school: student.school,
         status: student.status as "active" | "inactive" | "suspended",
@@ -2237,6 +2239,19 @@ export default function StudentDetails() {
                                 <FormLabel>Date of Birth</FormLabel>
                                 <FormControl>
                                   <Input {...field} type="date" value={field.value || ""} data-testid="input-date-of-birth" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="joinDate"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Start Date</FormLabel>
+                                <FormControl>
+                                  <Input {...field} type="date" value={field.value || ""} data-testid="input-join-date" />
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>
