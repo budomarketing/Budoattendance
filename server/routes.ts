@@ -9347,6 +9347,127 @@ export async function registerRoutes(
     }
   });
 
+  // Stripe Sync - Pull payments into finance transactions
+  app.post("/api/finance/stripe-sync", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const integration = await storage.getIntegration(userId, "stripe");
+      if (!integration || !integration.isConfigured || !integration.secretKey) {
+        return res.status(400).json({ message: "Stripe is not configured. Please set up your Stripe integration in Settings first." });
+      }
+      if (!integration.isEnabled) {
+        return res.status(400).json({ message: "Stripe integration is disabled. Please enable it in Settings." });
+      }
+
+      const { startDate, endDate } = req.body;
+
+      type StripeCharge = {
+        id: string;
+        amount: number;
+        currency: string;
+        created: number;
+        description: string | null;
+        status: string;
+        paid: boolean;
+        customer: string | null;
+        metadata: Record<string, string>;
+      };
+
+      const allCharges: StripeCharge[] = [];
+      let startingAfter: string | null = null;
+      const stripeHeaders = {
+        "Authorization": `Bearer ${integration.secretKey}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      };
+
+      // Build date range filters (Stripe uses Unix timestamps)
+      const createdGte = startDate ? Math.floor(new Date(startDate).getTime() / 1000) : undefined;
+      const createdLte = endDate ? Math.floor(new Date(endDate + "T23:59:59").getTime() / 1000) : undefined;
+
+      // Paginate through Stripe results
+      do {
+        const params = new URLSearchParams({ limit: "100" });
+        if (createdGte) params.set("created[gte]", String(createdGte));
+        if (createdLte) params.set("created[lte]", String(createdLte));
+        if (startingAfter) params.set("starting_after", startingAfter);
+
+        const stripeRes = await fetch(`https://api.stripe.com/v1/charges?${params.toString()}`, { headers: stripeHeaders });
+
+        if (!stripeRes.ok) {
+          const errBody = await stripeRes.text();
+          console.error("Stripe API error:", stripeRes.status, errBody);
+          return res.status(502).json({ message: "Failed to fetch charges from Stripe. Please check your secret key." });
+        }
+
+        const stripeData = await stripeRes.json() as {
+          data: StripeCharge[];
+          has_more: boolean;
+        };
+
+        allCharges.push(...stripeData.data);
+        if (stripeData.has_more && stripeData.data.length > 0) {
+          startingAfter = stripeData.data[stripeData.data.length - 1].id;
+        } else {
+          startingAfter = null;
+        }
+      } while (startingAfter);
+
+      // Only keep succeeded charges
+      const charges = allCharges.filter(c => c.status === "succeeded" && c.paid);
+
+      // Find or create a "Stripe Payments" category
+      const categories = await storage.getFinanceCategories(userId);
+      let stripeCategory = categories.find(c => c.name === "Stripe Payments" && c.type === "income");
+      if (!stripeCategory) {
+        stripeCategory = await storage.createFinanceCategory(userId, {
+          name: "Stripe Payments",
+          type: "income",
+          isDefault: 0,
+          isArchived: 0,
+        });
+      }
+
+      // Get ALL existing transactions to avoid duplicates globally
+      const existingTxns = await storage.getFinanceTransactions(userId, {});
+      const existingRefs = new Set(existingTxns.filter(t => t.notes && t.notes.startsWith("stripe:")).map(t => t.notes));
+
+      let synced = 0;
+      let skipped = 0;
+      for (const charge of charges) {
+        const refKey = `stripe:${charge.id}`;
+        if (existingRefs.has(refKey)) {
+          skipped++;
+          continue;
+        }
+        // Convert Unix timestamp to ISO date string
+        const chargeDate = new Date(charge.created * 1000).toISOString().split("T")[0];
+        await storage.createFinanceTransaction(userId, {
+          type: "income",
+          categoryId: stripeCategory.id,
+          date: chargeDate,
+          amountCents: charge.amount,
+          description: charge.description || "Stripe Payment",
+          vendor: "Stripe",
+          notes: refKey,
+          locationId: null,
+          isRecurringInstance: 0,
+          recurringRuleId: null,
+        });
+        synced++;
+      }
+
+      res.json({
+        message: `Synced ${synced} payment(s) from Stripe. ${skipped} already existed.`,
+        synced,
+        skipped,
+        total: charges.length,
+      });
+    } catch (error) {
+      console.error("Stripe sync error:", error);
+      res.status(500).json({ message: "Failed to sync Stripe payments" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 

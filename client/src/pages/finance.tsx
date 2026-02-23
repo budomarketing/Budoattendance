@@ -20,6 +20,7 @@ import {
   financeRecurringApi,
   financeDashboardApi,
   financeGoCardlessApi,
+  financeStripeApi,
   type Location,
   type FinanceCategory,
   type FinanceTransaction,
@@ -77,6 +78,7 @@ export default function Finance() {
   const [categoryForm, setCategoryForm] = useState({ type: "income", name: "" });
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "transaction" | "recurring" | "category"; id: string; label: string } | null>(null);
   const [syncingGC, setSyncingGC] = useState(false);
+  const [syncingStripe, setSyncingStripe] = useState(false);
 
   const { data: locations = [] } = useQuery<Location[]>({ queryKey: ["/api/locations"], queryFn: locationsApi.getAll });
   const { data: categories = [] } = useQuery<FinanceCategory[]>({ queryKey: ["/api/finance/categories"], queryFn: financeCategoriesApi.getAll });
@@ -381,7 +383,32 @@ export default function Finance() {
           <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight" data-testid="text-finance-title">Finance</h1>
           <p className="text-muted-foreground">Manage income, expenses, and financial reporting</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            disabled={syncingStripe}
+            onClick={async () => {
+              setSyncingStripe(true);
+              try {
+                const result = await financeStripeApi.sync({
+                  startDate: dashStartDate,
+                  endDate: dashEndDate,
+                });
+                queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
+                queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+                queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
+                toast({ title: "Stripe Sync Complete", description: result.message });
+              } catch (error: any) {
+                toast({ title: "Sync Failed", description: error.message || "Could not sync with Stripe", variant: "destructive" });
+              } finally {
+                setSyncingStripe(false);
+              }
+            }}
+            data-testid="button-sync-stripe"
+          >
+            {syncingStripe ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
+            Sync Stripe
+          </Button>
           <Button
             variant="outline"
             disabled={syncingGC}

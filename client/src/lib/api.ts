@@ -1971,3 +1971,18 @@ export const financeGoCardlessApi = {
     return res.json();
   },
 };
+
+export const financeStripeApi = {
+  sync: async (filters?: { startDate?: string; endDate?: string }): Promise<{ message: string; synced: number; skipped: number; total: number }> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/stripe-sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(filters || {}),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ message: "Failed to sync Stripe payments" }));
+      throw new Error(err.message);
+    }
+    return res.json();
+  },
+};
