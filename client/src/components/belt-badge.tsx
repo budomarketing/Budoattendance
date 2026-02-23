@@ -29,12 +29,28 @@ interface BeltBadgeProps {
 }
 
 export function BeltBadge({ color, secondaryColor, beltDisplayType, stripe, stripeCount = 0, className = "", children }: BeltBadgeProps) {
+  const isLightColor = (c: string): boolean => {
+    let hex = c;
+    if (hex.startsWith('#')) hex = hex.slice(1);
+    if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+    const r = parseInt(hex.substring(0, 2), 16);
+    const g = parseInt(hex.substring(2, 4), 16);
+    const b = parseInt(hex.substring(4, 6), 16);
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.5;
+  };
+
+  const getHexTextClass = (c: string): string => {
+    const light = isLightColor(c);
+    return light ? 'text-zinc-900 border-zinc-300' : 'text-white border-zinc-600';
+  };
+
   const getBeltColorClass = (c: string) => {
     if (!c) {
       return 'border-zinc-400 text-zinc-900';
     }
     if (c.startsWith('#') || c.startsWith('rgb')) {
-      return 'border-zinc-400 text-zinc-900';
+      return c.startsWith('#') && c.length >= 4 ? getHexTextClass(c) : 'border-zinc-400 text-zinc-900';
     }
     const lowerColor = c.toLowerCase().trim();
     switch(lowerColor) {
