@@ -192,7 +192,7 @@ export function BeltBadge({ color, secondaryColor, beltDisplayType, stripe, stri
       )}
       <span className="relative z-10" style={{ color: textColor }}>{children}</span>
       {stripe && (
-        <div className="absolute inset-0 flex items-center pointer-events-none z-[15]">
+        <div className="absolute inset-0 flex items-center pointer-events-none z-[5]">
           <div 
             className={`w-full h-1.5 ${getStripeColorStyle(stripe).className || ''}`}
             style={{
@@ -203,7 +203,7 @@ export function BeltBadge({ color, secondaryColor, beltDisplayType, stripe, stri
         </div>
       )}
       {stripes.length > 0 && (
-        <div className="absolute right-1 inset-y-0 flex items-center gap-0.5 pointer-events-none z-[20]">
+        <div className="absolute right-1 inset-y-0 flex items-center gap-0.5 pointer-events-none z-[8]">
           {stripes.map((_, i) => {
             const stripeStyle = stripe ? getStripeColorStyle(stripe) : { className: 'bg-white' };
             return (
