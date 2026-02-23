@@ -1,0 +1,349 @@
+You are working inside an existing multi-tenant SaaS web app for martial arts school owners (student management + attendance already exists). Add a new module called “Finance” that lets school owners track income & expenditure, view monthly KPIs, and generate simple reports. This is NOT full accounting software. Keep UI fast and simple.
+
+1) Core Outcomes (what must work)
+
+Owners can add income and expense transactions quickly.
+
+Owners can mark transactions as recurring and have future entries auto-generated.
+
+Owners can view a Finance Dashboard showing month-to-date totals and trends vs last month.
+
+Owners can view Reports: Monthly P&L, Expenses by Category, Revenue by Stream.
+
+Must support multi-location (if the account has locations enabled): transactions can be tagged to a location or “All / General”.
+
+Must enforce tenant isolation: owners only see their own finance data.
+
+2) Navigation & Screens (MVP)
+
+Add a left-nav item: Finance with tabs:
+
+Dashboard
+
+Transactions
+
+Reports
+
+Settings
+
+Dashboard screen (default)
+
+Show:
+
+Revenue (Collected) MTD
+
+Expenses MTD
+
+Net Profit MTD
+
+Revenue last month / Expenses last month / Profit last month (for comparison)
+
+Trend indicators (% change vs last month)
+
+KPIs tiles:
+
+Active Members (pull from existing students/members table if available; otherwise omit gracefully)
+
+ARPU (Revenue / Active Members) if Active Members exists
+
+Payroll % (Payroll category expenses / Revenue)
+
+Rent % (Rent category expenses / Revenue)
+
+Marketing Spend (Marketing category expenses)
+
+Add a small “This Month vs Last Month” bar/line chart (basic).
+
+Transactions screen
+
+Table with filters: Date range, Type (Income/Expense), Category, Location, Search text
+
+Buttons: “Add Income”, “Add Expense”
+
+Each row: date, description, category, location, amount, recurring badge, attachments badge, actions (edit/delete)
+
+Quick add modal with minimal fields.
+
+Reports screen
+
+Monthly P&L view (select month)
+
+Expenses by Category (selected month)
+
+Revenue by Stream (selected month)
+
+Location comparison report (if multi-location enabled)
+
+Settings screen
+
+Manage categories (income + expense)
+
+Toggle “Default Categories” reset
+
+Manage recurring rules list
+
+3) Data Model (Database Schema)
+
+Create tables (use existing ORM / DB pattern in the project; PostgreSQL preferred):
+
+finance_categories
+
+id (pk)
+
+tenant_id (fk to tenants/owners)
+
+type ENUM('income','expense')
+
+name (string)
+
+is_default (bool)
+
+is_archived (bool)
+
+created_at, updated_at
+
+finance_transactions
+
+id (pk)
+
+tenant_id (fk)
+
+location_id (nullable fk)
+
+type ENUM('income','expense')
+
+category_id (fk)
+
+date (date)
+
+amount_cents (integer, store money as cents)
+
+description (string)
+
+vendor (string nullable)
+
+notes (text nullable)
+
+is_recurring_instance (bool default false)
+
+recurring_rule_id (nullable fk)
+
+attachment_url (string nullable) OR use existing file storage approach
+
+created_by_user_id (fk)
+
+created_at, updated_at
+
+finance_recurring_rules
+
+id (pk)
+
+tenant_id (fk)
+
+location_id (nullable fk)
+
+type ENUM('income','expense')
+
+category_id (fk)
+
+amount_cents
+
+description
+
+vendor nullable
+
+notes nullable
+
+frequency ENUM('weekly','monthly','quarterly','yearly')
+
+interval (int default 1) // every X months etc
+
+day_of_month (int nullable) // for monthly
+
+day_of_week (int nullable) // for weekly
+
+start_date (date)
+
+end_date (date nullable)
+
+next_run_date (date) // scheduler uses this
+
+is_active (bool)
+
+created_at, updated_at
+
+finance_monthly_snapshots (optional but recommended for speed; can be derived first)
+
+id (pk)
+
+tenant_id
+
+location_id nullable
+
+year (int)
+
+month (int)
+
+revenue_cents
+
+expense_cents
+
+profit_cents
+
+created_at, updated_at
+
+4) Default Categories (Seed per tenant)
+
+When tenant first opens Finance, auto-create default categories if none exist.
+
+Income defaults:
+
+Memberships
+
+Discovery/Trial Programmes
+
+Upgrades
+
+Private Lessons
+
+Grading Fees
+
+Workshops
+
+Merchandise
+
+Other Income
+
+Expense defaults:
+
+Rent
+
+Payroll
+
+Marketing
+
+Software
+
+Insurance
+
+Equipment
+
+Utilities
+
+Professional Fees
+
+Other Expenses
+
+5) Business Logic
+
+Amounts must be positive; type controls whether it is income or expense.
+
+Multi-location: if locations exist, allow choosing location; else hide location selector.
+
+Recurring rules:
+
+Provide UI to create recurring income/expense.
+
+Provide background job (or cron-like server task) that runs daily:
+
+Finds active rules where next_run_date <= today
+
+Creates a new finance_transactions row as a recurring instance
+
+Advances next_run_date according to frequency/interval
+
+Reports calculate from transactions filtered by month and location.
+
+6) API / Backend Endpoints (REST)
+
+Implement endpoints (names can match project conventions):
+
+Categories:
+
+GET /api/finance/categories
+
+POST /api/finance/categories
+
+PATCH /api/finance/categories/:id
+
+POST /api/finance/categories/:id/archive
+
+Transactions:
+
+GET /api/finance/transactions?from=&to=&type=&category_id=&location_id=&q=
+
+POST /api/finance/transactions
+
+PATCH /api/finance/transactions/:id
+
+DELETE /api/finance/transactions/:id
+
+Recurring:
+
+GET /api/finance/recurring
+
+POST /api/finance/recurring
+
+PATCH /api/finance/recurring/:id
+
+POST /api/finance/recurring/:id/toggle
+
+Dashboard/Reports:
+
+GET /api/finance/dashboard?month=&year=&location_id=
+
+GET /api/finance/reports/pnl?month=&year=&location_id=
+
+GET /api/finance/reports/expenses-by-category?month=&year=&location_id=
+
+GET /api/finance/reports/revenue-by-stream?month=&year=&location_id=
+
+GET /api/finance/reports/location-comparison?month=&year=
+
+7) UI Requirements
+
+Keep UI consistent with existing design system.
+
+Use currency formatting based on tenant setting (default GBP).
+
+Include empty states with “Add first transaction” CTA.
+
+Add validation + toast notifications.
+
+Add basic role checks: only owner/admin can delete transactions; instructors can view if permitted (if roles exist).
+
+8) Performance & Safety
+
+Always filter by tenant_id server-side (no client trust).
+
+Paginate transactions list (e.g., 25/50 per page).
+
+Store money as integer cents to avoid float issues.
+
+Avoid heavy chart libraries unless already used; simple charts are fine.
+
+9) Acceptance Tests (must pass)
+
+Create income transaction → shows on dashboard revenue MTD.
+
+Create expense transaction → updates expenses and profit.
+
+Filters work correctly (date range, category, location).
+
+Recurring rule generates a transaction when next_run_date is reached.
+
+Tenant A cannot access Tenant B finance records.
+
+Default categories created automatically when finance opened first time.
+
+10) Deliverables
+
+Database migrations
+
+Backend endpoints + tests (if test suite exists)
+
+Frontend pages (Dashboard, Transactions, Reports, Settings)
+
+Recurring job implementation with clear config (runs daily)
+
+Build this Finance module now.

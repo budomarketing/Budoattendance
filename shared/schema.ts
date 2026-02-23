@@ -1661,3 +1661,68 @@ export const bookingFormResponses = pgTable("booking_form_responses", {
 export const insertBookingFormResponseSchema = createInsertSchema(bookingFormResponses).omit({ id: true, createdAt: true });
 export type InsertBookingFormResponse = z.infer<typeof insertBookingFormResponseSchema>;
 export type BookingFormResponse = typeof bookingFormResponses.$inferSelect;
+
+// ============================================
+// FINANCE MODULE
+// ============================================
+
+export const financeCategories = pgTable("finance_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  type: text("type").notNull(), // 'income' | 'expense'
+  name: text("name").notNull(),
+  isDefault: integer("is_default").notNull().default(0),
+  isArchived: integer("is_archived").notNull().default(0),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertFinanceCategorySchema = createInsertSchema(financeCategories).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertFinanceCategory = z.infer<typeof insertFinanceCategorySchema>;
+export type FinanceCategory = typeof financeCategories.$inferSelect;
+
+export const financeTransactions = pgTable("finance_transactions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  locationId: varchar("location_id"),
+  type: text("type").notNull(), // 'income' | 'expense'
+  categoryId: varchar("category_id").notNull(),
+  date: text("date").notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  description: text("description").notNull(),
+  vendor: text("vendor"),
+  notes: text("notes"),
+  isRecurringInstance: integer("is_recurring_instance").notNull().default(0),
+  recurringRuleId: varchar("recurring_rule_id"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertFinanceTransactionSchema = createInsertSchema(financeTransactions).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertFinanceTransaction = z.infer<typeof insertFinanceTransactionSchema>;
+export type FinanceTransaction = typeof financeTransactions.$inferSelect;
+
+export const financeRecurringRules = pgTable("finance_recurring_rules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  locationId: varchar("location_id"),
+  type: text("type").notNull(), // 'income' | 'expense'
+  categoryId: varchar("category_id").notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  description: text("description").notNull(),
+  vendor: text("vendor"),
+  notes: text("notes"),
+  frequency: text("frequency").notNull(), // 'weekly' | 'monthly' | 'quarterly' | 'yearly'
+  dayOfMonth: integer("day_of_month"),
+  dayOfWeek: integer("day_of_week"),
+  startDate: text("start_date").notNull(),
+  endDate: text("end_date"),
+  nextRunDate: text("next_run_date").notNull(),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertFinanceRecurringRuleSchema = createInsertSchema(financeRecurringRules).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertFinanceRecurringRule = z.infer<typeof insertFinanceRecurringRuleSchema>;
+export type FinanceRecurringRule = typeof financeRecurringRules.$inferSelect;

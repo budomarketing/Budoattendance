@@ -39,7 +39,9 @@ export type Permission =
   | 'vault.view'
   | 'vault.manage'
   | 'prospects.view'
-  | 'prospects.manage';
+  | 'prospects.manage'
+  | 'finance.view'
+  | 'finance.manage';
 
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   owner: [
@@ -74,6 +76,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'vault.manage',
     'prospects.view',
     'prospects.manage',
+    'finance.view',
+    'finance.manage',
   ],
   manager: [
     'dashboard.view',
@@ -101,6 +105,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'vault.manage',
     'prospects.view',
     'prospects.manage',
+    'finance.view',
+    'finance.manage',
   ],
   admin: [
     'dashboard.view',
@@ -128,6 +134,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'vault.manage',
     'prospects.view',
     'prospects.manage',
+    'finance.view',
+    'finance.manage',
   ],
   instructor: [
     'dashboard.view',
