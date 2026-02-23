@@ -634,136 +634,137 @@ export default function UsersPage() {
             </div>
           ) : (
             <div className="overflow-x-auto -mx-6 px-6">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead className="hidden md:table-cell">Contact</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead className="hidden lg:table-cell">Locations</TableHead>
-                  <TableHead className="hidden sm:table-cell">Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredUsers.map((user) => (
-                  <TableRow key={user.id} data-testid={`row-user-${user.id}`}>
-                    <TableCell className="font-medium">
-                      {user.firstName} {user.lastName}
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      <div className="flex flex-col gap-1 text-sm">
-                        <span className="flex items-center gap-1 text-muted-foreground">
-                          <Mail className="w-3 h-3" />
-                          {user.email}
-                        </span>
-                        {user.phone && (
-                          <span className="flex items-center gap-1 text-muted-foreground">
-                            <Phone className="w-3 h-3" />
-                            {user.phone}
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Badge variant={getRoleBadgeVariant(user.role)} className="capitalize cursor-help">
-                            {getDisplayName(user.role)}
-                          </Badge>
-                        </TooltipTrigger>
-                        <TooltipContent side="right" className="max-w-[200px]">
-                          <p className="font-medium mb-1">{getDisplayName(user.role)} Permissions</p>
-                          <div className="text-xs space-y-0.5">
-                            {ROLE_PERMISSIONS[user.role as StaffRole]?.slice(0, 6).map((perm) => (
-                              <div key={perm} className="flex items-center gap-1">
-                                <Check className="w-3 h-3 text-green-500" />
-                                {PERMISSION_LABELS[perm]}
-                              </div>
-                            ))}
-                            {(ROLE_PERMISSIONS[user.role as StaffRole]?.length || 0) > 6 && (
-                              <div className="text-muted-foreground">
-                                +{(ROLE_PERMISSIONS[user.role as StaffRole]?.length || 0) - 6} more
-                              </div>
-                            )}
-                          </div>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TableCell>
-                    <TableCell className="hidden lg:table-cell">
-                      <div className="flex flex-wrap gap-1">
-                        {user.locations.slice(0, 2).map((locId) => (
-                          <Badge key={locId} variant="outline" className="text-xs">
-                            {getLocationName(locId)}
-                          </Badge>
-                        ))}
-                        {user.locations.length > 2 && (
-                          <Badge variant="outline" className="text-xs">
-                            +{user.locations.length - 2}
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      <Badge variant={user.status === "active" ? "default" : "secondary"}>
-                        {user.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" data-testid={`button-user-menu-${user.id}`}>
-                            <MoreVertical className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleOpenDialog(user)}>
-                            <Pencil className="w-4 h-4 mr-2" />
-                            Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem 
-                            onClick={() => handleCreateAccount(user)}
-                            disabled={creatingAccount === user.id}
-                          >
-                            {creatingAccount === user.id ? (
-                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                            ) : (
-                              <Key className="w-4 h-4 mr-2" />
-                            )}
-                            Create Account
-                          </DropdownMenuItem>
-                          <DropdownMenuItem 
-                            onClick={() => handleResetPassword(user)}
-                            disabled={creatingAccount === user.id}
-                          >
-                            {creatingAccount === user.id ? (
-                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                            ) : (
-                              <Key className="w-4 h-4 mr-2" />
-                            )}
-                            Reset Password
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="text-destructive"
-                            onClick={() => handleDelete(user)}
-                          >
-                            <Trash className="w-4 h-4 mr-2" />
-                            Remove
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead className="hidden md:table-cell">Contact</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead className="hidden lg:table-cell">Locations</TableHead>
+                    <TableHead className="hidden sm:table-cell">Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {filteredUsers.map((user) => (
+                    <TableRow key={user.id} data-testid={`row-user-${user.id}`}>
+                      <TableCell className="font-medium">
+                        {user.firstName} {user.lastName}
+                        <div className="md:hidden text-xs text-muted-foreground mt-0.5">{user.email}</div>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <div className="flex flex-col gap-1 text-sm">
+                          <span className="flex items-center gap-1 text-muted-foreground">
+                            <Mail className="w-3 h-3" />
+                            {user.email}
+                          </span>
+                          {user.phone && (
+                            <span className="flex items-center gap-1 text-muted-foreground">
+                              <Phone className="w-3 h-3" />
+                              {user.phone}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Badge variant={getRoleBadgeVariant(user.role)} className="capitalize cursor-help">
+                              {getDisplayName(user.role)}
+                            </Badge>
+                          </TooltipTrigger>
+                          <TooltipContent side="right" className="max-w-[200px]">
+                            <p className="font-medium mb-1">{getDisplayName(user.role)} Permissions</p>
+                            <div className="text-xs space-y-0.5">
+                              {ROLE_PERMISSIONS[user.role as StaffRole]?.slice(0, 6).map((perm) => (
+                                <div key={perm} className="flex items-center gap-1">
+                                  <Check className="w-3 h-3 text-green-500" />
+                                  {PERMISSION_LABELS[perm]}
+                                </div>
+                              ))}
+                              {(ROLE_PERMISSIONS[user.role as StaffRole]?.length || 0) > 6 && (
+                                <div className="text-muted-foreground">
+                                  +{(ROLE_PERMISSIONS[user.role as StaffRole]?.length || 0) - 6} more
+                                </div>
+                              )}
+                            </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TableCell>
+                      <TableCell className="hidden lg:table-cell">
+                        <div className="flex flex-wrap gap-1">
+                          {user.locations.slice(0, 2).map((locId) => (
+                            <Badge key={locId} variant="outline" className="text-xs">
+                              {getLocationName(locId)}
+                            </Badge>
+                          ))}
+                          {user.locations.length > 2 && (
+                            <Badge variant="outline" className="text-xs">
+                              +{user.locations.length - 2}
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">
+                        <Badge variant={user.status === "active" ? "default" : "secondary"}>
+                          {user.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" data-testid={`button-user-menu-${user.id}`}>
+                              <MoreVertical className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => handleOpenDialog(user)}>
+                              <Pencil className="w-4 h-4 mr-2" />
+                              Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem 
+                              onClick={() => handleCreateAccount(user)}
+                              disabled={creatingAccount === user.id}
+                            >
+                              {creatingAccount === user.id ? (
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              ) : (
+                                <Key className="w-4 h-4 mr-2" />
+                              )}
+                              Create Account
+                            </DropdownMenuItem>
+                            <DropdownMenuItem 
+                              onClick={() => handleResetPassword(user)}
+                              disabled={creatingAccount === user.id}
+                            >
+                              {creatingAccount === user.id ? (
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              ) : (
+                                <Key className="w-4 h-4 mr-2" />
+                              )}
+                              Reset Password
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="text-destructive"
+                              onClick={() => handleDelete(user)}
+                            >
+                              <Trash className="w-4 h-4 mr-2" />
+                              Remove
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           )}
         </CardContent>
       </Card>
 
       <Dialog open={credentialsDialog.open} onOpenChange={(open) => setCredentialsDialog(prev => ({ ...prev, open }))}>
-        <DialogContent className="sm:max-w-[450px]">
+        <DialogContent className="w-[95vw] sm:max-w-[450px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Key className="w-5 h-5" />

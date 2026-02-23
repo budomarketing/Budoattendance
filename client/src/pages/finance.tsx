@@ -406,8 +406,7 @@ export default function Finance() {
             }}
             data-testid="button-sync-stripe"
           >
-            {syncingStripe ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
-            Sync Stripe
+            {syncingStripe ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}<span className="hidden sm:inline ml-2">Sync Stripe</span><span className="sm:hidden ml-2">Stripe</span>
           </Button>
           <Button
             variant="outline"
@@ -431,8 +430,7 @@ export default function Finance() {
             }}
             data-testid="button-sync-gocardless"
           >
-            {syncingGC ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
-            Sync GoCardless
+            {syncingGC ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}<span className="hidden sm:inline ml-2">Sync GoCardless</span><span className="sm:hidden ml-2">GC</span>
           </Button>
           <Button
             variant="outline"
@@ -445,7 +443,7 @@ export default function Finance() {
             }}
             data-testid="button-refresh-finance"
           >
-            <RefreshCw className="w-4 h-4 mr-2" /> Refresh
+            <RefreshCw className="w-4 h-4" /><span className="hidden sm:inline ml-2">Refresh</span>
           </Button>
         </div>
       </div>
@@ -461,16 +459,16 @@ export default function Finance() {
         {/* Dashboard Tab */}
         <TabsContent value="dashboard">
           <div className="flex flex-col md:flex-row gap-3 mb-6">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Label>From</Label>
-              <Input type="date" value={dashStartDate} onChange={e => setDashStartDate(e.target.value)} className="w-[160px]" data-testid="input-dash-start-date" />
+              <Input type="date" value={dashStartDate} onChange={e => setDashStartDate(e.target.value)} className="w-full sm:w-[160px]" data-testid="input-dash-start-date" />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Label>To</Label>
-              <Input type="date" value={dashEndDate} onChange={e => setDashEndDate(e.target.value)} className="w-[160px]" data-testid="input-dash-end-date" />
+              <Input type="date" value={dashEndDate} onChange={e => setDashEndDate(e.target.value)} className="w-full sm:w-[160px]" data-testid="input-dash-end-date" />
             </div>
             <Select value={dashLocationId} onValueChange={setDashLocationId}>
-              <SelectTrigger className="w-[200px]" data-testid="select-dash-location">
+              <SelectTrigger className="w-full sm:w-[200px]" data-testid="select-dash-location">
                 <SelectValue placeholder="All Locations" />
               </SelectTrigger>
               <SelectContent>
@@ -555,12 +553,12 @@ export default function Finance() {
                           data={pieChartData}
                           cx="50%"
                           cy="50%"
-                          outerRadius={100}
+                          outerRadius={80}
                           innerRadius={50}
                           paddingAngle={2}
                           dataKey="value"
                           nameKey="name"
-                          label={({ name, value }) => `${name}: £${value.toFixed(0)}`}
+                          label={({ name }) => name}
                           labelLine={true}
                         >
                           {pieChartData.map((_, i) => (
@@ -625,7 +623,7 @@ export default function Finance() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
             <div className="flex flex-wrap gap-3">
               <Select value={txTypeFilter} onValueChange={setTxTypeFilter}>
-                <SelectTrigger className="w-[150px]" data-testid="select-tx-type-filter">
+                <SelectTrigger className="w-full sm:w-[150px]" data-testid="select-tx-type-filter">
                   <SelectValue placeholder="All Types" />
                 </SelectTrigger>
                 <SelectContent>
@@ -635,7 +633,7 @@ export default function Finance() {
                 </SelectContent>
               </Select>
               <Select value={txCategoryFilter} onValueChange={setTxCategoryFilter}>
-                <SelectTrigger className="w-[180px]" data-testid="select-tx-category-filter">
+                <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-tx-category-filter">
                   <SelectValue placeholder="All Categories" />
                 </SelectTrigger>
                 <SelectContent>
@@ -645,8 +643,8 @@ export default function Finance() {
                   ))}
                 </SelectContent>
               </Select>
-              <Input type="date" value={txStartDate} onChange={e => setTxStartDate(e.target.value)} className="w-[150px]" placeholder="Start date" data-testid="input-tx-start-date" />
-              <Input type="date" value={txEndDate} onChange={e => setTxEndDate(e.target.value)} className="w-[150px]" placeholder="End date" data-testid="input-tx-end-date" />
+              <Input type="date" value={txStartDate} onChange={e => setTxStartDate(e.target.value)} className="w-full sm:w-[150px]" placeholder="Start date" data-testid="input-tx-start-date" />
+              <Input type="date" value={txEndDate} onChange={e => setTxEndDate(e.target.value)} className="w-full sm:w-[150px]" placeholder="End date" data-testid="input-tx-end-date" />
             </div>
             <Button onClick={openAddTx} data-testid="button-add-transaction">
               <Plus className="w-4 h-4 mr-2" /> Add Transaction
@@ -663,9 +661,9 @@ export default function Finance() {
                       <TableHead>Type</TableHead>
                       <TableHead>Category</TableHead>
                       <TableHead>Description</TableHead>
-                      <TableHead>Vendor</TableHead>
+                      <TableHead className="hidden sm:table-cell">Vendor</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
-                      <TableHead>Location</TableHead>
+                      <TableHead className="hidden sm:table-cell">Location</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -683,9 +681,9 @@ export default function Finance() {
                           </TableCell>
                           <TableCell>{getCategoryName(tx.categoryId)}</TableCell>
                           <TableCell>{tx.description}</TableCell>
-                          <TableCell>{tx.vendor || "—"}</TableCell>
+                          <TableCell className="hidden sm:table-cell">{tx.vendor || "—"}</TableCell>
                           <TableCell className="text-right font-medium">{formatGBP(tx.amountCents)}</TableCell>
-                          <TableCell>{getLocationName(tx.locationId)}</TableCell>
+                          <TableCell className="hidden sm:table-cell">{getLocationName(tx.locationId)}</TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1">
                               <Button variant="ghost" size="icon" onClick={() => openEditTx(tx)} data-testid={`button-edit-transaction-${tx.id}`}>
@@ -725,8 +723,8 @@ export default function Finance() {
                       <TableHead>Category</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead>Frequency</TableHead>
-                      <TableHead>Next Run</TableHead>
-                      <TableHead>Status</TableHead>
+                      <TableHead className="hidden sm:table-cell">Next Run</TableHead>
+                      <TableHead className="hidden sm:table-cell">Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -745,8 +743,8 @@ export default function Finance() {
                           <TableCell>{getCategoryName(rule.categoryId)}</TableCell>
                           <TableCell className="text-right">{formatGBP(rule.amountCents)}</TableCell>
                           <TableCell className="capitalize">{rule.frequency}</TableCell>
-                          <TableCell>{new Date(rule.nextRunDate).toLocaleDateString("en-GB")}</TableCell>
-                          <TableCell>
+                          <TableCell className="hidden sm:table-cell">{new Date(rule.nextRunDate).toLocaleDateString("en-GB")}</TableCell>
+                          <TableCell className="hidden sm:table-cell">
                             <Badge variant={rule.isActive === 1 ? "default" : "secondary"}>{rule.isActive === 1 ? "Active" : "Inactive"}</Badge>
                           </TableCell>
                           <TableCell className="text-right">

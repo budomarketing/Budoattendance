@@ -203,7 +203,7 @@ export default function Dashboard() {
           <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Dashboard</h1>
           <p className="text-muted-foreground">Overview of your schools and performance</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <InstallAppButton isInstallable={isInstallable} onInstall={install} />
           <div className="flex items-center gap-2 text-sm text-muted-foreground bg-secondary/50 px-3 py-1 rounded-full border border-border">
             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>

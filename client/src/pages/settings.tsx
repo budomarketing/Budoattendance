@@ -199,13 +199,14 @@ function ProspectsSettingsTab() {
           ) : trialTypes.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">No trial types configured. Click "Add Trial Type" to create one.</p>
           ) : (
+            <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Kind</TableHead>
-                  <TableHead>Price</TableHead>
-                  <TableHead>Duration</TableHead>
+                  <TableHead className="hidden sm:table-cell">Price</TableHead>
+                  <TableHead className="hidden sm:table-cell">Duration</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -218,8 +219,8 @@ function ProspectsSettingsTab() {
                         {t.trialKind === "FREE" ? "Free" : "Paid"}
                       </Badge>
                     </TableCell>
-                    <TableCell>{t.trialKind === "PAID" && t.price ? `£${t.price}` : "—"}</TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">{t.trialKind === "PAID" && t.price ? `£${t.price}` : "—"}</TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       {t.durationMode === "ONE_CLASS" ? "One Class" :
                        t.durationMode === "DAYS" ? `${t.durationValue} Days` :
                        `${t.durationValue} Classes`}
@@ -236,6 +237,7 @@ function ProspectsSettingsTab() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -259,12 +261,13 @@ function ProspectsSettingsTab() {
           ) : pipelineStages.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">No pipeline stages configured yet.</p>
           ) : (
+            <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Order</TableHead>
                   <TableHead>Label</TableHead>
-                  <TableHead>Key</TableHead>
+                  <TableHead className="hidden sm:table-cell">Key</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -273,7 +276,7 @@ function ProspectsSettingsTab() {
                   <TableRow key={s.id} data-testid={`settings-row-stage-${s.id}`}>
                     <TableCell className="text-muted-foreground">{idx + 1}</TableCell>
                     <TableCell className="font-medium">{s.label}</TableCell>
-                    <TableCell><Badge variant="outline">{s.key}</Badge></TableCell>
+                    <TableCell className="hidden sm:table-cell"><Badge variant="outline">{s.key}</Badge></TableCell>
                     <TableCell className="text-right">
                       <Button variant="ghost" size="icon" onClick={() => openEditStage(s)} data-testid={`button-edit-stage-${s.id}`}>
                         <Edit className="w-4 h-4" />
@@ -286,6 +289,7 @@ function ProspectsSettingsTab() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -308,7 +312,7 @@ function ProspectsSettingsTab() {
 
       {/* Add/Edit Trial Type Dialog */}
       <Dialog open={showAddTrialType} onOpenChange={v => { if (!v) resetTrialTypeForm(); setShowAddTrialType(v); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editingTrialType ? "Edit Trial Type" : "Add Trial Type"}</DialogTitle>
             <DialogDescription>
@@ -369,7 +373,7 @@ function ProspectsSettingsTab() {
 
       {/* Add/Edit Pipeline Stage Dialog */}
       <Dialog open={showAddStage} onOpenChange={v => { if (!v) resetStageForm(); setShowAddStage(v); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editingStage ? "Edit Pipeline Stage" : "Add Pipeline Stage"}</DialogTitle>
             <DialogDescription>
@@ -2360,11 +2364,12 @@ export default function Settings() {
                   <p>No programmes created yet. Add your first programme to get started.</p>
                 </div>
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Name</TableHead>
-                      <TableHead>Billing</TableHead>
+                      <TableHead className="hidden sm:table-cell">Billing</TableHead>
                       <TableHead>Amount</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
@@ -2381,7 +2386,7 @@ export default function Settings() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="hidden sm:table-cell">
                           <Badge variant="outline">{formatBillingType(programme.billingType)}</Badge>
                         </TableCell>
                         <TableCell className="font-mono">
@@ -2414,6 +2419,7 @@ export default function Settings() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
             <CardFooter className="border-t bg-muted/50 px-6 py-4">
@@ -2427,7 +2433,7 @@ export default function Settings() {
                     Add Programme
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-w-[95vw] sm:max-w-lg">
                   <DialogHeader>
                     <DialogTitle>{editingProgramme ? "Edit Programme" : "Add New Programme"}</DialogTitle>
                     <DialogDescription>
@@ -2538,12 +2544,13 @@ export default function Settings() {
                   <p>No payment links created yet. Add your first payment link to get started.</p>
                 </div>
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Name</TableHead>
-                      <TableHead>URL</TableHead>
-                      <TableHead>Programme</TableHead>
+                      <TableHead className="hidden sm:table-cell">URL</TableHead>
+                      <TableHead className="hidden md:table-cell">Programme</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
@@ -2561,7 +2568,7 @@ export default function Settings() {
                               )}
                             </div>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="hidden sm:table-cell">
                             <a 
                               href={link.url} 
                               target="_blank" 
@@ -2571,7 +2578,7 @@ export default function Settings() {
                               {link.url.length > 40 ? link.url.substring(0, 40) + "..." : link.url}
                             </a>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="hidden md:table-cell">
                             {linkedProgramme ? (
                               <Badge variant="outline">{linkedProgramme.name}</Badge>
                             ) : (
@@ -2606,6 +2613,7 @@ export default function Settings() {
                     })}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
             <CardFooter className="border-t bg-muted/50 px-6 py-4">
@@ -2619,7 +2627,7 @@ export default function Settings() {
                     Add Payment Link
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-w-[95vw] sm:max-w-lg">
                   <DialogHeader>
                     <DialogTitle>{editingPaymentLink ? "Edit Payment Link" : "Add New Payment Link"}</DialogTitle>
                     <DialogDescription>
@@ -3367,7 +3375,7 @@ export default function Settings() {
                       </div>
                     </div>
                     
-                    <div className="space-y-4 border-l pl-6">
+                    <div className="space-y-4 border-t md:border-t-0 md:border-l pt-4 md:pt-0 md:pl-6">
                       <Label>Schedule & Classes</Label>
                       <div className="grid gap-2">
                         <div className="grid grid-cols-2 gap-2">
@@ -3481,7 +3489,7 @@ export default function Settings() {
                       </div>
                     </div>
 
-                    <div className="space-y-4 border-l pl-6">
+                    <div className="space-y-4 border-t md:border-t-0 md:border-l pt-4 md:pt-0 md:pl-6">
                       <Label>Schedule & Classes</Label>
                       <div className="grid gap-2">
                         <div className="grid grid-cols-2 gap-2">
@@ -3540,12 +3548,13 @@ export default function Settings() {
               </Dialog>
             </CardHeader>
             <CardContent>
+              <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Address</TableHead>
-                    <TableHead>Schedule</TableHead>
+                    <TableHead className="hidden sm:table-cell">Address</TableHead>
+                    <TableHead className="hidden md:table-cell">Schedule</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -3563,13 +3572,13 @@ export default function Settings() {
                           {loc.name}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden sm:table-cell">
                         <div className="flex flex-col text-sm">
                           <span>{loc.address || "-"}</span>
                           <span className="text-xs text-muted-foreground">{loc.country}</span>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden md:table-cell">
                          {loc.schedule && loc.schedule.length > 0 ? (
                            <div className="flex flex-wrap gap-1">
                              {loc.schedule.slice(0, 2).map((s, i) => (
@@ -3609,6 +3618,7 @@ export default function Settings() {
                   ))}
                 </TableBody>
               </Table>
+            </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -3634,7 +3644,7 @@ export default function Settings() {
                     Add Link
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-w-[95vw] sm:max-w-lg">
                   <DialogHeader>
                     <DialogTitle>{editingLink ? "Edit Link" : "Add External Link"}</DialogTitle>
                     <DialogDescription>Add a link that will appear in your sidebar navigation.</DialogDescription>
@@ -3679,11 +3689,12 @@ export default function Settings() {
                   <p className="text-sm">Add links to external sites that will appear in your sidebar</p>
                 </div>
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Name</TableHead>
-                      <TableHead>URL</TableHead>
+                      <TableHead className="hidden sm:table-cell">URL</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -3691,10 +3702,10 @@ export default function Settings() {
                     {externalLinks.map((link) => (
                       <TableRow key={link.id} data-testid={`row-link-${link.id}`}>
                         <TableCell className="font-medium">{link.name}</TableCell>
-                        <TableCell>
+                        <TableCell className="hidden sm:table-cell">
                           <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline flex items-center gap-1">
-                            {link.url}
-                            <ExternalLink className="w-3 h-3" />
+                            <span className="truncate max-w-[200px] inline-block">{link.url}</span>
+                            <ExternalLink className="w-3 h-3 flex-shrink-0" />
                           </a>
                         </TableCell>
                         <TableCell className="text-right">
@@ -3721,6 +3732,7 @@ export default function Settings() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -3746,7 +3758,7 @@ export default function Settings() {
                     Add Style
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-w-[95vw] sm:max-w-lg">
                   <DialogHeader>
                     <DialogTitle>{editingStyle ? "Edit Style" : "Add Style"}</DialogTitle>
                     <DialogDescription>Create a martial arts style with its own belt progression.</DialogDescription>
@@ -3988,7 +4000,7 @@ export default function Settings() {
               }
             }
           }}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>{editingBeltRank ? "Edit Belt" : "Add Belt"}</DialogTitle>
                 <DialogDescription>Define a belt rank for this style's progression.</DialogDescription>
@@ -4237,7 +4249,7 @@ export default function Settings() {
                       Add Award Type
                     </Button>
                   </DialogTrigger>
-                  <DialogContent>
+                  <DialogContent className="max-w-[95vw] sm:max-w-lg">
                     <DialogHeader>
                       <DialogTitle>{editingAward ? "Edit Award Type" : "Add Award Type"}</DialogTitle>
                       <DialogDescription>Define an award that can be given to students.</DialogDescription>
@@ -4287,6 +4299,7 @@ export default function Settings() {
                     <p className="text-sm">Add your first award type to start recognizing students.</p>
                   </div>
                 ) : (
+                  <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -4333,6 +4346,7 @@ export default function Settings() {
                       ))}
                     </TableBody>
                   </Table>
+                  </div>
                 )}
               </CardContent>
             </Card>
@@ -4393,7 +4407,7 @@ export default function Settings() {
                           {level.level}
                         </div>
                         <Star className="w-6 h-6" style={{ color: level.color, fill: level.color }} />
-                        <div className="flex-1 grid grid-cols-3 gap-3">
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div>
                             <Label className="text-xs text-muted-foreground">Min Points</Label>
                             <Input
@@ -4472,7 +4486,7 @@ export default function Settings() {
                       Add Reward
                     </Button>
                   </DialogTrigger>
-                  <DialogContent>
+                  <DialogContent className="max-w-[95vw] sm:max-w-lg">
                     <DialogHeader>
                       <DialogTitle>{editingStarReward ? "Edit Reward" : "Add Physical Reward"}</DialogTitle>
                       <DialogDescription>Define a reward that students receive when they reach a star level.</DialogDescription>
@@ -4539,12 +4553,13 @@ export default function Settings() {
                     <p className="text-sm">Add rewards that students can earn at each star level.</p>
                   </div>
                 ) : (
+                  <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Star Level</TableHead>
                         <TableHead>Reward</TableHead>
-                        <TableHead>Description</TableHead>
+                        <TableHead className="hidden sm:table-cell">Description</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -4560,7 +4575,7 @@ export default function Settings() {
                               </div>
                             </TableCell>
                             <TableCell className="font-medium">{reward.name}</TableCell>
-                            <TableCell className="text-muted-foreground">{reward.description || "-"}</TableCell>
+                            <TableCell className="text-muted-foreground hidden sm:table-cell">{reward.description || "-"}</TableCell>
                             <TableCell className="text-right">
                               <Button
                                 variant="ghost"
@@ -4585,6 +4600,7 @@ export default function Settings() {
                       })}
                     </TableBody>
                   </Table>
+                  </div>
                 )}
               </CardContent>
             </Card>
@@ -4618,7 +4634,7 @@ export default function Settings() {
                       Add Task Stripe
                     </Button>
                   </DialogTrigger>
-                  <DialogContent>
+                  <DialogContent className="max-w-[95vw] sm:max-w-lg">
                     <DialogHeader>
                       <DialogTitle>{editingTaskStripe ? "Edit Task Stripe" : "Add Task Stripe"}</DialogTitle>
                       <DialogDescription>Define a stripe type that can be awarded to students for completing tasks.</DialogDescription>
@@ -4708,12 +4724,13 @@ export default function Settings() {
                       {taskStripeTypes.filter(s => s.category === 'physical').length === 0 ? (
                         <p className="text-sm text-muted-foreground ml-5">No physical task stripes yet.</p>
                       ) : (
+                        <div className="overflow-x-auto">
                         <Table>
                           <TableHeader>
                             <TableRow>
                               <TableHead>Stripe</TableHead>
                               <TableHead>Name</TableHead>
-                              <TableHead>Description</TableHead>
+                              <TableHead className="hidden sm:table-cell">Description</TableHead>
                               <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                           </TableHeader>
@@ -4724,7 +4741,7 @@ export default function Settings() {
                                   <div className="w-8 h-3 rounded" style={{ backgroundColor: stripe.colour }}></div>
                                 </TableCell>
                                 <TableCell className="font-medium">{stripe.name}</TableCell>
-                                <TableCell className="text-muted-foreground">{stripe.description || "-"}</TableCell>
+                                <TableCell className="text-muted-foreground hidden sm:table-cell">{stripe.description || "-"}</TableCell>
                                 <TableCell className="text-right">
                                   <Button
                                     variant="ghost"
@@ -4748,6 +4765,7 @@ export default function Settings() {
                             ))}
                           </TableBody>
                         </Table>
+                        </div>
                       )}
                     </div>
 
@@ -4761,12 +4779,13 @@ export default function Settings() {
                       {taskStripeTypes.filter(s => s.category === 'life_skills').length === 0 ? (
                         <p className="text-sm text-muted-foreground ml-5">No life skills task stripes yet.</p>
                       ) : (
+                        <div className="overflow-x-auto">
                         <Table>
                           <TableHeader>
                             <TableRow>
                               <TableHead>Stripe</TableHead>
                               <TableHead>Name</TableHead>
-                              <TableHead>Description</TableHead>
+                              <TableHead className="hidden sm:table-cell">Description</TableHead>
                               <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                           </TableHeader>
@@ -4777,7 +4796,7 @@ export default function Settings() {
                                   <div className="w-8 h-3 rounded" style={{ backgroundColor: stripe.colour }}></div>
                                 </TableCell>
                                 <TableCell className="font-medium">{stripe.name}</TableCell>
-                                <TableCell className="text-muted-foreground">{stripe.description || "-"}</TableCell>
+                                <TableCell className="text-muted-foreground hidden sm:table-cell">{stripe.description || "-"}</TableCell>
                                 <TableCell className="text-right">
                                   <Button
                                     variant="ghost"
@@ -4801,6 +4820,7 @@ export default function Settings() {
                             ))}
                           </TableBody>
                         </Table>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -4947,7 +4967,7 @@ export default function Settings() {
 
       {/* Delete Location Confirmation Dialog */}
       <Dialog open={!!deleteConfirm} onOpenChange={(open) => !open && setDeleteConfirm(null)}>
-        <DialogContent>
+        <DialogContent className="max-w-[95vw] sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Delete Location</DialogTitle>
             <DialogDescription>

@@ -82,7 +82,7 @@ function DraggableProspectCard({
             <Eye className="w-3.5 h-3.5" />
           </Button>
         </div>
-        <div className="flex items-center justify-between mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center justify-between mt-2 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
           <Button
             variant="outline"
             size="sm"
@@ -416,7 +416,7 @@ export default function Prospects() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
         <Card><CardContent className="p-4 text-center">
           <p className="text-xs text-muted-foreground">Total Active</p>
           <p className="text-2xl font-bold" data-testid="text-kpi-total-active">{kpis?.totalActive ?? 0}</p>
@@ -445,7 +445,7 @@ export default function Prospects() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="mb-4">
+        <TabsList className="mb-4 overflow-x-auto whitespace-nowrap">
           <TabsTrigger value="inbox" data-testid="tab-inbox">Inbox</TabsTrigger>
           <TabsTrigger value="pipeline" data-testid="tab-pipeline">Pipeline</TabsTrigger>
           <TabsTrigger value="settings" data-testid="tab-settings">Settings</TabsTrigger>
@@ -467,7 +467,7 @@ export default function Prospects() {
                   />
                 </div>
                 <Select value={stageFilter} onValueChange={setStageFilter}>
-                  <SelectTrigger className="w-[180px]" data-testid="select-stage-filter">
+                  <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-stage-filter">
                     <SelectValue placeholder="All Stages" />
                   </SelectTrigger>
                   <SelectContent>
@@ -478,7 +478,7 @@ export default function Prospects() {
                   </SelectContent>
                 </Select>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-[160px]" data-testid="select-status-filter">
+                  <SelectTrigger className="w-full sm:w-[160px]" data-testid="select-status-filter">
                     <SelectValue placeholder="All Statuses" />
                   </SelectTrigger>
                   <SelectContent>
@@ -497,11 +497,11 @@ export default function Prospects() {
                     <TableRow>
                       <TableHead>Name</TableHead>
                       <TableHead>Contact</TableHead>
-                      <TableHead>Age Group</TableHead>
-                      <TableHead>Source</TableHead>
+                      <TableHead className="hidden sm:table-cell">Age Group</TableHead>
+                      <TableHead className="hidden sm:table-cell">Source</TableHead>
                       <TableHead>Stage</TableHead>
-                      <TableHead>Next Action</TableHead>
-                      <TableHead>Created</TableHead>
+                      <TableHead className="hidden md:table-cell">Next Action</TableHead>
+                      <TableHead className="hidden md:table-cell">Created</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -525,17 +525,17 @@ export default function Prospects() {
                             <div className="text-sm">{p.phone || "—"}</div>
                             <div className="text-xs text-muted-foreground">{p.email || "—"}</div>
                           </TableCell>
-                          <TableCell>{p.ageGroup}</TableCell>
-                          <TableCell>{p.leadSource || "—"}</TableCell>
+                          <TableCell className="hidden sm:table-cell">{p.ageGroup}</TableCell>
+                          <TableCell className="hidden sm:table-cell">{p.leadSource || "—"}</TableCell>
                           <TableCell>
                             <Badge variant={stageBadgeVariant(p.stage)} data-testid={`badge-stage-${p.id}`}>
                               {p.stage?.replace(/_/g, " ")}
                             </Badge>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="hidden md:table-cell">
                             {p.nextActionDueAt ? new Date(p.nextActionDueAt).toLocaleDateString("en-GB") : "—"}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="hidden md:table-cell">
                             {p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-GB") : "—"}
                           </TableCell>
                           <TableCell className="text-right">
@@ -561,7 +561,7 @@ export default function Prospects() {
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
           >
-            <div className="flex gap-4 overflow-x-auto pb-4">
+            <div className="flex gap-4 overflow-x-auto pb-4" style={{ WebkitOverflowScrolling: "touch" }}>
               {sortedStages.map((stage, stageIdx) => {
                 const stageProspects = prospectsByStage[stage.key] || [];
                 return (
@@ -671,13 +671,13 @@ export default function Prospects() {
 
       {/* Add Prospect Dialog */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add Prospect</DialogTitle>
             <DialogDescription>Enter the prospect's details below.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>First Name *</Label>
                 <Input value={addForm.firstName} onChange={e => setAddForm(f => ({ ...f, firstName: e.target.value }))} data-testid="input-add-first-name" />
@@ -687,7 +687,7 @@ export default function Prospects() {
                 <Input value={addForm.lastName} onChange={e => setAddForm(f => ({ ...f, lastName: e.target.value }))} data-testid="input-add-last-name" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Phone</Label>
                 <Input value={addForm.phone} onChange={e => setAddForm(f => ({ ...f, phone: e.target.value }))} data-testid="input-add-phone" />
@@ -697,7 +697,7 @@ export default function Prospects() {
                 <Input value={addForm.email} onChange={e => setAddForm(f => ({ ...f, email: e.target.value }))} data-testid="input-add-email" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Age Group</Label>
                 <Select value={addForm.ageGroup} onValueChange={v => setAddForm(f => ({ ...f, ageGroup: v }))}>
@@ -740,7 +740,7 @@ export default function Prospects() {
 
       {/* Prospect Detail Dialog */}
       <Dialog open={showDetailDialog} onOpenChange={v => { setShowDetailDialog(v); if (!v) setSelectedProspect(null); }}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {selectedProspect ? `${selectedProspect.firstName} ${selectedProspect.lastName}` : "Prospect Details"}
@@ -945,7 +945,7 @@ export default function Prospects() {
 
       {/* Book Trial Dialog */}
       <Dialog open={showBookTrialDialog} onOpenChange={setShowBookTrialDialog}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Book Trial</DialogTitle>
             <DialogDescription>Schedule a trial session for {selectedProspect?.firstName} {selectedProspect?.lastName}.</DialogDescription>
@@ -991,13 +991,13 @@ export default function Prospects() {
 
       {/* Convert to Member Dialog */}
       <Dialog open={showConvertDialog} onOpenChange={setShowConvertDialog}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Convert to Member</DialogTitle>
             <DialogDescription>Complete the details to convert {selectedProspect?.firstName} {selectedProspect?.lastName} into a student member.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>First Name</Label>
                 <Input value={convertForm.firstName} onChange={e => setConvertForm(f => ({ ...f, firstName: e.target.value }))} data-testid="input-convert-first-name" />
@@ -1007,7 +1007,7 @@ export default function Prospects() {
                 <Input value={convertForm.lastName} onChange={e => setConvertForm(f => ({ ...f, lastName: e.target.value }))} data-testid="input-convert-last-name" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Email</Label>
                 <Input value={convertForm.email} onChange={e => setConvertForm(f => ({ ...f, email: e.target.value }))} data-testid="input-convert-email" />
@@ -1017,7 +1017,7 @@ export default function Prospects() {
                 <Input value={convertForm.phone} onChange={e => setConvertForm(f => ({ ...f, phone: e.target.value }))} data-testid="input-convert-phone" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Enrolment Number *</Label>
                 <Input value={convertForm.enrollmentNumber} onChange={e => setConvertForm(f => ({ ...f, enrollmentNumber: e.target.value }))} data-testid="input-convert-enrollment" />
@@ -1027,7 +1027,7 @@ export default function Prospects() {
                 <Input value={convertForm.rank} onChange={e => setConvertForm(f => ({ ...f, rank: e.target.value }))} data-testid="input-convert-rank" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Belt Colour</Label>
                 <Input value={convertForm.beltColor} onChange={e => setConvertForm(f => ({ ...f, beltColor: e.target.value }))} data-testid="input-convert-belt-colour" />
@@ -1037,7 +1037,7 @@ export default function Prospects() {
                 <Input type="date" value={convertForm.joinDate} onChange={e => setConvertForm(f => ({ ...f, joinDate: e.target.value }))} data-testid="input-convert-join-date" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Country *</Label>
                 <Input value={convertForm.country} onChange={e => setConvertForm(f => ({ ...f, country: e.target.value }))} data-testid="input-convert-country" />
@@ -1059,7 +1059,7 @@ export default function Prospects() {
       </Dialog>
       {/* Add Trial Type Dialog */}
       <Dialog open={showAddTrialTypeDialog} onOpenChange={setShowAddTrialTypeDialog}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Add Trial Type</DialogTitle>
             <DialogDescription>Create a new trial type for booking prospects.</DialogDescription>

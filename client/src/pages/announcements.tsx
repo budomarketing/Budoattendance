@@ -458,37 +458,37 @@ export default function AnnouncementsPage() {
 
   return (
     <Layout>
-      <div className="p-6">
-        <div className="flex items-center justify-between mb-6">
+      <div className="p-4 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-2">
           <div>
-            <h1 className="text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Student Portal Content</h1>
-            <p className="text-muted-foreground mt-1">Manage announcements and external links for the student portal</p>
+            <h1 className="text-2xl sm:text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Student Portal Content</h1>
+            <p className="text-muted-foreground mt-1 text-sm sm:text-base">Manage announcements and external links for the student portal</p>
           </div>
         </div>
 
         <Tabs defaultValue="announcements" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="announcements" className="flex items-center gap-2">
+          <TabsList className="w-full sm:w-auto flex">
+            <TabsTrigger value="announcements" className="flex items-center gap-2 flex-1 sm:flex-initial">
               <Megaphone className="w-4 h-4" />
-              Announcements
+              <span className="hidden sm:inline">Announcements</span>
             </TabsTrigger>
-            <TabsTrigger value="links" className="flex items-center gap-2">
+            <TabsTrigger value="links" className="flex items-center gap-2 flex-1 sm:flex-initial">
               <Link className="w-4 h-4" />
-              External Links
+              <span className="hidden sm:inline">External Links</span>
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="announcements">
-            <div className="flex justify-end gap-2 mb-4">
+            <div className="flex flex-wrap justify-end gap-2 mb-4">
               {can("settings.manage") && (
                 <>
-                  <Button variant="outline" onClick={handlePublishScheduled} data-testid="button-publish-scheduled">
-                    <Clock className="w-4 h-4 mr-2" />
-                    Publish Scheduled
+                  <Button variant="outline" size="sm" onClick={handlePublishScheduled} data-testid="button-publish-scheduled">
+                    <Clock className="w-4 h-4 sm:mr-2" />
+                    <span className="hidden sm:inline">Publish Scheduled</span>
                   </Button>
-                  <Button onClick={() => handleOpenDialog()} data-testid="button-add-announcement">
-                    <Plus className="w-4 h-4 mr-2" />
-                    New Announcement
+                  <Button size="sm" onClick={() => handleOpenDialog()} data-testid="button-add-announcement">
+                    <Plus className="w-4 h-4 sm:mr-2" />
+                    <span className="hidden sm:inline">New Announcement</span>
                   </Button>
                 </>
               )}
@@ -511,14 +511,15 @@ export default function AnnouncementsPage() {
                 No announcements yet. Create your first announcement to get started.
               </div>
             ) : (
-              <Table>
+              <div className="overflow-x-auto">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Title</TableHead>
-                    <TableHead>Priority</TableHead>
+                    <TableHead className="hidden sm:table-cell">Priority</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Published</TableHead>
-                    <TableHead>Expires</TableHead>
+                    <TableHead className="hidden sm:table-cell">Published</TableHead>
+                    <TableHead className="hidden md:table-cell">Expires</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -535,8 +536,12 @@ export default function AnnouncementsPage() {
                           <div className="text-sm text-muted-foreground line-clamp-1">
                             {announcement.content.substring(0, 60)}...
                           </div>
+                          <div className="sm:hidden flex items-center gap-1 mt-1">
+                            <PriorityIcon className={`w-3 h-3 ${priorityConfig.color}`} />
+                            <span className={`text-xs ${priorityConfig.color}`}>{priorityConfig.label}</span>
+                          </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="hidden sm:table-cell">
                           <div className="flex items-center gap-1">
                             <PriorityIcon className={`w-4 h-4 ${priorityConfig.color}`} />
                             <span className={priorityConfig.color}>{priorityConfig.label}</span>
@@ -553,10 +558,10 @@ export default function AnnouncementsPage() {
                             <Badge variant="outline">Draft</Badge>
                           )}
                         </TableCell>
-                        <TableCell className="text-muted-foreground">
+                        <TableCell className="hidden sm:table-cell text-muted-foreground">
                           {formatDate(announcement.publishedAt)}
                         </TableCell>
-                        <TableCell className={expired ? 'text-destructive' : 'text-muted-foreground'}>
+                        <TableCell className={`hidden md:table-cell ${expired ? 'text-destructive' : 'text-muted-foreground'}`}>
                           {formatDate(announcement.expiresAt)}
                         </TableCell>
                         <TableCell className="text-right">
@@ -610,9 +615,10 @@ export default function AnnouncementsPage() {
                   })}
                 </TableBody>
               </Table>
+              </div>
             )}
           </CardContent>
-            </Card>
+          </Card>
           </TabsContent>
 
           <TabsContent value="links">
@@ -642,12 +648,13 @@ export default function AnnouncementsPage() {
                     No external links yet. Add a link to display it in the student portal.
                   </div>
                 ) : (
-                  <Table>
+                  <div className="overflow-x-auto">
+                    <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Name</TableHead>
-                        <TableHead>URL</TableHead>
-                        <TableHead>Description</TableHead>
+                        <TableHead className="hidden sm:table-cell">URL</TableHead>
+                        <TableHead className="hidden md:table-cell">Description</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
@@ -655,8 +662,11 @@ export default function AnnouncementsPage() {
                     <TableBody>
                       {externalLinks.map((link) => (
                         <TableRow key={link.id} data-testid={`row-link-${link.id}`}>
-                          <TableCell className="font-medium">{link.name}</TableCell>
-                          <TableCell>
+                          <TableCell className="font-medium">
+                            {link.name}
+                            <div className="sm:hidden text-xs text-primary truncate max-w-[150px]">{link.url}</div>
+                          </TableCell>
+                          <TableCell className="hidden sm:table-cell">
                             <a 
                               href={link.url} 
                               target="_blank" 
@@ -667,7 +677,7 @@ export default function AnnouncementsPage() {
                               <ExternalLink className="w-3 h-3" />
                             </a>
                           </TableCell>
-                          <TableCell className="text-muted-foreground">
+                          <TableCell className="hidden md:table-cell text-muted-foreground">
                             {link.description || '-'}
                           </TableCell>
                           <TableCell>
@@ -720,6 +730,7 @@ export default function AnnouncementsPage() {
                       ))}
                     </TableBody>
                   </Table>
+                  </div>
                 )}
               </CardContent>
             </Card>
@@ -729,7 +740,7 @@ export default function AnnouncementsPage() {
 
       {/* Add/Edit Link Dialog */}
       <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
-        <DialogContent>
+        <DialogContent className="w-[95vw] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editingLink ? 'Edit Link' : 'Add External Link'}</DialogTitle>
             <DialogDescription>
@@ -794,7 +805,7 @@ export default function AnnouncementsPage() {
 
       {/* Add/Edit Announcement Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingAnnouncement ? 'Edit Announcement' : 'New Announcement'}</DialogTitle>
             <DialogDescription>
@@ -825,7 +836,7 @@ export default function AnnouncementsPage() {
                 data-testid="input-announcement-content"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="priority">Priority</Label>
                 <Select
@@ -858,7 +869,7 @@ export default function AnnouncementsPage() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="linkUrl">Link URL (optional)</Label>
                 <Input
@@ -881,7 +892,7 @@ export default function AnnouncementsPage() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="publishedAt">Publish Date (optional)</Label>
                 <Input
@@ -927,7 +938,7 @@ export default function AnnouncementsPage() {
 
       {/* Preview Dialog */}
       <Dialog open={previewDialogOpen} onOpenChange={setPreviewDialogOpen}>
-        <DialogContent>
+        <DialogContent className="w-[95vw] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Announcement Preview</DialogTitle>
           </DialogHeader>

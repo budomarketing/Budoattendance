@@ -344,7 +344,7 @@ function LeadershipTab() {
                 />
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <Label htmlFor="manage-permission">Who can manage leadership</Label>
                   <p className="text-sm text-muted-foreground">
@@ -358,7 +358,7 @@ function LeadershipTab() {
                   }
                   disabled={updateSettingsMutation.isPending}
                 >
-                  <SelectTrigger className="w-[180px]" data-testid="select-manage-permission">
+                  <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-manage-permission">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -375,7 +375,7 @@ function LeadershipTab() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5" />
@@ -960,7 +960,7 @@ export default function Students() {
                 Import CSV
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px]">
+            <DialogContent className="max-w-[95vw] sm:max-w-[500px]">
               <DialogHeader>
                 <DialogTitle>Import Students from CSV</DialogTitle>
                 <DialogDescription>
@@ -1044,7 +1044,7 @@ export default function Students() {
                 Add Student
               </Button>
             </DialogTrigger>
-          <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-[95vw] sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Add New Student</DialogTitle>
               <DialogDescription>
@@ -1285,7 +1285,7 @@ export default function Students() {
                   )}
                 />
 
-                <div className="grid grid-cols-1 sm:grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="city"
@@ -1317,7 +1317,7 @@ export default function Students() {
                 <Separator className="my-4" />
                 <h4 className="font-medium text-sm mb-3">Emergency Contact (Optional)</h4>
 
-                <div className="grid grid-cols-1 sm:grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="emergencyContactName"
@@ -1372,7 +1372,7 @@ export default function Students() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList>
+        <TabsList className="w-full sm:w-auto">
           <TabsTrigger value="students" data-testid="tab-students">
             <Users className="h-4 w-4 mr-2" />
             Students
@@ -1523,7 +1523,7 @@ export default function Students() {
                     <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Button variant="ghost" size="icon" className="sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                             <MoreHorizontal className="w-4 h-4" />
                           </Button>
                         </DropdownMenuTrigger>

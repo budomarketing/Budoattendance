@@ -130,8 +130,8 @@ export default function InstructorManagement() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-start justify-between">
+    <div className="p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div className="flex items-start gap-4">
           <Link href="/">
             <Button variant="ghost" size="icon" className="mt-1" data-testid="button-back-dashboard">
@@ -139,18 +139,19 @@ export default function InstructorManagement() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-2xl font-bold">Instructor Management</h1>
-            <p className="text-muted-foreground">Manage instructors, class plans, and messages</p>
+            <h1 className="text-xl sm:text-2xl font-bold">Instructor Management</h1>
+            <p className="text-muted-foreground text-sm sm:text-base">Manage instructors, class plans, and messages</p>
           </div>
         </div>
         <Dialog open={showPortalInfo} onOpenChange={setShowPortalInfo}>
           <DialogTrigger asChild>
-            <Button variant="outline" data-testid="button-portal-info">
+            <Button variant="outline" data-testid="button-portal-info" className="self-start">
               <Smartphone className="w-4 h-4 mr-2" />
-              Portal Login Details
+              <span className="hidden sm:inline">Portal Login Details</span>
+              <span className="sm:hidden">Portal Info</span>
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="w-[95vw] sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>Instructor Portal Login Details</DialogTitle>
               <DialogDescription>
@@ -231,18 +232,18 @@ export default function InstructorManagement() {
       </div>
 
       <Tabs defaultValue="instructors" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="instructors" className="gap-2" data-testid="tab-instructors">
+        <TabsList className="w-full sm:w-auto flex">
+          <TabsTrigger value="instructors" className="gap-2 flex-1 sm:flex-initial" data-testid="tab-instructors">
             <Users className="w-4 h-4" />
-            Instructors ({instructors.length})
+            <span className="hidden sm:inline">Instructors</span> ({instructors.length})
           </TabsTrigger>
-          <TabsTrigger value="plans" className="gap-2" data-testid="tab-plans">
+          <TabsTrigger value="plans" className="gap-2 flex-1 sm:flex-initial" data-testid="tab-plans">
             <FileText className="w-4 h-4" />
-            Class Plans ({classPlans.length})
+            <span className="hidden sm:inline">Plans</span> ({classPlans.length})
           </TabsTrigger>
-          <TabsTrigger value="messages" className="gap-2" data-testid="tab-messages">
+          <TabsTrigger value="messages" className="gap-2 flex-1 sm:flex-initial" data-testid="tab-messages">
             <MessageSquare className="w-4 h-4" />
-            Messages ({messages.length})
+            <span className="hidden sm:inline">Messages</span> ({messages.length})
           </TabsTrigger>
         </TabsList>
 
@@ -449,12 +450,12 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <CardTitle>Instructors</CardTitle>
           <CardDescription>Manage instructor portal accounts</CardDescription>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Dialog open={showImportDialog} onOpenChange={(open) => {
             setShowImportDialog(open);
             if (!open) {
@@ -623,72 +624,75 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
             <p>No instructors yet</p>
           </div>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Specialties</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Last Login</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {instructors.map((instructor) => (
-                <TableRow key={instructor.id} data-testid={`row-instructor-${instructor.id}`}>
-                  <TableCell className="font-medium">
-                    {instructor.firstName} {instructor.lastName}
-                  </TableCell>
-                  <TableCell>{instructor.email}</TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {instructor.specialties?.slice(0, 2).map((s, i) => (
-                        <Badge key={i} variant="secondary" className="text-xs">{s}</Badge>
-                      ))}
-                      {(instructor.specialties?.length || 0) > 2 && (
-                        <Badge variant="outline" className="text-xs">+{instructor.specialties!.length - 2}</Badge>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={instructor.isActive ? "default" : "secondary"}>
-                      {instructor.isActive ? 'Active' : 'Inactive'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">
-                    {instructor.lastLoginAt ? format(new Date(instructor.lastLoginAt), 'dd MMM yyyy') : 'Never'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => handleEdit(instructor)} data-testid={`button-edit-${instructor.id}`}>
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="sm" data-testid={`button-delete-${instructor.id}`}>
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Delete Instructor?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              This will permanently delete {instructor.firstName} {instructor.lastName}'s account. This action cannot be undone.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => deleteMutation.mutate(instructor.id)}>Delete</AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
-                  </TableCell>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead className="hidden sm:table-cell">Email</TableHead>
+                  <TableHead className="hidden md:table-cell">Specialties</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="hidden sm:table-cell">Last Login</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {instructors.map((instructor) => (
+                  <TableRow key={instructor.id} data-testid={`row-instructor-${instructor.id}`}>
+                    <TableCell className="font-medium">
+                      {instructor.firstName} {instructor.lastName}
+                      <div className="sm:hidden text-xs text-muted-foreground mt-0.5">{instructor.email}</div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">{instructor.email}</TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      <div className="flex flex-wrap gap-1">
+                        {instructor.specialties?.slice(0, 2).map((s, i) => (
+                          <Badge key={i} variant="secondary" className="text-xs">{s}</Badge>
+                        ))}
+                        {(instructor.specialties?.length || 0) > 2 && (
+                          <Badge variant="outline" className="text-xs">+{instructor.specialties!.length - 2}</Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={instructor.isActive ? "default" : "secondary"}>
+                        {instructor.isActive ? 'Active' : 'Inactive'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell text-muted-foreground text-sm">
+                      {instructor.lastLoginAt ? format(new Date(instructor.lastLoginAt), 'dd MMM yyyy') : 'Never'}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => handleEdit(instructor)} data-testid={`button-edit-${instructor.id}`}>
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="sm" data-testid={`button-delete-${instructor.id}`}>
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete Instructor?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                This will permanently delete {instructor.firstName} {instructor.lastName}'s account. This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => deleteMutation.mutate(instructor.id)}>Delete</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </CardContent>
     </Card>
@@ -877,7 +881,7 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <CardTitle>Class Plans</CardTitle>
           <CardDescription>Create and share class plans with instructors</CardDescription>
@@ -895,7 +899,7 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
               Add Class Plan
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editingPlan ? 'Edit Class Plan' : 'Add Class Plan'}</DialogTitle>
             </DialogHeader>
@@ -1038,71 +1042,78 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
             <p>No class plans yet</p>
           </div>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Title</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Target</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Updated</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {plans.map((plan) => (
-                <TableRow key={plan.id} data-testid={`row-plan-${plan.id}`}>
-                  <TableCell className="font-medium">{plan.title}</TableCell>
-                  <TableCell>
-                    <Badge variant="secondary">{CATEGORIES.find(c => c.value === plan.category)?.label || plan.category}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    {plan.targetInstructors?.length
-                      ? `${plan.targetInstructors.length} instructor(s)`
-                      : 'All instructors'}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={plan.isPublished ? "default" : "secondary"}>
-                      {plan.isPublished ? (
-                        <><Eye className="w-3 h-3 mr-1" /> Published</>
-                      ) : (
-                        <><EyeOff className="w-3 h-3 mr-1" /> Draft</>
-                      )}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">
-                    {plan.updatedAt ? format(new Date(plan.updatedAt), 'dd MMM yyyy') : 'N/A'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => handleEdit(plan)} data-testid={`button-edit-plan-${plan.id}`}>
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="sm" data-testid={`button-delete-plan-${plan.id}`}>
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Delete Class Plan?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              This will permanently delete "{plan.title}". This action cannot be undone.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => deleteMutation.mutate(plan.id)}>Delete</AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
-                  </TableCell>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Title</TableHead>
+                  <TableHead className="hidden sm:table-cell">Category</TableHead>
+                  <TableHead className="hidden md:table-cell">Target</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="hidden sm:table-cell">Updated</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {plans.map((plan) => (
+                  <TableRow key={plan.id} data-testid={`row-plan-${plan.id}`}>
+                    <TableCell className="font-medium">
+                      {plan.title}
+                      <div className="sm:hidden">
+                        <Badge variant="secondary" className="text-xs mt-1">{CATEGORIES.find(c => c.value === plan.category)?.label || plan.category}</Badge>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      <Badge variant="secondary">{CATEGORIES.find(c => c.value === plan.category)?.label || plan.category}</Badge>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      {plan.targetInstructors?.length
+                        ? `${plan.targetInstructors.length} instructor(s)`
+                        : 'All instructors'}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={plan.isPublished ? "default" : "secondary"}>
+                        {plan.isPublished ? (
+                          <><Eye className="w-3 h-3 mr-1" /> Published</>
+                        ) : (
+                          <><EyeOff className="w-3 h-3 mr-1" /> Draft</>
+                        )}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell text-muted-foreground text-sm">
+                      {plan.updatedAt ? format(new Date(plan.updatedAt), 'dd MMM yyyy') : 'N/A'}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => handleEdit(plan)} data-testid={`button-edit-plan-${plan.id}`}>
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="sm" data-testid={`button-delete-plan-${plan.id}`}>
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete Class Plan?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                This will permanently delete "{plan.title}". This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => deleteMutation.mutate(plan.id)}>Delete</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </CardContent>
     </Card>
@@ -1183,7 +1194,7 @@ function MessagesTab({ messages, instructors, loading }: { messages: InstructorM
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <CardTitle>Messages</CardTitle>
           <CardDescription>Send messages to instructors</CardDescription>
@@ -1198,7 +1209,7 @@ function MessagesTab({ messages, instructors, loading }: { messages: InstructorM
               Send Message
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Send Message to Instructors</DialogTitle>
             </DialogHeader>

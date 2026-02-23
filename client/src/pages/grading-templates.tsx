@@ -425,7 +425,7 @@ export default function GradingTemplates() {
           <Card>
             <CardContent className="pt-6">
               <div className="flex flex-wrap gap-3 items-end">
-                <div className="flex-1 min-w-[200px] space-y-1">
+                <div className="flex-1 min-w-0 sm:min-w-[200px] space-y-1">
                   <Label>Quick Add Test Question (Pass / Fail)</Label>
                   <Input
                     value={quickAddName}
@@ -575,7 +575,7 @@ export default function GradingTemplates() {
           )}
 
           <Dialog open={isAddCriteriaOpen} onOpenChange={setIsAddCriteriaOpen}>
-            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+            <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Add Advanced Test Question</DialogTitle>
                 <DialogDescription>Add a test question with custom scoring options.</DialogDescription>
@@ -752,7 +752,7 @@ export default function GradingTemplates() {
                 New Template
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Create Grading Sheet Template</DialogTitle>
                 <DialogDescription>Define a new grading sheet for assessments.</DialogDescription>
@@ -900,7 +900,7 @@ export default function GradingTemplates() {
         )}
 
         <AlertDialog open={!!deleteTemplateId} onOpenChange={(open) => { if (!open) setDeleteTemplateId(null); }}>
-          <AlertDialogContent>
+          <AlertDialogContent className="w-[95vw] sm:max-w-md">
             <AlertDialogHeader>
               <AlertDialogTitle>Delete Grading Sheet Template</AlertDialogTitle>
               <AlertDialogDescription>

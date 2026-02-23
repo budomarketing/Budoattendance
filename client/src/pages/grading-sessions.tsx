@@ -411,7 +411,7 @@ function SessionDetail({
             <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight" data-testid="heading-session-detail">
               {session.name}
             </h1>
-            <div className="flex items-center gap-3 text-muted-foreground text-sm mt-1">
+            <div className="flex flex-wrap items-center gap-3 text-muted-foreground text-sm mt-1">
               <span className="flex items-center gap-1">
                 <Calendar className="h-4 w-4" />
                 {session.date}
@@ -433,7 +433,7 @@ function SessionDetail({
               <span className="text-xs">Pass rate: {passRate}%</span>
             </div>
           </div>
-          <div className="flex gap-2 print:hidden">
+          <div className="flex flex-wrap gap-2 print:hidden">
             {session.status === "draft" && (
               <Button
                 onClick={() => updateStatusMutation.mutate("in_progress")}
@@ -990,7 +990,7 @@ export default function GradingSessions() {
                 Create Session
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Create Grading Session</DialogTitle>
                 <DialogDescription>Set up a new grading or graduation event.</DialogDescription>

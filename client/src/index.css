@@ -283,6 +283,31 @@ html, body {
   }
 }
 
+@layer utilities {
+  @media (max-width: 639px) {
+    .mobile-card-table thead {
+      display: none;
+    }
+    .mobile-card-table tbody tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 1rem;
+      padding: 0.75rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .mobile-card-table tbody td {
+      border: none;
+      padding: 0.125rem 0;
+    }
+    .mobile-card-table tbody td[data-label]::before {
+      content: attr(data-label) ": ";
+      font-weight: 500;
+      color: hsl(var(--muted-foreground));
+      font-size: 0.75rem;
+    }
+  }
+}
+
 /**
  * Using the elevate system.
  * Automatic contrast adjustment.

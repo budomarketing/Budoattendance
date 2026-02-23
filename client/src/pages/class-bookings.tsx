@@ -170,8 +170,8 @@ export default function ClassBookings() {
   const selectedClass = classes.find(c => c.id === selectedClassId);
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
-      <div className="flex items-center gap-3">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
+      <div className="flex items-center gap-3 flex-wrap">
         <CalendarCheck className="w-8 h-8 text-primary" />
         <div>
           <h1 className="text-2xl font-bold" data-testid="text-page-title">Class Bookings</h1>
@@ -239,11 +239,11 @@ export default function ClassBookings() {
               {selectedSession ? (
                 <Card>
                   <CardHeader>
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <CardTitle className="flex items-center gap-2">
                           <Users className="w-5 h-5" />
-                          Session Roster - {formatDate(selectedSession.sessionDate)}
+                          <span className="text-base sm:text-lg">Session Roster - {formatDate(selectedSession.sessionDate)}</span>
                         </CardTitle>
                         <CardDescription>
                           {selectedSession.startTime} - {selectedSession.endTime} &middot; {selectedClass?.name}
@@ -262,12 +262,13 @@ export default function ClassBookings() {
                       {roster.bookings.filter((b: any) => b.status === 'booked').length === 0 ? (
                         <p className="text-sm text-muted-foreground">No bookings yet</p>
                       ) : (
+                        <div className="overflow-x-auto">
                         <Table>
                           <TableHeader>
                             <TableRow>
                               <TableHead>Student</TableHead>
-                              <TableHead>Source</TableHead>
-                              <TableHead>Booked At</TableHead>
+                              <TableHead className="hidden sm:table-cell">Source</TableHead>
+                              <TableHead className="hidden sm:table-cell">Booked At</TableHead>
                               <TableHead></TableHead>
                             </TableRow>
                           </TableHeader>
@@ -277,10 +278,10 @@ export default function ClassBookings() {
                                 <TableCell className="font-medium">
                                   {booking.student ? `${booking.student.firstName} ${booking.student.lastName}` : booking.studentId}
                                 </TableCell>
-                                <TableCell>
+                                <TableCell className="hidden sm:table-cell">
                                   <Badge variant="outline">{booking.source || 'portal'}</Badge>
                                 </TableCell>
-                                <TableCell className="text-sm text-muted-foreground">
+                                <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
                                   {booking.createdAt ? new Date(booking.createdAt).toLocaleString('en-GB') : '—'}
                                 </TableCell>
                                 <TableCell>
@@ -292,6 +293,7 @@ export default function ClassBookings() {
                             ))}
                           </TableBody>
                         </Table>
+                        </div>
                       )}
                     </div>
 
@@ -300,12 +302,13 @@ export default function ClassBookings() {
                         <h3 className="font-semibold text-sm uppercase text-muted-foreground mb-3">
                           Waitlist ({roster.waitlist.length})
                         </h3>
+                        <div className="overflow-x-auto">
                         <Table>
                           <TableHeader>
                             <TableRow>
                               <TableHead>#</TableHead>
                               <TableHead>Student</TableHead>
-                              <TableHead>Message</TableHead>
+                              <TableHead className="hidden sm:table-cell">Message</TableHead>
                               <TableHead></TableHead>
                             </TableRow>
                           </TableHeader>
@@ -316,7 +319,7 @@ export default function ClassBookings() {
                                 <TableCell className="font-medium">
                                   {entry.student ? `${entry.student.firstName} ${entry.student.lastName}` : entry.studentId}
                                 </TableCell>
-                                <TableCell className="text-sm text-muted-foreground">{entry.message || '—'}</TableCell>
+                                <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">{entry.message || '—'}</TableCell>
                                 <TableCell>
                                   <div className="flex gap-1">
                                     <Button size="sm" variant="ghost" onClick={() => promoteWaitlist(entry.id)} data-testid={`btn-promote-${entry.id}`}>
@@ -331,6 +334,7 @@ export default function ClassBookings() {
                             ))}
                           </TableBody>
                         </Table>
+                        </div>
                       </div>
                     )}
                   </CardContent>

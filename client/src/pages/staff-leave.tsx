@@ -214,7 +214,7 @@ export default function StaffLeave() {
                 New Request
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="w-[95vw] sm:max-w-md">
               <DialogHeader>
                 <DialogTitle>New Leave Request</DialogTitle>
                 <DialogDescription>Submit a new leave request for approval.</DialogDescription>
@@ -289,27 +289,28 @@ export default function StaffLeave() {
         </div>
 
         <Tabs defaultValue="calendar" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="calendar" data-testid="tab-calendar">
-              <CalendarDays className="h-4 w-4 mr-2" />
-              Calendar
+          <TabsList className="w-full sm:w-auto flex">
+            <TabsTrigger value="calendar" data-testid="tab-calendar" className="flex-1 sm:flex-initial">
+              <CalendarDays className="h-4 w-4 sm:mr-2" />
+              <span className="hidden sm:inline">Calendar</span>
             </TabsTrigger>
-            <TabsTrigger value="active" data-testid="tab-active">
-              <Check className="h-4 w-4 mr-2" />
-              Active
+            <TabsTrigger value="active" data-testid="tab-active" className="flex-1 sm:flex-initial">
+              <Check className="h-4 w-4 sm:mr-2" />
+              <span className="hidden sm:inline">Active</span>
               {approvedRequests.length > 0 && (
-                <Badge variant="default" className="ml-2">{approvedRequests.length}</Badge>
+                <Badge variant="default" className="ml-1 sm:ml-2">{approvedRequests.length}</Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="pending" data-testid="tab-pending">
-              <Clock className="h-4 w-4 mr-2" />
-              Pending
+            <TabsTrigger value="pending" data-testid="tab-pending" className="flex-1 sm:flex-initial">
+              <Clock className="h-4 w-4 sm:mr-2" />
+              <span className="hidden sm:inline">Pending</span>
               {pendingRequests.length > 0 && (
-                <Badge variant="secondary" className="ml-2">{pendingRequests.length}</Badge>
+                <Badge variant="secondary" className="ml-1 sm:ml-2">{pendingRequests.length}</Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="all" data-testid="tab-all">
-              All Requests
+            <TabsTrigger value="all" data-testid="tab-all" className="flex-1 sm:flex-initial">
+              <span className="hidden sm:inline">All Requests</span>
+              <span className="sm:hidden">All</span>
             </TabsTrigger>
           </TabsList>
 
@@ -332,14 +333,14 @@ export default function StaffLeave() {
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-7 gap-1 mb-2">
+                <div className="grid grid-cols-7 gap-0.5 sm:gap-1 mb-2">
                   {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(day => (
-                    <div key={day} className="text-center text-sm font-medium text-muted-foreground py-2">{day}</div>
+                    <div key={day} className="text-center text-xs sm:text-sm font-medium text-muted-foreground py-1 sm:py-2">{day.charAt(0)}<span className="hidden sm:inline">{day.slice(1)}</span></div>
                   ))}
                 </div>
-                <div className="grid grid-cols-7 gap-1">
+                <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
                   {Array.from({ length: (monthStart.getDay() + 6) % 7 }).map((_, i) => (
-                    <div key={`empty-${i}`} className="h-24" />
+                    <div key={`empty-${i}`} className="h-14 sm:h-24" />
                   ))}
                   {daysInMonth.map(day => {
                     const dayLeave = getLeaveForDay(day);
@@ -347,20 +348,20 @@ export default function StaffLeave() {
                     return (
                       <div
                         key={day.toISOString()}
-                        className={`h-24 border rounded-lg p-1 ${isToday ? "border-primary bg-primary/5" : "border-border"}`}
+                        className={`h-14 sm:h-24 border rounded-lg p-0.5 sm:p-1 ${isToday ? "border-primary bg-primary/5" : "border-border"}`}
                       >
-                        <div className={`text-sm font-medium ${isToday ? "text-primary" : ""}`}>{format(day, "d")}</div>
-                        <div className="space-y-0.5 overflow-y-auto max-h-16">
-                          {dayLeave.slice(0, 3).map(leave => {
+                        <div className={`text-xs sm:text-sm font-medium ${isToday ? "text-primary" : ""}`}>{format(day, "d")}</div>
+                        <div className="space-y-0.5 overflow-y-auto max-h-8 sm:max-h-16">
+                          {dayLeave.slice(0, 2).map(leave => {
                             const config = leaveTypeConfig[leave.type] || leaveTypeConfig.other;
                             return (
-                              <div key={leave.id} className={`text-xs px-1 py-0.5 rounded truncate ${config.color}`}>
+                              <div key={leave.id} className={`text-[10px] sm:text-xs px-0.5 sm:px-1 py-0.5 rounded truncate ${config.color}`}>
                                 {leave.staffName.split(" ")[0]}
                               </div>
                             );
                           })}
-                          {dayLeave.length > 3 && (
-                            <div className="text-xs text-muted-foreground">+{dayLeave.length - 3} more</div>
+                          {dayLeave.length > 2 && (
+                            <div className="text-[10px] sm:text-xs text-muted-foreground">+{dayLeave.length - 2}</div>
                           )}
                         </div>
                       </div>

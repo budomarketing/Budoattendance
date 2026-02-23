@@ -401,23 +401,23 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-white border-b sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-3 sm:py-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {schoolInfo?.logoUrl ? (
-              <img src={schoolInfo.logoUrl} alt="School logo" className="w-10 h-10 rounded-lg object-cover" />
+              <img src={schoolInfo.logoUrl} alt="School logo" className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg object-cover flex-shrink-0" />
             ) : (
-              <div className="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center">
-                <School className="w-5 h-5 text-white" />
+              <div className="w-8 h-8 sm:w-10 sm:h-10 bg-indigo-600 rounded-lg flex items-center justify-center flex-shrink-0">
+                <School className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
               </div>
             )}
-            <div>
-              <h1 className="font-semibold text-lg">{schoolInfo?.name || 'Instructor Portal'}</h1>
-              <p className="text-sm text-muted-foreground">
+            <div className="min-w-0">
+              <h1 className="font-semibold text-base sm:text-lg truncate">{schoolInfo?.name || 'Instructor Portal'}</h1>
+              <p className="text-xs sm:text-sm text-muted-foreground truncate">
                 Welcome, {instructor.firstName || instructor.email}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
             {canInstall && (
               <Button 
                 variant="default" 
@@ -426,18 +426,18 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
                 className="bg-indigo-600 hover:bg-indigo-700"
                 data-testid="button-install-app"
               >
-                <Smartphone className="w-4 h-4 mr-2" />
-                Install App
+                <Smartphone className="w-4 h-4 sm:mr-2" />
+                <span className="hidden sm:inline">Install App</span>
               </Button>
             )}
             <Dialog open={showPasswordDialog} onOpenChange={setShowPasswordDialog}>
               <DialogTrigger asChild>
                 <Button variant="outline" size="sm" data-testid="button-change-password">
-                  <Key className="w-4 h-4 mr-2" />
-                  Change Password
+                  <Key className="w-4 h-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Change Password</span>
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="w-[95vw] sm:max-w-md">
                 <DialogHeader>
                   <DialogTitle>Change Password</DialogTitle>
                   <DialogDescription>Enter your current password and choose a new one</DialogDescription>
@@ -480,42 +480,42 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
               </DialogContent>
             </Dialog>
             <Button variant="ghost" size="sm" onClick={onLogout} data-testid="button-logout">
-              <LogOut className="w-4 h-4 mr-2" />
-              Sign Out
+              <LogOut className="w-4 h-4 sm:mr-2" />
+              <span className="hidden sm:inline">Sign Out</span>
             </Button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-6">
+      <main className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
         <Tabs defaultValue="plans" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="plans" className="gap-2" data-testid="tab-plans">
+          <TabsList className="w-full sm:w-auto flex">
+            <TabsTrigger value="plans" className="gap-1 sm:gap-2 flex-1 sm:flex-initial" data-testid="tab-plans">
               <FileText className="w-4 h-4" />
-              Class Plans ({classPlans.length})
+              <span className="hidden sm:inline">Class Plans</span> ({classPlans.length})
             </TabsTrigger>
-            <TabsTrigger value="documents" className="gap-2" data-testid="tab-documents">
+            <TabsTrigger value="documents" className="gap-1 sm:gap-2 flex-1 sm:flex-initial" data-testid="tab-documents">
               <FileText className="w-4 h-4" />
-              Documents
+              <span className="hidden sm:inline">Documents</span>
               {unacknowledgedDocs.length > 0 && (
                 <Badge variant="destructive" className="ml-1">{unacknowledgedDocs.length}</Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="messages" className="gap-2" data-testid="tab-messages">
+            <TabsTrigger value="messages" className="gap-1 sm:gap-2 flex-1 sm:flex-initial" data-testid="tab-messages">
               <MessageSquare className="w-4 h-4" />
-              Messages
+              <span className="hidden sm:inline">Messages</span>
               {unreadMessages.length > 0 && (
                 <Badge variant="destructive" className="ml-1">{unreadMessages.length}</Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="profile" className="gap-2" data-testid="tab-profile">
+            <TabsTrigger value="profile" className="gap-1 sm:gap-2 flex-1 sm:flex-initial" data-testid="tab-profile">
               <User className="w-4 h-4" />
-              Profile
+              <span className="hidden sm:inline">Profile</span>
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="plans" className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {classPlans.length === 0 ? (
                 <Card className="col-span-full">
                   <CardContent className="py-12 text-center text-muted-foreground">
@@ -746,7 +746,7 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
       </main>
 
       <Dialog open={!!selectedPlan} onOpenChange={(open) => !open && setSelectedPlan(null)}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[80vh] overflow-y-auto">
           {selectedPlan && (
             <>
               <DialogHeader>

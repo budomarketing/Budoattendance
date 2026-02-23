@@ -1602,7 +1602,7 @@ export default function StudentDetails() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-3 gap-2 text-sm py-4 border-t border-b">
+              <div className="grid grid-cols-3 gap-1 sm:gap-2 text-sm py-4 border-t border-b">
                 <div className="text-center p-2">
                   <p className="text-2xl font-bold text-primary">{student.attendanceRate}%</p>
                   <p className="text-xs text-muted-foreground uppercase tracking-wide">Attendance</p>
@@ -1639,7 +1639,7 @@ export default function StudentDetails() {
                         Add
                       </Button>
                     </DialogTrigger>
-                    <DialogContent>
+                    <DialogContent className="max-w-[95vw] sm:max-w-lg">
                       <DialogHeader>
                         <DialogTitle>Add Martial Arts Style</DialogTitle>
                         <DialogDescription>
@@ -1831,7 +1831,7 @@ export default function StudentDetails() {
                 
                 {/* Edit Style Dialog */}
                 <Dialog open={isEditStyleOpen} onOpenChange={setIsEditStyleOpen}>
-                  <DialogContent>
+                  <DialogContent className="max-w-[95vw] sm:max-w-lg">
                     <DialogHeader>
                       <DialogTitle>Edit Belt Rank</DialogTitle>
                       <DialogDescription>
@@ -1931,7 +1931,7 @@ export default function StudentDetails() {
                         Add
                       </Button>
                     </DialogTrigger>
-                    <DialogContent>
+                    <DialogContent className="max-w-[95vw] sm:max-w-lg">
                       <DialogHeader>
                         <DialogTitle>Assign Instructor</DialogTitle>
                         <DialogDescription>
@@ -2069,7 +2069,7 @@ export default function StudentDetails() {
                 
                 {/* Edit Instructor Dialog */}
                 <Dialog open={isEditInstructorOpen} onOpenChange={setIsEditInstructorOpen}>
-                  <DialogContent>
+                  <DialogContent className="max-w-[95vw] sm:max-w-lg">
                     <DialogHeader>
                       <DialogTitle>Edit Instructor Assignment</DialogTitle>
                       <DialogDescription>
@@ -2105,7 +2105,7 @@ export default function StudentDetails() {
                       Add to Class
                     </Button>
                   </DialogTrigger>
-                  <DialogContent>
+                  <DialogContent className="max-w-[95vw] sm:max-w-lg">
                     <DialogHeader>
                       <DialogTitle>Enroll Student</DialogTitle>
                       <DialogDescription>
@@ -2150,7 +2150,7 @@ export default function StudentDetails() {
                       Edit Profile
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+                  <DialogContent className="max-w-[95vw] sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                       <DialogTitle>Edit Student Profile</DialogTitle>
                       <DialogDescription>
@@ -2883,7 +2883,7 @@ export default function StudentDetails() {
                         Assign Training
                       </Button>
                     </DialogTrigger>
-                    <DialogContent>
+                    <DialogContent className="max-w-[95vw] sm:max-w-lg">
                       <DialogHeader>
                         <DialogTitle>Assign Training</DialogTitle>
                         <DialogDescription>
@@ -2995,7 +2995,7 @@ export default function StudentDetails() {
 
           {/* Disable Leadership Confirmation Dialog */}
           <Dialog open={isDisableLeadershipOpen} onOpenChange={setIsDisableLeadershipOpen}>
-            <DialogContent>
+            <DialogContent className="max-w-[95vw] sm:max-w-lg">
               <DialogHeader>
                 <DialogTitle>Remove from Leadership Programme</DialogTitle>
                 <DialogDescription>
@@ -3035,12 +3035,13 @@ export default function StudentDetails() {
             </CardHeader>
             <CardContent>
               {attendanceHistory.length > 0 ? (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Date</TableHead>
                       <TableHead>Class</TableHead>
-                      <TableHead>Instructor</TableHead>
+                      <TableHead className="hidden sm:table-cell">Instructor</TableHead>
                       <TableHead>Status</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -3049,7 +3050,7 @@ export default function StudentDetails() {
                       <TableRow key={record.id}>
                         <TableCell className="font-medium">{record.date}</TableCell>
                         <TableCell>{record.className}</TableCell>
-                        <TableCell className="text-muted-foreground text-sm">{record.instructor}</TableCell>
+                        <TableCell className="text-muted-foreground text-sm hidden sm:table-cell">{record.instructor}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
                             {getStatusIcon(record.status)}
@@ -3060,6 +3061,7 @@ export default function StudentDetails() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               ) : (
                 <div className="text-center py-12 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
                   <Calendar className="w-10 h-10 mx-auto mb-3 opacity-20" />
@@ -3086,12 +3088,13 @@ export default function StudentDetails() {
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 </div>
               ) : gradingHistory.length > 0 ? (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Date</TableHead>
                       <TableHead>Session</TableHead>
-                      <TableHead>Template</TableHead>
+                      <TableHead className="hidden md:table-cell">Template</TableHead>
                       <TableHead>Score</TableHead>
                       <TableHead>Result</TableHead>
                     </TableRow>
@@ -3109,7 +3112,7 @@ export default function StudentDetails() {
                               {entry.sessionName}
                             </Link>
                           </TableCell>
-                          <TableCell className="text-muted-foreground text-sm">
+                          <TableCell className="text-muted-foreground text-sm hidden md:table-cell">
                             {entry.templateName}
                             {belt && (
                               <span className="ml-2">
@@ -3135,6 +3138,7 @@ export default function StudentDetails() {
                     })}
                   </TableBody>
                 </Table>
+                </div>
               ) : (
                 <div className="text-center py-12 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
                   <ClipboardCheck className="w-10 h-10 mx-auto mb-3 opacity-20" />
@@ -3322,7 +3326,7 @@ export default function StudentDetails() {
                             Add Workshop
                           </Button>
                         </DialogTrigger>
-                        <DialogContent>
+                        <DialogContent className="max-w-[95vw] sm:max-w-lg">
                           <DialogHeader>
                             <DialogTitle>Add Workshop Record</DialogTitle>
                             <DialogDescription>Record a workshop attendance for this student</DialogDescription>
@@ -3362,6 +3366,7 @@ export default function StudentDetails() {
                       </Dialog>
                     </div>
                     {workshopRecords.length > 0 ? (
+                      <div className="overflow-x-auto">
                       <Table>
                         <TableHeader>
                           <TableRow>
@@ -3389,6 +3394,7 @@ export default function StudentDetails() {
                           ))}
                         </TableBody>
                       </Table>
+                      </div>
                     ) : (
                       <div className="text-center py-4 text-muted-foreground text-sm">
                         No workshop records yet
@@ -3408,7 +3414,7 @@ export default function StudentDetails() {
                             Add Belt Record
                           </Button>
                         </DialogTrigger>
-                        <DialogContent>
+                        <DialogContent className="max-w-[95vw] sm:max-w-lg">
                           <DialogHeader>
                             <DialogTitle>Add Belt History Record</DialogTitle>
                             <DialogDescription>Record a belt passed for this student</DialogDescription>
@@ -3466,12 +3472,13 @@ export default function StudentDetails() {
                       </Dialog>
                     </div>
                     {beltHistory.length > 0 ? (
+                      <div className="overflow-x-auto">
                       <Table>
                         <TableHeader>
                           <TableRow>
                             <TableHead>Belt</TableHead>
                             <TableHead>Date Passed</TableHead>
-                            <TableHead>Notes</TableHead>
+                            <TableHead className="hidden sm:table-cell">Notes</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -3487,7 +3494,7 @@ export default function StudentDetails() {
                                   </div>
                                 </TableCell>
                                 <TableCell>{record.datePassed}</TableCell>
-                                <TableCell className="text-muted-foreground text-sm max-w-32 truncate">
+                                <TableCell className="text-muted-foreground text-sm max-w-32 truncate hidden sm:table-cell">
                                   {record.notes || "-"}
                                 </TableCell>
                                 <TableCell className="text-right">
@@ -3505,6 +3512,7 @@ export default function StudentDetails() {
                           })}
                         </TableBody>
                       </Table>
+                      </div>
                     ) : (
                       <div className="text-center py-4 text-muted-foreground text-sm">
                         No belt history records yet
@@ -3528,13 +3536,14 @@ export default function StudentDetails() {
                   <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
                 </div>
               ) : studentProgrammes.length > 0 ? (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Programme</TableHead>
-                      <TableHead>Billing</TableHead>
+                      <TableHead className="hidden sm:table-cell">Billing</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Payment</TableHead>
+                      <TableHead className="hidden md:table-cell">Payment</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -3551,7 +3560,7 @@ export default function StudentDetails() {
                               )}
                             </div>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="hidden sm:table-cell">
                             {programme && <Badge variant="outline">{formatBillingType(programme.billingType)}</Badge>}
                           </TableCell>
                           <TableCell>
@@ -3559,7 +3568,7 @@ export default function StudentDetails() {
                               {sp.status}
                             </Badge>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="hidden md:table-cell">
                             {editingPaymentLink === sp.id ? (
                               <div className="flex gap-2 items-center">
                                 <Select 
@@ -3646,6 +3655,7 @@ export default function StudentDetails() {
                     })}
                   </TableBody>
                 </Table>
+                </div>
               ) : (
                 <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/20">
                   <CreditCard className="w-10 h-10 mx-auto mb-3 opacity-20" />
@@ -3661,7 +3671,7 @@ export default function StudentDetails() {
                       Enroll in Programme
                     </Button>
                   </DialogTrigger>
-                  <DialogContent>
+                  <DialogContent className="max-w-[95vw] sm:max-w-lg">
                     <DialogHeader>
                       <DialogTitle>Enroll in Programme</DialogTitle>
                       <DialogDescription>
@@ -3739,7 +3749,7 @@ export default function StudentDetails() {
                     Award Stripe
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-w-[95vw] sm:max-w-lg">
                   <DialogHeader>
                     <DialogTitle>Award Task Stripe</DialogTitle>
                     <DialogDescription>

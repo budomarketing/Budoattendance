@@ -584,10 +584,10 @@ export default function OwnerDashboard() {
   return (
     <Layout>
       <div className="space-y-6">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <Crown className="h-8 w-8 text-yellow-500" />
           <div>
-            <h1 className="text-3xl font-bold" data-testid="heading-owner-dashboard">
+            <h1 className="text-2xl sm:text-3xl font-bold" data-testid="heading-owner-dashboard">
               Owner Operating System
             </h1>
             <p className="text-muted-foreground">
@@ -640,7 +640,7 @@ export default function OwnerDashboard() {
 
           {/* TODAY TAB */}
           <TabsContent value="today" className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Today's Classes</CardTitle>
@@ -867,7 +867,7 @@ export default function OwnerDashboard() {
               </Card>
             ) : (
               <>
-                <div className="flex justify-between items-center">
+                <div className="flex flex-wrap justify-between items-center gap-2">
                   <p className="text-muted-foreground">Your priorities based on your school's data</p>
                   <Button onClick={() => generateInsightsMutation.mutate()} disabled={generateInsightsMutation.isPending}>
                     {generateInsightsMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
@@ -954,7 +954,7 @@ export default function OwnerDashboard() {
               </Card>
             ) : (
               <>
-                <div className="flex justify-between items-center">
+                <div className="flex flex-wrap justify-between items-center gap-2">
                   <p className="text-muted-foreground">Your school's health at a glance</p>
                   <Button onClick={() => generateScorecardMutation.mutate()} disabled={generateScorecardMutation.isPending}>
                     {generateScorecardMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
@@ -978,7 +978,7 @@ export default function OwnerDashboard() {
                       <Calendar className="h-4 w-4" />
                       <span>Week of {format(new Date(scorecard.weekStartDate), 'MMMM d, yyyy')}</span>
                     </div>
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
                       <Card>
                         <CardHeader className="pb-2"><CardTitle className="text-sm font-medium flex items-center gap-2"><Users className="h-4 w-4" />Retention Health</CardTitle></CardHeader>
                         <CardContent>
@@ -1299,7 +1299,7 @@ export default function OwnerDashboard() {
 
           {/* STUDENTS TAB */}
           <TabsContent value="students" className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
               <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Active Students</CardTitle><CheckCircle2 className="h-4 w-4 text-green-500" /></CardHeader><CardContent><div className="text-2xl font-bold text-green-600">{activeStudents.length}</div></CardContent></Card>
               <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Inactive/Paused</CardTitle><AlertTriangle className="h-4 w-4 text-orange-500" /></CardHeader><CardContent><div className="text-2xl font-bold text-orange-600">{inactiveStudents.length}</div></CardContent></Card>
               <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Ready to Grade</CardTitle><Award className="h-4 w-4 text-blue-500" /></CardHeader><CardContent><div className="text-2xl font-bold text-blue-600">{studentsReadyToGrade.length}</div></CardContent></Card>
@@ -1336,13 +1336,13 @@ export default function OwnerDashboard() {
 
           {/* HEALTH TAB */}
           <TabsContent value="health" className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
               <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Active Students</CardTitle><Users className="h-4 w-4 text-muted-foreground" /></CardHeader><CardContent><div className="text-2xl font-bold">{activeStudents.length}</div><p className="text-xs text-muted-foreground">currently enrolled</p></CardContent></Card>
               <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Attendance This Month</CardTitle><ClipboardCheck className="h-4 w-4 text-muted-foreground" /></CardHeader><CardContent><div className="text-2xl font-bold">{monthlyAttendanceRate}%</div><p className="text-xs text-muted-foreground">average rate</p></CardContent></Card>
               <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">New Joins</CardTitle><UserPlus className="h-4 w-4 text-green-500" /></CardHeader><CardContent><div className="text-2xl font-bold text-green-600">{newJoinsThisMonth.length}</div><p className="text-xs text-muted-foreground">this month</p></CardContent></Card>
               <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Leavers</CardTitle><TrendingDown className="h-4 w-4 text-red-500" /></CardHeader><CardContent><div className="text-2xl font-bold text-red-600">{leaversTotal.length}</div><p className="text-xs text-muted-foreground">inactive/cancelled total</p></CardContent></Card>
             </div>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
               <Card><CardHeader><CardTitle>Retention Rate</CardTitle></CardHeader><CardContent><div className="text-4xl font-bold text-blue-600">{students.length > 0 ? Math.round((activeStudents.length / students.length) * 100) : 0}%</div><p className="text-muted-foreground text-sm mt-1">Active vs total students</p></CardContent></Card>
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2">Attrition Rate <TrendingDown className="h-4 w-4 text-red-500" /></CardTitle></CardHeader>
@@ -1366,7 +1366,7 @@ export default function OwnerDashboard() {
                 <p className="text-sm text-muted-foreground">Active students showing signs of disengagement</p>
               </CardHeader>
               <CardContent>
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="grid gap-4 grid-cols-1 md:grid-cols-3">
                   <div className="border rounded-lg p-4">
                     <div className="flex items-center gap-2 mb-3">
                       <div className="h-3 w-3 rounded-full bg-yellow-500" />

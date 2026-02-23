@@ -1044,7 +1044,7 @@ function ParentDashboard({
 
       {/* Install App Instructions Dialog */}
       <Dialog open={showInstallDialog} onOpenChange={setShowInstallDialog}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Smartphone className="w-5 h-5" />
@@ -1167,7 +1167,7 @@ function ParentDashboard({
 
             {currentChild && (
               <Tabs defaultValue="overview" className="space-y-6">
-                <TabsList className="flex flex-wrap h-auto gap-1">
+                <TabsList className="flex flex-wrap h-auto gap-1 overflow-x-auto justify-start">
                   <TabsTrigger value="checkin" data-testid="tab-checkin" onClick={() => { stopScanner(); setScanResult(null); }}>
                     <QrCode className="w-4 h-4 mr-2" />
                     Check In
@@ -1467,6 +1467,7 @@ function ParentDashboard({
                       {currentChild.attendance.length === 0 ? (
                         <p className="text-center py-8 text-muted-foreground">No attendance records yet</p>
                       ) : (
+                        <div className="overflow-x-auto">
                         <Table>
                           <TableHeader>
                             <TableRow>
@@ -1497,6 +1498,7 @@ function ParentDashboard({
                             ))}
                           </TableBody>
                         </Table>
+                        </div>
                       )}
                     </CardContent>
                   </Card>
@@ -1513,13 +1515,14 @@ function ParentDashboard({
                       {currentChild.awards.length === 0 ? (
                         <p className="text-center py-8 text-muted-foreground">No awards yet</p>
                       ) : (
+                        <div className="overflow-x-auto">
                         <Table>
                           <TableHeader>
                             <TableRow>
                               <TableHead>Date</TableHead>
                               <TableHead>Award</TableHead>
                               <TableHead>Points</TableHead>
-                              <TableHead>Note</TableHead>
+                              <TableHead className="hidden sm:table-cell">Note</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -1530,13 +1533,14 @@ function ParentDashboard({
                                 <TableCell>
                                   <Badge variant="secondary">+{award.pointsAwarded}</Badge>
                                 </TableCell>
-                                <TableCell className="text-muted-foreground">
+                                <TableCell className="text-muted-foreground hidden sm:table-cell">
                                   {award.note || '-'}
                                 </TableCell>
                               </TableRow>
                             ))}
                           </TableBody>
                         </Table>
+                        </div>
                       )}
                     </CardContent>
                   </Card>
@@ -1771,7 +1775,7 @@ function ParentDashboard({
                               Upload File
                             </Button>
                           </DialogTrigger>
-                          <DialogContent>
+                          <DialogContent className="max-w-[95vw] sm:max-w-lg">
                             <DialogHeader>
                               <DialogTitle>Upload File</DialogTitle>
                               <DialogDescription>
@@ -2696,7 +2700,7 @@ function ParentCalendarTab({ token }: { token: string }) {
         </CardHeader>
         <CardContent className="p-2">
           {viewMode === "month" ? (
-            <div className="grid grid-cols-7 gap-px bg-border rounded-lg overflow-hidden">
+            <div className="grid grid-cols-7 gap-px bg-border rounded-lg overflow-hidden overflow-x-auto">
               {CAL_SHORT_DAYS.map(d => (
                 <div key={d} className="bg-muted px-1 py-1.5 text-center text-xs font-medium text-muted-foreground">{d}</div>
               ))}
@@ -2710,7 +2714,7 @@ function ParentCalendarTab({ token }: { token: string }) {
                 const gc = events.filter(e => e.type === "grading").length;
                 return (
                   <div key={dk} data-testid={`portal-cal-day-${dk}`}
-                    className={`bg-background p-1 min-h-[60px] cursor-pointer transition-colors hover:bg-accent/50 ${!isCurrent ? "opacity-40" : ""} ${isSelected ? "ring-2 ring-primary ring-inset" : ""}`}
+                    className={`bg-background p-1 min-h-[50px] sm:min-h-[60px] cursor-pointer transition-colors hover:bg-accent/50 ${!isCurrent ? "opacity-40" : ""} ${isSelected ? "ring-2 ring-primary ring-inset" : ""}`}
                     onClick={() => setSelectedDate(isSelected ? null : dk)}>
                     <div className={`text-xs font-medium w-5 h-5 flex items-center justify-center rounded-full ${isToday ? "bg-primary text-primary-foreground" : ""}`}>
                       {date.getDate()}
@@ -2724,7 +2728,7 @@ function ParentCalendarTab({ token }: { token: string }) {
               })}
             </div>
           ) : (
-            <div className="grid grid-cols-7 gap-px bg-border rounded-lg overflow-hidden">
+            <div className="grid grid-cols-7 gap-px bg-border rounded-lg overflow-hidden overflow-x-auto">
               {weekDays.map((date, i) => {
                 const dk = calFormatDateKey(date);
                 const isToday = dk === todayKey;
@@ -2732,7 +2736,7 @@ function ParentCalendarTab({ token }: { token: string }) {
                 const events = eventsByDate[dk] || [];
                 return (
                   <div key={dk} data-testid={`portal-cal-week-${dk}`}
-                    className={`bg-background p-1.5 min-h-[150px] cursor-pointer transition-colors hover:bg-accent/50 ${isSelected ? "ring-2 ring-primary ring-inset" : ""}`}
+                    className={`bg-background p-1 sm:p-1.5 min-h-[100px] sm:min-h-[150px] cursor-pointer transition-colors hover:bg-accent/50 ${isSelected ? "ring-2 ring-primary ring-inset" : ""}`}
                     onClick={() => setSelectedDate(isSelected ? null : dk)}>
                     <div className="text-center mb-1">
                       <div className="text-xs text-muted-foreground">{CAL_SHORT_DAYS[i]}</div>

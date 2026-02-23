@@ -1174,7 +1174,7 @@ export default function Classes() {
           <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => navigateDate('prev')} data-testid="button-nav-prev">
             <ChevronLeft className="w-4 h-4" />
           </Button>
-          <Button variant="ghost" size="sm" className="text-sm font-semibold min-w-[200px] justify-center" onClick={goToToday} data-testid="button-nav-today">
+          <Button variant="ghost" size="sm" className="text-sm font-semibold min-w-0 sm:min-w-[200px] justify-center" onClick={goToToday} data-testid="button-nav-today">
             {getViewLabel()}
           </Button>
           <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => navigateDate('next')} data-testid="button-nav-next">
@@ -1327,7 +1327,7 @@ export default function Classes() {
           </div>
       ) : (
         <Tabs defaultValue={getDayName(viewDate)} key={getMonday(viewDate).toISOString()} className="w-full">
-          <TabsList className="w-full justify-start overflow-x-auto h-auto p-1 bg-muted/50 rounded-lg mb-6">
+          <TabsList className="w-full justify-start overflow-x-auto whitespace-nowrap h-auto p-1 bg-muted/50 rounded-lg mb-6">
             {getVisibleDays().map(({ dayName, date }) => (
               <TabsTrigger 
                 key={dayName} 
@@ -1512,7 +1512,7 @@ export default function Classes() {
             setCurrentSession(null);
           }
         }}>
-          <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col">
+          <DialogContent className="sm:max-w-[600px] max-h-[85vh] w-[95vw] flex flex-col">
             <DialogHeader className="pb-4 border-b">
               <DialogTitle className="flex items-center gap-2">
                 Mark Attendance
@@ -1520,7 +1520,7 @@ export default function Classes() {
                   {selectedClass.name}
                 </span>
               </DialogTitle>
-              <DialogDescription className="flex items-center justify-between mt-2">
+              <DialogDescription className="flex flex-wrap items-center justify-between gap-2 mt-2">
                 <span>{selectedClass.day}, {selectedClass.time}</span>
                 <div className="flex gap-2">
                   <Dialog open={qrDialogOpen} onOpenChange={(open) => {
@@ -1589,12 +1589,12 @@ export default function Classes() {
               </DialogDescription>
             </DialogHeader>
 
-            <div className="flex items-center justify-between p-2 bg-muted/50 rounded-md border">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2 bg-muted/50 rounded-md border">
               <div className="flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-muted-foreground" />
                 <span className="text-sm font-medium">Date:</span>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <Button 
                   size="sm" 
                   variant="ghost" 
@@ -1611,7 +1611,7 @@ export default function Classes() {
                   type="date"
                   value={selectedAttendanceDate}
                   onChange={(e) => setSelectedAttendanceDate(e.target.value)}
-                  className="h-7 w-36 text-sm"
+                  className="h-7 w-full sm:w-36 text-sm"
                   data-testid="input-attendance-date"
                 />
                 <Button 
@@ -1638,9 +1638,9 @@ export default function Classes() {
             </div>
 
             <div className="flex flex-col gap-2 mb-2 p-2 bg-muted/30 rounded-md">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Select value={adhocStudentId} onValueChange={setAdhocStudentId}>
-                  <SelectTrigger className="flex-1 h-8 text-sm">
+                  <SelectTrigger className="flex-1 min-w-[150px] h-8 text-sm">
                     <SelectValue placeholder="Add student ad-hoc..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -1656,7 +1656,7 @@ export default function Classes() {
                 <Button size="sm" variant="secondary" className="h-8" onClick={handleAdhocAdd} disabled={!adhocStudentId}>
                   <Plus className="w-3 h-3 mr-1" /> Add
                 </Button>
-                <div className="w-px h-6 bg-border mx-1" />
+                <div className="hidden sm:block w-px h-6 bg-border mx-1" />
                 <Dialog open={walkinDialogOpen} onOpenChange={setWalkinDialogOpen}>
                   <DialogTrigger asChild>
                     <Button size="sm" variant="outline" className="h-8">
