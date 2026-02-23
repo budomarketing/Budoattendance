@@ -3625,42 +3625,65 @@ export async function registerRoutes(
       if (!locationId) {
         return res.status(400).json({ message: "Location ID is required. Please add it in Settings > Integrations." });
       }
+      const ghlHeaders = {
+        Authorization: `Bearer ${integration.apiKey}`,
+        Version: GHL_VERSION,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      };
+
       // Try the location tags endpoint first
       let tags: Array<{id: string; name: string}> = [];
       const tagsResponse = await fetch(`${GHL_BASE}/locations/${locationId}/tags`, {
-        headers: {
-          Authorization: `Bearer ${integration.apiKey}`,
-          Version: GHL_VERSION,
-          Accept: "application/json",
-        },
+        headers: ghlHeaders,
       });
       if (tagsResponse.ok) {
         const tagsData = await tagsResponse.json();
         tags = tagsData.tags || [];
       } else {
-        // Fallback: extract unique tags from contacts
-        console.log("GHL location tags endpoint unavailable, extracting tags from contacts...");
-        let startAfterId: string | undefined;
-        let hasMore = true;
+        const tagsError = await tagsResponse.text();
+        console.log("GHL location tags endpoint failed:", tagsResponse.status, tagsError);
+
+        // Fallback: extract unique tags from contacts using search endpoint
+        console.log("Extracting tags from contacts instead...");
         const tagSet = new Map<string, string>();
-        let pages = 0;
+        let page = 1;
+        let hasMore = true;
 
-        while (hasMore && pages < 50) {
-          const params = new URLSearchParams({ locationId, limit: "100" });
-          if (startAfterId) params.set("startAfterId", startAfterId);
-
-          const contactsResp = await fetch(`${GHL_BASE}/contacts/?${params.toString()}`, {
-            headers: {
-              Authorization: `Bearer ${integration.apiKey}`,
-              Version: GHL_VERSION,
-              Accept: "application/json",
-            },
+        while (hasMore && page <= 50) {
+          const searchBody: any = { locationId, page, pageLimit: 100 };
+          const contactsResp = await fetch(`${GHL_BASE}/contacts/search`, {
+            method: "POST",
+            headers: ghlHeaders,
+            body: JSON.stringify(searchBody),
           });
 
           if (!contactsResp.ok) {
-            const errorText = await contactsResp.text();
-            console.error("GHL contacts error:", contactsResp.status, errorText);
-            return res.status(contactsResp.status).json({ message: `GoHighLevel API error: ${contactsResp.statusText}` });
+            // Try the legacy GET endpoint as another fallback
+            const getParams = new URLSearchParams({ locationId, limit: "100" });
+            if (page > 1) getParams.set("page", String(page));
+            const legacyResp = await fetch(`${GHL_BASE}/contacts/?${getParams.toString()}`, {
+              headers: ghlHeaders,
+            });
+
+            if (!legacyResp.ok) {
+              const errorText = await legacyResp.text();
+              console.error("GHL all contacts endpoints failed:", legacyResp.status, errorText);
+              return res.status(401).json({
+                message: "GoHighLevel API authentication failed. Please check that your API key is valid and has the required permissions (contacts.readonly). You may need to regenerate your Private Integration Token in GoHighLevel Settings.",
+              });
+            }
+
+            const legacyData = await legacyResp.json();
+            const contacts = legacyData.contacts || [];
+            for (const contact of contacts) {
+              for (const tag of (contact.tags || [])) {
+                if (!tagSet.has(tag.toLowerCase())) tagSet.set(tag.toLowerCase(), tag);
+              }
+            }
+            if (contacts.length < 100) hasMore = false;
+            else page++;
+            continue;
           }
 
           const contactsData = await contactsResp.json();
@@ -3668,18 +3691,16 @@ export async function registerRoutes(
 
           for (const contact of contacts) {
             for (const tag of (contact.tags || [])) {
-              if (!tagSet.has(tag.toLowerCase())) {
-                tagSet.set(tag.toLowerCase(), tag);
-              }
+              if (!tagSet.has(tag.toLowerCase())) tagSet.set(tag.toLowerCase(), tag);
             }
           }
 
-          if (contacts.length < 100 || !contactsData.meta?.nextPageUrl) {
+          const total = contactsData.total || 0;
+          if (page * 100 >= total || contacts.length < 100) {
             hasMore = false;
           } else {
-            startAfterId = contacts[contacts.length - 1]?.id;
+            page++;
           }
-          pages++;
         }
 
         tags = Array.from(tagSet.entries()).map(([key, name]) => ({ id: key, name }));

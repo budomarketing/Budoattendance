@@ -592,6 +592,7 @@ export default function Settings() {
   const [ghlLoadingTags, setGhlLoadingTags] = useState(false);
   const [ghlSyncing, setGhlSyncing] = useState(false);
   const [ghlSyncResult, setGhlSyncResult] = useState<{totalFetched: number; matchedTags: number; synced: number; skipped: number} | null>(null);
+  const [ghlTagsError, setGhlTagsError] = useState<string | null>(null);
 
   // External Links State
   const [isAddLinkOpen, setIsAddLinkOpen] = useState(false);
@@ -1943,6 +1944,7 @@ export default function Settings() {
   const fetchGhlTags = async () => {
     setGhlLoadingTags(true);
     setGhlSyncResult(null);
+    setGhlTagsError(null);
     try {
       const response = await fetch("/api/ghl/tags", { credentials: "include" });
       if (!response.ok) {
@@ -1952,9 +1954,11 @@ export default function Settings() {
       const tags = await response.json();
       setGhlTags(tags);
     } catch (error: any) {
+      const msg = error.message || "Failed to fetch tags from GoHighLevel.";
+      setGhlTagsError(msg);
       toast({
         title: "Error",
-        description: error.message || "Failed to fetch tags from GoHighLevel.",
+        description: msg,
         variant: "destructive",
       });
     } finally {
@@ -3235,6 +3239,15 @@ export default function Settings() {
                     <div className="flex items-center justify-center py-8">
                       <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
                       <span className="ml-2 text-sm text-muted-foreground">Loading tags from GoHighLevel...</span>
+                    </div>
+                  ) : ghlTagsError ? (
+                    <div className="text-center py-8 space-y-3">
+                      <AlertCircle className="w-8 h-8 text-destructive mx-auto" />
+                      <p className="text-sm text-destructive font-medium">Connection Error</p>
+                      <p className="text-xs text-muted-foreground max-w-sm mx-auto">{ghlTagsError}</p>
+                      <Button variant="outline" size="sm" onClick={fetchGhlTags}>
+                        <RefreshCw className="w-3 h-3 mr-1" /> Retry
+                      </Button>
                     </div>
                   ) : ghlTags.length === 0 ? (
                     <div className="text-center py-8 text-muted-foreground">
