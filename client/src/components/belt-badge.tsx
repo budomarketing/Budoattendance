@@ -190,7 +190,7 @@ export function BeltBadge({ color, secondaryColor, beltDisplayType, stripe, stri
       {(displayType === 'solid' || !hasSecondary) && displayType !== 'block' && (
         <div className={`absolute inset-0 ${getColorStyle(color).className || ''} pointer-events-none`} style={getColorStyle(color).style} />
       )}
-      <span className="relative z-10">{children}</span>
+      <span className="relative z-10" style={{ color: textColor }}>{children}</span>
       {stripe && (
         <div className="absolute inset-0 flex items-center pointer-events-none z-[15]">
           <div 
