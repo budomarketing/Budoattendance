@@ -25,7 +25,7 @@ import {
   type FinanceRecurringRule,
   type FinanceDashboard,
 } from "@/lib/api";
-import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling } from "lucide-react";
+import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw } from "lucide-react";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 function formatGBP(cents: number): string {
@@ -379,6 +379,19 @@ export default function Finance() {
           <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight" data-testid="text-finance-title">Finance</h1>
           <p className="text-muted-foreground">Manage income, expenses, and financial reporting</p>
         </div>
+        <Button
+          variant="outline"
+          onClick={() => {
+            queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/finance/recurring"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
+            toast({ title: "Refreshed", description: "Finance data has been refreshed." });
+          }}
+          data-testid="button-refresh-finance"
+        >
+          <RefreshCw className="w-4 h-4 mr-2" /> Refresh
+        </Button>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
