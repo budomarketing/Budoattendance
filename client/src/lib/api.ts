@@ -1987,3 +1987,18 @@ export const financeStripeApi = {
     return res.json();
   },
 };
+
+export const financeSumUpApi = {
+  sync: async (filters?: { startDate?: string; endDate?: string }): Promise<{ message: string; synced: number; skipped: number; total: number }> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/sumup-sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(filters || {}),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ message: "Failed to sync SumUp payments" }));
+      throw new Error(err.message);
+    }
+    return res.json();
+  },
+};

@@ -584,6 +584,7 @@ export default function Settings() {
   const [stripeSecretKey, setStripeSecretKey] = useState("");
   const [gocardlessApiKey, setGocardlessApiKey] = useState("");
   const [gocardlessSecretKey, setGocardlessSecretKey] = useState("");
+  const [sumupApiKey, setSumupApiKey] = useState("");
   const [gohighlevelApiKey, setGohighlevelApiKey] = useState("");
   const [gohighlevelLocationId, setGohighlevelLocationId] = useState("");
   const [ghlSyncOpen, setGhlSyncOpen] = useState(false);
@@ -3096,6 +3097,112 @@ export default function Settings() {
                   >
                     {savingProvider === 'gocardless' && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                     Connect GoCardless
+                  </Button>
+                )}
+              </CardFooter>
+            </Card>
+
+            {/* SumUp Integration */}
+            <Card data-testid="card-integration-sumup">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-[#0E4194] rounded-lg flex items-center justify-center">
+                      <CreditCard className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">SumUp</CardTitle>
+                      <CardDescription>Card reader and online payment processing</CardDescription>
+                    </div>
+                  </div>
+                  {getIntegrationByProvider('sumup')?.isConfigured && (
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={getIntegrationByProvider('sumup')?.isEnabled || false}
+                        onCheckedChange={() => toggleIntegration('sumup')}
+                        data-testid="switch-sumup-enabled"
+                      />
+                      <Badge variant={getIntegrationByProvider('sumup')?.isEnabled ? "default" : "secondary"}>
+                        {getIntegrationByProvider('sumup')?.isEnabled ? "Active" : "Disabled"}
+                      </Badge>
+                    </div>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {getIntegrationByProvider('sumup')?.isConfigured ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 text-sm text-green-600">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Connected {getIntegrationByProvider('sumup')?.apiKey && getIntegrationByProvider('sumup')!.apiKey!.length > 4 ? `- API Key ending in ${getIntegrationByProvider('sumup')!.apiKey!.slice(-4)}` : ''}
+                    </div>
+                    {getIntegrationByProvider('sumup')?.lastTestedAt && (
+                      <p className="text-xs text-muted-foreground">
+                        Last tested: {new Date(getIntegrationByProvider('sumup')!.lastTestedAt!).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="sumup-api">API Key</Label>
+                      <div className="relative">
+                        <Input
+                          id="sumup-api"
+                          type={showSecrets['sumup-api'] ? "text" : "password"}
+                          placeholder="sup_sk_..."
+                          value={sumupApiKey}
+                          onChange={(e) => setSumupApiKey(e.target.value)}
+                          data-testid="input-sumup-api-key"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-1 top-1 h-7 w-7"
+                          onClick={() => setShowSecrets(prev => ({ ...prev, 'sumup-api': !prev['sumup-api'] }))}
+                        >
+                          {showSecrets['sumup-api'] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </Button>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
+                      <ExternalLink className="w-3 h-3" />
+                      <a href="https://developer.sumup.com" target="_blank" rel="noopener noreferrer" className="underline">
+                        Get your API Key from SumUp Developer Portal
+                      </a>
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+              <CardFooter className="border-t bg-muted/50 px-6 py-4 flex gap-2">
+                {getIntegrationByProvider('sumup')?.isConfigured ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => testIntegration('sumup')}
+                      disabled={testingProvider === 'sumup'}
+                      data-testid="button-test-sumup"
+                    >
+                      {testingProvider === 'sumup' && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                      Test Connection
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      onClick={() => disconnectIntegration('sumup')}
+                      data-testid="button-disconnect-sumup"
+                    >
+                      Disconnect
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    onClick={() => saveIntegration('sumup', sumupApiKey)}
+                    disabled={!sumupApiKey || savingProvider === 'sumup'}
+                    data-testid="button-save-sumup"
+                  >
+                    {savingProvider === 'sumup' && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                    Connect SumUp
                   </Button>
                 )}
               </CardFooter>

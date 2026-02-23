@@ -9706,6 +9706,139 @@ export async function registerRoutes(
     }
   });
 
+  // SumUp Sync - Pull transactions into finance
+  app.post("/api/finance/sumup-sync", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const integration = await storage.getIntegration(userId, "sumup");
+      if (!integration || !integration.isConfigured || !integration.apiKey) {
+        return res.status(400).json({ message: "SumUp is not configured. Please set up your SumUp integration in Settings first." });
+      }
+      if (!integration.isEnabled) {
+        return res.status(400).json({ message: "SumUp integration is disabled. Please enable it in Settings." });
+      }
+
+      const { startDate, endDate } = req.body;
+
+      type SumUpTransaction = {
+        id: string;
+        transaction_code: string;
+        amount: number;
+        currency: string;
+        timestamp: string;
+        status: string;
+        type: string;
+        product_summary?: string;
+        payment_type?: string;
+      };
+
+      const allTransactions: SumUpTransaction[] = [];
+      const sumupHeaders = {
+        "Authorization": `Bearer ${integration.apiKey}`,
+        "Content-Type": "application/json",
+      };
+
+      // Fetch transaction history from SumUp
+      let hasMore = true;
+      let offset = 0;
+      const limit = 100;
+
+      while (hasMore) {
+        const params: Record<string, string> = {
+          limit: String(limit),
+          offset: String(offset),
+          order: "descending",
+          statuses: "SUCCESSFUL",
+        };
+        if (startDate) params["oldest_time"] = new Date(startDate).toISOString();
+        if (endDate) params["newest_time"] = new Date(endDate + "T23:59:59").toISOString();
+
+        const queryString = new URLSearchParams(params).toString();
+        const sumupRes = await fetch(`https://api.sumup.com/v0.1/me/transactions/history?${queryString}`, {
+          headers: sumupHeaders,
+        });
+
+        if (!sumupRes.ok) {
+          const errBody = await sumupRes.text();
+          console.error("SumUp API error:", sumupRes.status, errBody);
+          return res.status(502).json({ message: "Failed to fetch transactions from SumUp. Please check your API key." });
+        }
+
+        const sumupData = await sumupRes.json();
+        const items = sumupData.items || sumupData || [];
+
+        if (Array.isArray(items)) {
+          allTransactions.push(...items);
+          if (items.length < limit) {
+            hasMore = false;
+          } else {
+            offset += limit;
+          }
+        } else {
+          hasMore = false;
+        }
+
+        if (allTransactions.length > 5000) hasMore = false;
+      }
+
+      // Filter successful transactions
+      const transactions = allTransactions.filter(t => t.status === "SUCCESSFUL");
+
+      // Find or create a "SumUp Payments" category
+      const categories = await storage.getFinanceCategories(userId);
+      let sumupCategory = categories.find(c => c.name === "SumUp Payments" && c.type === "income");
+      if (!sumupCategory) {
+        sumupCategory = await storage.createFinanceCategory(userId, {
+          name: "SumUp Payments",
+          type: "income",
+          isDefault: 0,
+          isArchived: 0,
+        });
+      }
+
+      // Get existing transactions to avoid duplicates
+      const existingTxns = await storage.getFinanceTransactions(userId, {});
+      const existingRefs = new Set(existingTxns.filter(t => t.notes && t.notes.startsWith("sumup:")).map(t => t.notes));
+
+      let synced = 0;
+      let skipped = 0;
+      for (const txn of transactions) {
+        const refKey = `sumup:${txn.transaction_code || txn.id}`;
+        if (existingRefs.has(refKey)) {
+          skipped++;
+          continue;
+        }
+
+        const txDate = txn.timestamp ? txn.timestamp.split("T")[0] : new Date().toISOString().split("T")[0];
+        const amountCents = Math.round(txn.amount * 100);
+
+        await storage.createFinanceTransaction(userId, {
+          type: "income",
+          categoryId: sumupCategory.id,
+          date: txDate,
+          amountCents: amountCents,
+          description: txn.product_summary || txn.payment_type || "SumUp Payment",
+          vendor: "SumUp",
+          notes: refKey,
+          locationId: null,
+          isRecurringInstance: 0,
+          recurringRuleId: null,
+        });
+        synced++;
+      }
+
+      res.json({
+        message: `Synced ${synced} payment(s) from SumUp. ${skipped} already existed.`,
+        synced,
+        skipped,
+        total: transactions.length,
+      });
+    } catch (error) {
+      console.error("SumUp sync error:", error);
+      res.status(500).json({ message: "Failed to sync SumUp payments" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 

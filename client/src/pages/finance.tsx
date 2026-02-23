@@ -21,6 +21,7 @@ import {
   financeDashboardApi,
   financeGoCardlessApi,
   financeStripeApi,
+  financeSumUpApi,
   type Location,
   type FinanceCategory,
   type FinanceTransaction,
@@ -79,6 +80,7 @@ export default function Finance() {
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "transaction" | "recurring" | "category"; id: string; label: string } | null>(null);
   const [syncingGC, setSyncingGC] = useState(false);
   const [syncingStripe, setSyncingStripe] = useState(false);
+  const [syncingSumUp, setSyncingSumUp] = useState(false);
 
   const { data: locations = [] } = useQuery<Location[]>({ queryKey: ["/api/locations"], queryFn: locationsApi.getAll });
   const { data: categories = [] } = useQuery<FinanceCategory[]>({ queryKey: ["/api/finance/categories"], queryFn: financeCategoriesApi.getAll });
@@ -431,6 +433,30 @@ export default function Finance() {
             data-testid="button-sync-gocardless"
           >
             {syncingGC ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}<span className="hidden sm:inline ml-2">Sync GoCardless</span><span className="sm:hidden ml-2">GC</span>
+          </Button>
+          <Button
+            variant="outline"
+            disabled={syncingSumUp}
+            onClick={async () => {
+              setSyncingSumUp(true);
+              try {
+                const result = await financeSumUpApi.sync({
+                  startDate: dashStartDate,
+                  endDate: dashEndDate,
+                });
+                queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
+                queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+                queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
+                toast({ title: "SumUp Sync Complete", description: result.message });
+              } catch (error: any) {
+                toast({ title: "Sync Failed", description: error.message || "Could not sync with SumUp", variant: "destructive" });
+              } finally {
+                setSyncingSumUp(false);
+              }
+            }}
+            data-testid="button-sync-sumup"
+          >
+            {syncingSumUp ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}<span className="hidden sm:inline ml-2">Sync SumUp</span><span className="sm:hidden ml-2">SumUp</span>
           </Button>
           <Button
             variant="outline"
