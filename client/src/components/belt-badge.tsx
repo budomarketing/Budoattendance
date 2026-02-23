@@ -3,14 +3,15 @@ import { Badge } from "@/components/ui/badge";
 
 interface BeltBadgeProps {
   color: string;
-  secondaryColor?: string | null; // For split belts (bottom half)
+  secondaryColor?: string | null;
+  beltDisplayType?: string | null; // solid, split, block
   stripe?: string | null;
   stripeCount?: number;
   className?: string;
   children?: React.ReactNode;
 }
 
-export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, className = "", children }: BeltBadgeProps) {
+export function BeltBadge({ color, secondaryColor, beltDisplayType, stripe, stripeCount = 0, className = "", children }: BeltBadgeProps) {
   const getBeltColorClass = (c: string) => {
     if (!c) {
       return 'border-zinc-400 text-zinc-900';
@@ -67,7 +68,6 @@ export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, clas
       case 'olive': return { style: { backgroundColor: 'olive' } };
       case 'aqua': case 'cyan': return { style: { backgroundColor: 'cyan' } };
       default: 
-        // Try using the color value directly as a CSS color name
         return { style: { backgroundColor: lowerColor } };
     }
   };
@@ -95,16 +95,16 @@ export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, clas
       case 'gold': return { style: { backgroundColor: 'gold' } };
       case 'silver': return { style: { backgroundColor: 'silver' } };
       default: 
-        // Try using the color value directly as a CSS color name
         return { style: { backgroundColor: lowerColor } };
     }
   };
 
   const stripes = stripeCount > 0 ? Array.from({ length: Math.min(stripeCount, 10) }) : [];
-  const isSplitBelt = secondaryColor && secondaryColor !== color;
 
-  // For split belt, use neutral border
-  const beltClass = isSplitBelt 
+  const displayType = beltDisplayType || (secondaryColor && secondaryColor !== color ? 'split' : 'solid');
+  const hasSecondary = secondaryColor && secondaryColor !== color;
+
+  const beltClass = (displayType === 'split' || displayType === 'block') && hasSecondary
     ? 'border-zinc-400' 
     : getBeltColorClass(color);
 
@@ -113,33 +113,46 @@ export function BeltBadge({ color, secondaryColor, stripe, stripeCount = 0, clas
       variant="outline" 
       className={`relative overflow-hidden px-3 py-1 border shadow-sm ${beltClass} ${className}`}
     >
-      {isSplitBelt && (
+      {displayType === 'block' && hasSecondary && (
+        <div className="absolute inset-0 flex flex-row pointer-events-none">
+          <div className={`flex-1 ${getColorStyle(color).className || ''}`} style={getColorStyle(color).style} />
+          <div className={`flex-1 ${getColorStyle(secondaryColor).className || ''}`} style={getColorStyle(secondaryColor).style} />
+          <div className={`flex-1 ${getColorStyle(color).className || ''}`} style={getColorStyle(color).style} />
+        </div>
+      )}
+      {displayType === 'split' && hasSecondary && (
         <div className="absolute inset-0 flex flex-col pointer-events-none">
           <div className={`flex-1 ${getColorStyle(color).className || ''}`} style={getColorStyle(color).style} />
           <div className={`flex-1 ${getColorStyle(secondaryColor).className || ''}`} style={getColorStyle(secondaryColor).style} />
         </div>
       )}
-      {!isSplitBelt && (
+      {(displayType === 'solid' || !hasSecondary) && displayType !== 'block' && (
         <div className={`absolute inset-0 ${getColorStyle(color).className || ''} pointer-events-none`} style={getColorStyle(color).style} />
       )}
       <span className="relative z-10">{children}</span>
       {stripe && (
-        <div className="absolute inset-0 flex items-center pointer-events-none z-[5]">
+        <div className="absolute inset-0 flex items-center pointer-events-none z-[15]">
           <div 
-            className={`w-full h-1.5 opacity-90 ${getStripeColorStyle(stripe).className || ''}`}
-            style={getStripeColorStyle(stripe).style}
+            className={`w-full h-1.5 ${getStripeColorStyle(stripe).className || ''}`}
+            style={{
+              ...getStripeColorStyle(stripe).style,
+              boxShadow: '0 0 0 0.5px rgba(0,0,0,0.2)',
+            }}
           />
         </div>
       )}
       {stripes.length > 0 && (
-        <div className="absolute right-1 inset-y-0 flex items-center gap-0.5 pointer-events-none z-[5]">
+        <div className="absolute right-1 inset-y-0 flex items-center gap-0.5 pointer-events-none z-[20]">
           {stripes.map((_, i) => {
             const stripeStyle = stripe ? getStripeColorStyle(stripe) : { className: 'bg-white' };
             return (
               <div 
                 key={i} 
-                className={`h-3/4 w-0.5 opacity-90 rounded-sm ${stripeStyle.className || ''}`}
-                style={stripeStyle.style}
+                className={`h-3/4 w-1 rounded-sm ${stripeStyle.className || ''}`}
+                style={{
+                  ...stripeStyle.style,
+                  boxShadow: '0 0 0 0.5px rgba(0,0,0,0.3)',
+                }}
               />
             );
           })}

@@ -782,6 +782,7 @@ export interface BeltRank {
   name: string;
   color: string;
   secondaryColor?: string | null;
+  beltDisplayType?: string | null;
   stripe?: string | null;
   stripeCount?: number | null;
   sortOrder: number;

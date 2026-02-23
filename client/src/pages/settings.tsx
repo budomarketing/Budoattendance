@@ -56,7 +56,7 @@ function SortableBeltRow({ belt, onEdit, onDelete }: { belt: Belt; onEdit: (belt
       </TableCell>
       <TableCell className="font-medium">{belt.name}</TableCell>
       <TableCell>
-        <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} stripe={belt.stripe} stripeCount={belt.stripeCount || 0} className="px-6 py-2" />
+        <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} beltDisplayType={belt.beltDisplayType} stripe={belt.stripe} stripeCount={belt.stripeCount || 0} className="px-6 py-2" />
       </TableCell>
       <TableCell className="text-right">
         <Button 
@@ -465,6 +465,7 @@ export default function Settings() {
   const [beltRankName, setBeltRankName] = useState("");
   const [beltRankColor, setBeltRankColor] = useState("#FFFFFF");
   const [beltRankSecondaryColor, setBeltRankSecondaryColor] = useState<string | null>(null);
+  const [beltRankDisplayType, setBeltRankDisplayType] = useState<string>("solid");
   const [beltRankStripe, setBeltRankStripe] = useState<string | null>(null);
   const [beltRankStripeCount, setBeltRankStripeCount] = useState(0);
   const [beltRankRequirementsEnabled, setBeltRankRequirementsEnabled] = useState(false);
@@ -516,6 +517,7 @@ export default function Settings() {
   const [newBeltName, setNewBeltName] = useState("");
   const [newBeltColor, setNewBeltColor] = useState("white");
   const [newBeltSecondaryColor, setNewBeltSecondaryColor] = useState("none");
+  const [newBeltDisplayType, setNewBeltDisplayType] = useState("solid");
   const [newBeltStripe, setNewBeltStripe] = useState("none");
   const [newBeltStripeCount, setNewBeltStripeCount] = useState(0);
 
@@ -920,6 +922,7 @@ export default function Settings() {
           name: beltRankName,
           color: beltRankColor,
           secondaryColor: beltRankSecondaryColor,
+          beltDisplayType: beltRankDisplayType,
           stripe: beltRankStripe,
           stripeCount: beltRankStripeCount,
         });
@@ -929,6 +932,7 @@ export default function Settings() {
           name: beltRankName,
           color: beltRankColor,
           secondaryColor: beltRankSecondaryColor,
+          beltDisplayType: beltRankDisplayType,
           sortOrder: beltRanksForSystem.length,
           stripe: beltRankStripe,
           stripeCount: beltRankStripeCount,
@@ -969,6 +973,7 @@ export default function Settings() {
       setBeltRankName("");
       setBeltRankColor("#FFFFFF");
       setBeltRankSecondaryColor(null);
+      setBeltRankDisplayType("solid");
       setBeltRankStripe(null);
       setBeltRankStripeCount(0);
       setBeltRankRequirementsEnabled(false);
@@ -1944,6 +1949,7 @@ export default function Settings() {
         name: newBeltName,
         color: newBeltColor,
         secondaryColor: newBeltSecondaryColor !== "none" ? newBeltSecondaryColor : null,
+        beltDisplayType: newBeltDisplayType,
         stripe: newBeltStripe !== "none" ? newBeltStripe : null,
         stripeCount: newBeltStripeCount,
         sortOrder: belts.length,
@@ -1959,6 +1965,7 @@ export default function Settings() {
       setNewBeltName("");
       setNewBeltColor("white");
       setNewBeltSecondaryColor("none");
+      setNewBeltDisplayType("solid");
       setNewBeltStripe("none");
       setNewBeltStripeCount(0);
       setIsAddBeltOpen(false);
@@ -2004,6 +2011,7 @@ export default function Settings() {
     setNewBeltName(belt.name);
     setNewBeltColor(belt.color);
     setNewBeltSecondaryColor(belt.secondaryColor || "none");
+    setNewBeltDisplayType((belt as any).beltDisplayType || "solid");
     setNewBeltStripe(belt.stripe || "none");
     setNewBeltStripeCount(belt.stripeCount || 0);
     setIsEditBeltOpen(true);
@@ -2017,6 +2025,7 @@ export default function Settings() {
         name: newBeltName,
         color: newBeltColor,
         secondaryColor: newBeltSecondaryColor !== "none" ? newBeltSecondaryColor : null,
+        beltDisplayType: newBeltDisplayType,
         stripe: newBeltStripe !== "none" ? newBeltStripe : null,
         stripeCount: newBeltStripeCount,
       });
@@ -2037,6 +2046,7 @@ export default function Settings() {
       setNewBeltName("");
       setNewBeltColor("white");
       setNewBeltSecondaryColor("none");
+      setNewBeltDisplayType("solid");
       setNewBeltStripe("none");
       setNewBeltStripeCount(0);
       await refreshBeltRanks();
@@ -3903,6 +3913,7 @@ export default function Settings() {
                                               setBeltRankName(belt.name);
                                               setBeltRankColor(belt.color);
                                               setBeltRankSecondaryColor(belt.secondaryColor || null);
+                                              setBeltRankDisplayType(belt.beltDisplayType || "solid");
                                               setBeltRankStripe(belt.stripe || null);
                                               setBeltRankStripeCount(belt.stripeCount || 0);
                                               const existingReq = styleRequirementsCache.find(r => r.beltRankId === belt.id);
@@ -3932,6 +3943,7 @@ export default function Settings() {
                                             <BeltBadge
                                               color={belt.color}
                                               secondaryColor={belt.secondaryColor || undefined}
+                                              beltDisplayType={belt.beltDisplayType || undefined}
                                               stripe={belt.stripe || undefined}
                                               stripeCount={belt.stripeCount || 0}
                                               className="w-8 h-4"
@@ -3986,6 +3998,7 @@ export default function Settings() {
               setBeltRankName("");
               setBeltRankColor("#FFFFFF");
               setBeltRankSecondaryColor(null);
+              setBeltRankDisplayType("solid");
               setBeltRankStripe(null);
               setBeltRankStripeCount(0);
               setBeltRankRequirementsEnabled(false);
@@ -4036,7 +4049,26 @@ export default function Settings() {
                   </div>
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="belt-rank-secondary-color">Secondary Colour (optional, for split belts)</Label>
+                  <Label>Belt Style</Label>
+                  <Select value={beltRankDisplayType} onValueChange={(val) => {
+                    setBeltRankDisplayType(val);
+                    if (val === "solid") {
+                      setBeltRankSecondaryColor(null);
+                    }
+                  }}>
+                    <SelectTrigger data-testid="select-belt-display-type">
+                      <SelectValue placeholder="Select belt style" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="solid">Solid (single colour)</SelectItem>
+                      <SelectItem value="split">Split (top/bottom halves)</SelectItem>
+                      <SelectItem value="block">Block (alternating colour blocks)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {(beltRankDisplayType === "split" || beltRankDisplayType === "block") && (
+                <div className="grid gap-2">
+                  <Label htmlFor="belt-rank-secondary-color">Second Colour</Label>
                   <div className="flex gap-2 items-center">
                     <input
                       type="color"
@@ -4050,15 +4082,11 @@ export default function Settings() {
                       value={beltRankSecondaryColor || ""}
                       onChange={(e) => setBeltRankSecondaryColor(e.target.value || null)}
                       className="flex-1"
-                      placeholder="Leave empty for solid colour"
+                      placeholder="e.g. white, #FFFFFF"
                     />
-                    {beltRankSecondaryColor && (
-                      <Button variant="ghost" size="sm" onClick={() => setBeltRankSecondaryColor(null)}>
-                        Clear
-                      </Button>
-                    )}
                   </div>
                 </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="grid gap-2">
                     <Label htmlFor="belt-rank-stripe">Centre Stripe Colour</Label>
@@ -4107,6 +4135,7 @@ export default function Settings() {
                   <BeltBadge
                     color={beltRankColor}
                     secondaryColor={beltRankSecondaryColor || undefined}
+                    beltDisplayType={beltRankDisplayType}
                     stripe={beltRankStripe || undefined}
                     stripeCount={beltRankStripeCount}
                     className="px-6 py-2"
