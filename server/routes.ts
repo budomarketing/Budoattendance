@@ -3625,20 +3625,68 @@ export async function registerRoutes(
       if (!locationId) {
         return res.status(400).json({ message: "Location ID is required. Please add it in Settings > Integrations." });
       }
-      const response = await fetch(`${GHL_BASE}/locations/${locationId}/tags`, {
+      // Try the location tags endpoint first
+      let tags: Array<{id: string; name: string}> = [];
+      const tagsResponse = await fetch(`${GHL_BASE}/locations/${locationId}/tags`, {
         headers: {
           Authorization: `Bearer ${integration.apiKey}`,
           Version: GHL_VERSION,
           Accept: "application/json",
         },
       });
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("GHL tags error:", response.status, errorText);
-        return res.status(response.status).json({ message: `GoHighLevel API error: ${response.statusText}` });
+      if (tagsResponse.ok) {
+        const tagsData = await tagsResponse.json();
+        tags = tagsData.tags || [];
+      } else {
+        // Fallback: extract unique tags from contacts
+        console.log("GHL location tags endpoint unavailable, extracting tags from contacts...");
+        let startAfterId: string | undefined;
+        let hasMore = true;
+        const tagSet = new Map<string, string>();
+        let pages = 0;
+
+        while (hasMore && pages < 50) {
+          const params = new URLSearchParams({ locationId, limit: "100" });
+          if (startAfterId) params.set("startAfterId", startAfterId);
+
+          const contactsResp = await fetch(`${GHL_BASE}/contacts/?${params.toString()}`, {
+            headers: {
+              Authorization: `Bearer ${integration.apiKey}`,
+              Version: GHL_VERSION,
+              Accept: "application/json",
+            },
+          });
+
+          if (!contactsResp.ok) {
+            const errorText = await contactsResp.text();
+            console.error("GHL contacts error:", contactsResp.status, errorText);
+            return res.status(contactsResp.status).json({ message: `GoHighLevel API error: ${contactsResp.statusText}` });
+          }
+
+          const contactsData = await contactsResp.json();
+          const contacts = contactsData.contacts || [];
+
+          for (const contact of contacts) {
+            for (const tag of (contact.tags || [])) {
+              if (!tagSet.has(tag.toLowerCase())) {
+                tagSet.set(tag.toLowerCase(), tag);
+              }
+            }
+          }
+
+          if (contacts.length < 100 || !contactsData.meta?.nextPageUrl) {
+            hasMore = false;
+          } else {
+            startAfterId = contacts[contacts.length - 1]?.id;
+          }
+          pages++;
+        }
+
+        tags = Array.from(tagSet.entries()).map(([key, name]) => ({ id: key, name }));
       }
-      const data = await response.json();
-      res.json(data.tags || []);
+
+      tags.sort((a, b) => a.name.localeCompare(b.name));
+      res.json(tags);
     } catch (error) {
       console.error("Error fetching GHL tags:", error);
       res.status(500).json({ message: "Failed to fetch tags from GoHighLevel" });
