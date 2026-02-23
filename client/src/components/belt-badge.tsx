@@ -3,11 +3,20 @@ import { Badge } from "@/components/ui/badge";
 
 export function findBeltRankDisplay(beltRanks: Array<{id?: string; color: string; name: string; secondaryColor?: string | null; beltDisplayType?: string | null; stripe?: string | null; stripeCount?: number | null}>, beltColor?: string, beltName?: string, beltRankId?: string) {
   if (!beltRanks.length) return {};
-  const match = beltRankId
-    ? beltRanks.find(b => b.id === beltRankId)
-    : beltRanks.find(b =>
-        (beltColor && b.color === beltColor) || (beltName && b.name === beltName)
-      );
+  let match;
+  if (beltRankId) {
+    match = beltRanks.find(b => b.id === beltRankId);
+  } else {
+    if (beltName) {
+      match = beltRanks.find(b => b.name.trim().toLowerCase() === beltName.trim().toLowerCase());
+    }
+    if (!match && beltColor && beltName) {
+      match = beltRanks.find(b => b.color.toLowerCase() === beltColor.toLowerCase() && b.name.trim().toLowerCase() === beltName.trim().toLowerCase());
+    }
+    if (!match && beltColor) {
+      match = beltRanks.find(b => b.color.toLowerCase() === beltColor.toLowerCase());
+    }
+  }
   if (!match) return {};
   return {
     color: match.color,
@@ -30,9 +39,21 @@ interface BeltBadgeProps {
 
 export function BeltBadge({ color, secondaryColor, beltDisplayType, stripe, stripeCount = 0, className = "", children }: BeltBadgeProps) {
   const isLightColor = (c: string): boolean => {
-    let hex = c;
-    if (hex.startsWith('#')) hex = hex.slice(1);
-    if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+    if (!c) return true;
+    let hex = '';
+    if (c.startsWith('#')) {
+      hex = c.slice(1);
+      if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+    } else {
+      const namedColors: Record<string, string> = {
+        black: '000000', brown: '8B4513', blue: '0000FF', green: '008000',
+        orange: 'FFA500', yellow: 'FFFF00', white: 'FFFFFF', purple: '800080',
+        red: 'FF0000', pink: 'FFC0CB', gray: '808080', grey: '808080',
+        gold: 'FFD700', silver: 'C0C0C0', navy: '000080', maroon: '800000',
+        teal: '008080', coral: 'FF7F50', olive: '808000', cyan: '00FFFF',
+      };
+      hex = namedColors[c.toLowerCase().trim()] || 'FFFFFF';
+    }
     const r = parseInt(hex.substring(0, 2), 16);
     const g = parseInt(hex.substring(2, 4), 16);
     const b = parseInt(hex.substring(4, 6), 16);
@@ -40,35 +61,38 @@ export function BeltBadge({ color, secondaryColor, beltDisplayType, stripe, stri
     return luminance > 0.5;
   };
 
-  const getHexTextClass = (c: string): string => {
-    const light = isLightColor(c);
-    return light ? 'text-zinc-900 border-zinc-300' : 'text-white border-zinc-600';
+  const getTextColor = (c: string): string => {
+    return isLightColor(c) ? '#1a1a1a' : '#ffffff';
+  };
+
+  const getBorderColor = (c: string): string => {
+    return isLightColor(c) ? '#d4d4d8' : '#52525b';
   };
 
   const getBeltColorClass = (c: string) => {
     if (!c) {
-      return 'border-zinc-400 text-zinc-900';
+      return 'border-zinc-400';
     }
     if (c.startsWith('#') || c.startsWith('rgb')) {
-      return c.startsWith('#') && c.length >= 4 ? getHexTextClass(c) : 'border-zinc-400 text-zinc-900';
+      return '';
     }
     const lowerColor = c.toLowerCase().trim();
     switch(lowerColor) {
-      case 'black': return 'bg-zinc-900 border-zinc-700 text-white';
-      case 'brown': return 'bg-amber-900 border-amber-800 text-white';
-      case 'blue': return 'bg-blue-600 border-blue-500 text-white';
-      case 'green': return 'bg-green-600 border-green-500 text-white';
-      case 'orange': return 'bg-orange-500 border-orange-400 text-white';
-      case 'yellow': return 'bg-yellow-400 border-yellow-300 text-black';
-      case 'white': return 'bg-white border-zinc-300 text-black';
-      case 'purple': return 'bg-purple-600 border-purple-500 text-white';
-      case 'red': return 'bg-red-600 border-red-500 text-white';
-      case 'pink': return 'bg-pink-500 border-pink-400 text-white';
-      case 'gray': case 'grey': return 'bg-gray-500 border-gray-400 text-white';
+      case 'black': return 'bg-zinc-900 border-zinc-700';
+      case 'brown': return 'bg-amber-900 border-amber-800';
+      case 'blue': return 'bg-blue-600 border-blue-500';
+      case 'green': return 'bg-green-600 border-green-500';
+      case 'orange': return 'bg-orange-500 border-orange-400';
+      case 'yellow': return 'bg-yellow-400 border-yellow-300';
+      case 'white': return 'bg-white border-zinc-300';
+      case 'purple': return 'bg-purple-600 border-purple-500';
+      case 'red': return 'bg-red-600 border-red-500';
+      case 'pink': return 'bg-pink-500 border-pink-400';
+      case 'gray': case 'grey': return 'bg-gray-500 border-gray-400';
       case 'gold': case 'silver': case 'coral': case 'teal': 
       case 'navy': case 'maroon': case 'olive': case 'aqua': case 'cyan':
-        return 'border-zinc-400 text-zinc-900';
-      default: return 'border-zinc-400 text-zinc-900';
+        return 'border-zinc-400';
+      default: return 'border-zinc-400';
     }
   };
 
@@ -141,10 +165,14 @@ export function BeltBadge({ color, secondaryColor, beltDisplayType, stripe, stri
     ? 'border-zinc-400' 
     : getBeltColorClass(color);
 
+  const textColor = getTextColor(color);
+  const borderColor = getBorderColor(color);
+
   return (
     <Badge 
       variant="outline" 
       className={`relative overflow-hidden px-3 py-1 border shadow-sm ${beltClass} ${className}`}
+      style={{ color: textColor, borderColor: borderColor }}
     >
       {displayType === 'block' && hasSecondary && (
         <div className="absolute inset-0 flex flex-row pointer-events-none">
