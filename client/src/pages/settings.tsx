@@ -586,6 +586,12 @@ export default function Settings() {
   const [gocardlessSecretKey, setGocardlessSecretKey] = useState("");
   const [gohighlevelApiKey, setGohighlevelApiKey] = useState("");
   const [gohighlevelLocationId, setGohighlevelLocationId] = useState("");
+  const [ghlSyncOpen, setGhlSyncOpen] = useState(false);
+  const [ghlTags, setGhlTags] = useState<Array<{id: string; name: string}>>([]);
+  const [ghlSelectedTags, setGhlSelectedTags] = useState<string[]>([]);
+  const [ghlLoadingTags, setGhlLoadingTags] = useState(false);
+  const [ghlSyncing, setGhlSyncing] = useState(false);
+  const [ghlSyncResult, setGhlSyncResult] = useState<{totalFetched: number; matchedTags: number; synced: number; skipped: number} | null>(null);
 
   // External Links State
   const [isAddLinkOpen, setIsAddLinkOpen] = useState(false);
@@ -1934,6 +1940,69 @@ export default function Settings() {
     }
   };
 
+  const fetchGhlTags = async () => {
+    setGhlLoadingTags(true);
+    setGhlSyncResult(null);
+    try {
+      const response = await fetch("/api/ghl/tags", { credentials: "include" });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Failed to fetch tags");
+      }
+      const tags = await response.json();
+      setGhlTags(tags);
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to fetch tags from GoHighLevel.",
+        variant: "destructive",
+      });
+    } finally {
+      setGhlLoadingTags(false);
+    }
+  };
+
+  const handleGhlSync = async () => {
+    if (!ghlSelectedTags.length) {
+      toast({ title: "No tags selected", description: "Please select at least one tag to filter contacts.", variant: "destructive" });
+      return;
+    }
+    setGhlSyncing(true);
+    setGhlSyncResult(null);
+    try {
+      const response = await fetch("/api/ghl/sync-contacts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ selectedTags: ghlSelectedTags }),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Sync failed");
+      }
+      const result = await response.json();
+      setGhlSyncResult(result);
+      toast({
+        title: "Sync Complete",
+        description: `${result.synced} new prospect${result.synced !== 1 ? 's' : ''} added from GoHighLevel.`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Sync Failed",
+        description: error.message || "Failed to sync contacts from GoHighLevel.",
+        variant: "destructive",
+      });
+    } finally {
+      setGhlSyncing(false);
+    }
+  };
+
+  const toggleGhlTag = (tagName: string) => {
+    setGhlSelectedTags(prev =>
+      prev.includes(tagName) ? prev.filter(t => t !== tagName) : [...prev, tagName]
+    );
+  };
+
   const handleSave = (section: string) => {
     toast({
       title: "Settings Saved",
@@ -3110,7 +3179,7 @@ export default function Settings() {
                   </div>
                 )}
               </CardContent>
-              <CardFooter className="border-t bg-muted/50 px-6 py-4 flex gap-2">
+              <CardFooter className="border-t bg-muted/50 px-6 py-4 flex flex-wrap gap-2">
                 {getIntegrationByProvider('gohighlevel')?.isConfigured ? (
                   <>
                     <Button
@@ -3121,6 +3190,14 @@ export default function Settings() {
                     >
                       {testingProvider === 'gohighlevel' && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                       Test Connection
+                    </Button>
+                    <Button
+                      onClick={() => { setGhlSyncOpen(true); fetchGhlTags(); }}
+                      disabled={!getIntegrationByProvider('gohighlevel')?.isEnabled}
+                      data-testid="button-ghl-sync"
+                    >
+                      <RefreshCw className="w-4 h-4 mr-2" />
+                      Sync Contacts
                     </Button>
                     <Button
                       variant="destructive"
@@ -3142,6 +3219,87 @@ export default function Settings() {
                 )}
               </CardFooter>
             </Card>
+
+            {/* GHL Sync Dialog */}
+            <Dialog open={ghlSyncOpen} onOpenChange={(open) => { setGhlSyncOpen(open); if (!open) { setGhlSelectedTags([]); setGhlSyncResult(null); } }}>
+              <DialogContent className="max-w-[95vw] sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Sync Contacts from GoHighLevel</DialogTitle>
+                  <DialogDescription>
+                    Select the tags you want to filter by. Only contacts with the selected tags will be imported as prospects.
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-4 py-4">
+                  {ghlLoadingTags ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                      <span className="ml-2 text-sm text-muted-foreground">Loading tags from GoHighLevel...</span>
+                    </div>
+                  ) : ghlTags.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <p className="text-sm">No tags found in your GoHighLevel account.</p>
+                      <Button variant="outline" size="sm" className="mt-2" onClick={fetchGhlTags}>
+                        <RefreshCw className="w-3 h-3 mr-1" /> Retry
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">Select Tags ({ghlSelectedTags.length} selected)</Label>
+                        <div className="flex gap-2">
+                          <Button variant="ghost" size="sm" onClick={() => setGhlSelectedTags(ghlTags.map(t => t.name))} data-testid="button-ghl-select-all">
+                            Select All
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => setGhlSelectedTags([])} data-testid="button-ghl-deselect-all">
+                            Clear
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="border rounded-lg max-h-[300px] overflow-y-auto">
+                        {ghlTags.map((tag) => (
+                          <div
+                            key={tag.id}
+                            className={`flex items-center gap-3 px-3 py-2 hover:bg-muted/50 cursor-pointer border-b last:border-b-0 ${ghlSelectedTags.includes(tag.name) ? 'bg-primary/5' : ''}`}
+                            onClick={() => toggleGhlTag(tag.name)}
+                            data-testid={`ghl-tag-${tag.id}`}
+                          >
+                            <div className={`w-4 h-4 rounded border flex items-center justify-center ${ghlSelectedTags.includes(tag.name) ? 'bg-primary border-primary' : 'border-muted-foreground/30'}`}>
+                              {ghlSelectedTags.includes(tag.name) && (
+                                <CheckCircle2 className="w-3 h-3 text-white" />
+                              )}
+                            </div>
+                            <span className="text-sm">{tag.name}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+
+                  {ghlSyncResult && (
+                    <div className="rounded-lg border bg-muted/50 p-4 space-y-1">
+                      <p className="text-sm font-medium">Sync Results</p>
+                      <p className="text-sm text-muted-foreground">Total contacts fetched: {ghlSyncResult.totalFetched}</p>
+                      <p className="text-sm text-muted-foreground">Matched selected tags: {ghlSyncResult.matchedTags}</p>
+                      <p className="text-sm text-green-600">New prospects added: {ghlSyncResult.synced}</p>
+                      <p className="text-sm text-muted-foreground">Skipped (already exist): {ghlSyncResult.skipped}</p>
+                    </div>
+                  )}
+                </div>
+
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setGhlSyncOpen(false)}>Cancel</Button>
+                  <Button
+                    onClick={handleGhlSync}
+                    disabled={ghlSyncing || ghlSelectedTags.length === 0 || ghlLoadingTags}
+                    data-testid="button-ghl-start-sync"
+                  >
+                    {ghlSyncing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                    {ghlSyncing ? "Syncing..." : `Sync ${ghlSelectedTags.length} Tag${ghlSelectedTags.length !== 1 ? 's' : ''}`}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
 
               </>
             )}

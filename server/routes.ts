@@ -3609,6 +3609,156 @@ export async function registerRoutes(
     }
   });
 
+  // GoHighLevel API Proxy Routes
+  const GHL_BASE = "https://services.leadconnectorhq.com";
+  const GHL_VERSION = "2021-07-28";
+
+  app.get("/api/ghl/tags", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const integration = await storage.getIntegration(userId, "gohighlevel");
+      if (!integration?.apiKey || !integration.isEnabled) {
+        return res.status(400).json({ message: "GoHighLevel is not connected or enabled" });
+      }
+      const metadata = integration.metadata ? JSON.parse(integration.metadata) : {};
+      const locationId = metadata.locationId;
+      if (!locationId) {
+        return res.status(400).json({ message: "Location ID is required. Please add it in Settings > Integrations." });
+      }
+      const response = await fetch(`${GHL_BASE}/locations/${locationId}/tags`, {
+        headers: {
+          Authorization: `Bearer ${integration.apiKey}`,
+          Version: GHL_VERSION,
+          Accept: "application/json",
+        },
+      });
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("GHL tags error:", response.status, errorText);
+        return res.status(response.status).json({ message: `GoHighLevel API error: ${response.statusText}` });
+      }
+      const data = await response.json();
+      res.json(data.tags || []);
+    } catch (error) {
+      console.error("Error fetching GHL tags:", error);
+      res.status(500).json({ message: "Failed to fetch tags from GoHighLevel" });
+    }
+  });
+
+  app.post("/api/ghl/sync-contacts", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const integration = await storage.getIntegration(userId, "gohighlevel");
+      if (!integration?.apiKey || !integration.isEnabled) {
+        return res.status(400).json({ message: "GoHighLevel is not connected or enabled" });
+      }
+      const metadata = integration.metadata ? JSON.parse(integration.metadata) : {};
+      const locationId = metadata.locationId;
+      if (!locationId) {
+        return res.status(400).json({ message: "Location ID is required. Please add it in Settings > Integrations." });
+      }
+
+      const { selectedTags = [] } = req.body;
+      if (!selectedTags.length) {
+        return res.status(400).json({ message: "Please select at least one tag to sync" });
+      }
+
+      let allContacts: any[] = [];
+      let startAfterId: string | undefined;
+      let hasMore = true;
+
+      while (hasMore) {
+        const params = new URLSearchParams({
+          locationId,
+          limit: "100",
+        });
+        if (startAfterId) params.set("startAfterId", startAfterId);
+
+        const response = await fetch(`${GHL_BASE}/contacts/?${params.toString()}`, {
+          headers: {
+            Authorization: `Bearer ${integration.apiKey}`,
+            Version: GHL_VERSION,
+            Accept: "application/json",
+          },
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error("GHL contacts error:", response.status, errorText);
+          return res.status(response.status).json({ message: `GoHighLevel API error: ${response.statusText}` });
+        }
+
+        const data = await response.json();
+        const contacts = data.contacts || [];
+        allContacts = allContacts.concat(contacts);
+
+        if (contacts.length < 100 || !data.meta?.nextPageUrl) {
+          hasMore = false;
+        } else {
+          startAfterId = contacts[contacts.length - 1]?.id;
+        }
+
+        if (allContacts.length > 5000) {
+          hasMore = false;
+        }
+      }
+
+      const selectedTagNames = selectedTags.map((t: string) => t.toLowerCase());
+      const filteredContacts = allContacts.filter((contact: any) => {
+        const contactTags = (contact.tags || []).map((t: string) => t.toLowerCase());
+        return selectedTagNames.some((tag: string) => contactTags.includes(tag));
+      });
+
+      const existingProspects = await storage.getProspects(userId);
+      const existingEmails = new Set(existingProspects.map(p => p.email?.toLowerCase()).filter(Boolean));
+      const existingPhones = new Set(existingProspects.map(p => p.phone?.replace(/\D/g, '')).filter(Boolean));
+
+      let synced = 0;
+      let skipped = 0;
+
+      for (const contact of filteredContacts) {
+        const email = (contact.email || "").toLowerCase();
+        const phone = (contact.phone || "").replace(/\D/g, '');
+
+        if ((email && existingEmails.has(email)) || (phone && existingPhones.has(phone))) {
+          skipped++;
+          continue;
+        }
+
+        try {
+          await storage.createProspect(userId, {
+            firstName: contact.firstName || contact.name?.split(' ')[0] || "Unknown",
+            lastName: contact.lastName || contact.name?.split(' ').slice(1).join(' ') || "",
+            email: contact.email || "",
+            phone: contact.phone || "",
+            ageGroup: "ADULTS",
+            leadSource: "GO_HIGH_LEVEL",
+            tags: contact.tags || [],
+            notes: `Synced from GoHighLevel. GHL ID: ${contact.id}. Tags: ${(contact.tags || []).join(', ')}`,
+            stage: "NEW_LEAD",
+            status: "ACTIVE",
+          });
+          synced++;
+          if (email) existingEmails.add(email);
+          if (phone) existingPhones.add(phone);
+        } catch (err) {
+          console.error("Error creating prospect from GHL contact:", err);
+          skipped++;
+        }
+      }
+
+      res.json({
+        totalFetched: allContacts.length,
+        matchedTags: filteredContacts.length,
+        synced,
+        skipped,
+      });
+    } catch (error) {
+      console.error("Error syncing GHL contacts:", error);
+      res.status(500).json({ message: "Failed to sync contacts from GoHighLevel" });
+    }
+  });
+
   // Notification Settings Routes (uses integrations table with provider="notifications")
   app.get("/api/integration-settings/notifications", protectedRoute, async (req, res) => {
     try {
