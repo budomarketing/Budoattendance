@@ -26,10 +26,17 @@ import {
   type FinanceDashboard,
 } from "@/lib/api";
 import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling } from "lucide-react";
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 function formatGBP(cents: number): string {
   return `£${(cents / 100).toFixed(2)}`;
 }
+
+const CHART_COLOURS = [
+  "#2563eb", "#16a34a", "#dc2626", "#f59e0b", "#8b5cf6",
+  "#06b6d4", "#ec4899", "#84cc16", "#f97316", "#6366f1",
+  "#14b8a6", "#e11d48", "#a855f7", "#0ea5e9", "#eab308",
+];
 
 function getMonthRange() {
   const now = new Date();
@@ -102,6 +109,34 @@ export default function Finance() {
 
   const activeCategories = useMemo(() => categories.filter(c => c.isArchived === 0), [categories]);
   const getCategoryName = (id: string) => categories.find(c => c.id === id)?.name || "Unknown";
+
+  const pieChartData = useMemo(() => {
+    if (!dashboard?.categoryBreakdown) return [];
+    return Object.entries(dashboard.categoryBreakdown).map(([name, data]) => ({
+      name,
+      value: data.total / 100,
+      type: data.type,
+    }));
+  }, [dashboard]);
+
+  const dailyChartData = useMemo(() => {
+    if (!transactions || transactions.length === 0) return [];
+    const grouped: Record<string, { date: string; income: number; expenses: number }> = {};
+    for (const tx of transactions) {
+      if (!grouped[tx.date]) {
+        grouped[tx.date] = { date: tx.date, income: 0, expenses: 0 };
+      }
+      if (tx.type === "income") {
+        grouped[tx.date].income += tx.amountCents / 100;
+      } else {
+        grouped[tx.date].expenses += tx.amountCents / 100;
+      }
+    }
+    return Object.values(grouped).sort((a, b) => a.date.localeCompare(b.date)).map(d => ({
+      ...d,
+      date: new Date(d.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
+    }));
+  }, [transactions]);
   const getLocationName = (id: string | null | undefined) => {
     if (!id) return "—";
     return locations.find(l => l.id === id)?.name || "—";
@@ -414,9 +449,78 @@ export default function Finance() {
             </Card>
           </div>
 
-          <Card>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Income vs Expenses</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {dailyChartData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={dailyChartData} data-testid="chart-income-expenses">
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+                      <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `£${v}`} />
+                      <Tooltip formatter={(value: number) => `£${value.toFixed(2)}`} />
+                      <Legend />
+                      <Bar dataKey="income" name="Income" fill="#16a34a" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="expenses" name="Expenses" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className="text-center text-muted-foreground py-8">No transaction data for the selected period.</p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Category Breakdown</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {pieChartData.length > 0 ? (
+                  <div className="flex flex-col items-center">
+                    <ResponsiveContainer width="100%" height={280}>
+                      <PieChart data-testid="chart-category-pie">
+                        <Pie
+                          data={pieChartData}
+                          cx="50%"
+                          cy="50%"
+                          outerRadius={100}
+                          innerRadius={50}
+                          paddingAngle={2}
+                          dataKey="value"
+                          nameKey="name"
+                          label={({ name, value }) => `${name}: £${value.toFixed(0)}`}
+                          labelLine={true}
+                        >
+                          {pieChartData.map((_, i) => (
+                            <Cell key={`cell-${i}`} fill={CHART_COLOURS[i % CHART_COLOURS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip formatter={(value: number) => `£${value.toFixed(2)}`} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="flex flex-wrap gap-3 mt-2 justify-center">
+                      {pieChartData.map((entry, i) => (
+                        <div key={entry.name} className="flex items-center gap-1.5 text-xs" data-testid={`legend-category-${entry.name}`}>
+                          <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: CHART_COLOURS[i % CHART_COLOURS.length] }} />
+                          <span>{entry.name}</span>
+                          <Badge variant={entry.type === "income" ? "default" : "destructive"} className="text-[10px] px-1 py-0">{entry.type === "income" ? "In" : "Ex"}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-center text-muted-foreground py-8">No data for the selected period.</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card className="mt-6">
             <CardHeader>
-              <CardTitle>Category Breakdown</CardTitle>
+              <CardTitle>Category Totals</CardTitle>
             </CardHeader>
             <CardContent>
               {dashboard?.categoryBreakdown && Object.keys(dashboard.categoryBreakdown).length > 0 ? (
