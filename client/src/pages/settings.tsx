@@ -593,6 +593,7 @@ export default function Settings() {
   const [ghlSyncing, setGhlSyncing] = useState(false);
   const [ghlSyncResult, setGhlSyncResult] = useState<{totalFetched: number; matchedTags: number; synced: number; skipped: number} | null>(null);
   const [ghlTagsError, setGhlTagsError] = useState<string | null>(null);
+  const [ghlSyncStage, setGhlSyncStage] = useState("NEW_LEAD");
 
   // External Links State
   const [isAddLinkOpen, setIsAddLinkOpen] = useState(false);
@@ -1978,7 +1979,7 @@ export default function Settings() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ selectedTags: ghlSelectedTags }),
+        body: JSON.stringify({ selectedTags: ghlSelectedTags, stage: ghlSyncStage }),
       });
       if (!response.ok) {
         const error = await response.json();
@@ -3225,7 +3226,7 @@ export default function Settings() {
             </Card>
 
             {/* GHL Sync Dialog */}
-            <Dialog open={ghlSyncOpen} onOpenChange={(open) => { setGhlSyncOpen(open); if (!open) { setGhlSelectedTags([]); setGhlSyncResult(null); } }}>
+            <Dialog open={ghlSyncOpen} onOpenChange={(open) => { setGhlSyncOpen(open); if (!open) { setGhlSelectedTags([]); setGhlSyncResult(null); setGhlSyncStage("NEW_LEAD"); setGhlTagsError(null); } }}>
               <DialogContent className="max-w-[95vw] sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Sync Contacts from GoHighLevel</DialogTitle>
@@ -3287,6 +3288,24 @@ export default function Settings() {
                         ))}
                       </div>
                     </>
+                  )}
+
+                  {ghlTags.length > 0 && !ghlTagsError && (
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Add to Pipeline Stage</Label>
+                      <Select value={ghlSyncStage} onValueChange={setGhlSyncStage}>
+                        <SelectTrigger data-testid="select-ghl-stage">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="NEW_LEAD">New Lead</SelectItem>
+                          <SelectItem value="CONTACTED">Contacted</SelectItem>
+                          <SelectItem value="TRIAL_BOOKED">Trial Booked</SelectItem>
+                          <SelectItem value="TRIAL_ATTENDED">Trial Attended</SelectItem>
+                          <SelectItem value="FOLLOW_UP">Follow Up</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   )}
 
                   {ghlSyncResult && (

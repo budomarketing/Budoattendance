@@ -3727,10 +3727,12 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Location ID is required. Please add it in Settings > Integrations." });
       }
 
-      const { selectedTags = [] } = req.body;
+      const { selectedTags = [], stage = "NEW_LEAD" } = req.body;
       if (!selectedTags.length) {
         return res.status(400).json({ message: "Please select at least one tag to sync" });
       }
+      const validStages = ["NEW_LEAD", "CONTACTED", "TRIAL_BOOKED", "TRIAL_ATTENDED", "FOLLOW_UP"];
+      const prospectStage = validStages.includes(stage) ? stage : "NEW_LEAD";
 
       let allContacts: any[] = [];
       let startAfterId: string | undefined;
@@ -3804,7 +3806,7 @@ export async function registerRoutes(
             leadSource: "GO_HIGH_LEVEL",
             tags: contact.tags || [],
             notes: `Synced from GoHighLevel. GHL ID: ${contact.id}. Tags: ${(contact.tags || []).join(', ')}`,
-            stage: "NEW_LEAD",
+            stage: prospectStage,
             status: "ACTIVE",
           });
           synced++;
