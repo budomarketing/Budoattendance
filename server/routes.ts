@@ -9014,6 +9014,222 @@ export async function registerRoutes(
     }
   });
 
+  // ========== Finance Module ==========
+
+  // Finance Categories
+  app.get("/api/finance/categories", protectedRoute, requirePermission("finance.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      let categories = await storage.getFinanceCategories(userId);
+      if (categories.length === 0) {
+        categories = await storage.seedDefaultFinanceCategories(userId);
+      }
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching finance categories:", error);
+      res.status(500).json({ message: "Failed to fetch finance categories" });
+    }
+  });
+
+  app.post("/api/finance/categories", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const created = await storage.createFinanceCategory(userId, body);
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error creating finance category:", error);
+      res.status(500).json({ message: "Failed to create finance category" });
+    }
+  });
+
+  app.patch("/api/finance/categories/:id", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const body = sanitizeBody(req.body);
+      const updated = await storage.updateFinanceCategory(userId, id, body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating finance category:", error);
+      res.status(500).json({ message: "Failed to update finance category" });
+    }
+  });
+
+  app.delete("/api/finance/categories/:id", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      await storage.deleteFinanceCategory(userId, id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting finance category:", error);
+      res.status(500).json({ message: "Failed to delete finance category" });
+    }
+  });
+
+  // Finance Transactions
+  app.get("/api/finance/transactions", protectedRoute, requirePermission("finance.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { type, categoryId, locationId, startDate, endDate } = req.query;
+      const filters: any = {};
+      if (type) filters.type = type as string;
+      if (categoryId) filters.categoryId = categoryId as string;
+      if (locationId) filters.locationId = locationId as string;
+      if (startDate) filters.startDate = startDate as string;
+      if (endDate) filters.endDate = endDate as string;
+      const transactions = await storage.getFinanceTransactions(userId, filters);
+      res.json(transactions);
+    } catch (error) {
+      console.error("Error fetching finance transactions:", error);
+      res.status(500).json({ message: "Failed to fetch finance transactions" });
+    }
+  });
+
+  app.get("/api/finance/transactions/:id", protectedRoute, requirePermission("finance.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const txn = await storage.getFinanceTransaction(userId, id);
+      if (!txn) return res.status(404).json({ message: "Transaction not found" });
+      res.json(txn);
+    } catch (error) {
+      console.error("Error fetching finance transaction:", error);
+      res.status(500).json({ message: "Failed to fetch finance transaction" });
+    }
+  });
+
+  app.post("/api/finance/transactions", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const created = await storage.createFinanceTransaction(userId, body);
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error creating finance transaction:", error);
+      res.status(500).json({ message: "Failed to create finance transaction" });
+    }
+  });
+
+  app.patch("/api/finance/transactions/:id", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const body = sanitizeBody(req.body);
+      const updated = await storage.updateFinanceTransaction(userId, id, body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating finance transaction:", error);
+      res.status(500).json({ message: "Failed to update finance transaction" });
+    }
+  });
+
+  app.delete("/api/finance/transactions/:id", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      await storage.deleteFinanceTransaction(userId, id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting finance transaction:", error);
+      res.status(500).json({ message: "Failed to delete finance transaction" });
+    }
+  });
+
+  // Finance Recurring Rules
+  app.get("/api/finance/recurring", protectedRoute, requirePermission("finance.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const rules = await storage.getFinanceRecurringRules(userId);
+      res.json(rules);
+    } catch (error) {
+      console.error("Error fetching recurring rules:", error);
+      res.status(500).json({ message: "Failed to fetch recurring rules" });
+    }
+  });
+
+  app.post("/api/finance/recurring", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const body = sanitizeBody(req.body);
+      const created = await storage.createFinanceRecurringRule(userId, body);
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error creating recurring rule:", error);
+      res.status(500).json({ message: "Failed to create recurring rule" });
+    }
+  });
+
+  app.patch("/api/finance/recurring/:id", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const body = sanitizeBody(req.body);
+      const updated = await storage.updateFinanceRecurringRule(userId, id, body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating recurring rule:", error);
+      res.status(500).json({ message: "Failed to update recurring rule" });
+    }
+  });
+
+  app.delete("/api/finance/recurring/:id", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      await storage.deleteFinanceRecurringRule(userId, id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting recurring rule:", error);
+      res.status(500).json({ message: "Failed to delete recurring rule" });
+    }
+  });
+
+  // Finance Dashboard Summary
+  app.get("/api/finance/dashboard", protectedRoute, requirePermission("finance.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { startDate, endDate, locationId } = req.query;
+      const now = new Date();
+      const monthStart = startDate as string || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+      const monthEnd = endDate as string || now.toISOString().split('T')[0];
+
+      const filters: any = { startDate: monthStart, endDate: monthEnd };
+      if (locationId) filters.locationId = locationId as string;
+
+      const transactions = await storage.getFinanceTransactions(userId, filters);
+      
+      let totalIncome = 0;
+      let totalExpenses = 0;
+      const categoryTotals: Record<string, { type: string; total: number }> = {};
+
+      for (const txn of transactions) {
+        if (txn.type === 'income') {
+          totalIncome += txn.amountCents;
+        } else {
+          totalExpenses += txn.amountCents;
+        }
+        if (!categoryTotals[txn.categoryId]) {
+          categoryTotals[txn.categoryId] = { type: txn.type, total: 0 };
+        }
+        categoryTotals[txn.categoryId].total += txn.amountCents;
+      }
+
+      res.json({
+        totalIncome,
+        totalExpenses,
+        netProfit: totalIncome - totalExpenses,
+        transactionCount: transactions.length,
+        categoryBreakdown: categoryTotals,
+        period: { startDate: monthStart, endDate: monthEnd },
+      });
+    } catch (error) {
+      console.error("Error computing finance dashboard:", error);
+      res.status(500).json({ message: "Failed to compute finance dashboard" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 

@@ -262,6 +262,15 @@ import {
   bookingFormResponses,
   type BookingFormResponse,
   type InsertBookingFormResponse,
+  financeCategories,
+  type FinanceCategory,
+  type InsertFinanceCategory,
+  financeTransactions,
+  type FinanceTransaction,
+  type InsertFinanceTransaction,
+  financeRecurringRules,
+  type FinanceRecurringRule,
+  type InsertFinanceRecurringRule,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -832,6 +841,29 @@ export interface IStorage {
 
   // Prospect Conversion
   convertProspectToStudent(userId: string, prospectId: string, studentData: Omit<InsertStudent, 'userId'>): Promise<Student>;
+
+  // Finance Categories
+  getFinanceCategories(userId: string): Promise<FinanceCategory[]>;
+  getFinanceCategory(userId: string, id: string): Promise<FinanceCategory | undefined>;
+  createFinanceCategory(userId: string, data: Omit<InsertFinanceCategory, 'userId'>): Promise<FinanceCategory>;
+  updateFinanceCategory(userId: string, id: string, data: Partial<Omit<InsertFinanceCategory, 'userId'>>): Promise<FinanceCategory>;
+  deleteFinanceCategory(userId: string, id: string): Promise<void>;
+  seedDefaultFinanceCategories(userId: string): Promise<FinanceCategory[]>;
+
+  // Finance Transactions
+  getFinanceTransactions(userId: string, filters?: { type?: string; categoryId?: string; locationId?: string; startDate?: string; endDate?: string }): Promise<FinanceTransaction[]>;
+  getFinanceTransaction(userId: string, id: string): Promise<FinanceTransaction | undefined>;
+  createFinanceTransaction(userId: string, data: Omit<InsertFinanceTransaction, 'userId'>): Promise<FinanceTransaction>;
+  updateFinanceTransaction(userId: string, id: string, data: Partial<Omit<InsertFinanceTransaction, 'userId'>>): Promise<FinanceTransaction>;
+  deleteFinanceTransaction(userId: string, id: string): Promise<void>;
+
+  // Finance Recurring Rules
+  getFinanceRecurringRules(userId: string): Promise<FinanceRecurringRule[]>;
+  getFinanceRecurringRule(userId: string, id: string): Promise<FinanceRecurringRule | undefined>;
+  createFinanceRecurringRule(userId: string, data: Omit<InsertFinanceRecurringRule, 'userId'>): Promise<FinanceRecurringRule>;
+  updateFinanceRecurringRule(userId: string, id: string, data: Partial<Omit<InsertFinanceRecurringRule, 'userId'>>): Promise<FinanceRecurringRule>;
+  deleteFinanceRecurringRule(userId: string, id: string): Promise<void>;
+  getDueRecurringRules(date: string): Promise<FinanceRecurringRule[]>;
 }
 
 // Tenant info for master dashboard
@@ -4751,6 +4783,152 @@ export class DatabaseStorage implements IStorage {
 
   // ========== Student Eligibility for Booking ==========
   
+  // ========== Finance Categories ==========
+
+  async getFinanceCategories(userId: string): Promise<FinanceCategory[]> {
+    return db.select().from(financeCategories)
+      .where(eq(financeCategories.userId, userId))
+      .orderBy(asc(financeCategories.type), asc(financeCategories.name));
+  }
+
+  async getFinanceCategory(userId: string, id: string): Promise<FinanceCategory | undefined> {
+    const [cat] = await db.select().from(financeCategories)
+      .where(and(eq(financeCategories.id, id), eq(financeCategories.userId, userId)));
+    return cat;
+  }
+
+  async createFinanceCategory(userId: string, data: Omit<InsertFinanceCategory, 'userId'>): Promise<FinanceCategory> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(financeCategories).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateFinanceCategory(userId: string, id: string, data: Partial<Omit<InsertFinanceCategory, 'userId'>>): Promise<FinanceCategory> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(financeCategories)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(financeCategories.id, id), eq(financeCategories.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteFinanceCategory(userId: string, id: string): Promise<void> {
+    await db.update(financeCategories)
+      .set({ isArchived: 1, updatedAt: new Date().toISOString() })
+      .where(and(eq(financeCategories.id, id), eq(financeCategories.userId, userId)));
+  }
+
+  async seedDefaultFinanceCategories(userId: string): Promise<FinanceCategory[]> {
+    const existing = await this.getFinanceCategories(userId);
+    if (existing.length > 0) return existing;
+
+    const defaults = [
+      { type: 'income', name: 'Membership Fees' },
+      { type: 'income', name: 'Grading Fees' },
+      { type: 'income', name: 'Merchandise Sales' },
+      { type: 'income', name: 'Event Income' },
+      { type: 'income', name: 'Private Lessons' },
+      { type: 'income', name: 'Other Income' },
+      { type: 'expense', name: 'Rent' },
+      { type: 'expense', name: 'Utilities' },
+      { type: 'expense', name: 'Insurance' },
+      { type: 'expense', name: 'Equipment' },
+      { type: 'expense', name: 'Marketing' },
+      { type: 'expense', name: 'Staff Wages' },
+      { type: 'expense', name: 'Supplies' },
+      { type: 'expense', name: 'Other Expenses' },
+    ];
+
+    const created = await db.insert(financeCategories)
+      .values(defaults.map(d => ({ ...d, userId, isDefault: 1 })))
+      .returning();
+    return created;
+  }
+
+  // ========== Finance Transactions ==========
+
+  async getFinanceTransactions(userId: string, filters?: { type?: string; categoryId?: string; locationId?: string; startDate?: string; endDate?: string }): Promise<FinanceTransaction[]> {
+    const conditions = [eq(financeTransactions.userId, userId)];
+    if (filters?.type) conditions.push(eq(financeTransactions.type, filters.type));
+    if (filters?.categoryId) conditions.push(eq(financeTransactions.categoryId, filters.categoryId));
+    if (filters?.locationId) conditions.push(eq(financeTransactions.locationId, filters.locationId));
+    if (filters?.startDate) conditions.push(gte(financeTransactions.date, filters.startDate));
+    if (filters?.endDate) conditions.push(lte(financeTransactions.date, filters.endDate));
+
+    return db.select().from(financeTransactions)
+      .where(and(...conditions))
+      .orderBy(desc(financeTransactions.date));
+  }
+
+  async getFinanceTransaction(userId: string, id: string): Promise<FinanceTransaction | undefined> {
+    const [txn] = await db.select().from(financeTransactions)
+      .where(and(eq(financeTransactions.id, id), eq(financeTransactions.userId, userId)));
+    return txn;
+  }
+
+  async createFinanceTransaction(userId: string, data: Omit<InsertFinanceTransaction, 'userId'>): Promise<FinanceTransaction> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(financeTransactions).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateFinanceTransaction(userId: string, id: string, data: Partial<Omit<InsertFinanceTransaction, 'userId'>>): Promise<FinanceTransaction> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(financeTransactions)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(financeTransactions.id, id), eq(financeTransactions.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteFinanceTransaction(userId: string, id: string): Promise<void> {
+    await db.delete(financeTransactions)
+      .where(and(eq(financeTransactions.id, id), eq(financeTransactions.userId, userId)));
+  }
+
+  // ========== Finance Recurring Rules ==========
+
+  async getFinanceRecurringRules(userId: string): Promise<FinanceRecurringRule[]> {
+    return db.select().from(financeRecurringRules)
+      .where(eq(financeRecurringRules.userId, userId))
+      .orderBy(desc(financeRecurringRules.createdAt));
+  }
+
+  async getFinanceRecurringRule(userId: string, id: string): Promise<FinanceRecurringRule | undefined> {
+    const [rule] = await db.select().from(financeRecurringRules)
+      .where(and(eq(financeRecurringRules.id, id), eq(financeRecurringRules.userId, userId)));
+    return rule;
+  }
+
+  async createFinanceRecurringRule(userId: string, data: Omit<InsertFinanceRecurringRule, 'userId'>): Promise<FinanceRecurringRule> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(financeRecurringRules).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async updateFinanceRecurringRule(userId: string, id: string, data: Partial<Omit<InsertFinanceRecurringRule, 'userId'>>): Promise<FinanceRecurringRule> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(financeRecurringRules)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(financeRecurringRules.id, id), eq(financeRecurringRules.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteFinanceRecurringRule(userId: string, id: string): Promise<void> {
+    await db.update(financeRecurringRules)
+      .set({ isActive: 0, updatedAt: new Date().toISOString() })
+      .where(and(eq(financeRecurringRules.id, id), eq(financeRecurringRules.userId, userId)));
+  }
+
+  async getDueRecurringRules(date: string): Promise<FinanceRecurringRule[]> {
+    return db.select().from(financeRecurringRules)
+      .where(and(
+        eq(financeRecurringRules.isActive, 1),
+        lte(financeRecurringRules.nextRunDate, date)
+      ));
+  }
+
   async getStudentEligibleClasses(userId: string, studentId: string): Promise<string[]> {
     const studentProgs = await db.select().from(studentProgrammes).where(
       and(

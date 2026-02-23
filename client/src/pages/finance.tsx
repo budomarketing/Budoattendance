@@ -1,0 +1,898 @@
+import { useState, useMemo } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import Layout from "@/components/layout";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import {
+  locationsApi,
+  financeCategoriesApi,
+  financeTransactionsApi,
+  financeRecurringApi,
+  financeDashboardApi,
+  type Location,
+  type FinanceCategory,
+  type FinanceTransaction,
+  type FinanceRecurringRule,
+  type FinanceDashboard,
+} from "@/lib/api";
+import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling } from "lucide-react";
+
+function formatGBP(cents: number): string {
+  return `£${(cents / 100).toFixed(2)}`;
+}
+
+function getMonthRange() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  return {
+    startDate: start.toISOString().split("T")[0],
+    endDate: end.toISOString().split("T")[0],
+  };
+}
+
+export default function Finance() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState("dashboard");
+
+  const defaultRange = getMonthRange();
+  const [dashStartDate, setDashStartDate] = useState(defaultRange.startDate);
+  const [dashEndDate, setDashEndDate] = useState(defaultRange.endDate);
+  const [dashLocationId, setDashLocationId] = useState("all");
+
+  const [txTypeFilter, setTxTypeFilter] = useState("all");
+  const [txCategoryFilter, setTxCategoryFilter] = useState("all");
+  const [txStartDate, setTxStartDate] = useState("");
+  const [txEndDate, setTxEndDate] = useState("");
+
+  const [showTxDialog, setShowTxDialog] = useState(false);
+  const [editingTx, setEditingTx] = useState<FinanceTransaction | null>(null);
+  const [txForm, setTxForm] = useState({ type: "income", categoryId: "", date: "", amount: "", description: "", vendor: "", notes: "", locationId: "" });
+
+  const [showRecurringDialog, setShowRecurringDialog] = useState(false);
+  const [editingRecurring, setEditingRecurring] = useState<FinanceRecurringRule | null>(null);
+  const [recurringForm, setRecurringForm] = useState({ type: "income", categoryId: "", amountCents: "", description: "", vendor: "", frequency: "monthly", dayOfMonth: "", dayOfWeek: "", startDate: "", endDate: "", locationId: "", isActive: 1, nextRunDate: "" });
+
+  const [showCategoryDialog, setShowCategoryDialog] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<FinanceCategory | null>(null);
+  const [categoryForm, setCategoryForm] = useState({ type: "income", name: "" });
+
+  const { data: locations = [] } = useQuery<Location[]>({ queryKey: ["/api/locations"], queryFn: locationsApi.getAll });
+  const { data: categories = [] } = useQuery<FinanceCategory[]>({ queryKey: ["/api/finance/categories"], queryFn: financeCategoriesApi.getAll });
+
+  const dashFilters = useMemo(() => ({
+    startDate: dashStartDate,
+    endDate: dashEndDate,
+    ...(dashLocationId !== "all" ? { locationId: dashLocationId } : {}),
+  }), [dashStartDate, dashEndDate, dashLocationId]);
+
+  const { data: dashboard } = useQuery<FinanceDashboard>({
+    queryKey: ["/api/finance/dashboard", dashFilters],
+    queryFn: () => financeDashboardApi.getSummary(dashFilters),
+  });
+
+  const txFilters = useMemo(() => ({
+    ...(txTypeFilter !== "all" ? { type: txTypeFilter } : {}),
+    ...(txCategoryFilter !== "all" ? { categoryId: txCategoryFilter } : {}),
+    ...(txStartDate ? { startDate: txStartDate } : {}),
+    ...(txEndDate ? { endDate: txEndDate } : {}),
+  }), [txTypeFilter, txCategoryFilter, txStartDate, txEndDate]);
+
+  const { data: transactions = [] } = useQuery<FinanceTransaction[]>({
+    queryKey: ["/api/finance/transactions", txFilters],
+    queryFn: () => financeTransactionsApi.getAll(txFilters),
+  });
+
+  const { data: recurringRules = [] } = useQuery<FinanceRecurringRule[]>({
+    queryKey: ["/api/finance/recurring"],
+    queryFn: financeRecurringApi.getAll,
+  });
+
+  const activeCategories = useMemo(() => categories.filter(c => c.isArchived === 0), [categories]);
+  const getCategoryName = (id: string) => categories.find(c => c.id === id)?.name || "Unknown";
+  const getLocationName = (id: string | null | undefined) => {
+    if (!id) return "—";
+    return locations.find(l => l.id === id)?.name || "—";
+  };
+
+  // Transaction mutations
+  const createTxMutation = useMutation({
+    mutationFn: (data: Parameters<typeof financeTransactionsApi.create>[0]) => financeTransactionsApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
+      setShowTxDialog(false);
+      setEditingTx(null);
+      toast({ title: "Success", description: "Transaction created" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to create transaction", variant: "destructive" }),
+  });
+
+  const updateTxMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Parameters<typeof financeTransactionsApi.update>[1] }) => financeTransactionsApi.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
+      setShowTxDialog(false);
+      setEditingTx(null);
+      toast({ title: "Success", description: "Transaction updated" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to update transaction", variant: "destructive" }),
+  });
+
+  const deleteTxMutation = useMutation({
+    mutationFn: (id: string) => financeTransactionsApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
+      toast({ title: "Success", description: "Transaction deleted" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to delete transaction", variant: "destructive" }),
+  });
+
+  // Recurring mutations
+  const createRecurringMutation = useMutation({
+    mutationFn: (data: Parameters<typeof financeRecurringApi.create>[0]) => financeRecurringApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/recurring"] });
+      setShowRecurringDialog(false);
+      setEditingRecurring(null);
+      toast({ title: "Success", description: "Recurring rule created" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to create recurring rule", variant: "destructive" }),
+  });
+
+  const updateRecurringMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Parameters<typeof financeRecurringApi.update>[1] }) => financeRecurringApi.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/recurring"] });
+      setShowRecurringDialog(false);
+      setEditingRecurring(null);
+      toast({ title: "Success", description: "Recurring rule updated" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to update recurring rule", variant: "destructive" }),
+  });
+
+  const deleteRecurringMutation = useMutation({
+    mutationFn: (id: string) => financeRecurringApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/recurring"] });
+      toast({ title: "Success", description: "Recurring rule deleted" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to delete recurring rule", variant: "destructive" }),
+  });
+
+  // Category mutations
+  const createCategoryMutation = useMutation({
+    mutationFn: (data: { type: string; name: string }) => financeCategoriesApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
+      setShowCategoryDialog(false);
+      setEditingCategory(null);
+      toast({ title: "Success", description: "Category created" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to create category", variant: "destructive" }),
+  });
+
+  const updateCategoryMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<{ name: string; type: string }> }) => financeCategoriesApi.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
+      setShowCategoryDialog(false);
+      setEditingCategory(null);
+      toast({ title: "Success", description: "Category updated" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to update category", variant: "destructive" }),
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: (id: string) => financeCategoriesApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
+      toast({ title: "Success", description: "Category archived" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to archive category", variant: "destructive" }),
+  });
+
+  // Transaction dialog handlers
+  const openAddTx = () => {
+    setEditingTx(null);
+    setTxForm({ type: "income", categoryId: "", date: new Date().toISOString().split("T")[0], amount: "", description: "", vendor: "", notes: "", locationId: "" });
+    setShowTxDialog(true);
+  };
+
+  const openEditTx = (tx: FinanceTransaction) => {
+    setEditingTx(tx);
+    setTxForm({
+      type: tx.type,
+      categoryId: tx.categoryId,
+      date: tx.date,
+      amount: (tx.amountCents / 100).toFixed(2),
+      description: tx.description,
+      vendor: tx.vendor || "",
+      notes: tx.notes || "",
+      locationId: tx.locationId || "",
+    });
+    setShowTxDialog(true);
+  };
+
+  const handleSaveTx = () => {
+    if (!txForm.categoryId || !txForm.date || !txForm.amount || !txForm.description) return;
+    const amountCents = Math.round(parseFloat(txForm.amount) * 100);
+    if (isNaN(amountCents) || amountCents <= 0) return;
+
+    const payload = {
+      type: txForm.type,
+      categoryId: txForm.categoryId,
+      date: txForm.date,
+      amountCents,
+      description: txForm.description,
+      vendor: txForm.vendor || null,
+      notes: txForm.notes || null,
+      locationId: txForm.locationId || null,
+      isRecurringInstance: 0,
+      recurringRuleId: null,
+    };
+
+    if (editingTx) {
+      updateTxMutation.mutate({ id: editingTx.id, data: payload });
+    } else {
+      createTxMutation.mutate(payload);
+    }
+  };
+
+  // Recurring dialog handlers
+  const openAddRecurring = () => {
+    setEditingRecurring(null);
+    setRecurringForm({ type: "income", categoryId: "", amountCents: "", description: "", vendor: "", frequency: "monthly", dayOfMonth: "", dayOfWeek: "", startDate: new Date().toISOString().split("T")[0], endDate: "", locationId: "", isActive: 1, nextRunDate: "" });
+    setShowRecurringDialog(true);
+  };
+
+  const openEditRecurring = (rule: FinanceRecurringRule) => {
+    setEditingRecurring(rule);
+    setRecurringForm({
+      type: rule.type,
+      categoryId: rule.categoryId,
+      amountCents: (rule.amountCents / 100).toFixed(2),
+      description: rule.description,
+      vendor: rule.vendor || "",
+      frequency: rule.frequency,
+      dayOfMonth: rule.dayOfMonth?.toString() || "",
+      dayOfWeek: rule.dayOfWeek?.toString() || "",
+      startDate: rule.startDate,
+      endDate: rule.endDate || "",
+      locationId: rule.locationId || "",
+      isActive: rule.isActive,
+      nextRunDate: rule.nextRunDate,
+    });
+    setShowRecurringDialog(true);
+  };
+
+  const handleSaveRecurring = () => {
+    if (!recurringForm.categoryId || !recurringForm.amountCents || !recurringForm.description || !recurringForm.startDate) return;
+    const amountCents = Math.round(parseFloat(recurringForm.amountCents) * 100);
+    if (isNaN(amountCents) || amountCents <= 0) return;
+
+    const payload = {
+      type: recurringForm.type,
+      categoryId: recurringForm.categoryId,
+      amountCents,
+      description: recurringForm.description,
+      vendor: recurringForm.vendor || null,
+      notes: null,
+      frequency: recurringForm.frequency,
+      dayOfMonth: recurringForm.dayOfMonth ? parseInt(recurringForm.dayOfMonth) : null,
+      dayOfWeek: recurringForm.dayOfWeek ? parseInt(recurringForm.dayOfWeek) : null,
+      startDate: recurringForm.startDate,
+      endDate: recurringForm.endDate || null,
+      locationId: recurringForm.locationId || null,
+      isActive: recurringForm.isActive,
+      nextRunDate: recurringForm.nextRunDate || recurringForm.startDate,
+    };
+
+    if (editingRecurring) {
+      updateRecurringMutation.mutate({ id: editingRecurring.id, data: payload });
+    } else {
+      createRecurringMutation.mutate(payload);
+    }
+  };
+
+  // Category dialog handlers
+  const openAddCategory = () => {
+    setEditingCategory(null);
+    setCategoryForm({ type: "income", name: "" });
+    setShowCategoryDialog(true);
+  };
+
+  const openEditCategory = (cat: FinanceCategory) => {
+    setEditingCategory(cat);
+    setCategoryForm({ type: cat.type, name: cat.name });
+    setShowCategoryDialog(true);
+  };
+
+  const handleSaveCategory = () => {
+    if (!categoryForm.name) return;
+    if (editingCategory) {
+      updateCategoryMutation.mutate({ id: editingCategory.id, data: categoryForm });
+    } else {
+      createCategoryMutation.mutate(categoryForm);
+    }
+  };
+
+  const filteredCategoriesForTxForm = activeCategories.filter(c => c.type === txForm.type);
+  const filteredCategoriesForRecurringForm = activeCategories.filter(c => c.type === recurringForm.type);
+
+  const incomeCategories = activeCategories.filter(c => c.type === "income");
+  const expenseCategories = activeCategories.filter(c => c.type === "expense");
+
+  return (
+    <Layout>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight" data-testid="text-finance-title">Finance</h1>
+          <p className="text-muted-foreground">Manage income, expenses, and financial reporting</p>
+        </div>
+      </div>
+
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="mb-4">
+          <TabsTrigger value="dashboard" data-testid="tab-dashboard">Dashboard</TabsTrigger>
+          <TabsTrigger value="transactions" data-testid="tab-transactions">Transactions</TabsTrigger>
+          <TabsTrigger value="recurring" data-testid="tab-recurring">Recurring</TabsTrigger>
+          <TabsTrigger value="categories" data-testid="tab-categories">Categories</TabsTrigger>
+        </TabsList>
+
+        {/* Dashboard Tab */}
+        <TabsContent value="dashboard">
+          <div className="flex flex-col md:flex-row gap-3 mb-6">
+            <div className="flex items-center gap-2">
+              <Label>From</Label>
+              <Input type="date" value={dashStartDate} onChange={e => setDashStartDate(e.target.value)} className="w-[160px]" data-testid="input-dash-start-date" />
+            </div>
+            <div className="flex items-center gap-2">
+              <Label>To</Label>
+              <Input type="date" value={dashEndDate} onChange={e => setDashEndDate(e.target.value)} className="w-[160px]" data-testid="input-dash-end-date" />
+            </div>
+            <Select value={dashLocationId} onValueChange={setDashLocationId}>
+              <SelectTrigger className="w-[200px]" data-testid="select-dash-location">
+                <SelectValue placeholder="All Locations" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Locations</SelectItem>
+                {locations.map(l => (
+                  <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Total Income</p>
+                    <p className="text-2xl font-bold text-green-600" data-testid="text-total-income">{formatGBP(dashboard?.totalIncome ?? 0)}</p>
+                  </div>
+                  <TrendingUp className="w-8 h-8 text-green-500 opacity-50" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Total Expenses</p>
+                    <p className="text-2xl font-bold text-red-600" data-testid="text-total-expenses">{formatGBP(dashboard?.totalExpenses ?? 0)}</p>
+                  </div>
+                  <TrendingDown className="w-8 h-8 text-red-500 opacity-50" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Net Profit</p>
+                    <p className={`text-2xl font-bold ${(dashboard?.netProfit ?? 0) >= 0 ? "text-green-600" : "text-red-600"}`} data-testid="text-net-profit">{formatGBP(dashboard?.netProfit ?? 0)}</p>
+                  </div>
+                  <PoundSterling className="w-8 h-8 text-muted-foreground opacity-50" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Category Breakdown</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {dashboard?.categoryBreakdown && Object.keys(dashboard.categoryBreakdown).length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {Object.entries(dashboard.categoryBreakdown).map(([name, data]) => (
+                      <TableRow key={name} data-testid={`row-category-breakdown-${name}`}>
+                        <TableCell className="font-medium">{name}</TableCell>
+                        <TableCell>
+                          <Badge variant={data.type === "income" ? "default" : "destructive"}>{data.type === "income" ? "Income" : "Expense"}</Badge>
+                        </TableCell>
+                        <TableCell className="text-right">{formatGBP(data.total)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <p className="text-center text-muted-foreground py-8">No data for the selected period.</p>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Transactions Tab */}
+        <TabsContent value="transactions">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+            <div className="flex flex-wrap gap-3">
+              <Select value={txTypeFilter} onValueChange={setTxTypeFilter}>
+                <SelectTrigger className="w-[150px]" data-testid="select-tx-type-filter">
+                  <SelectValue placeholder="All Types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="income">Income</SelectItem>
+                  <SelectItem value="expense">Expense</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={txCategoryFilter} onValueChange={setTxCategoryFilter}>
+                <SelectTrigger className="w-[180px]" data-testid="select-tx-category-filter">
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {activeCategories.map(c => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input type="date" value={txStartDate} onChange={e => setTxStartDate(e.target.value)} className="w-[150px]" placeholder="Start date" data-testid="input-tx-start-date" />
+              <Input type="date" value={txEndDate} onChange={e => setTxEndDate(e.target.value)} className="w-[150px]" placeholder="End date" data-testid="input-tx-end-date" />
+            </div>
+            <Button onClick={openAddTx} data-testid="button-add-transaction">
+              <Plus className="w-4 h-4 mr-2" /> Add Transaction
+            </Button>
+          </div>
+
+          <Card>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Description</TableHead>
+                      <TableHead>Vendor</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead>Location</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {transactions.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">No transactions found</TableCell>
+                      </TableRow>
+                    ) : (
+                      transactions.map(tx => (
+                        <TableRow key={tx.id} data-testid={`row-transaction-${tx.id}`}>
+                          <TableCell>{new Date(tx.date).toLocaleDateString("en-GB")}</TableCell>
+                          <TableCell>
+                            <Badge variant={tx.type === "income" ? "default" : "destructive"}>{tx.type === "income" ? "Income" : "Expense"}</Badge>
+                          </TableCell>
+                          <TableCell>{getCategoryName(tx.categoryId)}</TableCell>
+                          <TableCell>{tx.description}</TableCell>
+                          <TableCell>{tx.vendor || "—"}</TableCell>
+                          <TableCell className="text-right font-medium">{formatGBP(tx.amountCents)}</TableCell>
+                          <TableCell>{getLocationName(tx.locationId)}</TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <Button variant="ghost" size="icon" onClick={() => openEditTx(tx)} data-testid={`button-edit-transaction-${tx.id}`}>
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" onClick={() => deleteTxMutation.mutate(tx.id)} data-testid={`button-delete-transaction-${tx.id}`}>
+                                <Trash2 className="w-4 h-4 text-destructive" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Recurring Tab */}
+        <TabsContent value="recurring">
+          <div className="flex justify-end mb-4">
+            <Button onClick={openAddRecurring} data-testid="button-add-recurring">
+              <Plus className="w-4 h-4 mr-2" /> Add Recurring Rule
+            </Button>
+          </div>
+
+          <Card>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Description</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead>Frequency</TableHead>
+                      <TableHead>Next Run</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {recurringRules.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">No recurring rules found</TableCell>
+                      </TableRow>
+                    ) : (
+                      recurringRules.map(rule => (
+                        <TableRow key={rule.id} data-testid={`row-recurring-${rule.id}`}>
+                          <TableCell className="font-medium">{rule.description}</TableCell>
+                          <TableCell>
+                            <Badge variant={rule.type === "income" ? "default" : "destructive"}>{rule.type === "income" ? "Income" : "Expense"}</Badge>
+                          </TableCell>
+                          <TableCell>{getCategoryName(rule.categoryId)}</TableCell>
+                          <TableCell className="text-right">{formatGBP(rule.amountCents)}</TableCell>
+                          <TableCell className="capitalize">{rule.frequency}</TableCell>
+                          <TableCell>{new Date(rule.nextRunDate).toLocaleDateString("en-GB")}</TableCell>
+                          <TableCell>
+                            <Badge variant={rule.isActive === 1 ? "default" : "secondary"}>{rule.isActive === 1 ? "Active" : "Inactive"}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <Button variant="ghost" size="icon" onClick={() => openEditRecurring(rule)} data-testid={`button-edit-recurring-${rule.id}`}>
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" onClick={() => deleteRecurringMutation.mutate(rule.id)} data-testid={`button-delete-recurring-${rule.id}`}>
+                                <Trash2 className="w-4 h-4 text-destructive" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Categories Tab */}
+        <TabsContent value="categories">
+          <div className="flex justify-end mb-4">
+            <Button onClick={openAddCategory} data-testid="button-add-category">
+              <Plus className="w-4 h-4 mr-2" /> Add Category
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-green-500" /> Income Categories
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {incomeCategories.length === 0 ? (
+                  <p className="text-muted-foreground text-center py-4">No income categories</p>
+                ) : (
+                  <div className="space-y-2">
+                    {incomeCategories.map(cat => (
+                      <div key={cat.id} className="flex items-center justify-between p-3 border rounded-lg" data-testid={`row-category-${cat.id}`}>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{cat.name}</span>
+                          {cat.isDefault === 1 && <Badge variant="secondary" className="text-xs">Default</Badge>}
+                        </div>
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" onClick={() => openEditCategory(cat)} data-testid={`button-edit-category-${cat.id}`}>
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" onClick={() => deleteCategoryMutation.mutate(cat.id)} data-testid={`button-delete-category-${cat.id}`}>
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingDown className="w-5 h-5 text-red-500" /> Expense Categories
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {expenseCategories.length === 0 ? (
+                  <p className="text-muted-foreground text-center py-4">No expense categories</p>
+                ) : (
+                  <div className="space-y-2">
+                    {expenseCategories.map(cat => (
+                      <div key={cat.id} className="flex items-center justify-between p-3 border rounded-lg" data-testid={`row-category-${cat.id}`}>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{cat.name}</span>
+                          {cat.isDefault === 1 && <Badge variant="secondary" className="text-xs">Default</Badge>}
+                        </div>
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" onClick={() => openEditCategory(cat)} data-testid={`button-edit-category-${cat.id}`}>
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" onClick={() => deleteCategoryMutation.mutate(cat.id)} data-testid={`button-delete-category-${cat.id}`}>
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* Transaction Dialog */}
+      <Dialog open={showTxDialog} onOpenChange={setShowTxDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editingTx ? "Edit Transaction" : "Add Transaction"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Type</Label>
+              <Select value={txForm.type} onValueChange={v => setTxForm({ ...txForm, type: v, categoryId: "" })}>
+                <SelectTrigger data-testid="select-tx-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="income">Income</SelectItem>
+                  <SelectItem value="expense">Expense</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Category</Label>
+              <Select value={txForm.categoryId} onValueChange={v => setTxForm({ ...txForm, categoryId: v })}>
+                <SelectTrigger data-testid="select-tx-category">
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {filteredCategoriesForTxForm.map(c => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Date</Label>
+              <Input type="date" value={txForm.date} onChange={e => setTxForm({ ...txForm, date: e.target.value })} data-testid="input-tx-date" />
+            </div>
+            <div>
+              <Label>Amount (£)</Label>
+              <Input type="number" step="0.01" min="0" value={txForm.amount} onChange={e => setTxForm({ ...txForm, amount: e.target.value })} placeholder="0.00" data-testid="input-tx-amount" />
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Input value={txForm.description} onChange={e => setTxForm({ ...txForm, description: e.target.value })} data-testid="input-tx-description" />
+            </div>
+            <div>
+              <Label>Vendor (optional)</Label>
+              <Input value={txForm.vendor} onChange={e => setTxForm({ ...txForm, vendor: e.target.value })} data-testid="input-tx-vendor" />
+            </div>
+            <div>
+              <Label>Notes (optional)</Label>
+              <Textarea value={txForm.notes} onChange={e => setTxForm({ ...txForm, notes: e.target.value })} data-testid="input-tx-notes" />
+            </div>
+            <div>
+              <Label>Location (optional)</Label>
+              <Select value={txForm.locationId || "none"} onValueChange={v => setTxForm({ ...txForm, locationId: v === "none" ? "" : v })}>
+                <SelectTrigger data-testid="select-tx-location">
+                  <SelectValue placeholder="Select location" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {locations.map(l => (
+                    <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowTxDialog(false)} data-testid="button-cancel-transaction">Cancel</Button>
+            <Button onClick={handleSaveTx} disabled={createTxMutation.isPending || updateTxMutation.isPending} data-testid="button-save-transaction">
+              {editingTx ? "Update" : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Recurring Rule Dialog */}
+      <Dialog open={showRecurringDialog} onOpenChange={setShowRecurringDialog}>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingRecurring ? "Edit Recurring Rule" : "Add Recurring Rule"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Type</Label>
+              <Select value={recurringForm.type} onValueChange={v => setRecurringForm({ ...recurringForm, type: v, categoryId: "" })}>
+                <SelectTrigger data-testid="select-recurring-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="income">Income</SelectItem>
+                  <SelectItem value="expense">Expense</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Category</Label>
+              <Select value={recurringForm.categoryId} onValueChange={v => setRecurringForm({ ...recurringForm, categoryId: v })}>
+                <SelectTrigger data-testid="select-recurring-category">
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {filteredCategoriesForRecurringForm.map(c => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Amount (£)</Label>
+              <Input type="number" step="0.01" min="0" value={recurringForm.amountCents} onChange={e => setRecurringForm({ ...recurringForm, amountCents: e.target.value })} placeholder="0.00" data-testid="input-recurring-amount" />
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Input value={recurringForm.description} onChange={e => setRecurringForm({ ...recurringForm, description: e.target.value })} data-testid="input-recurring-description" />
+            </div>
+            <div>
+              <Label>Vendor (optional)</Label>
+              <Input value={recurringForm.vendor} onChange={e => setRecurringForm({ ...recurringForm, vendor: e.target.value })} data-testid="input-recurring-vendor" />
+            </div>
+            <div>
+              <Label>Frequency</Label>
+              <Select value={recurringForm.frequency} onValueChange={v => setRecurringForm({ ...recurringForm, frequency: v })}>
+                <SelectTrigger data-testid="select-recurring-frequency">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="weekly">Weekly</SelectItem>
+                  <SelectItem value="monthly">Monthly</SelectItem>
+                  <SelectItem value="quarterly">Quarterly</SelectItem>
+                  <SelectItem value="yearly">Yearly</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {recurringForm.frequency === "monthly" && (
+              <div>
+                <Label>Day of Month</Label>
+                <Input type="number" min="1" max="31" value={recurringForm.dayOfMonth} onChange={e => setRecurringForm({ ...recurringForm, dayOfMonth: e.target.value })} data-testid="input-recurring-day-of-month" />
+              </div>
+            )}
+            {recurringForm.frequency === "weekly" && (
+              <div>
+                <Label>Day of Week (0=Sun, 6=Sat)</Label>
+                <Select value={recurringForm.dayOfWeek} onValueChange={v => setRecurringForm({ ...recurringForm, dayOfWeek: v })}>
+                  <SelectTrigger data-testid="select-recurring-day-of-week">
+                    <SelectValue placeholder="Select day" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">Sunday</SelectItem>
+                    <SelectItem value="1">Monday</SelectItem>
+                    <SelectItem value="2">Tuesday</SelectItem>
+                    <SelectItem value="3">Wednesday</SelectItem>
+                    <SelectItem value="4">Thursday</SelectItem>
+                    <SelectItem value="5">Friday</SelectItem>
+                    <SelectItem value="6">Saturday</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <div>
+              <Label>Start Date</Label>
+              <Input type="date" value={recurringForm.startDate} onChange={e => setRecurringForm({ ...recurringForm, startDate: e.target.value })} data-testid="input-recurring-start-date" />
+            </div>
+            <div>
+              <Label>End Date (optional)</Label>
+              <Input type="date" value={recurringForm.endDate} onChange={e => setRecurringForm({ ...recurringForm, endDate: e.target.value })} data-testid="input-recurring-end-date" />
+            </div>
+            <div>
+              <Label>Location (optional)</Label>
+              <Select value={recurringForm.locationId || "none"} onValueChange={v => setRecurringForm({ ...recurringForm, locationId: v === "none" ? "" : v })}>
+                <SelectTrigger data-testid="select-recurring-location">
+                  <SelectValue placeholder="Select location" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {locations.map(l => (
+                    <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowRecurringDialog(false)} data-testid="button-cancel-recurring">Cancel</Button>
+            <Button onClick={handleSaveRecurring} disabled={createRecurringMutation.isPending || updateRecurringMutation.isPending} data-testid="button-save-recurring">
+              {editingRecurring ? "Update" : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Category Dialog */}
+      <Dialog open={showCategoryDialog} onOpenChange={setShowCategoryDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{editingCategory ? "Edit Category" : "Add Category"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Type</Label>
+              <Select value={categoryForm.type} onValueChange={v => setCategoryForm({ ...categoryForm, type: v })}>
+                <SelectTrigger data-testid="select-category-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="income">Income</SelectItem>
+                  <SelectItem value="expense">Expense</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Name</Label>
+              <Input value={categoryForm.name} onChange={e => setCategoryForm({ ...categoryForm, name: e.target.value })} placeholder="Category name" data-testid="input-category-name" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCategoryDialog(false)} data-testid="button-cancel-category">Cancel</Button>
+            <Button onClick={handleSaveCategory} disabled={createCategoryMutation.isPending || updateCategoryMutation.isPending} data-testid="button-save-category">
+              {editingCategory ? "Update" : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Layout>
+  );
+}

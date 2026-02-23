@@ -143,6 +143,94 @@ app.use((req, res, next) => {
       }).catch(console.error);
       
       log("Announcement scheduler started", "scheduler");
+
+      // Finance recurring transaction scheduler
+      async function processRecurringFinance() {
+        try {
+          const today = new Date().toISOString().split('T')[0];
+          const dueRules = await storage.getDueRecurringRules(today);
+          let created = 0;
+          for (const rule of dueRules) {
+            try {
+              const existing = await storage.getFinanceTransactions(rule.userId, {
+                startDate: today,
+                endDate: today,
+              });
+              const alreadyCreated = existing.some(
+                t => t.recurringRuleId === rule.id && t.date === today
+              );
+              if (alreadyCreated) {
+                let nextDate = new Date(rule.nextRunDate);
+                switch (rule.frequency) {
+                  case 'weekly': nextDate.setDate(nextDate.getDate() + 7); break;
+                  case 'monthly':
+                    nextDate.setMonth(nextDate.getMonth() + 1);
+                    if (rule.dayOfMonth) nextDate.setDate(Math.min(rule.dayOfMonth, new Date(nextDate.getFullYear(), nextDate.getMonth() + 1, 0).getDate()));
+                    break;
+                  case 'quarterly':
+                    nextDate.setMonth(nextDate.getMonth() + 3);
+                    if (rule.dayOfMonth) nextDate.setDate(Math.min(rule.dayOfMonth, new Date(nextDate.getFullYear(), nextDate.getMonth() + 1, 0).getDate()));
+                    break;
+                  case 'yearly': nextDate.setFullYear(nextDate.getFullYear() + 1); break;
+                }
+                const nextRunDate = nextDate.toISOString().split('T')[0];
+                await storage.updateFinanceRecurringRule(rule.userId, rule.id, { nextRunDate });
+                continue;
+              }
+
+              await storage.createFinanceTransaction(rule.userId, {
+                locationId: rule.locationId,
+                type: rule.type,
+                categoryId: rule.categoryId,
+                date: today,
+                amountCents: rule.amountCents,
+                description: rule.description,
+                vendor: rule.vendor,
+                notes: rule.notes,
+                isRecurringInstance: 1,
+                recurringRuleId: rule.id,
+              });
+
+              let nextDate = new Date(rule.nextRunDate);
+              switch (rule.frequency) {
+                case 'weekly':
+                  nextDate.setDate(nextDate.getDate() + 7);
+                  break;
+                case 'monthly':
+                  nextDate.setMonth(nextDate.getMonth() + 1);
+                  if (rule.dayOfMonth) nextDate.setDate(Math.min(rule.dayOfMonth, new Date(nextDate.getFullYear(), nextDate.getMonth() + 1, 0).getDate()));
+                  break;
+                case 'quarterly':
+                  nextDate.setMonth(nextDate.getMonth() + 3);
+                  if (rule.dayOfMonth) nextDate.setDate(Math.min(rule.dayOfMonth, new Date(nextDate.getFullYear(), nextDate.getMonth() + 1, 0).getDate()));
+                  break;
+                case 'yearly':
+                  nextDate.setFullYear(nextDate.getFullYear() + 1);
+                  break;
+              }
+              const nextRunDate = nextDate.toISOString().split('T')[0];
+
+              if (rule.endDate && nextRunDate > rule.endDate) {
+                await storage.deleteFinanceRecurringRule(rule.userId, rule.id);
+              } else {
+                await storage.updateFinanceRecurringRule(rule.userId, rule.id, { nextRunDate });
+              }
+              created++;
+            } catch (ruleError) {
+              console.error(`Failed to process recurring rule ${rule.id}:`, ruleError);
+            }
+          }
+          if (created > 0) {
+            log(`Created ${created} recurring finance transaction(s)`, "scheduler");
+          }
+        } catch (error) {
+          console.error("Finance recurring scheduler error:", error);
+        }
+      }
+
+      const financeRecurringInterval = setInterval(processRecurringFinance, 3600000);
+      processRecurringFinance();
+      log("Finance recurring scheduler started", "scheduler");
     },
   );
 })();

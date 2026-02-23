@@ -1780,3 +1780,179 @@ export const leadershipDocumentsApi = {
     return `${API_BASE}/leadership-documents/${id}/download`;
   },
 };
+
+// ========== Finance Module ==========
+
+export interface FinanceCategory {
+  id: string;
+  userId: string;
+  type: string;
+  name: string;
+  isDefault: number;
+  isArchived: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface FinanceTransaction {
+  id: string;
+  userId: string;
+  locationId?: string | null;
+  type: string;
+  categoryId: string;
+  date: string;
+  amountCents: number;
+  description: string;
+  vendor?: string | null;
+  notes?: string | null;
+  isRecurringInstance: number;
+  recurringRuleId?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface FinanceRecurringRule {
+  id: string;
+  userId: string;
+  locationId?: string | null;
+  type: string;
+  categoryId: string;
+  amountCents: number;
+  description: string;
+  vendor?: string | null;
+  notes?: string | null;
+  frequency: string;
+  dayOfMonth?: number | null;
+  dayOfWeek?: number | null;
+  startDate: string;
+  endDate?: string | null;
+  nextRunDate: string;
+  isActive: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface FinanceDashboard {
+  totalIncome: number;
+  totalExpenses: number;
+  netProfit: number;
+  transactionCount: number;
+  categoryBreakdown: Record<string, { type: string; total: number }>;
+  period: { startDate: string; endDate: string };
+}
+
+export const financeCategoriesApi = {
+  getAll: async (): Promise<FinanceCategory[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/categories`);
+    if (!res.ok) throw new Error("Failed to fetch finance categories");
+    return res.json();
+  },
+  create: async (data: { type: string; name: string }): Promise<FinanceCategory> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/categories`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create finance category");
+    return res.json();
+  },
+  update: async (id: string, data: Partial<{ name: string; type: string }>): Promise<FinanceCategory> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/categories/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update finance category");
+    return res.json();
+  },
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/categories/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete finance category");
+  },
+};
+
+export const financeTransactionsApi = {
+  getAll: async (filters?: { type?: string; categoryId?: string; locationId?: string; startDate?: string; endDate?: string }): Promise<FinanceTransaction[]> => {
+    const params = new URLSearchParams();
+    if (filters?.type) params.set("type", filters.type);
+    if (filters?.categoryId) params.set("categoryId", filters.categoryId);
+    if (filters?.locationId) params.set("locationId", filters.locationId);
+    if (filters?.startDate) params.set("startDate", filters.startDate);
+    if (filters?.endDate) params.set("endDate", filters.endDate);
+    const query = params.toString();
+    const res = await fetchWithCredentials(`${API_BASE}/finance/transactions${query ? `?${query}` : ""}`);
+    if (!res.ok) throw new Error("Failed to fetch transactions");
+    return res.json();
+  },
+  create: async (data: Omit<FinanceTransaction, "id" | "userId" | "createdAt" | "updatedAt">): Promise<FinanceTransaction> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/transactions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create transaction");
+    return res.json();
+  },
+  update: async (id: string, data: Partial<Omit<FinanceTransaction, "id" | "userId" | "createdAt" | "updatedAt">>): Promise<FinanceTransaction> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/transactions/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update transaction");
+    return res.json();
+  },
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/transactions/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete transaction");
+  },
+};
+
+export const financeRecurringApi = {
+  getAll: async (): Promise<FinanceRecurringRule[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/recurring`);
+    if (!res.ok) throw new Error("Failed to fetch recurring rules");
+    return res.json();
+  },
+  create: async (data: Omit<FinanceRecurringRule, "id" | "userId" | "createdAt" | "updatedAt">): Promise<FinanceRecurringRule> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/recurring`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create recurring rule");
+    return res.json();
+  },
+  update: async (id: string, data: Partial<Omit<FinanceRecurringRule, "id" | "userId" | "createdAt" | "updatedAt">>): Promise<FinanceRecurringRule> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/recurring/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update recurring rule");
+    return res.json();
+  },
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/recurring/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete recurring rule");
+  },
+};
+
+export const financeDashboardApi = {
+  getSummary: async (filters?: { startDate?: string; endDate?: string; locationId?: string }): Promise<FinanceDashboard> => {
+    const params = new URLSearchParams();
+    if (filters?.startDate) params.set("startDate", filters.startDate);
+    if (filters?.endDate) params.set("endDate", filters.endDate);
+    if (filters?.locationId) params.set("locationId", filters.locationId);
+    const query = params.toString();
+    const res = await fetchWithCredentials(`${API_BASE}/finance/dashboard${query ? `?${query}` : ""}`);
+    if (!res.ok) throw new Error("Failed to fetch finance dashboard");
+    return res.json();
+  },
+};

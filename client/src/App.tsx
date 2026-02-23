@@ -45,6 +45,7 @@ import VaultAdmin from "@/pages/vault-admin";
 import Prospects from "@/pages/prospects";
 import ClassBookings from "@/pages/class-bookings";
 import SchoolCalendar from "@/pages/school-calendar";
+import Finance from "@/pages/finance";
 import { useSchoolFeatures } from "@/hooks/use-school-features";
 import { Loader2 } from "lucide-react";
 
@@ -207,6 +208,11 @@ function AuthenticatedRouter() {
         <Route path="/school-calendar">
           <ProtectedRoute permission="classes.view">
             <SchoolCalendar />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/finance">
+          <ProtectedRoute permission="finance.view">
+            <Finance />
           </ProtectedRoute>
         </Route>
         <Route path="/admin">
