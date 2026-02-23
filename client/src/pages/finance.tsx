@@ -19,13 +19,14 @@ import {
   financeTransactionsApi,
   financeRecurringApi,
   financeDashboardApi,
+  financeGoCardlessApi,
   type Location,
   type FinanceCategory,
   type FinanceTransaction,
   type FinanceRecurringRule,
   type FinanceDashboard,
 } from "@/lib/api";
-import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw } from "lucide-react";
+import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Download, Loader2 } from "lucide-react";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 function formatGBP(cents: number): string {
@@ -75,6 +76,7 @@ export default function Finance() {
   const [editingCategory, setEditingCategory] = useState<FinanceCategory | null>(null);
   const [categoryForm, setCategoryForm] = useState({ type: "income", name: "" });
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "transaction" | "recurring" | "category"; id: string; label: string } | null>(null);
+  const [syncingGC, setSyncingGC] = useState(false);
 
   const { data: locations = [] } = useQuery<Location[]>({ queryKey: ["/api/locations"], queryFn: locationsApi.getAll });
   const { data: categories = [] } = useQuery<FinanceCategory[]>({ queryKey: ["/api/finance/categories"], queryFn: financeCategoriesApi.getAll });
@@ -379,19 +381,46 @@ export default function Finance() {
           <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight" data-testid="text-finance-title">Finance</h1>
           <p className="text-muted-foreground">Manage income, expenses, and financial reporting</p>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => {
-            queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
-            queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
-            queryClient.invalidateQueries({ queryKey: ["/api/finance/recurring"] });
-            queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
-            toast({ title: "Refreshed", description: "Finance data has been refreshed." });
-          }}
-          data-testid="button-refresh-finance"
-        >
-          <RefreshCw className="w-4 h-4 mr-2" /> Refresh
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            disabled={syncingGC}
+            onClick={async () => {
+              setSyncingGC(true);
+              try {
+                const result = await financeGoCardlessApi.sync({
+                  startDate: dashStartDate,
+                  endDate: dashEndDate,
+                });
+                queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
+                queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+                queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
+                toast({ title: "GoCardless Sync Complete", description: result.message });
+              } catch (error: any) {
+                toast({ title: "Sync Failed", description: error.message || "Could not sync with GoCardless", variant: "destructive" });
+              } finally {
+                setSyncingGC(false);
+              }
+            }}
+            data-testid="button-sync-gocardless"
+          >
+            {syncingGC ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
+            Sync GoCardless
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
+              queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+              queryClient.invalidateQueries({ queryKey: ["/api/finance/recurring"] });
+              queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
+              toast({ title: "Refreshed", description: "Finance data has been refreshed." });
+            }}
+            data-testid="button-refresh-finance"
+          >
+            <RefreshCw className="w-4 h-4 mr-2" /> Refresh
+          </Button>
+        </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>

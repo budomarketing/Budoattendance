@@ -9236,6 +9236,117 @@ export async function registerRoutes(
     }
   });
 
+  // GoCardless Sync - Pull payments into finance transactions
+  app.post("/api/finance/gocardless-sync", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const integration = await storage.getIntegration(userId, "gocardless");
+      if (!integration || !integration.isConfigured || !integration.apiKey) {
+        return res.status(400).json({ message: "GoCardless is not configured. Please set up your GoCardless integration in Settings first." });
+      }
+      if (!integration.isEnabled) {
+        return res.status(400).json({ message: "GoCardless integration is disabled. Please enable it in Settings." });
+      }
+
+      const { startDate, endDate } = req.body;
+
+      type GCPayment = {
+        id: string;
+        amount: number;
+        charge_date: string;
+        description: string | null;
+        status: string;
+        reference: string | null;
+        currency: string;
+      };
+
+      const allPayments: GCPayment[] = [];
+      let cursor: string | null = null;
+      const gcHeaders = {
+        "Authorization": `Bearer ${integration.apiKey}`,
+        "GoCardless-Version": "2015-07-06",
+        "Content-Type": "application/json",
+      };
+
+      // Paginate through GoCardless results
+      do {
+        const params: Record<string, string> = { limit: "500" };
+        if (startDate) params["charge_date[gte]"] = startDate;
+        if (endDate) params["charge_date[lte]"] = endDate;
+        if (cursor) params["after"] = cursor;
+
+        const queryString = new URLSearchParams(params).toString();
+        const gcRes = await fetch(`https://api.gocardless.com/payments?${queryString}`, { headers: gcHeaders });
+
+        if (!gcRes.ok) {
+          const errBody = await gcRes.text();
+          console.error("GoCardless API error:", gcRes.status, errBody);
+          return res.status(502).json({ message: "Failed to fetch payments from GoCardless. Please check your access token." });
+        }
+
+        const gcData = await gcRes.json() as {
+          payments: GCPayment[];
+          meta: { cursors: { after: string | null }; limit: number };
+        };
+
+        allPayments.push(...gcData.payments);
+        cursor = gcData.meta?.cursors?.after || null;
+      } while (cursor);
+
+      const validStatuses = ["confirmed", "paid_out"];
+      const payments = allPayments.filter(p => validStatuses.includes(p.status));
+
+      // Find or create a "GoCardless Payments" category
+      const categories = await storage.getFinanceCategories(userId);
+      let gcCategory = categories.find(c => c.name === "GoCardless Payments" && c.type === "income");
+      if (!gcCategory) {
+        gcCategory = await storage.createFinanceCategory(userId, {
+          name: "GoCardless Payments",
+          type: "income",
+          isDefault: 0,
+          isArchived: 0,
+        });
+      }
+
+      // Get ALL existing transactions to avoid duplicates globally (not just within date range)
+      const existingTxns = await storage.getFinanceTransactions(userId, {});
+      const existingRefs = new Set(existingTxns.filter(t => t.notes && t.notes.startsWith("gc:")).map(t => t.notes));
+
+      let synced = 0;
+      let skipped = 0;
+      for (const payment of payments) {
+        const refKey = `gc:${payment.id}`;
+        if (existingRefs.has(refKey)) {
+          skipped++;
+          continue;
+        }
+        await storage.createFinanceTransaction(userId, {
+          type: "income",
+          categoryId: gcCategory.id,
+          date: payment.charge_date,
+          amountCents: payment.amount,
+          description: payment.description || payment.reference || "GoCardless Payment",
+          vendor: "GoCardless",
+          notes: refKey,
+          locationId: null,
+          isRecurringInstance: 0,
+          recurringRuleId: null,
+        });
+        synced++;
+      }
+
+      res.json({
+        message: `Synced ${synced} payment(s) from GoCardless. ${skipped} already existed.`,
+        synced,
+        skipped,
+        total: payments.length,
+      });
+    } catch (error) {
+      console.error("GoCardless sync error:", error);
+      res.status(500).json({ message: "Failed to sync GoCardless payments" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 
