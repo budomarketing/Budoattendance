@@ -300,9 +300,9 @@ export default function ParentsPage() {
   return (
     <Layout>
       <div className="p-6">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Student Portal Access</h1>
+            <h1 className="text-2xl sm:text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Student Portal Access</h1>
             <p className="text-muted-foreground mt-1">Manage parent accounts for viewing student progress</p>
           </div>
           {can("students.manage") && (
@@ -377,7 +377,7 @@ export default function ParentsPage() {
                   placeholder="Search parents..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 w-64"
+                  className="pl-9 w-full sm:w-64"
                   data-testid="input-search-parents"
                 />
               </div>
@@ -393,15 +393,16 @@ export default function ParentsPage() {
                 {searchQuery ? "No parents match your search" : "No parents added yet. Add a parent to get started."}
               </div>
             ) : (
+              <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead>Linked Students</TableHead>
+                    <TableHead className="hidden md:table-cell">Phone</TableHead>
+                    <TableHead className="hidden sm:table-cell">Linked Students</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Last Login</TableHead>
+                    <TableHead className="hidden lg:table-cell">Last Login</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -420,7 +421,7 @@ export default function ParentsPage() {
                           {parent.email}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden md:table-cell">
                         {parent.phone ? (
                           <div className="flex items-center gap-2">
                             <Phone className="w-4 h-4 text-muted-foreground" />
@@ -428,7 +429,7 @@ export default function ParentsPage() {
                           </div>
                         ) : '-'}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden sm:table-cell">
                         <div className="flex flex-wrap gap-1">
                           {getLinkedStudents(parent.id).map((link) => (
                             <Badge 
@@ -458,7 +459,7 @@ export default function ParentsPage() {
                           {parent.status || 'active'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">
+                      <TableCell className="hidden lg:table-cell text-muted-foreground text-sm">
                         {parent.lastLogin 
                           ? new Date(parent.lastLogin).toLocaleDateString()
                           : 'Never'
@@ -498,6 +499,7 @@ export default function ParentsPage() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -515,7 +517,7 @@ export default function ParentsPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="firstName">First Name</Label>
                 <Input

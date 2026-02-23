@@ -130,12 +130,13 @@ export default function PendingRewards() {
                   </div>
                 </CardHeader>
                 <CardContent>
+                  <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Star Level</TableHead>
                         <TableHead>Reward</TableHead>
-                        <TableHead>Min Points</TableHead>
+                        <TableHead className="hidden sm:table-cell">Min Points</TableHead>
                         <TableHead className="text-right">Action</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -157,7 +158,7 @@ export default function PendingRewards() {
                               <p className="text-xs text-muted-foreground mt-1">{reward.reward.description}</p>
                             )}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="hidden sm:table-cell">
                             <Badge variant="outline">{reward.starLevelMinPoints} pts</Badge>
                           </TableCell>
                           <TableCell className="text-right">
@@ -174,6 +175,7 @@ export default function PendingRewards() {
                       ))}
                     </TableBody>
                   </Table>
+                  </div>
                 </CardContent>
               </Card>
             ))}

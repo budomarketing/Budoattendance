@@ -178,7 +178,7 @@ export default function Schools() {
                 ) : formData.image ? (
                   <>
                     <img src={formData.image} alt="Preview" className="h-full w-full object-cover" />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <div className="absolute inset-0 bg-black/40 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center justify-center">
                       <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
                         <Pencil className="w-4 h-4 mr-2" /> Change Image
                       </Button>
@@ -267,7 +267,7 @@ export default function Schools() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-in fade-in duration-500">
         {locations.map((school: any) => (
           <Card key={school.id} className="overflow-hidden group hover:shadow-lg transition-all duration-300 relative">
-            <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity z-30">
+            <div className="absolute top-3 right-3 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-30">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="secondary" size="icon" className="h-8 w-8 bg-white/90 hover:bg-white shadow-sm">

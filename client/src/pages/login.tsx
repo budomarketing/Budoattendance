@@ -267,7 +267,7 @@ export default function Login() {
               <form onSubmit={handleRegister}>
                 <CardContent className="space-y-4">
                   <CardDescription className="text-zinc-400">Create your school management account</CardDescription>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-2">
                       <Label htmlFor="register-firstname" className="text-zinc-300">First Name</Label>
                       <Input 

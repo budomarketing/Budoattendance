@@ -650,6 +650,7 @@ export default function Badges() {
                   <p>No students have earned this badge yet.</p>
                 </div>
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -678,6 +679,7 @@ export default function Badges() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </div>
             <DialogFooter>

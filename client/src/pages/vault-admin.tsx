@@ -679,7 +679,7 @@ export default function VaultAdmin() {
             <DialogDescription>Add a staff member to track their document compliance.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>First Name</Label>
                 <Input value={staffForm.firstName} onChange={e => setStaffForm(prev => ({ ...prev, firstName: e.target.value }))} data-testid="input-staff-first-name" />

@@ -375,7 +375,7 @@ export default function LeadershipSetup() {
                     }
                     disabled={updateSettingsMutation.isPending}
                   >
-                    <SelectTrigger className="w-[180px]" data-testid="select-manage-permission">
+                    <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-manage-permission">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

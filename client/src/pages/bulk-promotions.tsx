@@ -509,7 +509,7 @@ export default function BulkPromotions() {
                   <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
                 </div>
               ) : filteredStudents.length > 0 ? (
-                <div className="max-h-96 overflow-y-auto">
+                <div className="max-h-96 overflow-y-auto overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -522,7 +522,7 @@ export default function BulkPromotions() {
                         </TableHead>
                         <TableHead>Name</TableHead>
                         <TableHead>Current Belt</TableHead>
-                        <TableHead>Style</TableHead>
+                        <TableHead className="hidden sm:table-cell">Style</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -550,7 +550,7 @@ export default function BulkPromotions() {
                               {student.rank || "Unranked"}
                             </Badge>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="hidden sm:table-cell">
                             {styles.find(s => s.id === student.styleId)?.name || "Not assigned"}
                           </TableCell>
                           <TableCell className="text-right">
@@ -830,7 +830,7 @@ export default function BulkPromotions() {
                   <CheckCircle className="w-4 h-4 text-green-500" />
                   <span className="font-medium">{getEligibleForNextBelt().length} student(s) will be promoted:</span>
                 </div>
-                <div className="max-h-48 overflow-y-auto border rounded-lg">
+                <div className="max-h-48 overflow-y-auto overflow-x-auto border rounded-lg">
                   <Table>
                     <TableHeader>
                       <TableRow>

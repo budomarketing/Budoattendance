@@ -180,15 +180,16 @@ export default function TestingCandidates() {
                 No students found
               </div>
             ) : (
+              <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Student</TableHead>
                     <TableHead>Current Belt</TableHead>
-                    <TableHead>Next Belt</TableHead>
+                    <TableHead className="hidden sm:table-cell">Next Belt</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Attendance</TableHead>
-                    <TableHead>Workshops</TableHead>
+                    <TableHead className="hidden md:table-cell">Attendance</TableHead>
+                    <TableHead className="hidden md:table-cell">Workshops</TableHead>
                     <TableHead className="text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -213,7 +214,7 @@ export default function TestingCandidates() {
                           <span className="text-sm">{candidate.rank}</span>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden sm:table-cell">
                         {candidate.nextBelt ? (
                           <div className="flex items-center gap-2">
                             <BeltBadge color={candidate.nextBelt.color} className="w-8 h-3" />
@@ -226,7 +227,7 @@ export default function TestingCandidates() {
                       <TableCell>
                         <EligibilityBadge status={candidate.eligibilityStatus} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden md:table-cell">
                         <div className="flex flex-col">
                           <span className="font-medium">{candidate.attendanceCount}/{candidate.requiredAttendance}</span>
                           <div className="w-full bg-secondary h-1.5 rounded-full mt-1">
@@ -237,7 +238,7 @@ export default function TestingCandidates() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden md:table-cell">
                         <div className="flex flex-col">
                           <span className="font-medium">{candidate.workshopCount}/{candidate.requiredWorkshops}</span>
                           <div className="w-full bg-secondary h-1.5 rounded-full mt-1">
@@ -260,6 +261,7 @@ export default function TestingCandidates() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
             )}
           </CardContent>
         </Card>

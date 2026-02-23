@@ -325,7 +325,7 @@ export default function Vault() {
               />
             </div>
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-[180px]" data-testid="select-vault-category">
+              <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-vault-category">
                 <SelectValue placeholder="All Categories" />
               </SelectTrigger>
               <SelectContent>
@@ -336,7 +336,7 @@ export default function Vault() {
               </SelectContent>
             </Select>
             <Select value={filterType} onValueChange={setFilterType}>
-              <SelectTrigger className="w-[150px]" data-testid="select-vault-filter">
+              <SelectTrigger className="w-full sm:w-[150px]" data-testid="select-vault-filter">
                 <SelectValue placeholder="All" />
               </SelectTrigger>
               <SelectContent>

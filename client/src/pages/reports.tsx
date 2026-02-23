@@ -167,7 +167,7 @@ export default function Reports() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
-            <div className="space-y-2 min-w-[200px]">
+            <div className="space-y-2 sm:min-w-[200px]">
               <Label>Location</Label>
               <Select value={selectedLocation} onValueChange={setSelectedLocation}>
                 <SelectTrigger data-testid="select-report-location">
@@ -189,7 +189,7 @@ export default function Reports() {
                 <PopoverTrigger asChild>
                   <Button
                     variant="outline"
-                    className="w-[200px] justify-start text-left font-normal"
+                    className="w-full sm:w-[200px] justify-start text-left font-normal"
                     data-testid="button-start-date"
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
@@ -212,7 +212,7 @@ export default function Reports() {
                 <PopoverTrigger asChild>
                   <Button
                     variant="outline"
-                    className="w-[200px] justify-start text-left font-normal"
+                    className="w-full sm:w-[200px] justify-start text-left font-normal"
                     data-testid="button-end-date"
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />

@@ -712,7 +712,7 @@ export default function MasterDashboard() {
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-5">
+        <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-5">
           <Card data-testid="card-total-schools">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Schools</CardTitle>
@@ -776,7 +776,7 @@ export default function MasterDashboard() {
         </div>
 
         <Tabs defaultValue="schools" className="w-full">
-          <TabsList className="grid w-full grid-cols-6 max-w-4xl">
+          <TabsList className="flex flex-wrap gap-1 w-full max-w-4xl">
             <TabsTrigger value="schools" data-testid="tab-schools">
               <Building2 className="h-4 w-4 mr-2" />
               Schools
@@ -812,7 +812,7 @@ export default function MasterDashboard() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="flex items-center gap-4 mb-6">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 mb-6">
                   <div className="relative flex-1 max-w-sm">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
@@ -824,7 +824,7 @@ export default function MasterDashboard() {
                     />
                   </div>
                   <Select value={planFilter} onValueChange={setPlanFilter}>
-                    <SelectTrigger className="w-[180px]" data-testid="select-plan-filter">
+                    <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-plan-filter">
                       <SelectValue placeholder="Filter by plan" />
                     </SelectTrigger>
                     <SelectContent>
@@ -899,7 +899,7 @@ export default function MasterDashboard() {
                             )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 flex-wrap">
                           <Select
                             value={oosTenantsData.find(t => t.id === tenant.id)?.oosSettings?.plan || 'elite'}
                             onValueChange={(value) => {
@@ -907,7 +907,7 @@ export default function MasterDashboard() {
                             }}
                           >
                             <SelectTrigger 
-                              className="w-[140px]" 
+                              className="w-full sm:w-[140px]" 
                               data-testid={`select-plan-${tenant.id}`}
                             >
                               <SelectValue />
@@ -1375,7 +1375,7 @@ export default function MasterDashboard() {
                         {expandedPlan === plan.id && (
                           <div className="border-t bg-muted/30 p-4">
                             <h4 className="text-sm font-medium mb-3">Included Features:</h4>
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               {plan.features.map((feature) => (
                                 <div key={feature} className="flex items-center gap-2 text-sm">
                                   <Check className="h-4 w-4 text-green-500" />
@@ -1404,7 +1404,7 @@ export default function MasterDashboard() {
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="plan-name">Plan Name</Label>
                       <Input
@@ -1446,7 +1446,7 @@ export default function MasterDashboard() {
                       After signing up, new users will be redirected to this link to complete payment. Leave blank if no payment is required.
                     </p>
                   </div>
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="plan-monthly-price">Monthly Price (£)</Label>
                       <Input
@@ -1485,7 +1485,7 @@ export default function MasterDashboard() {
                       </Select>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="plan-badge">Badge Label</Label>
                       <Input
@@ -1547,7 +1547,7 @@ export default function MasterDashboard() {
                           <h5 className="font-medium text-sm text-muted-foreground mb-2 capitalize border-b pb-1">
                             {category.replace(/_/g, ' ')} ({features.filter(f => planFormData.features.includes(f.featureKey)).length}/{features.length})
                           </h5>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {features.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map((feature) => (
                               <div key={feature.id} className="flex items-center space-x-2">
                                 <Checkbox

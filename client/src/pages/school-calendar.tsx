@@ -377,7 +377,7 @@ export default function SchoolCalendar() {
             }
             setViewMode(mode);
           }}>
-            <SelectTrigger className="w-[110px]" data-testid="select-view-mode">
+            <SelectTrigger className="w-full sm:w-[110px]" data-testid="select-view-mode">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
