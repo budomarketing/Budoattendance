@@ -242,7 +242,8 @@ export const beltRanks = pgTable("belt_ranks", {
   beltSystemId: varchar("belt_system_id"), // FK to belt_systems (null for legacy belts)
   name: text("name").notNull(),
   color: text("color").notNull(),
-  secondaryColor: text("secondary_color"), // For split belts (bottom half)
+  secondaryColor: text("secondary_color"), // For split belts (bottom half) or block belts (alternating colour)
+  beltDisplayType: text("belt_display_type").default("solid"), // solid, split, block
   stripe: text("stripe"),
   stripeCount: integer("stripe_count").default(0),
   sortOrder: integer("sort_order").default(0),
