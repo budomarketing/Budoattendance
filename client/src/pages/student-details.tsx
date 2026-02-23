@@ -5,8 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_BELTS } from "@/lib/mock-data";
-import { useRoute, Link } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap, Download, FileText, File, ClipboardCheck } from "lucide-react";
+import { useRoute, Link, useLocation } from "wouter";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap, Download, FileText, File, ClipboardCheck, UserMinus } from "lucide-react";
 import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, beltRanksApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, locationsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor, type Location } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -74,6 +74,7 @@ type StudentFormValues = z.infer<typeof studentSchema>;
 
 export default function StudentDetails() {
   const [match, params] = useRoute("/students/:id");
+  const [, setLocation] = useLocation();
   const studentId = params?.id;
   const { students, attendance, classes, updateStudent, enrollStudent, beltRanks, locations } = useStore();
   
@@ -84,6 +85,8 @@ export default function StudentDetails() {
   const { isLeadershipEnabled } = useSchoolFeatures();
   const [isEnrollOpen, setIsEnrollOpen] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [isConvertToProspectOpen, setIsConvertToProspectOpen] = useState(false);
+  const [convertingToProspect, setConvertingToProspect] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState("");
   
   const student = students.find(s => s.id === studentId);
@@ -1447,6 +1450,42 @@ export default function StudentDetails() {
     }
   };
 
+  const handleConvertToProspect = async () => {
+    if (!student || !studentId) return;
+    setConvertingToProspect(true);
+    try {
+      const res = await fetch(`/api/students/${studentId}/convert-to-prospect`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          firstName: student.firstName,
+          lastName: student.lastName,
+          email: student.email || "",
+          phone: student.phone || "",
+          ageGroup: "ADULTS",
+          leadSource: "CONVERTED_FROM_STUDENT",
+          notes: `Converted from student. Previous rank: ${student.rank || "N/A"}.`,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to convert");
+      toast({
+        title: "Converted to Prospect",
+        description: `${student.firstName} ${student.lastName} has been moved to the prospects pipeline.`,
+      });
+      setIsConvertToProspectOpen(false);
+      setLocation("/prospects");
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to convert student to prospect. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setConvertingToProspect(false);
+    }
+  };
+
   const onUpdateProfile = async (data: StudentFormValues) => {
     // Find belt color based on rank name from available belts
     const selectedBelt = availableBelts.find(b => b.name === data.rank);
@@ -2548,6 +2587,36 @@ export default function StudentDetails() {
                         </DialogFooter>
                       </form>
                     </Form>
+                  </DialogContent>
+                </Dialog>
+
+                <Dialog open={isConvertToProspectOpen} onOpenChange={setIsConvertToProspectOpen}>
+                  <DialogTrigger asChild>
+                    <Button className="w-full" variant="outline" data-testid="button-convert-to-prospect">
+                      <UserMinus className="w-4 h-4 mr-2" />
+                      Convert to Prospect
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Convert to Prospect</DialogTitle>
+                      <DialogDescription>
+                        This will remove {student.firstName} {student.lastName} as a student and add them to the prospects pipeline. This action cannot be undone.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4 space-y-2 text-sm">
+                      <p><strong>Name:</strong> {student.firstName} {student.lastName}</p>
+                      {student.email && <p><strong>Email:</strong> {student.email}</p>}
+                      {student.phone && <p><strong>Phone:</strong> {student.phone}</p>}
+                      {student.rank && <p><strong>Current Rank:</strong> {student.rank}</p>}
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsConvertToProspectOpen(false)}>Cancel</Button>
+                      <Button variant="destructive" onClick={handleConvertToProspect} disabled={convertingToProspect} data-testid="button-confirm-convert-to-prospect">
+                        {convertingToProspect && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                        Convert to Prospect
+                      </Button>
+                    </DialogFooter>
                   </DialogContent>
                 </Dialog>
               </div>

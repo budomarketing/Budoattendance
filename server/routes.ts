@@ -8961,6 +8961,23 @@ export async function registerRoutes(
     }
   });
 
+  // Convert Student to Prospect
+  app.post("/api/students/:id/convert-to-prospect", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const body = sanitizeBody(req.body);
+      const prospect = await storage.convertStudentToProspect(userId, id, body);
+      res.status(201).json(prospect);
+    } catch (error: any) {
+      console.error("Error converting student to prospect:", error);
+      if (error.message === "Student not found") {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      res.status(500).json({ message: "Failed to convert student to prospect" });
+    }
+  });
+
   // Prospect KPIs
   app.get("/api/prospects-kpis", protectedRoute, requirePermission("prospects.view"), async (req, res) => {
     try {

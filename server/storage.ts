@@ -841,6 +841,7 @@ export interface IStorage {
 
   // Prospect Conversion
   convertProspectToStudent(userId: string, prospectId: string, studentData: Omit<InsertStudent, 'userId'>): Promise<Student>;
+  convertStudentToProspect(userId: string, studentId: string, prospectData: Omit<InsertProspect, 'userId'>): Promise<Prospect>;
 
   // Finance Categories
   getFinanceCategories(userId: string): Promise<FinanceCategory[]>;
@@ -4535,6 +4536,28 @@ export class DatabaseStorage implements IStorage {
       .set({ stage: "ENROLLED", status: "CONVERTED", updatedAt: new Date().toISOString() })
       .where(and(eq(prospects.id, prospectId), eq(prospects.userId, userId)));
     return student;
+  }
+
+  async convertStudentToProspect(userId: string, studentId: string, prospectData: Omit<InsertProspect, 'userId'>): Promise<Prospect> {
+    const [student] = await db.select().from(students).where(and(eq(students.id, studentId), eq(students.userId, userId)));
+    if (!student) throw new Error("Student not found");
+
+    return await db.transaction(async (tx) => {
+      const [prospect] = await tx.insert(prospects).values({
+        firstName: student.firstName,
+        lastName: student.lastName,
+        email: student.email || "",
+        phone: student.phone || "",
+        ageGroup: prospectData.ageGroup || "ADULTS",
+        leadSource: "CONVERTED_FROM_STUDENT",
+        notes: `Converted from student. Previous rank: ${student.rank || "N/A"}. Enrolment: ${student.enrollmentNumber || "N/A"}.`,
+        userId,
+        stage: "NEW_LEAD",
+        status: "ACTIVE",
+      }).returning();
+      await tx.delete(students).where(and(eq(students.id, studentId), eq(students.userId, userId)));
+      return prospect;
+    });
   }
 
   // ========== Class Booking System ==========
