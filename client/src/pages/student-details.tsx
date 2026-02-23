@@ -1593,7 +1593,7 @@ export default function StudentDetails() {
                   <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                 ) : studentStylesList.length === 0 ? (
                   <div className="flex items-center gap-2">
-                    <BeltBadge color={student.beltColor || '#808080'} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} {...findBeltRankDisplay(allBeltRanksForDisplay, student.beltColor, student.rank)} className="px-6 py-2" />
+                    <BeltBadge color={student.beltColor || '#808080'} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} {...findBeltRankDisplay(allBeltRanksForDisplay, student.beltColor, student.rank)} className="px-8 py-3 text-sm" />
                     <Button 
                       variant="ghost" 
                       size="icon" 
@@ -1618,7 +1618,7 @@ export default function StudentDetails() {
                             title={`${style?.name || 'Unknown'}: ${ss.beltName || 'No belt'}`}
                             data-testid={`style-chip-${ss.id}`}
                           >
-                            <BeltBadge color={ss.beltColor || '#808080'} {...findBeltRankDisplay(allBeltRanksForDisplay, ss.beltColor || undefined, ss.beltName || undefined, ss.beltRankId || undefined)} className="w-4 h-3 text-[0px]" />
+                            <BeltBadge color={ss.beltColor || '#808080'} {...findBeltRankDisplay(allBeltRanksForDisplay, ss.beltColor || undefined, ss.beltName || undefined, ss.beltRankId || undefined)} className="w-8 h-5 text-[0px]" />
                             <span className="text-xs font-medium">{style?.name || 'Unknown'}</span>
                             {ss.stripeCount && ss.stripeCount > 0 && (
                               <span className="text-[10px] text-muted-foreground">+{ss.stripeCount}</span>
@@ -1790,7 +1790,7 @@ export default function StudentDetails() {
                                 {beltRanksForNewStyle.map((belt: any) => (
                                   <SelectItem key={belt.id} value={belt.id}>
                                     <div className="flex items-center gap-2">
-                                      <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} beltDisplayType={belt.beltDisplayType} className="w-4 h-3 text-[0px]" />
+                                      <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} beltDisplayType={belt.beltDisplayType} className="w-8 h-4 text-[0px]" />
                                       {belt.name}
                                     </div>
                                   </SelectItem>
@@ -1828,7 +1828,7 @@ export default function StudentDetails() {
                         >
                           <div className="flex items-center gap-2">
                             {ss.beltColor && (
-                              <BeltBadge color={ss.beltColor} {...findBeltRankDisplay(allBeltRanksForDisplay, ss.beltColor, ss.beltName || undefined, ss.beltRankId || undefined)} className="w-6 h-3 text-[0px]" />
+                              <BeltBadge color={ss.beltColor} {...findBeltRankDisplay(allBeltRanksForDisplay, ss.beltColor, ss.beltName || undefined, ss.beltRankId || undefined)} className="w-10 h-5 text-[0px]" />
                             )}
                             <div>
                               <p className="text-sm font-medium flex items-center gap-1">
@@ -1945,7 +1945,7 @@ export default function StudentDetails() {
                                       {beltRanksForEditStyle.map((belt: any) => (
                                         <SelectItem key={belt.id} value={belt.id}>
                                           <div className="flex items-center gap-2">
-                                            <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} beltDisplayType={belt.beltDisplayType} className="w-4 h-3 text-[0px]" />
+                                            <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} beltDisplayType={belt.beltDisplayType} className="w-8 h-4 text-[0px]" />
                                             {belt.name}
                                           </div>
                                         </SelectItem>
@@ -3268,7 +3268,7 @@ export default function StudentDetails() {
                               <div className="flex-1">
                                 <p className="text-sm text-muted-foreground mb-1">Current Belt</p>
                                 <div className="flex items-center gap-2">
-                                  <BeltBadge color={styleProgress.currentBelt?.color || studentStyle.beltColor || '#808080'} secondaryColor={styleProgress.currentBelt?.secondaryColor} beltDisplayType={styleProgress.currentBelt?.beltDisplayType} className="w-10 h-4" />
+                                  <BeltBadge color={styleProgress.currentBelt?.color || studentStyle.beltColor || '#808080'} secondaryColor={styleProgress.currentBelt?.secondaryColor} beltDisplayType={styleProgress.currentBelt?.beltDisplayType} className="w-16 h-6" />
                                   <span className="font-medium">{styleProgress.currentBelt?.name || studentStyle.beltName || 'Not set'}</span>
                                 </div>
                               </div>
@@ -3278,7 +3278,7 @@ export default function StudentDetails() {
                                   <div className="flex-1">
                                     <p className="text-sm text-muted-foreground mb-1">Next Belt</p>
                                     <div className="flex items-center gap-2">
-                                      <BeltBadge color={styleProgress.nextBelt.color} secondaryColor={styleProgress.nextBelt.secondaryColor} beltDisplayType={styleProgress.nextBelt.beltDisplayType} className="w-10 h-4" />
+                                      <BeltBadge color={styleProgress.nextBelt.color} secondaryColor={styleProgress.nextBelt.secondaryColor} beltDisplayType={styleProgress.nextBelt.beltDisplayType} className="w-16 h-6" />
                                       <span className="font-medium">{styleProgress.nextBelt.name}</span>
                                     </div>
                                   </div>
@@ -3509,7 +3509,7 @@ export default function StudentDetails() {
                                   {availableBelts.map(belt => (
                                     <SelectItem key={belt.id} value={belt.id}>
                                       <div className="flex items-center gap-2">
-                                        <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} beltDisplayType={belt.beltDisplayType} className="w-6 h-2" />
+                                        <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} beltDisplayType={belt.beltDisplayType} className="w-10 h-4" />
                                         {belt.name}
                                       </div>
                                     </SelectItem>
@@ -3568,7 +3568,7 @@ export default function StudentDetails() {
                               <TableRow key={record.id}>
                                 <TableCell>
                                   <div className="flex items-center gap-2">
-                                    {belt && <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} beltDisplayType={belt.beltDisplayType} className="w-6 h-2" />}
+                                    {belt && <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} beltDisplayType={belt.beltDisplayType} className="w-10 h-4" />}
                                     <span className="font-medium">{record.beltName}</span>
                                   </div>
                                 </TableCell>
