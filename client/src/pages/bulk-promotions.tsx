@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Search, Users, ArrowUp, Undo2, CheckCircle, AlertCircle, Filter } from "lucide-react";
 import { studentsApi, stylesApi, beltSystemsApi, beltRanksApi, promotionsApi, type Style, type BeltSystem, type BeltRank, type StudentPromotion } from "@/lib/api";
+import { BeltBadge, findBeltRankDisplay } from "@/components/belt-badge";
 
 interface StudentData {
   id: string;
@@ -540,15 +541,9 @@ export default function BulkPromotions() {
                             {student.firstName} {student.lastName}
                           </TableCell>
                           <TableCell>
-                            <Badge 
-                              variant="outline" 
-                              style={{ 
-                                backgroundColor: student.beltColor || '#e5e5e5',
-                                color: student.beltColor === 'white' || student.beltColor === 'yellow' ? '#000' : '#fff'
-                              }}
-                            >
+                            <BeltBadge color={student.beltColor || '#e5e5e5'} {...findBeltRankDisplay(beltRanks, student.beltColor || undefined, student.rank || undefined)}>
                               {student.rank || "Unranked"}
-                            </Badge>
+                            </BeltBadge>
                           </TableCell>
                           <TableCell className="hidden sm:table-cell">
                             {styles.find(s => s.id === student.styleId)?.name || "Not assigned"}
@@ -603,10 +598,7 @@ export default function BulkPromotions() {
                     {beltRanks.map(belt => (
                       <SelectItem key={belt.id} value={belt.id}>
                         <div className="flex items-center gap-2">
-                          <div 
-                            className="w-4 h-4 rounded-full border"
-                            style={{ backgroundColor: belt.color }}
-                          />
+                          <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} beltDisplayType={belt.beltDisplayType} className="w-4 h-3 text-[0px]" />
                           {belt.name}
                         </div>
                       </SelectItem>
@@ -769,28 +761,16 @@ export default function BulkPromotions() {
             <div className="flex items-center gap-4 p-4 bg-muted rounded-lg">
               <div className="flex-1">
                 <p className="text-sm text-muted-foreground">Current Belt</p>
-                <Badge 
-                  variant="outline" 
-                  style={{ 
-                    backgroundColor: individualPromotion?.student.beltColor || '#e5e5e5',
-                    color: individualPromotion?.student.beltColor === 'white' || individualPromotion?.student.beltColor === 'yellow' ? '#000' : '#fff'
-                  }}
-                >
+                <BeltBadge color={individualPromotion?.student.beltColor || '#e5e5e5'} {...findBeltRankDisplay(beltRanks, individualPromotion?.student.beltColor || undefined, individualPromotion?.student.rank || undefined)}>
                   {individualPromotion?.student.rank || "Unranked"}
-                </Badge>
+                </BeltBadge>
               </div>
               <ArrowUp className="w-5 h-5 text-green-500" />
               <div className="flex-1">
                 <p className="text-sm text-muted-foreground">Promoting To</p>
-                <Badge 
-                  variant="outline" 
-                  style={{ 
-                    backgroundColor: individualPromotion?.nextBelt.color || '#e5e5e5',
-                    color: individualPromotion?.nextBelt.color === 'white' || individualPromotion?.nextBelt.color === 'yellow' ? '#000' : '#fff'
-                  }}
-                >
+                <BeltBadge color={individualPromotion?.nextBelt.color || '#e5e5e5'} {...findBeltRankDisplay(beltRanks, individualPromotion?.nextBelt.color || undefined, individualPromotion?.nextBelt.name || undefined)}>
                   {individualPromotion?.nextBelt.name}
-                </Badge>
+                </BeltBadge>
               </div>
             </div>
             <div className="space-y-2">

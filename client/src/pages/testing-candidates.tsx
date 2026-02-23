@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { BeltBadge } from "@/components/belt-badge";
+import { BeltBadge, findBeltRankDisplay } from "@/components/belt-badge";
 import { eligibilityApi, type TestingCandidate } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useState, useEffect } from "react";
@@ -54,7 +54,7 @@ function EligibilityBadge({ status }: { status: string }) {
 }
 
 export default function TestingCandidates() {
-  const { locations } = useStore();
+  const { locations, beltRanks } = useStore();
   const [candidates, setCandidates] = useState<TestingCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [beltFilter, setBeltFilter] = useState("all");
@@ -210,14 +210,14 @@ export default function TestingCandidates() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <BeltBadge color={candidate.beltColor} className="w-8 h-3" />
+                          <BeltBadge color={candidate.beltColor} {...findBeltRankDisplay(beltRanks, candidate.beltColor, candidate.rank)} className="w-8 h-3" />
                           <span className="text-sm">{candidate.rank}</span>
                         </div>
                       </TableCell>
                       <TableCell className="hidden sm:table-cell">
                         {candidate.nextBelt ? (
                           <div className="flex items-center gap-2">
-                            <BeltBadge color={candidate.nextBelt.color} className="w-8 h-3" />
+                            <BeltBadge color={candidate.nextBelt.color} {...findBeltRankDisplay(beltRanks, candidate.nextBelt.color, candidate.nextBelt.name)} className="w-8 h-3" />
                             <span className="text-sm">{candidate.nextBelt.name}</span>
                           </div>
                         ) : (

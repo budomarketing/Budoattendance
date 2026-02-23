@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { BeltBadge } from "@/components/belt-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -1307,12 +1308,12 @@ function ParentDashboard({
                             <h3 className="text-xl font-semibold">
                               {currentChild.student.firstName} {currentChild.student.lastName}
                             </h3>
-                            <p className="text-muted-foreground">
-                              Belt: {currentChild.student.beltColor || currentChild.student.rank || 'Not assigned'}
-                              {currentChild.student.stripeCount && currentChild.student.stripeCount > 0 && (
-                                <span> ({currentChild.student.stripeCount} stripe{currentChild.student.stripeCount > 1 ? 's' : ''})</span>
-                              )}
-                            </p>
+                            <div className="flex items-center gap-2 text-muted-foreground">
+                              <span>Belt:</span>
+                              <BeltBadge color={currentChild.student.beltColor || '#808080'} stripe={(currentChild.student as any).beltStripe} stripeCount={currentChild.student.stripeCount || 0} className="px-3 py-0.5">
+                                {currentChild.student.rank || 'Not assigned'}
+                              </BeltBadge>
+                            </div>
                             <Badge variant={currentChild.student.status === 'active' ? 'default' : 'secondary'}>
                               {currentChild.student.status || 'active'}
                             </Badge>

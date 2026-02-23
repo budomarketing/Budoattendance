@@ -51,7 +51,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { Link, useLocation, useSearch } from "wouter";
-import { BeltBadge } from "@/components/belt-badge";
+import { BeltBadge, findBeltRankDisplay } from "@/components/belt-badge";
 import { useStore } from "@/lib/store";
 
 interface LeadershipSettings {
@@ -1495,7 +1495,7 @@ export default function Students() {
                       <span className="font-mono text-sm text-muted-foreground">{student.enrollmentNumber || "N/A"}</span>
                     </TableCell>
                     <TableCell>
-                      <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} />
+                      <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} {...findBeltRankDisplay(availableBelts, student.beltColor, student.rank)} />
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
                       <div className="flex items-center gap-2">

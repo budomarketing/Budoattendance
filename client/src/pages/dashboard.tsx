@@ -9,7 +9,7 @@ import { useStore } from "@/lib/store";
 import { useMemo, useState } from "react";
 import { format, subMonths, differenceInDays, parseISO } from "date-fns";
 import { Link } from "wouter";
-import { BeltBadge } from "@/components/belt-badge";
+import { BeltBadge, findBeltRankDisplay } from "@/components/belt-badge";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
@@ -111,7 +111,7 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 };
 
 export default function Dashboard() {
-  const { students, classes, attendance, schoolProfile } = useStore();
+  const { students, classes, attendance, schoolProfile, beltRanks } = useStore();
   const currencySymbol = CURRENCY_SYMBOLS[schoolProfile.currency] || schoolProfile.currency;
   const { isInstallable, install } = usePwaInstall();
 
@@ -397,6 +397,7 @@ export default function Dashboard() {
                             color={student.beltColor || 'white'} 
                             stripe={student.beltStripe || undefined}
                             stripeCount={student.stripeCount || 0}
+                            {...findBeltRankDisplay(beltRanks, student.beltColor, student.rank)}
                             className="px-2 py-0.5 text-xs"
                           />
                         </div>
