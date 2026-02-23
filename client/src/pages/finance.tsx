@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,6 +67,7 @@ export default function Finance() {
   const [showCategoryDialog, setShowCategoryDialog] = useState(false);
   const [editingCategory, setEditingCategory] = useState<FinanceCategory | null>(null);
   const [categoryForm, setCategoryForm] = useState({ type: "income", name: "" });
+  const [deleteConfirm, setDeleteConfirm] = useState<{ type: "transaction" | "recurring" | "category"; id: string; label: string } | null>(null);
 
   const { data: locations = [] } = useQuery<Location[]>({ queryKey: ["/api/locations"], queryFn: locationsApi.getAll });
   const { data: categories = [] } = useQuery<FinanceCategory[]>({ queryKey: ["/api/finance/categories"], queryFn: financeCategoriesApi.getAll });
@@ -516,7 +518,7 @@ export default function Finance() {
                               <Button variant="ghost" size="icon" onClick={() => openEditTx(tx)} data-testid={`button-edit-transaction-${tx.id}`}>
                                 <Edit className="w-4 h-4" />
                               </Button>
-                              <Button variant="ghost" size="icon" onClick={() => deleteTxMutation.mutate(tx.id)} data-testid={`button-delete-transaction-${tx.id}`}>
+                              <Button variant="ghost" size="icon" onClick={() => setDeleteConfirm({ type: "transaction", id: tx.id, label: tx.description })} data-testid={`button-delete-transaction-${tx.id}`}>
                                 <Trash2 className="w-4 h-4 text-destructive" />
                               </Button>
                             </div>
@@ -579,7 +581,7 @@ export default function Finance() {
                               <Button variant="ghost" size="icon" onClick={() => openEditRecurring(rule)} data-testid={`button-edit-recurring-${rule.id}`}>
                                 <Edit className="w-4 h-4" />
                               </Button>
-                              <Button variant="ghost" size="icon" onClick={() => deleteRecurringMutation.mutate(rule.id)} data-testid={`button-delete-recurring-${rule.id}`}>
+                              <Button variant="ghost" size="icon" onClick={() => setDeleteConfirm({ type: "recurring", id: rule.id, label: rule.description })} data-testid={`button-delete-recurring-${rule.id}`}>
                                 <Trash2 className="w-4 h-4 text-destructive" />
                               </Button>
                             </div>
@@ -624,7 +626,7 @@ export default function Finance() {
                           <Button variant="ghost" size="icon" onClick={() => openEditCategory(cat)} data-testid={`button-edit-category-${cat.id}`}>
                             <Edit className="w-4 h-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" onClick={() => deleteCategoryMutation.mutate(cat.id)} data-testid={`button-delete-category-${cat.id}`}>
+                          <Button variant="ghost" size="icon" onClick={() => setDeleteConfirm({ type: "category", id: cat.id, label: cat.name })} data-testid={`button-delete-category-${cat.id}`}>
                             <Trash2 className="w-4 h-4 text-destructive" />
                           </Button>
                         </div>
@@ -656,7 +658,7 @@ export default function Finance() {
                           <Button variant="ghost" size="icon" onClick={() => openEditCategory(cat)} data-testid={`button-edit-category-${cat.id}`}>
                             <Edit className="w-4 h-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" onClick={() => deleteCategoryMutation.mutate(cat.id)} data-testid={`button-delete-category-${cat.id}`}>
+                          <Button variant="ghost" size="icon" onClick={() => setDeleteConfirm({ type: "category", id: cat.id, label: cat.name })} data-testid={`button-delete-category-${cat.id}`}>
                             <Trash2 className="w-4 h-4 text-destructive" />
                           </Button>
                         </div>
@@ -893,6 +895,33 @@ export default function Finance() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!deleteConfirm} onOpenChange={(open) => !open && setDeleteConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove "{deleteConfirm?.label}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete"
+              onClick={() => {
+                if (!deleteConfirm) return;
+                if (deleteConfirm.type === "transaction") deleteTxMutation.mutate(deleteConfirm.id);
+                else if (deleteConfirm.type === "recurring") deleteRecurringMutation.mutate(deleteConfirm.id);
+                else if (deleteConfirm.type === "category") deleteCategoryMutation.mutate(deleteConfirm.id);
+                setDeleteConfirm(null);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Layout>
   );
 }
