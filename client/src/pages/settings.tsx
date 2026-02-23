@@ -15,7 +15,7 @@ import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2 } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -746,6 +746,23 @@ export default function Settings() {
     const beltSystem = styleBeltSystemMap[styleId];
     if (beltSystem) {
       const belts = await beltSystemsApi.getBeltRanks(beltSystem.id);
+      setStyleBeltsMap(prev => ({ ...prev, [styleId]: belts }));
+    }
+  };
+
+  const handleMoveBelt = async (styleId: string, index: number, direction: "up" | "down") => {
+    const belts = styleBeltsMap[styleId];
+    const beltSystem = styleBeltSystemMap[styleId];
+    if (!belts || !beltSystem) return;
+    const newIndex = direction === "up" ? index - 1 : index + 1;
+    if (newIndex < 0 || newIndex >= belts.length) return;
+    const reordered = [...belts];
+    [reordered[index], reordered[newIndex]] = [reordered[newIndex], reordered[index]];
+    setStyleBeltsMap(prev => ({ ...prev, [styleId]: reordered }));
+    try {
+      await beltSystemsApi.reorderBeltRanks(beltSystem.id, reordered.map(b => b.id));
+    } catch (error) {
+      console.error("Failed to reorder belts:", error);
       setStyleBeltsMap(prev => ({ ...prev, [styleId]: belts }));
     }
   };
@@ -3843,65 +3860,87 @@ export default function Settings() {
                                     {styleBeltsMap[style.id]?.map((belt, index) => (
                                       <div
                                         key={belt.id}
-                                        className="flex flex-col bg-background border rounded-md px-3 py-2 cursor-pointer hover:border-primary transition-colors"
-                                        onClick={async () => {
-                                          const beltSystem = styleBeltSystemMap[style.id];
-                                          if (beltSystem) {
-                                            setSelectedBeltSystemForBelts(beltSystem);
-                                            setEditingBeltRank(belt);
-                                            setBeltRankName(belt.name);
-                                            setBeltRankColor(belt.color);
-                                            setBeltRankSecondaryColor(belt.secondaryColor || null);
-                                            setBeltRankStripe(belt.stripe || null);
-                                            setBeltRankStripeCount(belt.stripeCount || 0);
-                                            const existingReq = styleRequirementsCache.find(r => r.beltRankId === belt.id);
-                                            if (existingReq) {
-                                              setBeltRankRequirementsEnabled(true);
-                                              setBeltRankReqAttendance(existingReq.requiredAttendanceCount);
-                                              setBeltRankReqWorkshops(existingReq.requiredWorkshopCount);
-                                              setBeltRankReqAttendanceWindow(existingReq.attendanceWindowDays);
-                                              setBeltRankReqWorkshopWindow(existingReq.workshopWindowDays);
-                                              setBeltRankReqThreshold(existingReq.nearlyReadyThreshold);
-                                              setBeltRankExistingRequirement(existingReq);
-                                            } else {
-                                              setBeltRankRequirementsEnabled(false);
-                                              setBeltRankReqAttendance(20);
-                                              setBeltRankReqWorkshops(0);
-                                              setBeltRankReqAttendanceWindow(90);
-                                              setBeltRankReqWorkshopWindow(0);
-                                              setBeltRankReqThreshold(80);
-                                              setBeltRankExistingRequirement(null);
-                                            }
-                                            setIsAddBeltRankOpen(true);
-                                          }
-                                        }}
+                                        className="flex items-center gap-1 bg-background border rounded-md px-3 py-2 hover:border-primary transition-colors"
                                         data-testid={`belt-${belt.id}`}
                                       >
-                                        <div className="flex items-center gap-2">
-                                          <span className="text-xs text-muted-foreground">{index + 1}.</span>
-                                          <BeltBadge
-                                            color={belt.color}
-                                            secondaryColor={belt.secondaryColor || undefined}
-                                            stripe={belt.stripe || undefined}
-                                            stripeCount={belt.stripeCount || 0}
-                                            className="w-8 h-4"
-                                          />
-                                          <span className="text-sm">{belt.name}</span>
+                                        <div className="flex flex-col mr-1">
+                                          <button
+                                            className="p-0.5 rounded hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed"
+                                            disabled={index === 0}
+                                            onClick={(e) => { e.stopPropagation(); handleMoveBelt(style.id, index, "up"); }}
+                                            data-testid={`button-move-belt-up-${belt.id}`}
+                                          >
+                                            <ArrowUp className="w-3 h-3" />
+                                          </button>
+                                          <button
+                                            className="p-0.5 rounded hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed"
+                                            disabled={index === (styleBeltsMap[style.id]?.length || 1) - 1}
+                                            onClick={(e) => { e.stopPropagation(); handleMoveBelt(style.id, index, "down"); }}
+                                            data-testid={`button-move-belt-down-${belt.id}`}
+                                          >
+                                            <ArrowDown className="w-3 h-3" />
+                                          </button>
                                         </div>
-                                        {(() => {
-                                          const req = styleRequirementsCache.find(r => r.beltRankId === belt.id);
-                                          if (!req) return null;
-                                          const parts = [];
-                                          if (req.requiredAttendanceCount > 0) {
-                                            parts.push(`${req.requiredAttendanceCount} classes${req.attendanceWindowDays > 0 ? ` in ${req.attendanceWindowDays}d` : ''}`);
-                                          }
-                                          if (req.requiredWorkshopCount > 0) {
-                                            parts.push(`${req.requiredWorkshopCount} workshops${req.workshopWindowDays > 0 ? ` in ${req.workshopWindowDays}d` : ''}`);
-                                          }
-                                          return parts.length > 0 ? (
-                                            <span className="text-[10px] text-muted-foreground mt-0.5 ml-6">{parts.join(' + ')}</span>
-                                          ) : null;
-                                        })()}
+                                        <div
+                                          className="flex flex-col cursor-pointer flex-1"
+                                          onClick={async () => {
+                                            const beltSystem = styleBeltSystemMap[style.id];
+                                            if (beltSystem) {
+                                              setSelectedBeltSystemForBelts(beltSystem);
+                                              setEditingBeltRank(belt);
+                                              setBeltRankName(belt.name);
+                                              setBeltRankColor(belt.color);
+                                              setBeltRankSecondaryColor(belt.secondaryColor || null);
+                                              setBeltRankStripe(belt.stripe || null);
+                                              setBeltRankStripeCount(belt.stripeCount || 0);
+                                              const existingReq = styleRequirementsCache.find(r => r.beltRankId === belt.id);
+                                              if (existingReq) {
+                                                setBeltRankRequirementsEnabled(true);
+                                                setBeltRankReqAttendance(existingReq.requiredAttendanceCount);
+                                                setBeltRankReqWorkshops(existingReq.requiredWorkshopCount);
+                                                setBeltRankReqAttendanceWindow(existingReq.attendanceWindowDays);
+                                                setBeltRankReqWorkshopWindow(existingReq.workshopWindowDays);
+                                                setBeltRankReqThreshold(existingReq.nearlyReadyThreshold);
+                                                setBeltRankExistingRequirement(existingReq);
+                                              } else {
+                                                setBeltRankRequirementsEnabled(false);
+                                                setBeltRankReqAttendance(20);
+                                                setBeltRankReqWorkshops(0);
+                                                setBeltRankReqAttendanceWindow(90);
+                                                setBeltRankReqWorkshopWindow(0);
+                                                setBeltRankReqThreshold(80);
+                                                setBeltRankExistingRequirement(null);
+                                              }
+                                              setIsAddBeltRankOpen(true);
+                                            }
+                                          }}
+                                        >
+                                          <div className="flex items-center gap-2">
+                                            <span className="text-xs text-muted-foreground">{index + 1}.</span>
+                                            <BeltBadge
+                                              color={belt.color}
+                                              secondaryColor={belt.secondaryColor || undefined}
+                                              stripe={belt.stripe || undefined}
+                                              stripeCount={belt.stripeCount || 0}
+                                              className="w-8 h-4"
+                                            />
+                                            <span className="text-sm">{belt.name}</span>
+                                          </div>
+                                          {(() => {
+                                            const req = styleRequirementsCache.find(r => r.beltRankId === belt.id);
+                                            if (!req) return null;
+                                            const parts = [];
+                                            if (req.requiredAttendanceCount > 0) {
+                                              parts.push(`${req.requiredAttendanceCount} classes${req.attendanceWindowDays > 0 ? ` in ${req.attendanceWindowDays}d` : ''}`);
+                                            }
+                                            if (req.requiredWorkshopCount > 0) {
+                                              parts.push(`${req.requiredWorkshopCount} workshops${req.workshopWindowDays > 0 ? ` in ${req.workshopWindowDays}d` : ''}`);
+                                            }
+                                            return parts.length > 0 ? (
+                                              <span className="text-[10px] text-muted-foreground mt-0.5 ml-6">{parts.join(' + ')}</span>
+                                            ) : null;
+                                          })()}
+                                        </div>
                                       </div>
                                     ))}
                                   </div>
