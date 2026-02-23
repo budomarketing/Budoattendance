@@ -1,11 +1,13 @@
 
 import { Badge } from "@/components/ui/badge";
 
-export function findBeltRankDisplay(beltRanks: Array<{color: string; name: string; secondaryColor?: string | null; beltDisplayType?: string | null}>, beltColor?: string, beltName?: string) {
+export function findBeltRankDisplay(beltRanks: Array<{id?: string; color: string; name: string; secondaryColor?: string | null; beltDisplayType?: string | null}>, beltColor?: string, beltName?: string, beltRankId?: string) {
   if (!beltRanks.length) return {};
-  const match = beltRanks.find(b =>
-    (beltColor && b.color === beltColor) || (beltName && b.name === beltName)
-  );
+  const match = beltRankId
+    ? beltRanks.find(b => b.id === beltRankId)
+    : beltRanks.find(b =>
+        (beltColor && b.color === beltColor) || (beltName && b.name === beltName)
+      );
   if (!match) return {};
   return {
     secondaryColor: match.secondaryColor,

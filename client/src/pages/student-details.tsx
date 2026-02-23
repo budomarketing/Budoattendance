@@ -30,7 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -79,6 +79,7 @@ export default function StudentDetails() {
   
   // Use saved belt ranks if available, otherwise fall back to defaults
   const availableBelts = beltRanks.length > 0 ? beltRanks : MOCK_BELTS;
+  
   const { toast } = useToast();
   const { isLeadershipEnabled } = useSchoolFeatures();
   const [isEnrollOpen, setIsEnrollOpen] = useState(false);
@@ -105,6 +106,18 @@ export default function StudentDetails() {
   const [loadingEligibility, setLoadingEligibility] = useState(false);
   const [styleRequirements, setStyleRequirements] = useState<Record<string, BeltRequirement[]>>({});
   const [styleBeltRanks, setStyleBeltRanks] = useState<Record<string, any[]>>({});
+  
+  const allBeltRanksForDisplay = useMemo(() => {
+    const combined = [...availableBelts];
+    for (const ranks of Object.values(styleBeltRanks)) {
+      for (const rank of ranks) {
+        if (!combined.some(b => b.id === rank.id)) {
+          combined.push(rank);
+        }
+      }
+    }
+    return combined;
+  }, [availableBelts, styleBeltRanks]);
   
   const [leadershipData, setLeadershipData] = useState<LeadershipMember | null>(null);
   const [loadingLeadership, setLoadingLeadership] = useState(false);
@@ -1541,7 +1554,7 @@ export default function StudentDetails() {
                   <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                 ) : studentStylesList.length === 0 ? (
                   <div className="flex items-center gap-2">
-                    <BeltBadge color={student.beltColor || '#808080'} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} {...findBeltRankDisplay(availableBelts, student.beltColor, student.rank)} className="px-6 py-2" />
+                    <BeltBadge color={student.beltColor || '#808080'} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} {...findBeltRankDisplay(allBeltRanksForDisplay, student.beltColor, student.rank)} className="px-6 py-2" />
                     <Button 
                       variant="ghost" 
                       size="icon" 
@@ -1566,7 +1579,7 @@ export default function StudentDetails() {
                             title={`${style?.name || 'Unknown'}: ${ss.beltName || 'No belt'}`}
                             data-testid={`style-chip-${ss.id}`}
                           >
-                            <BeltBadge color={ss.beltColor || '#808080'} {...findBeltRankDisplay(availableBelts, ss.beltColor || undefined, ss.beltName || undefined)} className="w-4 h-3 text-[0px]" />
+                            <BeltBadge color={ss.beltColor || '#808080'} {...findBeltRankDisplay(allBeltRanksForDisplay, ss.beltColor || undefined, ss.beltName || undefined, ss.beltRankId || undefined)} className="w-4 h-3 text-[0px]" />
                             <span className="text-xs font-medium">{style?.name || 'Unknown'}</span>
                             {ss.stripeCount && ss.stripeCount > 0 && (
                               <span className="text-[10px] text-muted-foreground">+{ss.stripeCount}</span>
@@ -1776,7 +1789,7 @@ export default function StudentDetails() {
                         >
                           <div className="flex items-center gap-2">
                             {ss.beltColor && (
-                              <BeltBadge color={ss.beltColor} {...findBeltRankDisplay(availableBelts, ss.beltColor, ss.beltName || undefined)} className="w-6 h-3 text-[0px]" />
+                              <BeltBadge color={ss.beltColor} {...findBeltRankDisplay(allBeltRanksForDisplay, ss.beltColor, ss.beltName || undefined, ss.beltRankId || undefined)} className="w-6 h-3 text-[0px]" />
                             )}
                             <div>
                               <p className="text-sm font-medium flex items-center gap-1">
