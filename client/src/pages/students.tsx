@@ -1495,9 +1495,13 @@ export default function Students() {
                       <span className="font-mono text-sm text-muted-foreground">{student.enrollmentNumber || "N/A"}</span>
                     </TableCell>
                     <TableCell>
-                      <BeltBadge color={student.beltColor || '#d4d4d8'} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} {...findBeltRankDisplay(availableBelts, student.beltColor, student.rank)} className="px-4 py-1.5 text-xs font-medium">
-                        {student.rank || 'No Belt'}
-                      </BeltBadge>
+                      {student.beltColor && student.rank ? (
+                        <BeltBadge color={student.beltColor} stripe={student.beltStripe} stripeCount={student.stripeCount || 0} {...findBeltRankDisplay(availableBelts, student.beltColor, student.rank)} className="px-4 py-1.5 text-xs font-medium">
+                          {student.rank}
+                        </BeltBadge>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">No Belt</span>
+                      )}
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
                       <div className="flex items-center gap-2">
