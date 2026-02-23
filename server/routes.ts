@@ -9199,6 +9199,11 @@ export async function registerRoutes(
       if (locationId) filters.locationId = locationId as string;
 
       const transactions = await storage.getFinanceTransactions(userId, filters);
+      const categories = await storage.getFinanceCategories(userId);
+      const categoryNameMap: Record<string, string> = {};
+      for (const cat of categories) {
+        categoryNameMap[cat.id] = cat.name;
+      }
       
       let totalIncome = 0;
       let totalExpenses = 0;
@@ -9210,10 +9215,11 @@ export async function registerRoutes(
         } else {
           totalExpenses += txn.amountCents;
         }
-        if (!categoryTotals[txn.categoryId]) {
-          categoryTotals[txn.categoryId] = { type: txn.type, total: 0 };
+        const catName = categoryNameMap[txn.categoryId] || txn.categoryId;
+        if (!categoryTotals[catName]) {
+          categoryTotals[catName] = { type: txn.type, total: 0 };
         }
-        categoryTotals[txn.categoryId].total += txn.amountCents;
+        categoryTotals[catName].total += txn.amountCents;
       }
 
       res.json({
