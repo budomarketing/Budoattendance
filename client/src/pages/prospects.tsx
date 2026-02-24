@@ -581,7 +581,16 @@ export default function Prospects() {
                             </Badge>
                           </TableCell>
                           <TableCell className="hidden md:table-cell">
-                            {p.nextActionDueAt ? new Date(p.nextActionDueAt).toLocaleDateString("en-GB") : "—"}
+                            <div className="text-sm">
+                              {p.nextActionType && p.nextActionType !== "NONE"
+                                ? p.nextActionType.replace(/_/g, " ")
+                                : "—"}
+                            </div>
+                            {p.nextActionDueAt && (
+                              <div className="text-xs text-muted-foreground">
+                                {new Date(p.nextActionDueAt).toLocaleDateString("en-GB")}
+                              </div>
+                            )}
                           </TableCell>
                           <TableCell className="hidden md:table-cell">
                             {p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-GB") : "—"}
@@ -933,7 +942,20 @@ export default function Prospects() {
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <Label>Next Action</Label>
-                        <Input value={editForm.nextActionType} onChange={e => setEditForm(f => ({ ...f, nextActionType: e.target.value }))} />
+                        <Select value={editForm.nextActionType} onValueChange={v => setEditForm(f => ({ ...f, nextActionType: v }))}>
+                          <SelectTrigger data-testid="select-next-action"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="NONE">None</SelectItem>
+                            <SelectItem value="CALL">Call</SelectItem>
+                            <SelectItem value="EMAIL">Email</SelectItem>
+                            <SelectItem value="TEXT">Text</SelectItem>
+                            <SelectItem value="FOLLOW_UP">Follow Up</SelectItem>
+                            <SelectItem value="BOOK_TRIAL">Book Trial</SelectItem>
+                            <SelectItem value="CHASE_PAYMENT">Chase Payment</SelectItem>
+                            <SelectItem value="INVITE_BACK">Invite Back</SelectItem>
+                            <SelectItem value="OTHER">Other</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div>
                         <Label>Due Date</Label>
@@ -963,7 +985,7 @@ export default function Prospects() {
                       <Badge variant={stageBadgeVariant(selectedProspect.stage)}>{selectedProspect.stage?.replace(/_/g, " ")}</Badge>
                     </div>
                     <div><span className="text-muted-foreground">Status:</span> {selectedProspect.status}</div>
-                    <div><span className="text-muted-foreground">Next Action:</span> {selectedProspect.nextActionType || "None"}</div>
+                    <div><span className="text-muted-foreground">Next Action:</span> {selectedProspect.nextActionType && selectedProspect.nextActionType !== "NONE" ? selectedProspect.nextActionType.replace(/_/g, " ") : "None"}</div>
                     <div><span className="text-muted-foreground">Due:</span> {selectedProspect.nextActionDueAt ? new Date(selectedProspect.nextActionDueAt).toLocaleDateString("en-GB") : "—"}</div>
                     {selectedProspect.notes && (
                       <div className="col-span-2"><span className="text-muted-foreground">Notes:</span> {selectedProspect.notes}</div>
