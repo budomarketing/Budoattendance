@@ -9196,6 +9196,16 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
+      const trialTypesList = await storage.getTrialTypes(userId);
+      const trialType = trialTypesList.find(t => t.id === body.trialTypeId);
+      if (trialType) {
+        if (trialType.trialKind === "PAID") {
+          body.paidStatus = "UNPAID";
+          body.amountPaid = trialType.price || null;
+        } else {
+          body.paidStatus = "NOT_REQUIRED";
+        }
+      }
       const created = await storage.createTrialBooking(userId, body);
       await storage.updateProspect(userId, body.prospectId, { stage: "TRIAL_BOOKED" });
       res.status(201).json(created);

@@ -260,6 +260,8 @@ export interface TrialBookingWithProspect {
   classId: string | null;
   startAt: string;
   status: string;
+  paidStatus: string;
+  amountPaid: string | null;
   prospect: {
     id: string;
     firstName: string;

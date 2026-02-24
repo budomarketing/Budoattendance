@@ -947,7 +947,17 @@ export default function Prospects() {
                               <TableCell>{tb.startAt ? new Date(tb.startAt + 'T00:00:00').toLocaleDateString("en-GB") : "—"}</TableCell>
                               <TableCell className="text-xs">{linkedClass ? linkedClass.name : "—"}</TableCell>
                               <TableCell><Badge variant="outline">{tb.status}</Badge></TableCell>
-                              <TableCell>{tb.paidStatus}</TableCell>
+                              <TableCell>
+                                {tb.paidStatus === "UNPAID" ? (
+                                  <Badge variant="destructive" className="text-[10px] cursor-pointer" onClick={() => {
+                                    updateTrialMutation.mutate({ id: tb.id, data: { paidStatus: "PAID" } });
+                                  }}>Unpaid{tb.amountPaid ? ` (£${tb.amountPaid})` : ""}</Badge>
+                                ) : tb.paidStatus === "PAID" ? (
+                                  <Badge variant="default" className="text-[10px] bg-green-600">Paid{tb.amountPaid ? ` (£${tb.amountPaid})` : ""}</Badge>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">Free</span>
+                                )}
+                              </TableCell>
                               <TableCell>
                                 <div className="flex items-center gap-1">
                                   <Button
