@@ -32,7 +32,10 @@ import {
   ClipboardList,
   GripVertical,
   ChevronUp,
-  ChevronDown
+  ChevronDown,
+  Calendar,
+  Search,
+  Clock
 } from "lucide-react";
 import { Link } from "wouter";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -253,6 +256,10 @@ export default function InstructorManagement() {
             <ClipboardList className="w-4 h-4" />
             <span className="hidden sm:inline">Class Log Form</span>
           </TabsTrigger>
+          <TabsTrigger value="submitted-logs" className="gap-2 flex-1 sm:flex-initial" data-testid="tab-submitted-logs">
+            <Clock className="w-4 h-4" />
+            <span className="hidden sm:inline">Submitted Logs</span>
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="instructors">
@@ -280,6 +287,10 @@ export default function InstructorManagement() {
 
         <TabsContent value="class-log">
           <ClassLogFormTab />
+        </TabsContent>
+
+        <TabsContent value="submitted-logs">
+          <SubmittedLogsTab />
         </TabsContent>
       </Tabs>
     </div>
@@ -1776,6 +1787,186 @@ function ClassLogFormTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </Card>
+  );
+}
+
+function SubmittedLogsTab() {
+  const { toast } = useToast();
+  const [classFilter, setClassFilter] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [expandedEntry, setExpandedEntry] = useState<string | null>(null);
+
+  const apiFetch = async (url: string) => {
+    const res = await fetch(url, { credentials: 'include' });
+    if (!res.ok) throw new Error("Request failed");
+    return res.json();
+  };
+
+  const { data: entries = [], isLoading } = useQuery<any[]>({
+    queryKey: ["/api/class-log-entries"],
+    queryFn: () => apiFetch("/api/class-log-entries"),
+  });
+
+  const { data: classes = [] } = useQuery<any[]>({
+    queryKey: ["/api/classes"],
+    queryFn: () => apiFetch("/api/classes"),
+  });
+
+  const { data: templateData } = useQuery<{ templates: any[]; fieldsMap: Record<string, any[]> }>({
+    queryKey: ["/api/class-log-templates-with-fields"],
+    queryFn: async () => {
+      const templates = await apiFetch("/api/class-log-templates");
+      const fieldsMap: Record<string, any[]> = {};
+      for (const t of templates) {
+        fieldsMap[t.id] = await apiFetch(`/api/class-log-templates/${t.id}/fields`);
+      }
+      return { templates, fieldsMap };
+    },
+  });
+
+  const getClassName = (classId: string) => {
+    const cls = classes.find((c: any) => c.id === classId);
+    return cls ? cls.name : classId;
+  };
+
+  const getFieldsForTemplate = (templateId: string | null) => {
+    if (!templateId || !templateData?.fieldsMap[templateId]) return [];
+    return templateData.fieldsMap[templateId];
+  };
+
+  const uniqueClasses = Array.from(new Set(entries.map((e: any) => e.classId)));
+
+  const filteredEntries = entries
+    .filter((e: any) => !classFilter || e.classId === classFilter)
+    .filter((e: any) => {
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      const className = getClassName(e.classId).toLowerCase();
+      const instructor = (e.instructorName || '').toLowerCase();
+      const notes = (e.notes || '').toLowerCase();
+      return className.includes(q) || instructor.includes(q) || notes.includes(q);
+    })
+    .sort((a: any, b: any) => {
+      const dateA = a.submittedAt || a.sessionDate;
+      const dateB = b.submittedAt || b.sessionDate;
+      return new Date(dateB).getTime() - new Date(dateA).getTime();
+    });
+
+  return (
+    <Card>
+      <CardHeader>
+        <div>
+          <CardTitle>Submitted Class Logs</CardTitle>
+          <CardDescription>
+            Browse all class logs submitted by instructors and staff.
+          </CardDescription>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="flex flex-col sm:flex-row gap-2 mb-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by class, instructor, or notes..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              className="pl-8"
+              data-testid="input-search-logs"
+            />
+          </div>
+          <Select value={classFilter} onValueChange={v => setClassFilter(v === "all" ? "" : v)}>
+            <SelectTrigger className="w-full sm:w-[200px]" data-testid="select-class-filter">
+              <SelectValue placeholder="All Classes" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Classes</SelectItem>
+              {uniqueClasses.map(classId => (
+                <SelectItem key={classId} value={classId}>{getClassName(classId)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {isLoading ? (
+          <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+        ) : filteredEntries.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <ClipboardList className="w-12 h-12 mx-auto mb-3 opacity-50" />
+            <p>{entries.length === 0 ? "No class logs have been submitted yet." : "No logs match your filters."}</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {filteredEntries.map((entry: any) => {
+              const fields = getFieldsForTemplate(entry.templateId);
+              let parsedValues: Record<string, string> = {};
+              try { parsedValues = entry.fieldValues ? JSON.parse(entry.fieldValues) : {}; } catch {}
+              const isExpanded = expandedEntry === entry.id;
+              const hasFieldData = fields.length > 0 && Object.keys(parsedValues).length > 0;
+
+              return (
+                <div
+                  key={entry.id}
+                  className="border rounded-lg hover:bg-muted/20 transition-colors cursor-pointer"
+                  onClick={() => setExpandedEntry(isExpanded ? null : entry.id)}
+                  data-testid={`card-log-entry-${entry.id}`}
+                >
+                  <div className="flex items-center gap-3 p-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-sm">{getClassName(entry.classId)}</span>
+                        <Badge variant="outline" className="text-[10px]">
+                          <Calendar className="w-3 h-3 mr-1" />
+                          {entry.sessionDate && format(new Date(entry.sessionDate + 'T00:00:00'), 'dd MMM yyyy')}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
+                        {entry.instructorName && (
+                          <span>By: {entry.instructorName}</span>
+                        )}
+                        {entry.submittedAt && (
+                          <span>Submitted: {format(new Date(entry.submittedAt), 'dd MMM yyyy HH:mm')}</span>
+                        )}
+                      </div>
+                    </div>
+                    {isExpanded ? <ChevronUp className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />}
+                  </div>
+
+                  {isExpanded && (
+                    <div className="px-3 pb-3 border-t pt-3 space-y-2">
+                      {hasFieldData && fields.map((field: any) => {
+                        const val = parsedValues[field.id];
+                        if (!val) return null;
+                        return (
+                          <div key={field.id} className="text-sm">
+                            <span className="text-muted-foreground font-medium">{field.label}:</span>{' '}
+                            <span>{field.fieldType === 'checkbox' ? (val === 'true' ? 'Yes' : 'No') : val}</span>
+                          </div>
+                        );
+                      })}
+                      {entry.notes && (
+                        <div className="text-sm">
+                          <span className="text-muted-foreground font-medium">Notes:</span>{' '}
+                          <span className="whitespace-pre-wrap">{entry.notes}</span>
+                        </div>
+                      )}
+                      {!hasFieldData && !entry.notes && (
+                        <p className="text-sm text-muted-foreground italic">No details recorded.</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {filteredEntries.length > 0 && (
+          <div className="mt-3 text-xs text-muted-foreground text-right">
+            Showing {filteredEntries.length} of {entries.length} log{entries.length !== 1 ? 's' : ''}
+          </div>
+        )}
+      </CardContent>
     </Card>
   );
 }
