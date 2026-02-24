@@ -125,6 +125,8 @@ export const attendanceRecords = pgTable("attendance_records", {
   status: text("status").notNull(),
   instructor: text("instructor").notNull(),
   isCatchUp: integer("is_catch_up").default(0), // 1 = catch-up class for missed session
+  isTrial: integer("is_trial").default(0), // 1 = trial/prospect attending class
+  prospectId: varchar("prospect_id"), // Links to prospects table for trial attendance
   sessionId: varchar("session_id"), // Links to class_sessions table for grouped attendance
 });
 

@@ -42,6 +42,10 @@ export interface AttendanceRecord {
   date: string;
   status: "present" | "absent" | "late" | "excused";
   instructor: string;
+  isCatchUp?: number | null;
+  isTrial?: number | null;
+  prospectId?: string | null;
+  sessionId?: string | null;
 }
 
 export interface Belt {

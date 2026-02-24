@@ -812,6 +812,17 @@ export async function registerRoutes(
         }
       }
       const created = await storage.createAttendanceBatch(userId, parsedRecords);
+
+      for (const record of parsedRecords) {
+        if (record.isTrial && record.prospectId && record.status === 'present') {
+          try {
+            await storage.updateProspect(userId, record.prospectId, { stage: "TRIAL_ATTENDED" });
+          } catch (e) {
+            console.error("Failed to update prospect stage:", e);
+          }
+        }
+      }
+
       res.status(201).json(created);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -9137,6 +9148,26 @@ export async function registerRoutes(
       res.json(bookings);
     } catch (error) {
       console.error("Error fetching trial bookings for prospect:", error);
+      res.status(500).json({ message: "Failed to fetch trial bookings" });
+    }
+  });
+
+  app.get("/api/trial-bookings/class/:classId/date/:date", protectedRoute, requirePermission("prospects.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { classId, date } = req.params;
+      const allBookings = await storage.getTrialBookings(userId);
+      const filtered = allBookings.filter(tb => tb.classId === classId && tb.startAt === date && tb.status === "BOOKED");
+      const result = [];
+      for (const tb of filtered) {
+        const prospect = await storage.getProspect(userId, tb.prospectId);
+        if (prospect) {
+          result.push({ ...tb, prospect });
+        }
+      }
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching trial bookings for class:", error);
       res.status(500).json({ message: "Failed to fetch trial bookings" });
     }
   });

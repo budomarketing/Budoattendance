@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Search } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
-import { awardTypesApi, studentAwardsApi, attendanceApi, attendanceSessionsApi, AwardType, AttendanceSessionData } from "@/lib/api";
+import { awardTypesApi, studentAwardsApi, attendanceApi, attendanceSessionsApi, trialBookingsApi, AwardType, AttendanceSessionData, TrialBookingWithProspect } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import QRCode from "react-qr-code";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -90,6 +90,7 @@ export default function Classes() {
   const [currentSession, setCurrentSession] = useState<AttendanceSessionData | null>(null);
   const [deletingSession, setDeletingSession] = useState(false);
   const [attendanceSearch, setAttendanceSearch] = useState("");
+  const [trialProspects, setTrialProspects] = useState<TrialBookingWithProspect[]>([]);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -331,6 +332,7 @@ export default function Classes() {
       
       const records: AttendanceRecord[] = Object.entries(attendanceState)
         .filter(([_, status]) => status !== 'unset')
+        .filter(([studentId]) => !studentId.startsWith('prospect-'))
         .map(([studentId, status]) => ({
           id: Math.random().toString(36).substr(2, 9),
           studentId,
@@ -340,8 +342,30 @@ export default function Classes() {
           status: status as 'present' | 'absent',
           instructor: selectedClass.instructor,
           isCatchUp: catchUpStudents.has(studentId) ? 1 : 0,
+          isTrial: 0,
+          prospectId: null,
           sessionId: session?.id || null
         }));
+
+      trialProspects.forEach(tb => {
+        const trialId = `prospect-${tb.prospectId}`;
+        const status = attendanceState[trialId];
+        if (status && status !== 'unset') {
+          records.push({
+            id: Math.random().toString(36).substr(2, 9),
+            studentId: trialId,
+            classId: selectedClass.id,
+            className: selectedClass.name,
+            date: selectedAttendanceDate,
+            status: status as 'present' | 'absent',
+            instructor: selectedClass.instructor,
+            isCatchUp: 0,
+            isTrial: 1,
+            prospectId: tb.prospectId,
+            sessionId: session?.id || null
+          });
+        }
+      });
 
       const wasOffline = !navigator.onLine;
       await markAttendance(records);
@@ -430,10 +454,13 @@ export default function Classes() {
       
       const adhocIds: string[] = [];
       const catchUps = new Set<string>();
+      const existingTrialStudentIds = new Set<string>();
       existingRecords.forEach(record => {
         if (record.status === 'present' || record.status === 'absent') {
           initialState[record.studentId] = record.status;
-          if (!session.studentIds.includes(record.studentId)) {
+          if (record.isTrial || record.studentId.startsWith('prospect-')) {
+            existingTrialStudentIds.add(record.studentId);
+          } else if (!session.studentIds.includes(record.studentId)) {
             adhocIds.push(record.studentId);
           }
           if (record.isCatchUp) {
@@ -441,6 +468,23 @@ export default function Classes() {
           }
         }
       });
+
+      try {
+        const trialBookings = await trialBookingsApi.getByClassAndDate(session.id, date);
+        if (latestRequestRef.current?.classId === requestKey.classId && 
+            latestRequestRef.current?.date === requestKey.date) {
+          const trialIds = trialBookings.map(tb => `prospect-${tb.prospectId}`);
+          trialIds.forEach(id => {
+            if (!initialState[id]) {
+              initialState[id] = 'present';
+            }
+          });
+          setTrialProspects(trialBookings);
+        }
+      } catch {
+        setTrialProspects([]);
+      }
+
       setAdhocStudentIds(adhocIds);
       setCatchUpStudents(catchUps);
       setAttendanceState(initialState);
@@ -466,6 +510,7 @@ export default function Classes() {
     const newState: Record<string, 'present' | 'absent' | 'unset'> = { ...attendanceState };
     session.studentIds.forEach(id => newState[id] = status);
     adhocStudentIds.forEach(id => newState[id] = status);
+    trialProspects.forEach(tb => newState[`prospect-${tb.prospectId}`] = status);
     setAttendanceState(newState);
   };
 
@@ -1539,6 +1584,7 @@ export default function Classes() {
             setAttendanceState({});
             setAttendanceSearch("");
             setCatchUpStudents(new Set());
+            setTrialProspects([]);
             setCurrentSession(null);
           }
         }}>
@@ -1753,7 +1799,7 @@ export default function Classes() {
               )}
             </div>
 
-            {(selectedClass.studentIds.length + adhocStudentIds.length) > 5 && (
+            {(selectedClass.studentIds.length + adhocStudentIds.length + trialProspects.length) > 5 && (
               <div className="relative">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -1772,8 +1818,9 @@ export default function Classes() {
                   <Loader2 className="w-6 h-6 animate-spin text-primary" />
                 </div>
               )}
-              {(selectedClass.studentIds.length > 0 || adhocStudentIds.length > 0) ? (
-                [...selectedClass.studentIds, ...adhocStudentIds]
+              {(selectedClass.studentIds.length > 0 || adhocStudentIds.length > 0 || trialProspects.length > 0) ? (
+                <>
+                {[...selectedClass.studentIds, ...adhocStudentIds]
                 .filter((studentId) => {
                   if (!attendanceSearch.trim()) return true;
                   const student = students.find(s => s.id === studentId);
@@ -1862,7 +1909,61 @@ export default function Classes() {
                       </div>
                     </div>
                   );
-                })
+                })}
+                {trialProspects
+                  .filter(tb => {
+                    if (!attendanceSearch.trim()) return true;
+                    return `${tb.prospect.firstName} ${tb.prospect.lastName}`.toLowerCase().includes(attendanceSearch.toLowerCase());
+                  })
+                  .map(tb => {
+                    const trialId = `prospect-${tb.prospectId}`;
+                    const status = attendanceState[trialId] || 'unset';
+                    return (
+                      <div
+                        key={trialId}
+                        className={`flex items-center justify-between p-3 rounded-lg transition-colors border cursor-pointer ${
+                          status === 'present' ? 'bg-green-500/5 border-green-200' :
+                          status === 'absent' ? 'bg-red-500/5 border-red-200' :
+                          'hover:bg-muted/50 border-transparent hover:border-border'
+                        }`}
+                        onClick={() => toggleStatus(trialId)}
+                      >
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-9 w-9 border border-purple-300">
+                            <AvatarFallback className="bg-purple-50 w-full h-full flex items-center justify-center font-bold text-xs text-purple-700">
+                              {tb.prospect.firstName[0]}{tb.prospect.lastName[0]}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium text-sm">{tb.prospect.firstName} {tb.prospect.lastName}</p>
+                              <Badge variant="outline" className="text-[10px] h-4 px-1 border-purple-300 text-purple-600">Trial</Badge>
+                            </div>
+                            <p className="text-xs text-muted-foreground">Prospect</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                          <Button
+                            size="sm"
+                            variant={status === 'present' ? "default" : "outline"}
+                            className={`h-8 w-8 p-0 rounded-full ${status === 'present' ? 'bg-green-600 hover:bg-green-700' : 'hover:bg-green-500/10 hover:text-green-600 hover:border-green-500/50'}`}
+                            onClick={() => setStatus(trialId, 'present')}
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={status === 'absent' ? "destructive" : "ghost"}
+                            className={`h-8 w-8 p-0 rounded-full ${status === 'absent' ? '' : 'text-muted-foreground hover:bg-red-500/10 hover:text-red-600'}`}
+                            onClick={() => setStatus(trialId, 'absent')}
+                          >
+                            <XCircle className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </>
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
                   <p>No students enrolled in this class.</p>

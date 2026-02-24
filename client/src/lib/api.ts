@@ -254,6 +254,29 @@ export const attendanceApi = {
   },
 };
 
+export interface TrialBookingWithProspect {
+  id: string;
+  prospectId: string;
+  classId: string | null;
+  startAt: string;
+  status: string;
+  prospect: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    phone: string | null;
+    email: string | null;
+  };
+}
+
+export const trialBookingsApi = {
+  getByClassAndDate: async (classId: string, date: string): Promise<TrialBookingWithProspect[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/trial-bookings/class/${classId}/date/${date}`);
+    if (!res.ok) return [];
+    return res.json();
+  },
+};
+
 export const attendanceSessionsApi = {
   getByClass: async (classId: string): Promise<AttendanceSessionData[]> => {
     const res = await fetchWithCredentials(`${API_BASE}/attendance-sessions/class/${classId}`);
