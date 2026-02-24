@@ -94,8 +94,8 @@ export default function Classes() {
   const { toast } = useToast();
 
   const { data: trialProspects = [] } = useQuery<TrialBookingWithProspect[]>({
-    queryKey: ["/api/trial-bookings/class", selectedClass?.id, selectedAttendanceDate],
-    queryFn: () => selectedClass ? trialBookingsApi.getByClassAndDate(selectedClass.id, selectedAttendanceDate) : Promise.resolve([]),
+    queryKey: ["/api/trial-bookings/class", selectedClass?.id],
+    queryFn: () => selectedClass ? trialBookingsApi.getByClass(selectedClass.id) : Promise.resolve([]),
     enabled: isAttendanceOpen && !!selectedClass,
   });
 
@@ -111,14 +111,14 @@ export default function Classes() {
         const updated = { ...prev };
         trialProspects.forEach(tb => {
           const trialId = `prospect-${tb.prospectId}`;
-          if (!updated[trialId]) {
+          if (!updated[trialId] && tb.startAt === selectedAttendanceDate) {
             updated[trialId] = 'present';
           }
         });
         return updated;
       });
     }
-  }, [trialProspects]);
+  }, [trialProspects, selectedAttendanceDate]);
 
   const handleAwardStudent = async (studentId: string, awardTypeId: string) => {
     try {
@@ -368,7 +368,7 @@ export default function Classes() {
           sessionId: session?.id || null
         }));
 
-      trialProspects.forEach(tb => {
+      trialProspects.filter(tb => tb.startAt === selectedAttendanceDate).forEach(tb => {
         const trialId = `prospect-${tb.prospectId}`;
         const status = attendanceState[trialId];
         if (status && status !== 'unset') {
@@ -515,7 +515,7 @@ export default function Classes() {
     const newState: Record<string, 'present' | 'absent' | 'unset'> = { ...attendanceState };
     session.studentIds.forEach(id => newState[id] = status);
     adhocStudentIds.forEach(id => newState[id] = status);
-    trialProspects.forEach(tb => newState[`prospect-${tb.prospectId}`] = status);
+    trialProspects.filter(tb => tb.startAt === selectedAttendanceDate).forEach(tb => newState[`prospect-${tb.prospectId}`] = status);
     setAttendanceState(newState);
   };
 
@@ -1921,16 +1921,21 @@ export default function Classes() {
                   })
                   .map(tb => {
                     const trialId = `prospect-${tb.prospectId}`;
+                    const isForToday = tb.startAt === selectedAttendanceDate;
                     const status = attendanceState[trialId] || 'unset';
+                    const trialDateFormatted = new Date(tb.startAt + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
                     return (
                       <div
                         key={trialId}
-                        className={`flex items-center justify-between p-3 rounded-lg transition-colors border cursor-pointer ${
-                          status === 'present' ? 'bg-green-500/5 border-green-200' :
-                          status === 'absent' ? 'bg-red-500/5 border-red-200' :
-                          'hover:bg-muted/50 border-transparent hover:border-border'
+                        className={`flex items-center justify-between p-3 rounded-lg transition-colors border ${
+                          isForToday ? 'cursor-pointer' : 'opacity-70'
+                        } ${
+                          isForToday && status === 'present' ? 'bg-green-500/5 border-green-200' :
+                          isForToday && status === 'absent' ? 'bg-red-500/5 border-red-200' :
+                          isForToday ? 'hover:bg-muted/50 border-transparent hover:border-border' :
+                          'bg-purple-50/30 border-purple-100'
                         }`}
-                        onClick={() => toggleStatus(trialId)}
+                        onClick={() => isForToday && toggleStatus(trialId)}
                       >
                         <div className="flex items-center gap-3">
                           <Avatar className="h-9 w-9 border border-purple-300">
@@ -1943,26 +1948,41 @@ export default function Classes() {
                               <p className="font-medium text-sm">{tb.prospect.firstName} {tb.prospect.lastName}</p>
                               <Badge variant="outline" className="text-[10px] h-4 px-1 border-purple-300 text-purple-600">Trial</Badge>
                             </div>
-                            <p className="text-xs text-muted-foreground">Prospect</p>
+                            <p className="text-xs text-muted-foreground">
+                              {isForToday ? 'Trial today' : `Trial on ${trialDateFormatted}`}
+                            </p>
                           </div>
                         </div>
                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                          <Button
-                            size="sm"
-                            variant={status === 'present' ? "default" : "outline"}
-                            className={`h-8 w-8 p-0 rounded-full ${status === 'present' ? 'bg-green-600 hover:bg-green-700' : 'hover:bg-green-500/10 hover:text-green-600 hover:border-green-500/50'}`}
-                            onClick={() => setStatus(trialId, 'present')}
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant={status === 'absent' ? "destructive" : "ghost"}
-                            className={`h-8 w-8 p-0 rounded-full ${status === 'absent' ? '' : 'text-muted-foreground hover:bg-red-500/10 hover:text-red-600'}`}
-                            onClick={() => setStatus(trialId, 'absent')}
-                          >
-                            <XCircle className="w-4 h-4" />
-                          </Button>
+                          {isForToday ? (
+                            <>
+                              <Button
+                                size="sm"
+                                variant={status === 'present' ? "default" : "outline"}
+                                className={`h-8 w-8 p-0 rounded-full ${status === 'present' ? 'bg-green-600 hover:bg-green-700' : 'hover:bg-green-500/10 hover:text-green-600 hover:border-green-500/50'}`}
+                                onClick={() => setStatus(trialId, 'present')}
+                              >
+                                <CheckCircle2 className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant={status === 'absent' ? "destructive" : "ghost"}
+                                className={`h-8 w-8 p-0 rounded-full ${status === 'absent' ? '' : 'text-muted-foreground hover:bg-red-500/10 hover:text-red-600'}`}
+                                onClick={() => setStatus(trialId, 'absent')}
+                              >
+                                <XCircle className="w-4 h-4" />
+                              </Button>
+                            </>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs border-purple-200 text-purple-600"
+                              onClick={() => setSelectedAttendanceDate(tb.startAt)}
+                            >
+                              Go to date
+                            </Button>
+                          )}
                         </div>
                       </div>
                     );

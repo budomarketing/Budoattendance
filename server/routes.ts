@@ -9152,6 +9152,26 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/trial-bookings/class/:classId", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { classId } = req.params;
+      const allBookings = await storage.getTrialBookings(userId);
+      const filtered = allBookings.filter(tb => tb.classId === classId && tb.status === "BOOKED");
+      const result = [];
+      for (const tb of filtered) {
+        const prospect = await storage.getProspect(userId, tb.prospectId);
+        if (prospect) {
+          result.push({ ...tb, prospect });
+        }
+      }
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching trial bookings for class:", error);
+      res.status(500).json({ message: "Failed to fetch trial bookings" });
+    }
+  });
+
   app.get("/api/trial-bookings/class/:classId/date/:date", protectedRoute, async (req, res) => {
     try {
       const userId = getUserId(req);

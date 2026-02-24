@@ -275,6 +275,11 @@ export const trialBookingsApi = {
     if (!res.ok) return [];
     return res.json();
   },
+  getByClass: async (classId: string): Promise<TrialBookingWithProspect[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/trial-bookings/class/${classId}`);
+    if (!res.ok) return [];
+    return res.json();
+  },
 };
 
 export const attendanceSessionsApi = {
