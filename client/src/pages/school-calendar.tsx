@@ -14,7 +14,7 @@ import { apiRequest } from "@/lib/api";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
   ChevronLeft, ChevronRight, Calendar as CalendarIcon, Clock, MapPin, User, Users,
-  Plus, Edit2, Trash2, GripVertical
+  Plus, Edit2, Trash2, GripVertical, ArrowLeft
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ClassSession, CalendarEvent as CalendarEventType } from "@shared/schema";
@@ -833,14 +833,19 @@ export default function SchoolCalendar() {
   return (
     <div className="space-y-4" data-testid="school-calendar-page">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <CalendarIcon className="w-6 h-6" />
-            {t("nav.calendar", "School Calendar")}
-          </h1>
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back">
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <div>
+            <h1 className="text-2xl font-bold flex items-center gap-2">
+              <CalendarIcon className="w-6 h-6" />
+              {t("nav.calendar", "School Calendar")}
+            </h1>
           <p className="text-sm text-muted-foreground mt-1">
             {totalEvents} {totalEvents === 1 ? "event" : "events"} this {viewMode === "month" ? "month" : "week"}
           </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           {canManage && (
