@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Search } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Search, ClipboardList, ChevronDown, ChevronUp } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { awardTypesApi, studentAwardsApi, attendanceApi, attendanceSessionsApi, trialBookingsApi, AwardType, AttendanceSessionData, TrialBookingWithProspect } from "@/lib/api";
@@ -91,6 +92,12 @@ export default function Classes() {
   const [currentSession, setCurrentSession] = useState<AttendanceSessionData | null>(null);
   const [deletingSession, setDeletingSession] = useState(false);
   const [attendanceSearch, setAttendanceSearch] = useState("");
+  const [classLogExpanded, setClassLogExpanded] = useState(false);
+  const [classLogTemplate, setClassLogTemplate] = useState<{ template: any; fields: any[] } | null>(null);
+  const [classLogFieldValues, setClassLogFieldValues] = useState<Record<string, string>>({});
+  const [classLogNotes, setClassLogNotes] = useState("");
+  const [classLogSubmitting, setClassLogSubmitting] = useState(false);
+  const [classLogSubmitted, setClassLogSubmitted] = useState(false);
   const { toast } = useToast();
 
   const { data: trialProspects = [] } = useQuery<TrialBookingWithProspect[]>({
@@ -102,6 +109,24 @@ export default function Classes() {
   useEffect(() => {
     if (isAttendanceOpen) {
       awardTypesApi.getAll().then(types => setAwardTypes(types.filter(t => t.isActive))).catch(() => {});
+      fetch('/api/class-log-templates', { credentials: 'include' })
+        .then(res => res.ok ? res.json() : [])
+        .then(templates => {
+          const active = templates.find((t: any) => t.isActive === 1);
+          if (active) {
+            fetch(`/api/class-log-templates/${active.id}/fields`, { credentials: 'include' })
+              .then(res => res.ok ? res.json() : [])
+              .then(fields => setClassLogTemplate({ template: active, fields }))
+              .catch(() => setClassLogTemplate(null));
+          } else {
+            setClassLogTemplate(null);
+          }
+        })
+        .catch(() => setClassLogTemplate(null));
+      setClassLogFieldValues({});
+      setClassLogNotes("");
+      setClassLogSubmitted(false);
+      setClassLogExpanded(false);
     }
   }, [isAttendanceOpen]);
 
@@ -411,6 +436,46 @@ export default function Classes() {
           variant: "destructive",
         });
       }
+    }
+  };
+
+  const submitClassLog = async () => {
+    if (!selectedClass || classLogSubmitted) return;
+    const hasTemplate = classLogTemplate?.template && classLogTemplate.fields.length > 0;
+    const hasFieldValues = Object.values(classLogFieldValues).some(v => v?.trim());
+    const hasNotes = classLogNotes.trim();
+    if (!hasFieldValues && !hasNotes) return;
+
+    if (hasTemplate) {
+      const missing = classLogTemplate!.fields.filter(f => f.required === 1 && !classLogFieldValues[f.id]?.trim());
+      if (missing.length > 0) {
+        toast({ title: "Required class log fields missing", description: `Please fill in: ${missing.map(f => f.label).join(', ')}`, variant: "destructive" });
+        return;
+      }
+    }
+
+    setClassLogSubmitting(true);
+    try {
+      const res = await fetch('/api/class-log-entries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          classId: selectedClass.id,
+          sessionDate: selectedAttendanceDate,
+          templateId: classLogTemplate?.template?.id || null,
+          fieldValues: JSON.stringify(classLogFieldValues),
+          notes: classLogNotes || null,
+        }),
+      });
+      if (res.ok) {
+        setClassLogSubmitted(true);
+        toast({ title: "Class log saved" });
+      }
+    } catch {
+      toast({ title: "Failed to save class log", variant: "destructive" });
+    } finally {
+      setClassLogSubmitting(false);
     }
   };
 
@@ -1590,6 +1655,10 @@ export default function Classes() {
             setAttendanceSearch("");
             setCatchUpStudents(new Set());
             setCurrentSession(null);
+            setClassLogExpanded(false);
+            setClassLogFieldValues({});
+            setClassLogNotes("");
+            setClassLogSubmitted(false);
           }
         }}>
           <DialogContent className="sm:max-w-[600px] max-h-[85vh] w-[95vw] flex flex-col">
@@ -1998,6 +2067,118 @@ export default function Classes() {
                 </div>
               )}
             </div>
+
+            {(classLogTemplate?.template || true) && (
+              <div className="mt-4 border rounded-lg">
+                <button
+                  type="button"
+                  className="w-full flex items-center justify-between p-3 hover:bg-muted/30 transition-colors rounded-lg"
+                  onClick={() => setClassLogExpanded(!classLogExpanded)}
+                  data-testid="button-toggle-class-log"
+                >
+                  <div className="flex items-center gap-2">
+                    <ClipboardList className="w-4 h-4 text-indigo-600" />
+                    <span className="font-medium text-sm">Class Log</span>
+                    {classLogSubmitted && (
+                      <Badge variant="secondary" className="text-[10px] bg-green-50 text-green-700 border-green-200">
+                        Submitted
+                      </Badge>
+                    )}
+                  </div>
+                  {classLogExpanded ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+                </button>
+                {classLogExpanded && (
+                  <div className="px-3 pb-3 space-y-3 border-t">
+                    {classLogSubmitted ? (
+                      <div className="text-center py-4 text-sm text-green-600">
+                        <CheckCircle2 className="w-8 h-8 mx-auto mb-2 opacity-70" />
+                        Class log has been submitted for this session.
+                      </div>
+                    ) : (
+                      <>
+                        {classLogTemplate?.template && classLogTemplate.fields.length > 0 ? (
+                          <div className="space-y-3 pt-2">
+                            {classLogTemplate.fields.map((field: any) => (
+                              <div key={field.id}>
+                                <Label className="text-xs">
+                                  {field.label} {field.required === 1 && <span className="text-destructive">*</span>}
+                                </Label>
+                                {field.fieldType === "text" && (
+                                  <Input
+                                    value={classLogFieldValues[field.id] || ""}
+                                    onChange={e => setClassLogFieldValues(prev => ({ ...prev, [field.id]: e.target.value }))}
+                                    placeholder={`Enter ${field.label.toLowerCase()}...`}
+                                    className="mt-1 h-8 text-sm"
+                                    data-testid={`input-classlog-${field.id}`}
+                                  />
+                                )}
+                                {field.fieldType === "textarea" && (
+                                  <Textarea
+                                    value={classLogFieldValues[field.id] || ""}
+                                    onChange={e => setClassLogFieldValues(prev => ({ ...prev, [field.id]: e.target.value }))}
+                                    placeholder={`Enter ${field.label.toLowerCase()}...`}
+                                    className="mt-1 text-sm"
+                                    rows={2}
+                                    data-testid={`textarea-classlog-${field.id}`}
+                                  />
+                                )}
+                                {field.fieldType === "select" && (
+                                  <Select value={classLogFieldValues[field.id] || ""} onValueChange={v => setClassLogFieldValues(prev => ({ ...prev, [field.id]: v }))}>
+                                    <SelectTrigger className="mt-1 h-8 text-sm" data-testid={`select-classlog-${field.id}`}>
+                                      <SelectValue placeholder="Select..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {field.options?.split(",").map((opt: string, i: number) => (
+                                        <SelectItem key={i} value={opt.trim()}>{opt.trim()}</SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                )}
+                                {field.fieldType === "checkbox" && (
+                                  <div className="flex items-center gap-2 mt-1">
+                                    <input
+                                      type="checkbox"
+                                      checked={classLogFieldValues[field.id] === "true"}
+                                      onChange={e => setClassLogFieldValues(prev => ({ ...prev, [field.id]: e.target.checked ? "true" : "false" }))}
+                                      className="h-4 w-4"
+                                      data-testid={`checkbox-classlog-${field.id}`}
+                                    />
+                                    <span className="text-xs text-muted-foreground">Yes</span>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground pt-2">No class log template configured. You can still add notes below.</p>
+                        )}
+                        <div>
+                          <Label className="text-xs">Notes</Label>
+                          <Textarea
+                            value={classLogNotes}
+                            onChange={e => setClassLogNotes(e.target.value)}
+                            placeholder="Additional notes about this session..."
+                            className="mt-1 text-sm"
+                            rows={2}
+                            data-testid="textarea-classlog-notes"
+                          />
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={submitClassLog}
+                          disabled={classLogSubmitting || (!Object.values(classLogFieldValues).some(v => v?.trim()) && !classLogNotes.trim())}
+                          data-testid="button-submit-class-log"
+                        >
+                          {classLogSubmitting && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}
+                          <ClipboardList className="w-3 h-3 mr-1" />
+                          Save Class Log
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             <DialogFooter className="mt-4 pt-4 border-t flex-col sm:flex-row gap-2">
               <div className="flex items-center gap-2 flex-1">

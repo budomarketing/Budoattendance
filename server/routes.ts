@@ -10205,6 +10205,21 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/class-log-entries", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user.ownerId || req.user.id;
+      const entry = await storage.createClassLogEntry({
+        ...req.body,
+        userId,
+        instructorName: req.user.firstName ? `${req.user.firstName} ${req.user.lastName || ''}`.trim() : req.user.email,
+      });
+      res.json(entry);
+    } catch (error) {
+      console.error("Error creating class log entry:", error);
+      res.status(500).json({ message: "Failed to create entry" });
+    }
+  });
+
   // Instructor Portal - Class Log
   app.get("/api/instructor-portal/class-log-template", verifyInstructorToken, async (req: any, res) => {
     try {
