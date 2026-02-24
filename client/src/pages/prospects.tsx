@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient as qc } from "@/lib/queryClient";
-import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2, ChevronLeft, ChevronRight, Trash2, MoreHorizontal } from "lucide-react";
 import { DndContext, DragOverlay, closestCenter, PointerSensor, useSensor, useSensors, type DragStartEvent, type DragEndEvent, type DragOverEvent, useDroppable } from "@dnd-kit/core";
 import { useDraggable } from "@dnd-kit/core";
 import type { Prospect, PipelineStage, TrialType, TrialBooking, ProspectOutcome, ClassSession } from "@shared/schema";
@@ -587,9 +587,38 @@ export default function Prospects() {
                             {p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-GB") : "—"}
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button variant="ghost" size="icon" onClick={e => { e.stopPropagation(); openDetail(p); }} data-testid={`button-view-prospect-${p.id}`}>
-                              <Eye className="w-4 h-4" />
-                            </Button>
+                            <div className="flex items-center justify-end gap-1">
+                              <Button variant="ghost" size="icon" className="h-8 w-8" title="View" onClick={e => { e.stopPropagation(); openDetail(p); }} data-testid={`button-view-prospect-${p.id}`}>
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8" title="Book Trial" onClick={e => {
+                                e.stopPropagation();
+                                setSelectedProspect(p);
+                                setShowDetailDialog(false);
+                                setBookingForm({ trialTypeId: "", classId: "", startAt: "" });
+                                setShowBookTrialDialog(true);
+                              }} data-testid={`button-book-trial-${p.id}`}>
+                                <CalendarPlus className="w-4 h-4" />
+                              </Button>
+                              {p.status !== "CONVERTED" && (
+                                <Button variant="ghost" size="icon" className="h-8 w-8" title="Convert to Member" onClick={e => {
+                                  e.stopPropagation();
+                                  setSelectedProspect(p);
+                                  setConvertForm({
+                                    firstName: p.firstName,
+                                    lastName: p.lastName,
+                                    email: p.email || "",
+                                    phone: p.phone || "",
+                                    enrollmentNumber: "", rank: "", beltColor: "white",
+                                    joinDate: new Date().toISOString().split("T")[0],
+                                    country: "", school: "",
+                                  });
+                                  setShowConvertDialog(true);
+                                }} data-testid={`button-convert-prospect-${p.id}`}>
+                                  <ArrowRightCircle className="w-4 h-4" />
+                                </Button>
+                              )}
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))
