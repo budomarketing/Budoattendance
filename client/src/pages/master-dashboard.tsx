@@ -67,6 +67,7 @@ interface TenantInfo {
   name: string | null;
   status: string;
   createdAt: string | null;
+  lastLoginAt: string | null;
   studentCount: number;
   staffCount: number;
   locationCount: number;
@@ -897,6 +898,12 @@ export default function MasterDashboard() {
                                 Joined {format(new Date(tenant.createdAt), 'MMM d, yyyy')}
                               </span>
                             )}
+                            <span className="flex items-center gap-1 text-xs" data-testid={`text-last-login-${tenant.id}`}>
+                              <Clock className="h-3 w-3" />
+                              {tenant.lastLoginAt
+                                ? `Last login ${format(new Date(tenant.lastLoginAt), 'MMM d, yyyy h:mm a')}`
+                                : 'Never logged in'}
+                            </span>
                           </div>
                         </div>
                         <div className="flex items-center gap-3 flex-wrap">

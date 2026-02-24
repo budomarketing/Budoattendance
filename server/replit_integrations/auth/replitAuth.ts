@@ -226,12 +226,17 @@ export async function setupAuth(app: Express) {
         return res.status(401).json({ message: info?.message || "Invalid credentials" });
       }
       console.log("[login] User found:", user.id, user.email);
-      req.login(user, (loginErr) => {
+      req.login(user, async (loginErr) => {
         if (loginErr) {
           console.error("[login] Login error:", loginErr);
           return res.status(500).json({ message: "Login failed" });
         }
         console.log("[login] Login successful for:", user.email, "Session ID:", req.sessionID);
+        try {
+          await authStorage.updateLastLogin(user.id);
+        } catch (e) {
+          console.error("[login] Failed to update last login:", e);
+        }
         res.json({
           id: user.id,
           email: user.email,

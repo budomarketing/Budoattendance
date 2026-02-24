@@ -886,6 +886,7 @@ export interface TenantInfo {
   lastName: string | null;
   status: string | null;
   createdAt: Date | null;
+  lastLoginAt: Date | null;
   studentCount: number;
   staffCount: number;
   locationCount: number;
@@ -1993,6 +1994,7 @@ export class DatabaseStorage implements IStorage {
           lastName: owner.lastName,
           status: owner.status,
           createdAt: owner.createdAt,
+          lastLoginAt: owner.lastLoginAt,
           studentCount: studentList.length,
           staffCount: staffList.length,
           locationCount: locationList.length,
@@ -2023,6 +2025,7 @@ export class DatabaseStorage implements IStorage {
       lastName: owner.lastName,
       status: owner.status,
       createdAt: owner.createdAt,
+      lastLoginAt: owner.lastLoginAt,
       studentCount: studentList.length,
       staffCount: staffList.length,
       locationCount: locationList.length,
