@@ -642,6 +642,7 @@ const studentSchema = z.object({
   role: z.string().min(1, "Role is required"),
   rank: z.string().min(1, "Rank is required"),
   country: z.string().min(1, "Country is required"),
+  nationality: z.string().optional().nullable(),
   school: z.string().min(1, "School is required"),
   status: z.enum(["active", "inactive", "suspended"]),
   address: z.string().optional().nullable(),
@@ -866,6 +867,7 @@ export default function Students() {
       role: "Student",
       rank: "",
       country: "",
+      nationality: "",
       school: "",
       status: "active",
       address: "",
@@ -1221,13 +1223,37 @@ export default function Students() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Country</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-country">
+                              <SelectValue placeholder="Select country..." />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {["England", "Scotland", "Wales", "Northern Ireland", "Ireland", "United Kingdom", "United States", "Canada", "Australia", "New Zealand", "South Africa", "France", "Germany", "Spain", "Italy", "Netherlands", "Belgium", "Portugal", "Brazil", "Japan", "South Korea", "China", "India", "Philippines", "Thailand", "Poland", "Sweden", "Norway", "Denmark", "Finland", "Austria", "Switzerland", "Mexico", "Argentina", "Colombia", "Nigeria", "Kenya", "Ghana", "Egypt", "Other"].map((c) => (
+                              <SelectItem key={c} value={c}>{c}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="nationality"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nationality (optional)</FormLabel>
                         <FormControl>
-                          <Input placeholder="USA" {...field} />
+                          <Input placeholder="e.g. British" {...field} value={field.value || ""} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="school"

@@ -23,6 +23,7 @@ export const students = pgTable("students", {
   joinDate: text("join_date").notNull(),
   dateOfBirth: text("date_of_birth"),
   country: text("country").notNull(),
+  nationality: text("nationality"),
   school: text("school").notNull(),
   attendanceRate: integer("attendance_rate").notNull().default(0),
   lastAttendance: text("last_attendance").default("Never"),
