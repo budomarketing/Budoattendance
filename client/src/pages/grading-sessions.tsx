@@ -45,6 +45,7 @@ import {
   XCircle,
   Printer,
   UserCog,
+  Pencil,
 } from "lucide-react";
 
 interface GradingSession {
@@ -153,6 +154,10 @@ function SessionDetail({
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
   const [studentSearch, setStudentSearch] = useState("");
   const [showAllStudents, setShowAllStudents] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({
+    name: "", date: "", locationId: "", instructorId: "", styleId: "", beltSystemId: "", notes: "",
+  });
 
   const deleteSessionMutation = useMutation({
     mutationFn: async () => {
@@ -237,6 +242,78 @@ function SessionDetail({
       return res.json();
     },
   });
+
+  const { data: staffListForEdit = [] } = useQuery<any[]>({
+    queryKey: ["/api/staff"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/staff");
+      return res.json();
+    },
+  });
+
+  const { data: templatesList = [] } = useQuery<GradingTemplate[]>({
+    queryKey: ["/api/grading-templates"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/grading-templates");
+      return res.json();
+    },
+  });
+
+  const filteredBeltSystemsForEdit = editForm.styleId && editForm.styleId !== "none"
+    ? allBeltSystems.filter((bs: any) => bs.styleId === editForm.styleId)
+    : allBeltSystems;
+
+  const editSessionMutation = useMutation({
+    mutationFn: async (data: typeof editForm) => {
+      const payload: Record<string, string | null | undefined> = {
+        name: data.name,
+        date: data.date,
+        notes: data.notes || null,
+        locationId: data.locationId && data.locationId !== "none" ? data.locationId : null,
+        instructorId: data.instructorId && data.instructorId !== "none" ? data.instructorId : null,
+        styleId: data.styleId && data.styleId !== "none" ? data.styleId : null,
+        beltSystemId: data.beltSystemId && data.beltSystemId !== "none" ? data.beltSystemId : null,
+      };
+      const res = await apiRequest("PATCH", `/api/grading-sessions/${sessionId}`, payload);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["grading-session", sessionId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/grading-sessions"] });
+      setIsEditOpen(false);
+      toast({ title: "Session updated" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update session.", variant: "destructive" });
+    },
+  });
+
+  const openEditDialog = () => {
+    if (session) {
+      setEditForm({
+        name: session.name || "",
+        date: session.date || "",
+        locationId: session.locationId || "none",
+        instructorId: session.instructorId || "none",
+        styleId: session.styleId || "none",
+        beltSystemId: session.beltSystemId || "none",
+        notes: session.notes || "",
+      });
+      setIsEditOpen(true);
+    }
+  };
+
+  const handleEditSubmit = () => {
+    if (!editForm.name.trim()) {
+      toast({ title: "Error", description: "Please enter a session name.", variant: "destructive" });
+      return;
+    }
+    if (!editForm.date) {
+      toast({ title: "Error", description: "Please select a date.", variant: "destructive" });
+      return;
+    }
+    editSessionMutation.mutate(editForm);
+  };
 
   const filteredBeltRanks = sessionBeltSystemId
     ? beltRanks.filter(b => b.beltSystemId === sessionBeltSystemId)
@@ -474,6 +551,14 @@ function SessionDetail({
                 Complete Session
               </Button>
             )}
+            <Button
+              variant="outline"
+              onClick={openEditDialog}
+              data-testid="button-edit-session"
+            >
+              <Pencil className="h-4 w-4 mr-2" />
+              Edit
+            </Button>
             <Button
               variant="outline"
               onClick={() => window.print()}
@@ -850,6 +935,135 @@ function SessionDetail({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Grading Session</DialogTitle>
+            <DialogDescription>Update the details for this grading session.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Session Name</Label>
+              <Input
+                value={editForm.name}
+                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                placeholder="e.g. Spring Grading 2026"
+                data-testid="input-edit-session-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Date</Label>
+              <Input
+                type="date"
+                value={editForm.date}
+                onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                data-testid="input-edit-session-date"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Style (optional)</Label>
+              <Select
+                value={editForm.styleId || "none"}
+                onValueChange={(v) => setEditForm({ ...editForm, styleId: v, beltSystemId: "" })}
+              >
+                <SelectTrigger data-testid="select-edit-session-style">
+                  <SelectValue placeholder="Select style..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">All styles</SelectItem>
+                  {allStyles
+                    .filter((s: any) => s.isActive === 1)
+                    .map((s: any) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {filteredBeltSystemsForEdit.length > 0 && (
+            <div className="space-y-2">
+              <Label>Belt System</Label>
+              <Select
+                value={editForm.beltSystemId || "none"}
+                onValueChange={(v) => setEditForm({ ...editForm, beltSystemId: v })}
+              >
+                <SelectTrigger data-testid="select-edit-session-belt-system">
+                  <SelectValue placeholder="Select belt system..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">All belt systems</SelectItem>
+                  {filteredBeltSystemsForEdit
+                    .filter((bs: any) => bs.isActive === 1)
+                    .map((bs: any) => (
+                      <SelectItem key={bs.id} value={bs.id}>
+                        {bs.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            )}
+            <div className="space-y-2">
+              <Label>Location (optional)</Label>
+              <Select
+                value={editForm.locationId || "none"}
+                onValueChange={(v) => setEditForm({ ...editForm, locationId: v })}
+              >
+                <SelectTrigger data-testid="select-edit-session-location">
+                  <SelectValue placeholder="Select location..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No location</SelectItem>
+                  {locations.map((l) => (
+                    <SelectItem key={l.id} value={l.id}>
+                      {l.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Instructor (optional)</Label>
+              <Select
+                value={editForm.instructorId || "none"}
+                onValueChange={(v) => setEditForm({ ...editForm, instructorId: v })}
+              >
+                <SelectTrigger data-testid="select-edit-session-instructor">
+                  <SelectValue placeholder="Select instructor..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No instructor</SelectItem>
+                  {staffListForEdit.map((s: any) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.firstName} {s.lastName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Notes (optional)</Label>
+              <Textarea
+                value={editForm.notes}
+                onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                placeholder="Add any notes about this session..."
+                data-testid="input-edit-session-notes"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditOpen(false)} data-testid="button-cancel-edit">
+              Cancel
+            </Button>
+            <Button onClick={handleEditSubmit} disabled={editSessionMutation.isPending} data-testid="button-submit-edit">
+              {editSessionMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }
