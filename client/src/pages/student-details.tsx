@@ -46,6 +46,7 @@ const studentSchema = z.object({
   lastName: z.string().min(2, "Last name is required"),
   enrollmentNumber: z.string().min(2, "Enrollment Number is required"),
   email: z.string().email("Invalid email address"),
+  secondaryEmail: z.string().email("Invalid email address").optional().nullable().or(z.literal("")),
   phone: z.string().optional().nullable(),
   role: z.string().min(1, "Role is required"),
   rank: z.string().optional().default("White Belt"), // Legacy field - belts are now managed per style
@@ -1392,6 +1393,7 @@ export default function StudentDetails() {
         lastName: student.lastName,
         enrollmentNumber: student.enrollmentNumber || "",
         email: student.email,
+        secondaryEmail: student.secondaryEmail || "",
         phone: student.phone || "",
         role: student.role || "Student",
         rank: student.rank,
@@ -1649,6 +1651,7 @@ export default function StudentDetails() {
               </CardTitle>
               <CardDescription className="flex flex-col gap-1">
                 <span>{student.email}</span>
+                {student.secondaryEmail && <span className="text-xs">{student.secondaryEmail}</span>}
                 <span className="text-xs font-mono bg-muted px-2 py-0.5 rounded-md mx-auto">{student.enrollmentNumber || "N/A"}</span>
               </CardDescription>
             </CardHeader>
@@ -2261,6 +2264,21 @@ export default function StudentDetails() {
                                 <FormLabel>Email</FormLabel>
                                 <FormControl>
                                   <Input {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="secondaryEmail"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Secondary Email (optional)</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="parent@example.com" {...field} value={field.value || ""} />
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>

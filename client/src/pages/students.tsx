@@ -637,6 +637,7 @@ const studentSchema = z.object({
   lastName: z.string().min(2, "Last name is required"),
   enrollmentNumber: z.string().min(2, "Enrollment Number is required"),
   email: z.string().email("Invalid email address"),
+  secondaryEmail: z.string().email("Invalid email address").optional().nullable().or(z.literal("")),
   dateOfBirth: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),
   role: z.string().min(1, "Role is required"),
@@ -862,6 +863,7 @@ export default function Students() {
       lastName: "",
       enrollmentNumber: "",
       email: "",
+      secondaryEmail: "",
       dateOfBirth: "",
       phone: "",
       role: "Student",
@@ -1107,6 +1109,21 @@ export default function Students() {
                         <FormLabel>Email</FormLabel>
                         <FormControl>
                           <Input placeholder="john@example.com" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="secondaryEmail"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Secondary Email (optional)</FormLabel>
+                        <FormControl>
+                          <Input placeholder="parent@example.com" {...field} value={field.value || ""} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

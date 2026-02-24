@@ -13,6 +13,7 @@ export const students = pgTable("students", {
   lastName: text("last_name").notNull(),
   enrollmentNumber: text("enrollment_number").notNull(),
   email: text("email").notNull(),
+  secondaryEmail: text("secondary_email"),
   phone: text("phone"),
   role: text("role").notNull().default("Student"),
   rank: text("rank").notNull(),
