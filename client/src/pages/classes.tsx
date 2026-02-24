@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Search } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { awardTypesApi, studentAwardsApi, attendanceApi, attendanceSessionsApi, trialBookingsApi, AwardType, AttendanceSessionData, TrialBookingWithProspect } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import QRCode from "react-qr-code";
@@ -90,14 +91,34 @@ export default function Classes() {
   const [currentSession, setCurrentSession] = useState<AttendanceSessionData | null>(null);
   const [deletingSession, setDeletingSession] = useState(false);
   const [attendanceSearch, setAttendanceSearch] = useState("");
-  const [trialProspects, setTrialProspects] = useState<TrialBookingWithProspect[]>([]);
   const { toast } = useToast();
+
+  const { data: trialProspects = [] } = useQuery<TrialBookingWithProspect[]>({
+    queryKey: ["/api/trial-bookings/class", selectedClass?.id, selectedAttendanceDate],
+    queryFn: () => selectedClass ? trialBookingsApi.getByClassAndDate(selectedClass.id, selectedAttendanceDate) : Promise.resolve([]),
+    enabled: isAttendanceOpen && !!selectedClass,
+  });
 
   useEffect(() => {
     if (isAttendanceOpen) {
       awardTypesApi.getAll().then(types => setAwardTypes(types.filter(t => t.isActive))).catch(() => {});
     }
   }, [isAttendanceOpen]);
+
+  useEffect(() => {
+    if (trialProspects.length > 0) {
+      setAttendanceState(prev => {
+        const updated = { ...prev };
+        trialProspects.forEach(tb => {
+          const trialId = `prospect-${tb.prospectId}`;
+          if (!updated[trialId]) {
+            updated[trialId] = 'present';
+          }
+        });
+        return updated;
+      });
+    }
+  }, [trialProspects]);
 
   const handleAwardStudent = async (studentId: string, awardTypeId: string) => {
     try {
@@ -468,22 +489,6 @@ export default function Classes() {
           }
         }
       });
-
-      try {
-        const trialBookings = await trialBookingsApi.getByClassAndDate(session.id, date);
-        if (latestRequestRef.current?.classId === requestKey.classId && 
-            latestRequestRef.current?.date === requestKey.date) {
-          const trialIds = trialBookings.map(tb => `prospect-${tb.prospectId}`);
-          trialIds.forEach(id => {
-            if (!initialState[id]) {
-              initialState[id] = 'present';
-            }
-          });
-          setTrialProspects(trialBookings);
-        }
-      } catch {
-        setTrialProspects([]);
-      }
 
       setAdhocStudentIds(adhocIds);
       setCatchUpStudents(catchUps);
@@ -1584,7 +1589,6 @@ export default function Classes() {
             setAttendanceState({});
             setAttendanceSearch("");
             setCatchUpStudents(new Set());
-            setTrialProspects([]);
             setCurrentSession(null);
           }
         }}>
