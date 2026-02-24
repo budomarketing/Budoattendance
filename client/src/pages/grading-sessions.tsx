@@ -152,6 +152,7 @@ function SessionDetail({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
   const [studentSearch, setStudentSearch] = useState("");
+  const [showAllStudents, setShowAllStudents] = useState(false);
 
   const deleteSessionMutation = useMutation({
     mutationFn: async () => {
@@ -383,11 +384,12 @@ function SessionDetail({
   const enrolledStudentIds = new Set(sessionStudents.map((ss) => ss.studentId));
   const availableStudents = storeStudents.filter((s) => {
     if (enrolledStudentIds.has(s.id)) return false;
-    if (sessionStyleId && styleStudentIds) {
-      return styleStudentIds.includes(s.id);
-    }
     return true;
   });
+  const styleFilteredStudents = sessionStyleId && styleStudentIds
+    ? availableStudents.filter(s => styleStudentIds.includes(s.id))
+    : availableStudents;
+  const displayStudents = showAllStudents ? availableStudents : styleFilteredStudents;
 
   if (sessionLoading) {
     return (
@@ -497,8 +499,8 @@ function SessionDetail({
             <CardTitle className="flex items-center gap-2">
               <Users className="h-5 w-5" />
               Add Students
-              {availableStudents.length > 0 && (
-                <Badge variant="secondary" className="ml-1">{availableStudents.length} available</Badge>
+              {displayStudents.length > 0 && (
+                <Badge variant="secondary" className="ml-1">{displayStudents.length} available</Badge>
               )}
             </CardTitle>
           </CardHeader>
@@ -522,7 +524,25 @@ function SessionDetail({
               </div>
             </div>
 
-            {availableStudents.length > 0 && (
+            {sessionStyleId && styleFilteredStudents.length !== availableStudents.length && (
+              <div className="flex items-center gap-2">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showAllStudents}
+                    onChange={(e) => setShowAllStudents(e.target.checked)}
+                    className="h-4 w-4 rounded"
+                    data-testid="checkbox-show-all-students"
+                  />
+                  Show all students (not just this style)
+                </label>
+                {!showAllStudents && styleFilteredStudents.length === 0 && availableStudents.length > 0 && (
+                  <span className="text-xs text-amber-600">No students assigned to this style — tick to show all</span>
+                )}
+              </div>
+            )}
+
+            {displayStudents.length > 0 && (
               <>
                 <div className="flex items-center gap-3">
                   <Input
@@ -537,7 +557,7 @@ function SessionDetail({
                       variant="outline"
                       size="sm"
                       onClick={() => {
-                        const filtered = availableStudents.filter(s => {
+                        const filtered = displayStudents.filter(s => {
                           if (!studentSearch) return true;
                           const name = `${s.firstName} ${s.lastName}`.toLowerCase();
                           return name.includes(studentSearch.toLowerCase());
@@ -561,7 +581,7 @@ function SessionDetail({
                   </div>
                 </div>
                 <div className="border rounded-lg max-h-[300px] overflow-y-auto">
-                  {availableStudents
+                  {displayStudents
                     .filter(s => {
                       if (!studentSearch) return true;
                       const name = `${s.firstName} ${s.lastName}`.toLowerCase();
@@ -613,12 +633,12 @@ function SessionDetail({
                   <Button
                     variant="outline"
                     onClick={() => {
-                      const allIds = availableStudents.map(s => s.id);
+                      const allIds = displayStudents.map(s => s.id);
                       const data: { studentIds: string[]; targetBeltId?: string } = { studentIds: allIds };
                       if (addTargetBeltId && addTargetBeltId !== "none") data.targetBeltId = addTargetBeltId;
                       batchAddMutation.mutate(data);
                     }}
-                    disabled={batchAddMutation.isPending || availableStudents.length === 0}
+                    disabled={batchAddMutation.isPending || displayStudents.length === 0}
                     data-testid="button-add-all"
                   >
                     {batchAddMutation.isPending ? (
@@ -626,13 +646,13 @@ function SessionDetail({
                     ) : (
                       <Users className="h-4 w-4 mr-2" />
                     )}
-                    Add All ({availableStudents.length})
+                    Add All ({displayStudents.length})
                   </Button>
                 </div>
               </>
             )}
-            {availableStudents.length === 0 && (
-              <p className="text-sm text-muted-foreground">All eligible students have been added to this session.</p>
+            {displayStudents.length === 0 && !sessionStyleId && (
+              <p className="text-sm text-muted-foreground">All students have been added to this session.</p>
             )}
           </CardContent>
         </Card>
