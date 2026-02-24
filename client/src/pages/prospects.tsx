@@ -136,6 +136,7 @@ export default function Prospects() {
   const [showBookTrialDialog, setShowBookTrialDialog] = useState(false);
   const [showConvertDialog, setShowConvertDialog] = useState(false);
   const [showAddTrialTypeDialog, setShowAddTrialTypeDialog] = useState(false);
+  const [editingTrialType, setEditingTrialType] = useState<any>(null);
   const [showEditTrialDialog, setShowEditTrialDialog] = useState(false);
   const [editingTrial, setEditingTrial] = useState<TrialBooking | null>(null);
   const [editTrialForm, setEditTrialForm] = useState({ classId: "", startAt: "", status: "BOOKED" });
@@ -291,6 +292,21 @@ export default function Prospects() {
       toast({ title: "Trial type removed" });
     },
     onError: () => toast({ title: "Error", description: "Failed to remove trial type.", variant: "destructive" }),
+  });
+
+  const updateTrialTypeMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Record<string, unknown> }) => {
+      const res = await apiRequest("PATCH", `/api/trial-types/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trial-types"] });
+      setEditingTrialType(null);
+      setShowAddTrialTypeDialog(false);
+      setNewTrialType({ name: "", trialKind: "FREE", price: "", paymentLink: "", durationMode: "ONE_CLASS", durationValue: 0 });
+      toast({ title: "Trial type updated" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to update trial type.", variant: "destructive" }),
   });
 
   const convertMutation = useMutation({
@@ -688,15 +704,36 @@ export default function Prospects() {
                            `${t.durationValue} Classes`}
                         </TableCell>
                         <TableCell>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => deleteTrialTypeMutation.mutate(t.id)}
-                            data-testid={`button-delete-trial-type-${t.id}`}
-                          >
-                            Remove
-                          </Button>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditingTrialType(t);
+                                setNewTrialType({
+                                  name: t.name,
+                                  trialKind: t.trialKind || "FREE",
+                                  price: t.price || "",
+                                  paymentLink: t.paymentLink || "",
+                                  durationMode: t.durationMode || "ONE_CLASS",
+                                  durationValue: t.durationValue || 0,
+                                });
+                                setShowAddTrialTypeDialog(true);
+                              }}
+                              data-testid={`button-edit-trial-type-${t.id}`}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => deleteTrialTypeMutation.mutate(t.id)}
+                              data-testid={`button-delete-trial-type-${t.id}`}
+                            >
+                              Remove
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -1213,12 +1250,18 @@ export default function Prospects() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {/* Add Trial Type Dialog */}
-      <Dialog open={showAddTrialTypeDialog} onOpenChange={setShowAddTrialTypeDialog}>
+      {/* Add/Edit Trial Type Dialog */}
+      <Dialog open={showAddTrialTypeDialog} onOpenChange={(open) => {
+        setShowAddTrialTypeDialog(open);
+        if (!open) {
+          setEditingTrialType(null);
+          setNewTrialType({ name: "", trialKind: "FREE", price: "", paymentLink: "", durationMode: "ONE_CLASS", durationValue: 0 });
+        }
+      }}>
         <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add Trial Type</DialogTitle>
-            <DialogDescription>Create a new trial type for booking prospects.</DialogDescription>
+            <DialogTitle>{editingTrialType ? "Edit Trial Type" : "Add Trial Type"}</DialogTitle>
+            <DialogDescription>{editingTrialType ? "Update this trial type's details." : "Create a new trial type for booking prospects."}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -1278,13 +1321,17 @@ export default function Prospects() {
                   toast({ title: "Name is required", variant: "destructive" });
                   return;
                 }
-                createTrialTypeMutation.mutate(newTrialType);
+                if (editingTrialType) {
+                  updateTrialTypeMutation.mutate({ id: editingTrialType.id, data: newTrialType });
+                } else {
+                  createTrialTypeMutation.mutate(newTrialType);
+                }
               }}
-              disabled={createTrialTypeMutation.isPending}
+              disabled={createTrialTypeMutation.isPending || updateTrialTypeMutation.isPending}
               data-testid="button-submit-trial-type"
             >
-              {createTrialTypeMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Create Trial Type
+              {(createTrialTypeMutation.isPending || updateTrialTypeMutation.isPending) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {editingTrialType ? "Save Changes" : "Create Trial Type"}
             </Button>
           </DialogFooter>
         </DialogContent>
