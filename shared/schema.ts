@@ -1695,6 +1695,7 @@ export const financeTransactions = pgTable("finance_transactions", {
   description: text("description").notNull(),
   vendor: text("vendor"),
   notes: text("notes"),
+  receiptRef: text("receipt_ref"),
   isRecurringInstance: integer("is_recurring_instance").notNull().default(0),
   recurringRuleId: varchar("recurring_rule_id"),
   createdAt: text("created_at").default(sql`now()`),

@@ -1958,6 +1958,34 @@ export const financeDashboardApi = {
   },
 };
 
+export type TaxSummary = {
+  taxYear: string;
+  period: { startDate: string; endDate: string };
+  totalIncome: number;
+  totalExpenses: number;
+  netProfit: number;
+  transactionCount: number;
+  incomeByCategory: Record<string, number>;
+  expensesByCategory: Record<string, number>;
+  monthlyBreakdown: { month: string; label: string; income: number; expenses: number; net: number }[];
+};
+
+export const financeTaxApi = {
+  getSummary: async (startDate: string, endDate: string): Promise<TaxSummary> => {
+    const res = await fetchWithCredentials(`${API_BASE}/finance/tax-summary?startDate=${startDate}&endDate=${endDate}`);
+    if (!res.ok) throw new Error("Failed to fetch tax summary");
+    return res.json();
+  },
+  exportCsv: (filters?: { startDate?: string; endDate?: string; locationId?: string }) => {
+    const params = new URLSearchParams();
+    if (filters?.startDate) params.set("startDate", filters.startDate);
+    if (filters?.endDate) params.set("endDate", filters.endDate);
+    if (filters?.locationId) params.set("locationId", filters.locationId);
+    const query = params.toString();
+    window.open(`${API_BASE}/finance/export-csv${query ? `?${query}` : ""}`, "_blank");
+  },
+};
+
 export const financeGoCardlessApi = {
   sync: async (filters?: { startDate?: string; endDate?: string }): Promise<{ message: string; synced: number; skipped: number; total: number }> => {
     const res = await fetchWithCredentials(`${API_BASE}/finance/gocardless-sync`, {

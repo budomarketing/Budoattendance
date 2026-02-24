@@ -22,13 +22,15 @@ import {
   financeGoCardlessApi,
   financeStripeApi,
   financeSumUpApi,
+  financeTaxApi,
   type Location,
   type FinanceCategory,
   type FinanceTransaction,
   type FinanceRecurringRule,
   type FinanceDashboard,
+  type TaxSummary,
 } from "@/lib/api";
-import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Download, Loader2 } from "lucide-react";
+import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Download, Loader2, FileSpreadsheet, Calculator } from "lucide-react";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 function formatGBP(cents: number): string {
@@ -68,7 +70,29 @@ export default function Finance() {
 
   const [showTxDialog, setShowTxDialog] = useState(false);
   const [editingTx, setEditingTx] = useState<FinanceTransaction | null>(null);
-  const [txForm, setTxForm] = useState({ type: "income", categoryId: "", date: "", amount: "", description: "", vendor: "", notes: "", locationId: "" });
+  const [txForm, setTxForm] = useState({ type: "income", categoryId: "", date: "", amount: "", description: "", vendor: "", notes: "", locationId: "", receiptRef: "" });
+
+  const TAX_YEAR_PRESETS: Record<string, { label: string; getRange: (year: number) => { start: string; end: string } }> = {
+    "jan-dec": { label: "January - December (US, Canada, China, France, Germany, etc.)", getRange: (y) => ({ start: `${y}-01-01`, end: `${y}-12-31` }) },
+    "apr-mar-uk": { label: "6 April - 5 April (UK)", getRange: (y) => ({ start: `${y - 1}-04-06`, end: `${y}-04-05` }) },
+    "apr-mar": { label: "1 April - 31 March (India, Japan, NZ)", getRange: (y) => ({ start: `${y - 1}-04-01`, end: `${y}-03-31` }) },
+    "jul-jun": { label: "1 July - 30 June (Australia, Egypt, Pakistan)", getRange: (y) => ({ start: `${y - 1}-07-01`, end: `${y}-06-30` }) },
+    "mar-feb": { label: "1 March - 28/29 February (South Africa)", getRange: (y) => {
+      const isLeap = (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+      return { start: `${y - 1}-03-01`, end: `${y}-02-${isLeap ? "29" : "28"}` };
+    }},
+    "custom": { label: "Custom Date Range", getRange: () => ({ start: "", end: "" }) },
+  };
+  const currentYear = new Date().getFullYear();
+  const [taxPreset, setTaxPreset] = useState("jan-dec");
+  const [taxEndYear, setTaxEndYear] = useState(currentYear);
+  const [customTaxStart, setCustomTaxStart] = useState("");
+  const [customTaxEnd, setCustomTaxEnd] = useState("");
+
+  const taxDates = useMemo(() => {
+    if (taxPreset === "custom") return { start: customTaxStart, end: customTaxEnd };
+    return TAX_YEAR_PRESETS[taxPreset].getRange(taxEndYear);
+  }, [taxPreset, taxEndYear, customTaxStart, customTaxEnd]);
 
   const [showRecurringDialog, setShowRecurringDialog] = useState(false);
   const [editingRecurring, setEditingRecurring] = useState<FinanceRecurringRule | null>(null);
@@ -111,6 +135,12 @@ export default function Finance() {
   const { data: recurringRules = [] } = useQuery<FinanceRecurringRule[]>({
     queryKey: ["/api/finance/recurring"],
     queryFn: financeRecurringApi.getAll,
+  });
+
+  const { data: taxSummary } = useQuery<TaxSummary>({
+    queryKey: ["/api/finance/tax-summary", taxDates.start, taxDates.end],
+    queryFn: () => financeTaxApi.getSummary(taxDates.start, taxDates.end),
+    enabled: !!taxDates.start && !!taxDates.end,
   });
 
   const activeCategories = useMemo(() => categories.filter(c => c.isArchived === 0), [categories]);
@@ -250,7 +280,7 @@ export default function Finance() {
   // Transaction dialog handlers
   const openAddTx = () => {
     setEditingTx(null);
-    setTxForm({ type: "income", categoryId: "", date: new Date().toISOString().split("T")[0], amount: "", description: "", vendor: "", notes: "", locationId: "" });
+    setTxForm({ type: "income", categoryId: "", date: new Date().toISOString().split("T")[0], amount: "", description: "", vendor: "", notes: "", locationId: "", receiptRef: "" });
     setShowTxDialog(true);
   };
 
@@ -265,6 +295,7 @@ export default function Finance() {
       vendor: tx.vendor || "",
       notes: tx.notes || "",
       locationId: tx.locationId || "",
+      receiptRef: tx.receiptRef || "",
     });
     setShowTxDialog(true);
   };
@@ -282,6 +313,7 @@ export default function Finance() {
       description: txForm.description,
       vendor: txForm.vendor || null,
       notes: txForm.notes || null,
+      receiptRef: txForm.receiptRef || null,
       locationId: txForm.locationId || null,
       isRecurringInstance: 0,
       recurringRuleId: null,
@@ -475,9 +507,10 @@ export default function Finance() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="mb-4">
+        <TabsList className="mb-4 flex-wrap">
           <TabsTrigger value="dashboard" data-testid="tab-dashboard">Dashboard</TabsTrigger>
           <TabsTrigger value="transactions" data-testid="tab-transactions">Transactions</TabsTrigger>
+          <TabsTrigger value="tax-year" data-testid="tab-tax-year">Tax Year</TabsTrigger>
           <TabsTrigger value="recurring" data-testid="tab-recurring">Recurring</TabsTrigger>
           <TabsTrigger value="categories" data-testid="tab-categories">Categories</TabsTrigger>
         </TabsList>
@@ -644,6 +677,236 @@ export default function Finance() {
           </Card>
         </TabsContent>
 
+        {/* Tax Year Summary Tab */}
+        <TabsContent value="tax-year">
+          <div className="flex flex-col md:flex-row gap-3 mb-6">
+            <div className="flex-1">
+              <Label className="mb-1 block text-sm">Tax Year Type</Label>
+              <Select value={taxPreset} onValueChange={setTaxPreset}>
+                <SelectTrigger data-testid="select-tax-preset">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(TAX_YEAR_PRESETS).map(([key, { label }]) => (
+                    <SelectItem key={key} value={key}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {taxPreset !== "custom" ? (
+              <div>
+                <Label className="mb-1 block text-sm">Year</Label>
+                <Select value={taxEndYear.toString()} onValueChange={v => setTaxEndYear(parseInt(v))}>
+                  <SelectTrigger className="w-[120px]" data-testid="select-tax-year">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: 6 }, (_, i) => currentYear + 1 - i).map(y => (
+                      <SelectItem key={y} value={y.toString()}>
+                        {taxPreset === "jan-dec" ? y.toString() : `${y - 1}/${y}`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <Label className="mb-1 block text-sm">From</Label>
+                  <Input type="date" value={customTaxStart} onChange={e => setCustomTaxStart(e.target.value)} className="w-[160px]" data-testid="input-tax-custom-start" />
+                </div>
+                <div>
+                  <Label className="mb-1 block text-sm">To</Label>
+                  <Input type="date" value={customTaxEnd} onChange={e => setCustomTaxEnd(e.target.value)} className="w-[160px]" data-testid="input-tax-custom-end" />
+                </div>
+              </>
+            )}
+            <div className="flex items-end">
+              <Button
+                variant="outline"
+                onClick={() => financeTaxApi.exportCsv({ startDate: taxDates.start, endDate: taxDates.end })}
+                disabled={!taxDates.start || !taxDates.end}
+                data-testid="button-export-tax-csv"
+              >
+                <FileSpreadsheet className="w-4 h-4 mr-2" /> Export CSV
+              </Button>
+            </div>
+          </div>
+
+          {taxDates.start && taxDates.end && (
+            <p className="text-sm text-muted-foreground mb-4" data-testid="text-tax-period">
+              Showing: {new Date(taxDates.start).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} — {new Date(taxDates.end).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
+            </p>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Total Income</p>
+                    <p className="text-2xl font-bold text-green-600" data-testid="text-tax-income">{formatGBP(taxSummary?.totalIncome ?? 0)}</p>
+                  </div>
+                  <TrendingUp className="w-8 h-8 text-green-500 opacity-50" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Total Expenses</p>
+                    <p className="text-2xl font-bold text-red-600" data-testid="text-tax-expenses">{formatGBP(taxSummary?.totalExpenses ?? 0)}</p>
+                  </div>
+                  <TrendingDown className="w-8 h-8 text-red-500 opacity-50" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Net Profit</p>
+                    <p className={`text-2xl font-bold ${(taxSummary?.netProfit ?? 0) >= 0 ? "text-green-600" : "text-red-600"}`} data-testid="text-tax-net">{formatGBP(taxSummary?.netProfit ?? 0)}</p>
+                  </div>
+                  <Calculator className="w-8 h-8 text-muted-foreground opacity-50" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {taxSummary?.monthlyBreakdown && taxSummary.monthlyBreakdown.length > 0 && (
+            <Card className="mb-6">
+              <CardHeader>
+                <CardTitle>Monthly Breakdown</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={taxSummary.monthlyBreakdown} data-testid="chart-tax-monthly">
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `£${v / 100}`} />
+                    <Tooltip formatter={(value: number) => formatGBP(value)} />
+                    <Legend />
+                    <Bar dataKey="income" name="Income" fill="#16a34a" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="expenses" name="Expenses" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-green-500" /> Income by Category
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {taxSummary?.incomeByCategory && Object.keys(taxSummary.incomeByCategory).length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Category</TableHead>
+                        <TableHead className="text-right">Total</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {Object.entries(taxSummary.incomeByCategory).sort((a, b) => b[1] - a[1]).map(([name, total]) => (
+                        <TableRow key={name} data-testid={`row-tax-income-${name}`}>
+                          <TableCell className="font-medium">{name}</TableCell>
+                          <TableCell className="text-right text-green-600">{formatGBP(total)}</TableCell>
+                        </TableRow>
+                      ))}
+                      <TableRow className="font-bold border-t-2">
+                        <TableCell>Total</TableCell>
+                        <TableCell className="text-right text-green-600">{formatGBP(taxSummary.totalIncome)}</TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <p className="text-center text-muted-foreground py-4">No income recorded for this period.</p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingDown className="w-5 h-5 text-red-500" /> Expenses by Category
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {taxSummary?.expensesByCategory && Object.keys(taxSummary.expensesByCategory).length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Category</TableHead>
+                        <TableHead className="text-right">Total</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {Object.entries(taxSummary.expensesByCategory).sort((a, b) => b[1] - a[1]).map(([name, total]) => (
+                        <TableRow key={name} data-testid={`row-tax-expense-${name}`}>
+                          <TableCell className="font-medium">{name}</TableCell>
+                          <TableCell className="text-right text-red-600">{formatGBP(total)}</TableCell>
+                        </TableRow>
+                      ))}
+                      <TableRow className="font-bold border-t-2">
+                        <TableCell>Total</TableCell>
+                        <TableCell className="text-right text-red-600">{formatGBP(taxSummary.totalExpenses)}</TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <p className="text-center text-muted-foreground py-4">No expenses recorded for this period.</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card className="mt-6">
+            <CardHeader>
+              <CardTitle>Monthly Summary Table</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                {taxSummary?.monthlyBreakdown && taxSummary.monthlyBreakdown.length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Month</TableHead>
+                        <TableHead className="text-right">Income</TableHead>
+                        <TableHead className="text-right">Expenses</TableHead>
+                        <TableHead className="text-right">Net</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {taxSummary.monthlyBreakdown.map(m => (
+                        <TableRow key={m.month} data-testid={`row-tax-month-${m.month}`}>
+                          <TableCell className="font-medium">{m.label}</TableCell>
+                          <TableCell className="text-right text-green-600">{formatGBP(m.income)}</TableCell>
+                          <TableCell className="text-right text-red-600">{formatGBP(m.expenses)}</TableCell>
+                          <TableCell className={`text-right font-medium ${m.net >= 0 ? "text-green-600" : "text-red-600"}`}>{formatGBP(m.net)}</TableCell>
+                        </TableRow>
+                      ))}
+                      <TableRow className="font-bold border-t-2">
+                        <TableCell>Total</TableCell>
+                        <TableCell className="text-right text-green-600">{formatGBP(taxSummary.totalIncome)}</TableCell>
+                        <TableCell className="text-right text-red-600">{formatGBP(taxSummary.totalExpenses)}</TableCell>
+                        <TableCell className={`text-right ${taxSummary.netProfit >= 0 ? "text-green-600" : "text-red-600"}`}>{formatGBP(taxSummary.netProfit)}</TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <p className="text-center text-muted-foreground py-8">No data for the selected period.</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         {/* Transactions Tab */}
         <TabsContent value="transactions">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
@@ -672,6 +935,16 @@ export default function Finance() {
               <Input type="date" value={txStartDate} onChange={e => setTxStartDate(e.target.value)} className="w-full sm:w-[150px]" placeholder="Start date" data-testid="input-tx-start-date" />
               <Input type="date" value={txEndDate} onChange={e => setTxEndDate(e.target.value)} className="w-full sm:w-[150px]" placeholder="End date" data-testid="input-tx-end-date" />
             </div>
+            <Button
+              variant="outline"
+              onClick={() => financeTaxApi.exportCsv({
+                ...(txStartDate ? { startDate: txStartDate } : {}),
+                ...(txEndDate ? { endDate: txEndDate } : {}),
+              })}
+              data-testid="button-export-csv"
+            >
+              <FileSpreadsheet className="w-4 h-4 mr-2" /> Export CSV
+            </Button>
             <Button onClick={openAddTx} data-testid="button-add-transaction">
               <Plus className="w-4 h-4 mr-2" /> Add Transaction
             </Button>
@@ -916,6 +1189,10 @@ export default function Finance() {
             <div>
               <Label>Vendor (optional)</Label>
               <Input value={txForm.vendor} onChange={e => setTxForm({ ...txForm, vendor: e.target.value })} data-testid="input-tx-vendor" />
+            </div>
+            <div>
+              <Label>Receipt/Reference (optional)</Label>
+              <Input value={txForm.receiptRef} onChange={e => setTxForm({ ...txForm, receiptRef: e.target.value })} placeholder="e.g. INV-001, receipt number" data-testid="input-tx-receipt-ref" />
             </div>
             <div>
               <Label>Notes (optional)</Label>

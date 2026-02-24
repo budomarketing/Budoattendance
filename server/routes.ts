@@ -9498,6 +9498,126 @@ export async function registerRoutes(
     }
   });
 
+  // Finance CSV Export
+  app.get("/api/finance/export-csv", protectedRoute, requirePermission("finance.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { startDate, endDate, locationId } = req.query;
+      const filters: any = {};
+      if (startDate) filters.startDate = startDate as string;
+      if (endDate) filters.endDate = endDate as string;
+      if (locationId) filters.locationId = locationId as string;
+
+      const transactions = await storage.getFinanceTransactions(userId, filters);
+      const categories = await storage.getFinanceCategories(userId);
+      const categoryNameMap: Record<string, string> = {};
+      for (const cat of categories) {
+        categoryNameMap[cat.id] = cat.name;
+      }
+
+      const header = "Date,Type,Category,Description,Vendor,Amount (£),Receipt/Reference,Notes,Location";
+      const rows = transactions.map(tx => {
+        const cat = categoryNameMap[tx.categoryId] || "";
+        const amount = (tx.amountCents / 100).toFixed(2);
+        const escapeCsv = (val: string) => {
+          if (val.includes(",") || val.includes('"') || val.includes("\n")) {
+            return `"${val.replace(/"/g, '""')}"`;
+          }
+          return val;
+        };
+        return [
+          tx.date,
+          tx.type === "income" ? "Income" : "Expense",
+          escapeCsv(cat),
+          escapeCsv(tx.description),
+          escapeCsv(tx.vendor || ""),
+          tx.type === "expense" ? `-${amount}` : amount,
+          escapeCsv(tx.receiptRef || ""),
+          escapeCsv(tx.notes || ""),
+          escapeCsv(tx.locationId || ""),
+        ].join(",");
+      });
+
+      const csv = [header, ...rows].join("\n");
+      const filename = `finance-export-${startDate || "all"}-to-${endDate || "all"}.csv`;
+      res.setHeader("Content-Type", "text/csv");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.send(csv);
+    } catch (error) {
+      console.error("Error exporting finance CSV:", error);
+      res.status(500).json({ message: "Failed to export CSV" });
+    }
+  });
+
+  // Finance Tax Year Summary
+  app.get("/api/finance/tax-summary", protectedRoute, requirePermission("finance.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { startDate: qStart, endDate: qEnd } = req.query;
+      const startDate = qStart as string;
+      const endDate = qEnd as string;
+      if (!startDate || !endDate) {
+        return res.status(400).json({ message: "startDate and endDate are required" });
+      }
+
+      const transactions = await storage.getFinanceTransactions(userId, { startDate, endDate });
+      const categories = await storage.getFinanceCategories(userId);
+      const categoryNameMap: Record<string, string> = {};
+      const categoryTypeMap: Record<string, string> = {};
+      for (const cat of categories) {
+        categoryNameMap[cat.id] = cat.name;
+        categoryTypeMap[cat.id] = cat.type;
+      }
+
+      let totalIncome = 0;
+      let totalExpenses = 0;
+      const incomeByCategory: Record<string, number> = {};
+      const expensesByCategory: Record<string, number> = {};
+      const monthlyBreakdown: Record<string, { income: number; expenses: number }> = {};
+
+      for (const tx of transactions) {
+        const catName = categoryNameMap[tx.categoryId] || "Uncategorised";
+        const monthKey = tx.date.substring(0, 7);
+        if (!monthlyBreakdown[monthKey]) {
+          monthlyBreakdown[monthKey] = { income: 0, expenses: 0 };
+        }
+
+        if (tx.type === "income") {
+          totalIncome += tx.amountCents;
+          incomeByCategory[catName] = (incomeByCategory[catName] || 0) + tx.amountCents;
+          monthlyBreakdown[monthKey].income += tx.amountCents;
+        } else {
+          totalExpenses += tx.amountCents;
+          expensesByCategory[catName] = (expensesByCategory[catName] || 0) + tx.amountCents;
+          monthlyBreakdown[monthKey].expenses += tx.amountCents;
+        }
+      }
+
+      const sortedMonths = Object.keys(monthlyBreakdown).sort();
+      const monthlyData = sortedMonths.map(month => ({
+        month,
+        label: new Date(month + "-01").toLocaleDateString("en-GB", { month: "short", year: "numeric" }),
+        ...monthlyBreakdown[month],
+        net: monthlyBreakdown[month].income - monthlyBreakdown[month].expenses,
+      }));
+
+      res.json({
+        taxYear: `${startDate} to ${endDate}`,
+        period: { startDate, endDate },
+        totalIncome,
+        totalExpenses,
+        netProfit: totalIncome - totalExpenses,
+        transactionCount: transactions.length,
+        incomeByCategory,
+        expensesByCategory,
+        monthlyBreakdown: monthlyData,
+      });
+    } catch (error) {
+      console.error("Error computing tax summary:", error);
+      res.status(500).json({ message: "Failed to compute tax summary" });
+    }
+  });
+
   // GoCardless Sync - Pull payments into finance transactions
   app.post("/api/finance/gocardless-sync", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
     try {
