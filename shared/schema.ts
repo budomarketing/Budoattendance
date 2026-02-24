@@ -1727,3 +1727,24 @@ export const financeRecurringRules = pgTable("finance_recurring_rules", {
 export const insertFinanceRecurringRuleSchema = createInsertSchema(financeRecurringRules).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertFinanceRecurringRule = z.infer<typeof insertFinanceRecurringRuleSchema>;
 export type FinanceRecurringRule = typeof financeRecurringRules.$inferSelect;
+
+export const calendarEvents = pgTable("calendar_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  eventType: text("event_type").notNull(), // 'custom' | 'holiday' | 'closure' | 'staff_holiday' | 'seminar' | 'competition' | 'other'
+  date: text("date").notNull(), // YYYY-MM-DD
+  endDate: text("end_date"), // YYYY-MM-DD for multi-day events
+  time: text("time"), // HH:MM
+  endTime: text("end_time"), // HH:MM
+  allDay: integer("all_day").notNull().default(1),
+  locationId: varchar("location_id"),
+  color: text("color").notNull().default("#6366f1"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertCalendarEventSchema = createInsertSchema(calendarEvents).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertCalendarEvent = z.infer<typeof insertCalendarEventSchema>;
+export type CalendarEvent = typeof calendarEvents.$inferSelect;
