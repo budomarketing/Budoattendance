@@ -26,6 +26,7 @@ import {
   insertSchoolProfileSchema,
   schoolProfile,
   studentStyles,
+  insertCalendarEventSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -9836,6 +9837,56 @@ export async function registerRoutes(
     } catch (error) {
       console.error("SumUp sync error:", error);
       res.status(500).json({ message: "Failed to sync SumUp payments" });
+    }
+  });
+
+  // Calendar Events CRUD
+  app.get("/api/calendar-events", protectedRoute, requirePermission("classes.view"), async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const events = await storage.getCalendarEvents(userId);
+      res.json(events);
+    } catch (error) {
+      console.error("Error fetching calendar events:", error);
+      res.status(500).json({ message: "Failed to fetch calendar events" });
+    }
+  });
+
+  app.post("/api/calendar-events", protectedRoute, requirePermission("classes.manage"), async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const data = insertCalendarEventSchema.omit({ userId: true }).parse(req.body);
+      const event = await storage.createCalendarEvent(userId, data);
+      res.status(201).json(event);
+    } catch (error) {
+      console.error("Error creating calendar event:", error);
+      res.status(500).json({ message: "Failed to create calendar event" });
+    }
+  });
+
+  app.put("/api/calendar-events/:id", protectedRoute, requirePermission("classes.manage"), async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const { id } = req.params;
+      const data = insertCalendarEventSchema.omit({ userId: true }).partial().parse(req.body);
+      const event = await storage.updateCalendarEvent(userId, id, data);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      res.json(event);
+    } catch (error) {
+      console.error("Error updating calendar event:", error);
+      res.status(500).json({ message: "Failed to update calendar event" });
+    }
+  });
+
+  app.delete("/api/calendar-events/:id", protectedRoute, requirePermission("classes.manage"), async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const { id } = req.params;
+      await storage.deleteCalendarEvent(userId, id);
+      res.json({ message: "Event deleted" });
+    } catch (error) {
+      console.error("Error deleting calendar event:", error);
+      res.status(500).json({ message: "Failed to delete calendar event" });
     }
   });
 
