@@ -9202,6 +9202,7 @@ export async function registerRoutes(
         if (trialType.trialKind === "PAID") {
           body.paidStatus = "UNPAID";
           body.amountPaid = trialType.price || null;
+          body.paymentLink = trialType.paymentLink || null;
         } else {
           body.paidStatus = "NOT_REQUIRED";
         }

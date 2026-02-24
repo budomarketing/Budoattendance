@@ -262,6 +262,7 @@ export interface TrialBookingWithProspect {
   status: string;
   paidStatus: string;
   amountPaid: string | null;
+  paymentLink: string | null;
   prospect: {
     id: string;
     firstName: string;

@@ -141,7 +141,7 @@ export default function Prospects() {
   const [editTrialForm, setEditTrialForm] = useState({ classId: "", startAt: "", status: "BOOKED" });
   const [selectedProspect, setSelectedProspect] = useState<Prospect | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [newTrialType, setNewTrialType] = useState({ name: "", trialKind: "FREE", price: "", durationMode: "ONE_CLASS", durationValue: 0 });
+  const [newTrialType, setNewTrialType] = useState({ name: "", trialKind: "FREE", price: "", paymentLink: "", durationMode: "ONE_CLASS", durationValue: 0 });
   const [draggedProspect, setDraggedProspect] = useState<Prospect | null>(null);
 
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 8 } });
@@ -276,7 +276,7 @@ export default function Prospects() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trial-types"] });
       setShowAddTrialTypeDialog(false);
-      setNewTrialType({ name: "", trialKind: "FREE", price: "", durationMode: "ONE_CLASS", durationValue: 0 });
+      setNewTrialType({ name: "", trialKind: "FREE", price: "", paymentLink: "", durationMode: "ONE_CLASS", durationValue: 0 });
       toast({ title: "Trial type created" });
     },
     onError: () => toast({ title: "Error", description: "Failed to create trial type.", variant: "destructive" }),
@@ -674,7 +674,14 @@ export default function Prospects() {
                             {t.trialKind === "FREE" ? "Free" : "Paid"}
                           </Badge>
                         </TableCell>
-                        <TableCell>{t.trialKind === "PAID" && t.price ? `£${t.price}` : "—"}</TableCell>
+                        <TableCell>
+                          {t.trialKind === "PAID" && t.price ? (
+                            <span className="flex items-center gap-1">
+                              £{t.price}
+                              {t.paymentLink && <span className="text-[10px] text-blue-500" title={t.paymentLink}>🔗</span>}
+                            </span>
+                          ) : "—"}
+                        </TableCell>
                         <TableCell>
                           {t.durationMode === "ONE_CLASS" ? "One Class" :
                            t.durationMode === "DAYS" ? `${t.durationValue} Days` :
@@ -948,15 +955,24 @@ export default function Prospects() {
                               <TableCell className="text-xs">{linkedClass ? linkedClass.name : "—"}</TableCell>
                               <TableCell><Badge variant="outline">{tb.status}</Badge></TableCell>
                               <TableCell>
-                                {tb.paidStatus === "UNPAID" ? (
-                                  <Badge variant="destructive" className="text-[10px] cursor-pointer" onClick={() => {
-                                    updateTrialMutation.mutate({ id: tb.id, data: { paidStatus: "PAID" } });
-                                  }}>Unpaid{tb.amountPaid ? ` (£${tb.amountPaid})` : ""}</Badge>
-                                ) : tb.paidStatus === "PAID" ? (
-                                  <Badge variant="default" className="text-[10px] bg-green-600">Paid{tb.amountPaid ? ` (£${tb.amountPaid})` : ""}</Badge>
-                                ) : (
-                                  <span className="text-xs text-muted-foreground">Free</span>
-                                )}
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  {tb.paidStatus === "UNPAID" ? (
+                                    <>
+                                      <Badge variant="destructive" className="text-[10px] cursor-pointer" onClick={() => {
+                                        updateTrialMutation.mutate({ id: tb.id, data: { paidStatus: "PAID" } });
+                                      }}>Unpaid{tb.amountPaid ? ` (£${tb.amountPaid})` : ""}</Badge>
+                                      {tb.paymentLink && (
+                                        <a href={tb.paymentLink} target="_blank" rel="noopener noreferrer" className="text-[10px] text-blue-600 underline hover:text-blue-800" data-testid={`link-payment-${tb.id}`}>
+                                          Take Payment
+                                        </a>
+                                      )}
+                                    </>
+                                  ) : tb.paidStatus === "PAID" ? (
+                                    <Badge variant="default" className="text-[10px] bg-green-600">Paid{tb.amountPaid ? ` (£${tb.amountPaid})` : ""}</Badge>
+                                  ) : (
+                                    <span className="text-xs text-muted-foreground">Free</span>
+                                  )}
+                                </div>
                               </TableCell>
                               <TableCell>
                                 <div className="flex items-center gap-1">
@@ -1227,6 +1243,13 @@ export default function Prospects() {
                 </div>
               )}
             </div>
+            {newTrialType.trialKind === "PAID" && (
+              <div>
+                <Label>Payment Link</Label>
+                <Input value={newTrialType.paymentLink} onChange={e => setNewTrialType(f => ({ ...f, paymentLink: e.target.value }))} placeholder="https://pay.stripe.com/..." data-testid="input-trial-type-payment-link" />
+                <p className="text-xs text-muted-foreground mt-1">Paste your Stripe, SumUp, or other payment link here</p>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>Duration Mode</Label>
