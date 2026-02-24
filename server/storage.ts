@@ -271,6 +271,9 @@ import {
   financeRecurringRules,
   type FinanceRecurringRule,
   type InsertFinanceRecurringRule,
+  calendarEvents,
+  type CalendarEvent,
+  type InsertCalendarEvent,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -865,6 +868,13 @@ export interface IStorage {
   updateFinanceRecurringRule(userId: string, id: string, data: Partial<Omit<InsertFinanceRecurringRule, 'userId'>>): Promise<FinanceRecurringRule>;
   deleteFinanceRecurringRule(userId: string, id: string): Promise<void>;
   getDueRecurringRules(date: string): Promise<FinanceRecurringRule[]>;
+
+  // Calendar Events
+  getCalendarEvents(userId: string): Promise<CalendarEvent[]>;
+  getCalendarEvent(userId: string, id: string): Promise<CalendarEvent | undefined>;
+  createCalendarEvent(userId: string, data: Omit<InsertCalendarEvent, 'userId'>): Promise<CalendarEvent>;
+  updateCalendarEvent(userId: string, id: string, data: Partial<Omit<InsertCalendarEvent, 'userId'>>): Promise<CalendarEvent>;
+  deleteCalendarEvent(userId: string, id: string): Promise<void>;
 }
 
 // Tenant info for master dashboard
@@ -4969,6 +4979,30 @@ export class DatabaseStorage implements IStorage {
       )
     );
     return [...new Set(classProgs.map(cp => cp.classId))];
+  }
+
+  // Calendar Events
+  async getCalendarEvents(userId: string): Promise<CalendarEvent[]> {
+    return db.select().from(calendarEvents).where(eq(calendarEvents.userId, userId)).orderBy(asc(calendarEvents.date));
+  }
+
+  async getCalendarEvent(userId: string, id: string): Promise<CalendarEvent | undefined> {
+    const [event] = await db.select().from(calendarEvents).where(and(eq(calendarEvents.id, id), eq(calendarEvents.userId, userId)));
+    return event;
+  }
+
+  async createCalendarEvent(userId: string, data: Omit<InsertCalendarEvent, 'userId'>): Promise<CalendarEvent> {
+    const [event] = await db.insert(calendarEvents).values({ ...data, userId }).returning();
+    return event;
+  }
+
+  async updateCalendarEvent(userId: string, id: string, data: Partial<Omit<InsertCalendarEvent, 'userId'>>): Promise<CalendarEvent> {
+    const [event] = await db.update(calendarEvents).set({ ...data, updatedAt: new Date().toISOString() }).where(and(eq(calendarEvents.id, id), eq(calendarEvents.userId, userId))).returning();
+    return event;
+  }
+
+  async deleteCalendarEvent(userId: string, id: string): Promise<void> {
+    await db.delete(calendarEvents).where(and(eq(calendarEvents.id, id), eq(calendarEvents.userId, userId)));
   }
 }
 
