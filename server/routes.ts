@@ -7187,6 +7187,29 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/grading-sessions/:sessionId/students/batch", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentIds, targetBeltId } = req.body;
+      if (!Array.isArray(studentIds) || studentIds.length === 0) {
+        return res.status(400).json({ message: "Student IDs array is required" });
+      }
+      const results = [];
+      for (const studentId of studentIds) {
+        try {
+          const created = await storage.addGradingSessionStudent(userId, { sessionId: req.params.sessionId, studentId, targetBeltId });
+          results.push(created);
+        } catch (e) {
+          // Skip duplicates or errors for individual students
+        }
+      }
+      res.json({ added: results.length, students: results });
+    } catch (error) {
+      console.error("Error batch adding students to grading session:", error);
+      res.status(500).json({ message: "Failed to batch add students" });
+    }
+  });
+
   app.patch("/api/grading-session-students/:id", protectedRoute, requirePermission("belt_ranks.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);

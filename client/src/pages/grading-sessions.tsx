@@ -150,6 +150,8 @@ function SessionDetail({
   const [addStudentId, setAddStudentId] = useState("");
   const [addTargetBeltId, setAddTargetBeltId] = useState("");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
+  const [studentSearch, setStudentSearch] = useState("");
 
   const deleteSessionMutation = useMutation({
     mutationFn: async () => {
@@ -255,6 +257,22 @@ function SessionDetail({
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to add student.", variant: "destructive" });
+    },
+  });
+
+  const batchAddMutation = useMutation({
+    mutationFn: async (data: { studentIds: string[]; targetBeltId?: string }) => {
+      const res = await apiRequest("POST", `/api/grading-sessions/${sessionId}/students/batch`, data);
+      return res.json();
+    },
+    onSuccess: (data: { added: number }) => {
+      queryClient.invalidateQueries({ queryKey: ["grading-session-students", sessionId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/grading-sessions"] });
+      setSelectedStudentIds(new Set());
+      toast({ title: `${data.added} student${data.added !== 1 ? "s" : ""} added` });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to add students.", variant: "destructive" });
     },
   });
 
@@ -479,27 +497,15 @@ function SessionDetail({
             <CardTitle className="flex items-center gap-2">
               <Users className="h-5 w-5" />
               Add Students
+              {availableStudents.length > 0 && (
+                <Badge variant="secondary" className="ml-1">{availableStudents.length} available</Badge>
+              )}
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <div className="flex flex-wrap gap-3 items-end">
               <div className="flex-1 min-w-[200px] space-y-2">
-                <Label>Student</Label>
-                <Select value={addStudentId} onValueChange={setAddStudentId}>
-                  <SelectTrigger data-testid="select-add-student">
-                    <SelectValue placeholder="Select student..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableStudents.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.firstName} {s.lastName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex-1 min-w-[200px] space-y-2">
-                <Label>Target Belt (optional)</Label>
+                <Label>Target Belt (optional, applies to all)</Label>
                 <Select value={addTargetBeltId} onValueChange={setAddTargetBeltId}>
                   <SelectTrigger data-testid="select-target-belt">
                     <SelectValue placeholder="Select target belt..." />
@@ -514,19 +520,120 @@ function SessionDetail({
                   </SelectContent>
                 </Select>
               </div>
-              <Button
-                onClick={handleAddStudent}
-                disabled={addStudentMutation.isPending}
-                data-testid="button-add-student"
-              >
-                {addStudentMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <Plus className="h-4 w-4 mr-2" />
-                )}
-                Add
-              </Button>
             </div>
+
+            {availableStudents.length > 0 && (
+              <>
+                <div className="flex items-center gap-3">
+                  <Input
+                    placeholder="Search students..."
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                    className="max-w-xs"
+                    data-testid="input-student-search"
+                  />
+                  <div className="flex gap-2 ml-auto">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const filtered = availableStudents.filter(s => {
+                          if (!studentSearch) return true;
+                          const name = `${s.firstName} ${s.lastName}`.toLowerCase();
+                          return name.includes(studentSearch.toLowerCase());
+                        });
+                        setSelectedStudentIds(new Set(filtered.map(s => s.id)));
+                      }}
+                      data-testid="button-select-all"
+                    >
+                      Select All{studentSearch ? " Filtered" : ""}
+                    </Button>
+                    {selectedStudentIds.size > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSelectedStudentIds(new Set())}
+                        data-testid="button-clear-selection"
+                      >
+                        Clear ({selectedStudentIds.size})
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <div className="border rounded-lg max-h-[300px] overflow-y-auto">
+                  {availableStudents
+                    .filter(s => {
+                      if (!studentSearch) return true;
+                      const name = `${s.firstName} ${s.lastName}`.toLowerCase();
+                      return name.includes(studentSearch.toLowerCase());
+                    })
+                    .map((s) => (
+                    <label
+                      key={s.id}
+                      className="flex items-center gap-3 px-3 py-2 hover:bg-accent/50 cursor-pointer border-b last:border-b-0"
+                      data-testid={`student-checkbox-${s.id}`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-gray-300"
+                        checked={selectedStudentIds.has(s.id)}
+                        onChange={(e) => {
+                          const next = new Set(selectedStudentIds);
+                          if (e.target.checked) next.add(s.id);
+                          else next.delete(s.id);
+                          setSelectedStudentIds(next);
+                        }}
+                      />
+                      <span className="text-sm">{s.firstName} {s.lastName}</span>
+                    </label>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => {
+                      const ids = Array.from(selectedStudentIds);
+                      if (ids.length === 0) {
+                        toast({ title: "No students selected", description: "Please select at least one student.", variant: "destructive" });
+                        return;
+                      }
+                      const data: { studentIds: string[]; targetBeltId?: string } = { studentIds: ids };
+                      if (addTargetBeltId && addTargetBeltId !== "none") data.targetBeltId = addTargetBeltId;
+                      batchAddMutation.mutate(data);
+                    }}
+                    disabled={batchAddMutation.isPending || selectedStudentIds.size === 0}
+                    data-testid="button-add-selected"
+                  >
+                    {batchAddMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Plus className="h-4 w-4 mr-2" />
+                    )}
+                    Add Selected ({selectedStudentIds.size})
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      const allIds = availableStudents.map(s => s.id);
+                      const data: { studentIds: string[]; targetBeltId?: string } = { studentIds: allIds };
+                      if (addTargetBeltId && addTargetBeltId !== "none") data.targetBeltId = addTargetBeltId;
+                      batchAddMutation.mutate(data);
+                    }}
+                    disabled={batchAddMutation.isPending || availableStudents.length === 0}
+                    data-testid="button-add-all"
+                  >
+                    {batchAddMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Users className="h-4 w-4 mr-2" />
+                    )}
+                    Add All ({availableStudents.length})
+                  </Button>
+                </div>
+              </>
+            )}
+            {availableStudents.length === 0 && (
+              <p className="text-sm text-muted-foreground">All eligible students have been added to this session.</p>
+            )}
           </CardContent>
         </Card>
         )}
