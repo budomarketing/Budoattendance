@@ -274,6 +274,15 @@ import {
   calendarEvents,
   type CalendarEvent,
   type InsertCalendarEvent,
+  classLogTemplates,
+  type ClassLogTemplate,
+  type InsertClassLogTemplate,
+  classLogTemplateFields,
+  type ClassLogTemplateField,
+  type InsertClassLogTemplateField,
+  classLogEntries,
+  type ClassLogEntry,
+  type InsertClassLogEntry,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -876,6 +885,23 @@ export interface IStorage {
   createCalendarEvent(userId: string, data: Omit<InsertCalendarEvent, 'userId'>): Promise<CalendarEvent>;
   updateCalendarEvent(userId: string, id: string, data: Partial<Omit<InsertCalendarEvent, 'userId'>>): Promise<CalendarEvent>;
   deleteCalendarEvent(userId: string, id: string): Promise<void>;
+
+  // Class Log Templates
+  getClassLogTemplates(userId: string): Promise<ClassLogTemplate[]>;
+  createClassLogTemplate(userId: string, data: Omit<InsertClassLogTemplate, 'userId'>): Promise<ClassLogTemplate>;
+  updateClassLogTemplate(userId: string, id: string, data: Partial<InsertClassLogTemplate>): Promise<ClassLogTemplate>;
+  deleteClassLogTemplate(userId: string, id: string): Promise<void>;
+
+  // Class Log Template Fields
+  getClassLogTemplateFields(templateId: string): Promise<ClassLogTemplateField[]>;
+  createClassLogTemplateField(data: InsertClassLogTemplateField): Promise<ClassLogTemplateField>;
+  updateClassLogTemplateField(id: string, data: Partial<InsertClassLogTemplateField>): Promise<ClassLogTemplateField>;
+  deleteClassLogTemplateField(id: string): Promise<void>;
+
+  // Class Log Entries
+  getClassLogEntries(userId: string, classId?: string, sessionDate?: string): Promise<ClassLogEntry[]>;
+  createClassLogEntry(data: InsertClassLogEntry): Promise<ClassLogEntry>;
+  getClassLogEntry(id: string): Promise<ClassLogEntry | undefined>;
 }
 
 // Tenant info for master dashboard
@@ -5012,6 +5038,66 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCalendarEvent(userId: string, id: string): Promise<void> {
     await db.delete(calendarEvents).where(and(eq(calendarEvents.id, id), eq(calendarEvents.userId, userId)));
+  }
+
+  // Class Log Templates
+  async getClassLogTemplates(userId: string): Promise<ClassLogTemplate[]> {
+    return db.select().from(classLogTemplates).where(eq(classLogTemplates.userId, userId));
+  }
+
+  async createClassLogTemplate(userId: string, data: Omit<InsertClassLogTemplate, 'userId'>): Promise<ClassLogTemplate> {
+    const [template] = await db.insert(classLogTemplates).values({ ...data, userId }).returning();
+    return template;
+  }
+
+  async updateClassLogTemplate(userId: string, id: string, data: Partial<InsertClassLogTemplate>): Promise<ClassLogTemplate> {
+    const { userId: _, ...rest } = data as any;
+    const [template] = await db.update(classLogTemplates).set(rest).where(and(eq(classLogTemplates.id, id), eq(classLogTemplates.userId, userId))).returning();
+    return template;
+  }
+
+  async deleteClassLogTemplate(userId: string, id: string): Promise<void> {
+    await db.delete(classLogTemplateFields).where(
+      sql`${classLogTemplateFields.templateId} = ${id}`
+    );
+    await db.delete(classLogTemplates).where(and(eq(classLogTemplates.id, id), eq(classLogTemplates.userId, userId)));
+  }
+
+  // Class Log Template Fields
+  async getClassLogTemplateFields(templateId: string): Promise<ClassLogTemplateField[]> {
+    return db.select().from(classLogTemplateFields).where(eq(classLogTemplateFields.templateId, templateId)).orderBy(asc(classLogTemplateFields.sortOrder));
+  }
+
+  async createClassLogTemplateField(data: InsertClassLogTemplateField): Promise<ClassLogTemplateField> {
+    const [field] = await db.insert(classLogTemplateFields).values(data).returning();
+    return field;
+  }
+
+  async updateClassLogTemplateField(id: string, data: Partial<InsertClassLogTemplateField>): Promise<ClassLogTemplateField> {
+    const [field] = await db.update(classLogTemplateFields).set(data).where(eq(classLogTemplateFields.id, id)).returning();
+    return field;
+  }
+
+  async deleteClassLogTemplateField(id: string): Promise<void> {
+    await db.delete(classLogTemplateFields).where(eq(classLogTemplateFields.id, id));
+  }
+
+  // Class Log Entries
+  async getClassLogEntries(userId: string, classId?: string, sessionDate?: string): Promise<ClassLogEntry[]> {
+    const conditions = [eq(classLogEntries.userId, userId)];
+    if (classId) conditions.push(eq(classLogEntries.classId, classId));
+    if (sessionDate) conditions.push(eq(classLogEntries.sessionDate, sessionDate));
+    return db.select().from(classLogEntries).where(and(...conditions)).orderBy(desc(classLogEntries.submittedAt));
+  }
+
+  async createClassLogEntry(data: InsertClassLogEntry): Promise<ClassLogEntry> {
+    const [entry] = await db.insert(classLogEntries).values(data).returning();
+    return entry;
+  }
+
+  async getClassLogEntry(id: string): Promise<ClassLogEntry | undefined> {
+    const [entry] = await db.select().from(classLogEntries).where(eq(classLogEntries.id, id));
+    return entry;
   }
 }
 

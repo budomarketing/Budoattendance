@@ -1755,3 +1755,47 @@ export const calendarEvents = pgTable("calendar_events", {
 export const insertCalendarEventSchema = createInsertSchema(calendarEvents).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertCalendarEvent = z.infer<typeof insertCalendarEventSchema>;
 export type CalendarEvent = typeof calendarEvents.$inferSelect;
+
+// Class Log Templates & Entries
+export const classLogTemplates = pgTable("class_log_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertClassLogTemplateSchema = createInsertSchema(classLogTemplates).omit({ id: true, createdAt: true });
+export type InsertClassLogTemplate = z.infer<typeof insertClassLogTemplateSchema>;
+export type ClassLogTemplate = typeof classLogTemplates.$inferSelect;
+
+export const classLogTemplateFields = pgTable("class_log_template_fields", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").notNull(),
+  label: text("label").notNull(),
+  fieldType: text("field_type").notNull().default("text"),
+  options: text("options"),
+  required: integer("required").notNull().default(0),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const insertClassLogTemplateFieldSchema = createInsertSchema(classLogTemplateFields).omit({ id: true });
+export type InsertClassLogTemplateField = z.infer<typeof insertClassLogTemplateFieldSchema>;
+export type ClassLogTemplateField = typeof classLogTemplateFields.$inferSelect;
+
+export const classLogEntries = pgTable("class_log_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  classId: varchar("class_id").notNull(),
+  sessionDate: text("session_date").notNull(),
+  instructorId: varchar("instructor_id"),
+  instructorName: text("instructor_name"),
+  templateId: varchar("template_id"),
+  fieldValues: text("field_values"),
+  notes: text("notes"),
+  submittedAt: text("submitted_at").default(sql`now()`),
+});
+
+export const insertClassLogEntrySchema = createInsertSchema(classLogEntries).omit({ id: true, submittedAt: true });
+export type InsertClassLogEntry = z.infer<typeof insertClassLogEntrySchema>;
+export type ClassLogEntry = typeof classLogEntries.$inferSelect;

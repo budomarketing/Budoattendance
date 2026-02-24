@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   Loader2, 
   LogOut, 
@@ -26,7 +28,10 @@ import {
   Check,
   Key,
   Smartphone,
-  X
+  X,
+  ClipboardList,
+  ChevronRight,
+  Send
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { format } from "date-fns";
@@ -508,6 +513,10 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
                 <Badge variant="destructive" className="ml-1">{unreadMessages.length}</Badge>
               )}
             </TabsTrigger>
+            <TabsTrigger value="class-log" className="gap-1 sm:gap-2 flex-1 sm:flex-initial" data-testid="tab-class-log">
+              <ClipboardList className="w-4 h-4" />
+              <span className="hidden sm:inline">Class Log</span>
+            </TabsTrigger>
             <TabsTrigger value="profile" className="gap-1 sm:gap-2 flex-1 sm:flex-initial" data-testid="tab-profile">
               <User className="w-4 h-4" />
               <span className="hidden sm:inline">Profile</span>
@@ -694,6 +703,10 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
                 );
               })
             )}
+          </TabsContent>
+
+          <TabsContent value="class-log">
+            <ClassLogTab token={token} instructor={instructor} />
           </TabsContent>
 
           <TabsContent value="profile">
@@ -1118,5 +1131,371 @@ export default function InstructorPortal() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+interface ClassLogField {
+  id: string;
+  templateId: string;
+  label: string;
+  fieldType: string;
+  options: string | null;
+  required: number;
+  sortOrder: number;
+}
+
+interface ClassLogTemplateData {
+  template: { id: string; name: string } | null;
+  fields: ClassLogField[];
+}
+
+interface InstructorClass {
+  id: string;
+  name: string;
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+}
+
+interface ClassLogEntryData {
+  id: string;
+  classId: string;
+  sessionDate: string;
+  templateId: string | null;
+  fieldValues: string | null;
+  notes: string | null;
+  submittedAt: string | null;
+}
+
+function ClassLogTab({ token, instructor }: { token: string; instructor: InstructorUser }) {
+  const { toast } = useToast();
+  const [templateData, setTemplateData] = useState<ClassLogTemplateData>({ template: null, fields: [] });
+  const [classes, setClasses] = useState<InstructorClass[]>([]);
+  const [entries, setEntries] = useState<ClassLogEntryData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedClass, setSelectedClass] = useState<InstructorClass | null>(null);
+  const [sessionDate, setSessionDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [view, setView] = useState<'list' | 'form' | 'history'>('list');
+
+  const authHeaders = {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [templateRes, classesRes, entriesRes] = await Promise.all([
+        fetch('/api/instructor-portal/class-log-template', { headers: authHeaders }),
+        fetch('/api/instructor-portal/classes', { headers: authHeaders }),
+        fetch('/api/instructor-portal/class-log-entries', { headers: authHeaders }),
+      ]);
+      if (templateRes.ok) setTemplateData(await templateRes.json());
+      if (classesRes.ok) setClasses(await classesRes.json());
+      if (entriesRes.ok) setEntries(await entriesRes.json());
+    } catch (error) {
+      console.error("Failed to load class log data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const startLog = (cls: InstructorClass) => {
+    setSelectedClass(cls);
+    setSessionDate(format(new Date(), 'yyyy-MM-dd'));
+    setFieldValues({});
+    setNotes("");
+    setView('form');
+  };
+
+  const submitLog = async () => {
+    if (!selectedClass) return;
+    if (templateData.template) {
+      const missingRequired = templateData.fields.filter(f => f.required === 1 && !fieldValues[f.id]?.trim());
+      if (missingRequired.length > 0) {
+        toast({ title: "Required fields missing", description: `Please fill in: ${missingRequired.map(f => f.label).join(', ')}`, variant: "destructive" });
+        return;
+      }
+    }
+    setSubmitting(true);
+    try {
+      const response = await fetch('/api/instructor-portal/class-log-entries', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          classId: selectedClass.id,
+          sessionDate,
+          templateId: templateData.template?.id || null,
+          fieldValues: JSON.stringify(fieldValues),
+          notes: notes || null,
+        }),
+      });
+      if (response.ok) {
+        const entry = await response.json();
+        setEntries(prev => [entry, ...prev]);
+        toast({ title: "Class log submitted" });
+        setView('list');
+        setSelectedClass(null);
+      } else {
+        toast({ title: "Error", description: "Failed to submit class log", variant: "destructive" });
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to submit class log", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const getClassName = (classId: string) => {
+    const cls = classes.find(c => c.id === classId);
+    return cls ? cls.name : 'Unknown Class';
+  };
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="py-12 flex justify-center">
+          <Loader2 className="w-6 h-6 animate-spin" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (view === 'form' && selectedClass) {
+    return (
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-lg">Log Class — {selectedClass.name}</CardTitle>
+              <CardDescription>Record what was covered in this session.</CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => { setView('list'); setSelectedClass(null); }} data-testid="button-back-to-list">
+              Back
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label>Session Date *</Label>
+            <Input type="date" value={sessionDate} onChange={e => setSessionDate(e.target.value)} className="max-w-xs mt-1" data-testid="input-session-date" />
+          </div>
+
+          {templateData.template && templateData.fields.length > 0 ? (
+            <div className="space-y-4 pt-2">
+              <h4 className="font-medium text-sm text-muted-foreground">{templateData.template.name}</h4>
+              {templateData.fields.map(field => (
+                <div key={field.id}>
+                  <Label className="text-sm">
+                    {field.label} {field.required === 1 && <span className="text-destructive">*</span>}
+                  </Label>
+                  {field.fieldType === "text" && (
+                    <Input
+                      value={fieldValues[field.id] || ""}
+                      onChange={e => setFieldValues(prev => ({ ...prev, [field.id]: e.target.value }))}
+                      placeholder={`Enter ${field.label.toLowerCase()}...`}
+                      className="mt-1"
+                      data-testid={`input-field-${field.id}`}
+                    />
+                  )}
+                  {field.fieldType === "textarea" && (
+                    <Textarea
+                      value={fieldValues[field.id] || ""}
+                      onChange={e => setFieldValues(prev => ({ ...prev, [field.id]: e.target.value }))}
+                      placeholder={`Enter ${field.label.toLowerCase()}...`}
+                      className="mt-1"
+                      rows={3}
+                      data-testid={`textarea-field-${field.id}`}
+                    />
+                  )}
+                  {field.fieldType === "select" && (
+                    <Select value={fieldValues[field.id] || ""} onValueChange={v => setFieldValues(prev => ({ ...prev, [field.id]: v }))}>
+                      <SelectTrigger className="mt-1" data-testid={`select-field-${field.id}`}>
+                        <SelectValue placeholder="Select..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {field.options?.split(",").map((opt, i) => (
+                          <SelectItem key={i} value={opt.trim()}>{opt.trim()}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {field.fieldType === "checkbox" && (
+                    <div className="flex items-center gap-2 mt-1">
+                      <input
+                        type="checkbox"
+                        checked={fieldValues[field.id] === "true"}
+                        onChange={e => setFieldValues(prev => ({ ...prev, [field.id]: e.target.checked ? "true" : "false" }))}
+                        className="h-4 w-4"
+                        data-testid={`checkbox-field-${field.id}`}
+                      />
+                      <span className="text-sm text-muted-foreground">Yes</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="p-4 border-2 border-dashed rounded-lg text-center text-muted-foreground text-sm">
+              No class log template has been set up by your school. You can still add notes below.
+            </div>
+          )}
+
+          <div>
+            <Label>Additional Notes</Label>
+            <Textarea
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              placeholder="Any additional notes about the session..."
+              className="mt-1"
+              rows={3}
+              data-testid="textarea-notes"
+            />
+          </div>
+
+          <div className="flex gap-2 pt-2">
+            <Button onClick={submitLog} disabled={submitting} data-testid="button-submit-log">
+              {submitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              <Send className="w-4 h-4 mr-2" />
+              Submit Log
+            </Button>
+            <Button variant="outline" onClick={() => { setView('list'); setSelectedClass(null); }}>
+              Cancel
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (view === 'history') {
+    return (
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Log History</CardTitle>
+              <CardDescription>Your previously submitted class logs.</CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setView('list')} data-testid="button-back-from-history">
+              Back
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {entries.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <ClipboardList className="w-12 h-12 mx-auto mb-3 opacity-50" />
+              <p>No class logs submitted yet.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {entries.map(entry => {
+                let parsedValues: Record<string, string> = {};
+                try { parsedValues = entry.fieldValues ? JSON.parse(entry.fieldValues) : {}; } catch {}
+                return (
+                  <Card key={entry.id} className="bg-muted/30" data-testid={`card-entry-${entry.id}`}>
+                    <CardContent className="pt-4 pb-3">
+                      <div className="flex items-start justify-between mb-2">
+                        <div>
+                          <span className="font-medium text-sm">{getClassName(entry.classId)}</span>
+                          <div className="text-xs text-muted-foreground mt-0.5">
+                            {entry.sessionDate && format(new Date(entry.sessionDate + 'T00:00:00'), 'dd MMM yyyy')}
+                            {entry.submittedAt && ` — Submitted ${format(new Date(entry.submittedAt), 'dd MMM yyyy HH:mm')}`}
+                          </div>
+                        </div>
+                        <Badge variant="secondary" className="text-[10px]">
+                          <Check className="w-3 h-3 mr-1" /> Logged
+                        </Badge>
+                      </div>
+                      {Object.keys(parsedValues).length > 0 && templateData.fields.length > 0 && (
+                        <div className="space-y-1 mt-2">
+                          {templateData.fields.map(field => {
+                            const val = parsedValues[field.id];
+                            if (!val) return null;
+                            return (
+                              <div key={field.id} className="text-sm">
+                                <span className="text-muted-foreground">{field.label}:</span>{' '}
+                                <span>{field.fieldType === 'checkbox' ? (val === 'true' ? 'Yes' : 'No') : val}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {entry.notes && (
+                        <div className="text-sm mt-2">
+                          <span className="text-muted-foreground">Notes:</span> {entry.notes}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>Class Log</CardTitle>
+            <CardDescription>Log what you covered after each class session.</CardDescription>
+          </div>
+          {entries.length > 0 && (
+            <Button variant="outline" size="sm" onClick={() => setView('history')} data-testid="button-view-history">
+              <Clock className="w-4 h-4 mr-1" /> History ({entries.length})
+            </Button>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent>
+        {classes.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <ClipboardList className="w-12 h-12 mx-auto mb-3 opacity-50" />
+            <p>No classes available to log.</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {classes.map(cls => {
+              const todayStr = format(new Date(), 'yyyy-MM-dd');
+              const todayLog = entries.find(e => e.classId === cls.id && e.sessionDate === todayStr);
+              return (
+                <div key={cls.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/30 transition-colors" data-testid={`row-class-${cls.id}`}>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium text-sm">{cls.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {cls.dayOfWeek} {cls.startTime}–{cls.endTime}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {todayLog && (
+                      <Badge variant="secondary" className="text-[10px]">
+                        <Check className="w-3 h-3 mr-1" /> Logged today
+                      </Badge>
+                    )}
+                    <Button size="sm" onClick={() => startLog(cls)} data-testid={`button-log-class-${cls.id}`}>
+                      <ClipboardList className="w-4 h-4 mr-1" />
+                      Log
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

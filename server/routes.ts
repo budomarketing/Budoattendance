@@ -10107,6 +10107,163 @@ export async function registerRoutes(
     }
   });
 
+  // Class Log Templates (Admin/Owner)
+  app.get("/api/class-log-templates", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user.ownerId || req.user.id;
+      const templates = await storage.getClassLogTemplates(userId);
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching class log templates:", error);
+      res.status(500).json({ message: "Failed to fetch templates" });
+    }
+  });
+
+  app.post("/api/class-log-templates", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user.ownerId || req.user.id;
+      const template = await storage.createClassLogTemplate(userId, req.body);
+      res.json(template);
+    } catch (error) {
+      console.error("Error creating class log template:", error);
+      res.status(500).json({ message: "Failed to create template" });
+    }
+  });
+
+  app.patch("/api/class-log-templates/:id", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user.ownerId || req.user.id;
+      const template = await storage.updateClassLogTemplate(userId, req.params.id, req.body);
+      res.json(template);
+    } catch (error) {
+      console.error("Error updating class log template:", error);
+      res.status(500).json({ message: "Failed to update template" });
+    }
+  });
+
+  app.delete("/api/class-log-templates/:id", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user.ownerId || req.user.id;
+      await storage.deleteClassLogTemplate(userId, req.params.id);
+      res.json({ message: "Template deleted" });
+    } catch (error) {
+      console.error("Error deleting class log template:", error);
+      res.status(500).json({ message: "Failed to delete template" });
+    }
+  });
+
+  app.get("/api/class-log-templates/:id/fields", protectedRoute, async (req: any, res) => {
+    try {
+      const fields = await storage.getClassLogTemplateFields(req.params.id);
+      res.json(fields);
+    } catch (error) {
+      console.error("Error fetching template fields:", error);
+      res.status(500).json({ message: "Failed to fetch fields" });
+    }
+  });
+
+  app.post("/api/class-log-templates/:id/fields", protectedRoute, async (req: any, res) => {
+    try {
+      const field = await storage.createClassLogTemplateField({ ...req.body, templateId: req.params.id });
+      res.json(field);
+    } catch (error) {
+      console.error("Error creating template field:", error);
+      res.status(500).json({ message: "Failed to create field" });
+    }
+  });
+
+  app.patch("/api/class-log-template-fields/:id", protectedRoute, async (req: any, res) => {
+    try {
+      const field = await storage.updateClassLogTemplateField(req.params.id, req.body);
+      res.json(field);
+    } catch (error) {
+      console.error("Error updating template field:", error);
+      res.status(500).json({ message: "Failed to update field" });
+    }
+  });
+
+  app.delete("/api/class-log-template-fields/:id", protectedRoute, async (req: any, res) => {
+    try {
+      await storage.deleteClassLogTemplateField(req.params.id);
+      res.json({ message: "Field deleted" });
+    } catch (error) {
+      console.error("Error deleting template field:", error);
+      res.status(500).json({ message: "Failed to delete field" });
+    }
+  });
+
+  // Class Log Entries (Admin/Owner)
+  app.get("/api/class-log-entries", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user.ownerId || req.user.id;
+      const { classId, sessionDate } = req.query;
+      const entries = await storage.getClassLogEntries(userId, classId as string, sessionDate as string);
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching class log entries:", error);
+      res.status(500).json({ message: "Failed to fetch entries" });
+    }
+  });
+
+  // Instructor Portal - Class Log
+  app.get("/api/instructor-portal/class-log-template", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const schoolId = req.instructorUser.schoolId;
+      const templates = await storage.getClassLogTemplates(schoolId);
+      const activeTemplate = templates.find((t: any) => t.isActive === 1);
+      if (!activeTemplate) {
+        return res.json({ template: null, fields: [] });
+      }
+      const fields = await storage.getClassLogTemplateFields(activeTemplate.id);
+      res.json({ template: activeTemplate, fields });
+    } catch (error) {
+      console.error("Error fetching class log template:", error);
+      res.status(500).json({ message: "Failed to fetch template" });
+    }
+  });
+
+  app.get("/api/instructor-portal/classes", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const schoolId = req.instructorUser.schoolId;
+      const classes = await storage.getClasses(schoolId);
+      res.json(classes);
+    } catch (error) {
+      console.error("Error fetching classes:", error);
+      res.status(500).json({ message: "Failed to fetch classes" });
+    }
+  });
+
+  app.post("/api/instructor-portal/class-log-entries", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const schoolId = req.instructorUser.schoolId;
+      const instructorId = req.instructorUser.id;
+      const instructorName = req.instructorUser.name;
+      const entry = await storage.createClassLogEntry({
+        ...req.body,
+        userId: schoolId,
+        instructorId,
+        instructorName,
+      });
+      res.json(entry);
+    } catch (error) {
+      console.error("Error creating class log entry:", error);
+      res.status(500).json({ message: "Failed to create entry" });
+    }
+  });
+
+  app.get("/api/instructor-portal/class-log-entries", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const schoolId = req.instructorUser.schoolId;
+      const { classId, sessionDate } = req.query;
+      const entries = await storage.getClassLogEntries(schoolId, classId as string, sessionDate as string);
+      const myEntries = entries.filter((e: any) => e.instructorId === req.instructorUser.id);
+      res.json(myEntries);
+    } catch (error) {
+      console.error("Error fetching class log entries:", error);
+      res.status(500).json({ message: "Failed to fetch entries" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 

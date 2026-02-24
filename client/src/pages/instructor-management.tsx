@@ -28,7 +28,11 @@ import {
   ExternalLink,
   Smartphone,
   Info,
-  ArrowLeft
+  ArrowLeft,
+  ClipboardList,
+  GripVertical,
+  ChevronUp,
+  ChevronDown
 } from "lucide-react";
 import { Link } from "wouter";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -245,6 +249,10 @@ export default function InstructorManagement() {
             <MessageSquare className="w-4 h-4" />
             <span className="hidden sm:inline">Messages</span> ({messages.length})
           </TabsTrigger>
+          <TabsTrigger value="class-log" className="gap-2 flex-1 sm:flex-initial" data-testid="tab-class-log">
+            <ClipboardList className="w-4 h-4" />
+            <span className="hidden sm:inline">Class Log Form</span>
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="instructors">
@@ -268,6 +276,10 @@ export default function InstructorManagement() {
             instructors={instructors}
             loading={loadingMessages} 
           />
+        </TabsContent>
+
+        <TabsContent value="class-log">
+          <ClassLogFormTab />
         </TabsContent>
       </Tabs>
     </div>
@@ -1346,6 +1358,424 @@ function MessagesTab({ messages, instructors, loading }: { messages: InstructorM
           </div>
         )}
       </CardContent>
+    </Card>
+  );
+}
+
+interface ClassLogTemplate {
+  id: string;
+  name: string;
+  isActive: number;
+  createdAt: string | null;
+}
+
+interface ClassLogTemplateField {
+  id: string;
+  templateId: string;
+  label: string;
+  fieldType: string;
+  options: string | null;
+  required: number;
+  sortOrder: number;
+}
+
+function ClassLogFormTab() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [showTemplateDialog, setShowTemplateDialog] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<ClassLogTemplate | null>(null);
+  const [templateName, setTemplateName] = useState("");
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [showFieldDialog, setShowFieldDialog] = useState(false);
+  const [editingField, setEditingField] = useState<ClassLogTemplateField | null>(null);
+  const [fieldForm, setFieldForm] = useState({ label: "", fieldType: "text", options: "", required: 0 });
+
+  const apiFetch = async (method: string, url: string, body?: any) => {
+    const opts: RequestInit = { method, headers: { "Content-Type": "application/json" }, credentials: "include" };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    if (!res.ok) throw new Error("Request failed");
+    return res;
+  };
+
+  const { data: templates = [], isLoading } = useQuery<ClassLogTemplate[]>({
+    queryKey: ["/api/class-log-templates"],
+    queryFn: async () => {
+      const res = await apiFetch("GET", "/api/class-log-templates");
+      return res.json();
+    },
+  });
+
+  const { data: fields = [], isLoading: loadingFields } = useQuery<ClassLogTemplateField[]>({
+    queryKey: ["/api/class-log-templates", selectedTemplateId, "fields"],
+    queryFn: async () => {
+      if (!selectedTemplateId) return [];
+      const res = await apiFetch("GET", `/api/class-log-templates/${selectedTemplateId}/fields`);
+      return res.json();
+    },
+    enabled: !!selectedTemplateId,
+  });
+
+  const createTemplateMutation = useMutation({
+    mutationFn: async (data: { name: string }) => {
+      const res = await apiFetch("POST", "/api/class-log-templates", data);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/class-log-templates"] });
+      setShowTemplateDialog(false);
+      setTemplateName("");
+      setSelectedTemplateId(data.id);
+      toast({ title: "Template created" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to create template", variant: "destructive" }),
+  });
+
+  const updateTemplateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      const res = await apiFetch("PATCH", `/api/class-log-templates/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/class-log-templates"] });
+      setShowTemplateDialog(false);
+      setEditingTemplate(null);
+      setTemplateName("");
+      toast({ title: "Template updated" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to update template", variant: "destructive" }),
+  });
+
+  const deleteTemplateMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiFetch("DELETE", `/api/class-log-templates/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/class-log-templates"] });
+      if (selectedTemplateId) setSelectedTemplateId(null);
+      toast({ title: "Template deleted" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to delete template", variant: "destructive" }),
+  });
+
+  const createFieldMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiFetch("POST", `/api/class-log-templates/${selectedTemplateId}/fields`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/class-log-templates", selectedTemplateId, "fields"] });
+      setShowFieldDialog(false);
+      setEditingField(null);
+      setFieldForm({ label: "", fieldType: "text", options: "", required: 0 });
+      toast({ title: "Field added" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to add field", variant: "destructive" }),
+  });
+
+  const updateFieldMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      const res = await apiFetch("PATCH", `/api/class-log-template-fields/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/class-log-templates", selectedTemplateId, "fields"] });
+      setShowFieldDialog(false);
+      setEditingField(null);
+      setFieldForm({ label: "", fieldType: "text", options: "", required: 0 });
+      toast({ title: "Field updated" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to update field", variant: "destructive" }),
+  });
+
+  const deleteFieldMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiFetch("DELETE", `/api/class-log-template-fields/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/class-log-templates", selectedTemplateId, "fields"] });
+      toast({ title: "Field removed" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to remove field", variant: "destructive" }),
+  });
+
+  const moveFieldMutation = useMutation({
+    mutationFn: async ({ id, sortOrder }: { id: string; sortOrder: number }) => {
+      const res = await apiFetch("PATCH", `/api/class-log-template-fields/${id}`, { sortOrder });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/class-log-templates", selectedTemplateId, "fields"] });
+    },
+  });
+
+  const selectedTemplate = templates.find(t => t.id === selectedTemplateId);
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>Class Log Form</CardTitle>
+            <CardDescription>
+              Build the form that instructors fill out after each class to record what was covered.
+            </CardDescription>
+          </div>
+          <Button onClick={() => { setEditingTemplate(null); setTemplateName(""); setShowTemplateDialog(true); }} data-testid="button-add-template">
+            <Plus className="w-4 h-4 mr-2" /> New Template
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+        ) : templates.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <ClipboardList className="w-12 h-12 mx-auto mb-3 opacity-50" />
+            <p>No class log templates yet</p>
+            <p className="text-sm mt-1">Create a template to define what instructors log after each class.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {templates.map(t => (
+                <div key={t.id} className="flex items-center gap-1">
+                  <Button
+                    variant={selectedTemplateId === t.id ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setSelectedTemplateId(t.id)}
+                    data-testid={`button-select-template-${t.id}`}
+                  >
+                    {t.name}
+                    {t.isActive === 1 && <Badge variant="secondary" className="ml-2 text-[10px]">Active</Badge>}
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => {
+                    setEditingTemplate(t);
+                    setTemplateName(t.name);
+                    setShowTemplateDialog(true);
+                  }} data-testid={`button-edit-template-${t.id}`}>
+                    <Pencil className="w-3 h-3" />
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => {
+                    if (confirm("Delete this template and all its fields?")) {
+                      deleteTemplateMutation.mutate(t.id);
+                    }
+                  }} data-testid={`button-delete-template-${t.id}`}>
+                    <Trash2 className="w-3 h-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+
+            {selectedTemplate && (
+              <div className="mt-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold text-lg">{selectedTemplate.name} — Fields</h3>
+                  <div className="flex gap-2">
+                    {selectedTemplate.isActive !== 1 && (
+                      <Button variant="outline" size="sm" onClick={() => {
+                        updateTemplateMutation.mutate({ id: selectedTemplate.id, data: { isActive: 1 } });
+                      }} data-testid="button-activate-template">
+                        Set as Active
+                      </Button>
+                    )}
+                    <Button size="sm" onClick={() => {
+                      setEditingField(null);
+                      setFieldForm({ label: "", fieldType: "text", options: "", required: 0 });
+                      setShowFieldDialog(true);
+                    }} data-testid="button-add-field">
+                      <Plus className="w-4 h-4 mr-1" /> Add Field
+                    </Button>
+                  </div>
+                </div>
+
+                {loadingFields ? (
+                  <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin" /></div>
+                ) : fields.length === 0 ? (
+                  <div className="text-center py-6 text-muted-foreground border-2 border-dashed rounded-lg">
+                    <p>No fields yet. Add fields to build your class log form.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {fields.map((field, idx) => (
+                      <div key={field.id} className="flex items-center gap-3 p-3 border rounded-lg bg-card" data-testid={`row-field-${field.id}`}>
+                        <div className="flex flex-col gap-0.5">
+                          <Button variant="ghost" size="icon" className="h-5 w-5" disabled={idx === 0} onClick={() => {
+                            if (idx > 0) {
+                              moveFieldMutation.mutate({ id: field.id, sortOrder: fields[idx - 1].sortOrder });
+                              moveFieldMutation.mutate({ id: fields[idx - 1].id, sortOrder: field.sortOrder });
+                            }
+                          }}>
+                            <ChevronUp className="w-3 h-3" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-5 w-5" disabled={idx === fields.length - 1} onClick={() => {
+                            if (idx < fields.length - 1) {
+                              moveFieldMutation.mutate({ id: field.id, sortOrder: fields[idx + 1].sortOrder });
+                              moveFieldMutation.mutate({ id: fields[idx + 1].id, sortOrder: field.sortOrder });
+                            }
+                          }}>
+                            <ChevronDown className="w-3 h-3" />
+                          </Button>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="font-medium text-sm">{field.label}</div>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Badge variant="outline" className="text-[10px]">
+                              {field.fieldType === "text" ? "Short Text" :
+                               field.fieldType === "textarea" ? "Long Text" :
+                               field.fieldType === "select" ? "Dropdown" :
+                               field.fieldType === "checkbox" ? "Checkbox" : field.fieldType}
+                            </Badge>
+                            {field.required === 1 && <Badge variant="secondary" className="text-[10px]">Required</Badge>}
+                            {field.fieldType === "select" && field.options && (
+                              <span className="truncate">Options: {field.options}</span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => {
+                            setEditingField(field);
+                            setFieldForm({
+                              label: field.label,
+                              fieldType: field.fieldType,
+                              options: field.options || "",
+                              required: field.required,
+                            });
+                            setShowFieldDialog(true);
+                          }} data-testid={`button-edit-field-${field.id}`}>
+                            <Pencil className="w-3 h-3" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => {
+                            deleteFieldMutation.mutate(field.id);
+                          }} data-testid={`button-delete-field-${field.id}`}>
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {fields.length > 0 && (
+                  <div className="mt-6 p-4 border rounded-lg bg-muted/30">
+                    <h4 className="font-medium mb-3 text-sm">Form Preview</h4>
+                    <div className="space-y-3">
+                      {fields.map(field => (
+                        <div key={field.id}>
+                          <Label className="text-sm">{field.label} {field.required === 1 && <span className="text-destructive">*</span>}</Label>
+                          {field.fieldType === "text" && <Input disabled placeholder={`Enter ${field.label.toLowerCase()}...`} className="mt-1" />}
+                          {field.fieldType === "textarea" && <Textarea disabled placeholder={`Enter ${field.label.toLowerCase()}...`} className="mt-1" />}
+                          {field.fieldType === "select" && (
+                            <Select disabled>
+                              <SelectTrigger className="mt-1"><SelectValue placeholder="Select..." /></SelectTrigger>
+                              <SelectContent>
+                                {field.options?.split(",").map((opt: string, i: number) => (
+                                  <SelectItem key={i} value={opt.trim()}>{opt.trim()}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                          {field.fieldType === "checkbox" && (
+                            <div className="flex items-center gap-2 mt-1">
+                              <input type="checkbox" disabled className="h-4 w-4" />
+                              <span className="text-sm text-muted-foreground">Yes / No</span>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </CardContent>
+
+      <Dialog open={showTemplateDialog} onOpenChange={(open) => { setShowTemplateDialog(open); if (!open) { setEditingTemplate(null); setTemplateName(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingTemplate ? "Edit Template" : "New Class Log Template"}</DialogTitle>
+            <DialogDescription>{editingTemplate ? "Update the template name." : "Give your class log template a name."}</DialogDescription>
+          </DialogHeader>
+          <div>
+            <Label>Template Name *</Label>
+            <Input value={templateName} onChange={e => setTemplateName(e.target.value)} placeholder="e.g. Standard Class Log" data-testid="input-template-name" />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowTemplateDialog(false)}>Cancel</Button>
+            <Button onClick={() => {
+              if (!templateName.trim()) { toast({ title: "Name required", variant: "destructive" }); return; }
+              if (editingTemplate) {
+                updateTemplateMutation.mutate({ id: editingTemplate.id, data: { name: templateName } });
+              } else {
+                createTemplateMutation.mutate({ name: templateName });
+              }
+            }} disabled={createTemplateMutation.isPending || updateTemplateMutation.isPending} data-testid="button-save-template">
+              {(createTemplateMutation.isPending || updateTemplateMutation.isPending) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {editingTemplate ? "Save" : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showFieldDialog} onOpenChange={(open) => { setShowFieldDialog(open); if (!open) { setEditingField(null); setFieldForm({ label: "", fieldType: "text", options: "", required: 0 }); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingField ? "Edit Field" : "Add Field"}</DialogTitle>
+            <DialogDescription>Configure the field that instructors will fill out.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Label *</Label>
+              <Input value={fieldForm.label} onChange={e => setFieldForm(f => ({ ...f, label: e.target.value }))} placeholder="e.g. Techniques Covered" data-testid="input-field-label" />
+            </div>
+            <div>
+              <Label>Field Type</Label>
+              <Select value={fieldForm.fieldType} onValueChange={v => setFieldForm(f => ({ ...f, fieldType: v }))}>
+                <SelectTrigger data-testid="select-field-type"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="text">Short Text</SelectItem>
+                  <SelectItem value="textarea">Long Text</SelectItem>
+                  <SelectItem value="select">Dropdown</SelectItem>
+                  <SelectItem value="checkbox">Checkbox</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {fieldForm.fieldType === "select" && (
+              <div>
+                <Label>Options (comma-separated)</Label>
+                <Input value={fieldForm.options} onChange={e => setFieldForm(f => ({ ...f, options: e.target.value }))} placeholder="e.g. Striking, Grappling, Kata, Sparring" data-testid="input-field-options" />
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={fieldForm.required === 1}
+                onChange={e => setFieldForm(f => ({ ...f, required: e.target.checked ? 1 : 0 }))}
+                className="h-4 w-4"
+                data-testid="checkbox-field-required"
+              />
+              <Label className="text-sm">Required field</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowFieldDialog(false)}>Cancel</Button>
+            <Button onClick={() => {
+              if (!fieldForm.label.trim()) { toast({ title: "Label required", variant: "destructive" }); return; }
+              const data = { ...fieldForm, sortOrder: editingField?.sortOrder ?? fields.length };
+              if (editingField) {
+                updateFieldMutation.mutate({ id: editingField.id, data });
+              } else {
+                createFieldMutation.mutate(data);
+              }
+            }} disabled={createFieldMutation.isPending || updateFieldMutation.isPending} data-testid="button-save-field">
+              {(createFieldMutation.isPending || updateFieldMutation.isPending) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {editingField ? "Save" : "Add Field"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
