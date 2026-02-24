@@ -9152,7 +9152,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/trial-bookings/class/:classId/date/:date", protectedRoute, requirePermission("prospects.view"), async (req, res) => {
+  app.get("/api/trial-bookings/class/:classId/date/:date", protectedRoute, async (req, res) => {
     try {
       const userId = getUserId(req);
       const { classId, date } = req.params;
@@ -9195,6 +9195,18 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error updating trial booking:", error);
       res.status(500).json({ message: "Failed to update trial booking" });
+    }
+  });
+
+  app.delete("/api/trial-bookings/:id", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      await storage.deleteTrialBooking(userId, id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting trial booking:", error);
+      res.status(500).json({ message: "Failed to delete trial booking" });
     }
   });
 

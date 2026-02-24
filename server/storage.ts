@@ -837,6 +837,7 @@ export interface IStorage {
   getTrialBookingsByProspect(userId: string, prospectId: string): Promise<TrialBooking[]>;
   createTrialBooking(userId: string, data: Omit<InsertTrialBooking, 'userId'>): Promise<TrialBooking>;
   updateTrialBooking(userId: string, id: string, data: Partial<Omit<InsertTrialBooking, 'userId'>>): Promise<TrialBooking>;
+  deleteTrialBooking(userId: string, id: string): Promise<void>;
 
   // Prospect Outcomes
   getProspectOutcomes(userId: string, prospectId: string): Promise<ProspectOutcome[]>;
@@ -4519,6 +4520,11 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(trialBookings.id, id), eq(trialBookings.userId, userId)))
       .returning();
     return updated;
+  }
+
+  async deleteTrialBooking(userId: string, id: string): Promise<void> {
+    await db.delete(trialBookings)
+      .where(and(eq(trialBookings.id, id), eq(trialBookings.userId, userId)));
   }
 
   // ========== Prospect Outcomes ==========

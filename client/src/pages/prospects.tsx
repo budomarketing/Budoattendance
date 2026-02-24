@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient as qc } from "@/lib/queryClient";
-import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { DndContext, DragOverlay, closestCenter, PointerSensor, useSensor, useSensors, type DragStartEvent, type DragEndEvent, type DragOverEvent, useDroppable } from "@dnd-kit/core";
 import { useDraggable } from "@dnd-kit/core";
 import type { Prospect, PipelineStage, TrialType, TrialBooking, ProspectOutcome, ClassSession } from "@shared/schema";
@@ -136,6 +136,9 @@ export default function Prospects() {
   const [showBookTrialDialog, setShowBookTrialDialog] = useState(false);
   const [showConvertDialog, setShowConvertDialog] = useState(false);
   const [showAddTrialTypeDialog, setShowAddTrialTypeDialog] = useState(false);
+  const [showEditTrialDialog, setShowEditTrialDialog] = useState(false);
+  const [editingTrial, setEditingTrial] = useState<TrialBooking | null>(null);
+  const [editTrialForm, setEditTrialForm] = useState({ classId: "", startAt: "", status: "BOOKED" });
   const [selectedProspect, setSelectedProspect] = useState<Prospect | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [newTrialType, setNewTrialType] = useState({ name: "", trialKind: "FREE", price: "", durationMode: "ONE_CLASS", durationValue: 0 });
@@ -234,6 +237,35 @@ export default function Prospects() {
       toast({ title: "Trial booked" });
     },
     onError: () => toast({ title: "Error", description: "Failed to book trial.", variant: "destructive" }),
+  });
+
+  const updateTrialMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Record<string, unknown> }) => {
+      const res = await apiRequest("PATCH", `/api/trial-bookings/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trial-bookings/prospect", selectedProspect?.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/prospects"] });
+      setShowEditTrialDialog(false);
+      setEditingTrial(null);
+      toast({ title: "Trial updated" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to update trial.", variant: "destructive" }),
+  });
+
+  const deleteTrialMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/trial-bookings/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trial-bookings/prospect", selectedProspect?.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/prospects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/prospects-kpis"] });
+      toast({ title: "Trial booking deleted" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to delete trial.", variant: "destructive" }),
   });
 
   const createTrialTypeMutation = useMutation({
@@ -901,18 +933,58 @@ export default function Prospects() {
                       <TableHeader>
                         <TableRow>
                           <TableHead>Date</TableHead>
+                          <TableHead>Class</TableHead>
                           <TableHead>Status</TableHead>
                           <TableHead>Paid</TableHead>
+                          <TableHead className="w-[80px]"></TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {trialBookings.map(tb => (
-                          <TableRow key={tb.id} data-testid={`row-trial-${tb.id}`}>
-                            <TableCell>{tb.startAt ? new Date(tb.startAt).toLocaleDateString("en-GB") : "—"}</TableCell>
-                            <TableCell><Badge variant="outline">{tb.status}</Badge></TableCell>
-                            <TableCell>{tb.paidStatus}</TableCell>
-                          </TableRow>
-                        ))}
+                        {trialBookings.map(tb => {
+                          const linkedClass = classes.find(c => c.id === tb.classId);
+                          return (
+                            <TableRow key={tb.id} data-testid={`row-trial-${tb.id}`}>
+                              <TableCell>{tb.startAt ? new Date(tb.startAt + 'T00:00:00').toLocaleDateString("en-GB") : "—"}</TableCell>
+                              <TableCell className="text-xs">{linkedClass ? linkedClass.name : "—"}</TableCell>
+                              <TableCell><Badge variant="outline">{tb.status}</Badge></TableCell>
+                              <TableCell>{tb.paidStatus}</TableCell>
+                              <TableCell>
+                                <div className="flex items-center gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    onClick={() => {
+                                      setEditingTrial(tb);
+                                      setEditTrialForm({
+                                        classId: tb.classId || "",
+                                        startAt: tb.startAt || "",
+                                        status: tb.status,
+                                      });
+                                      setShowEditTrialDialog(true);
+                                    }}
+                                    data-testid={`button-edit-trial-${tb.id}`}
+                                  >
+                                    <Edit className="w-3.5 h-3.5" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 text-destructive hover:text-destructive"
+                                    onClick={() => {
+                                      if (confirm("Delete this trial booking?")) {
+                                        deleteTrialMutation.mutate(tb.id);
+                                      }
+                                    }}
+                                    data-testid={`button-delete-trial-${tb.id}`}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
                       </TableBody>
                     </Table>
                   </div>
@@ -984,6 +1056,64 @@ export default function Prospects() {
             <Button onClick={handleBookTrial} disabled={bookTrialMutation.isPending} data-testid="button-submit-book-trial">
               {bookTrialMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Book Trial
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Trial Dialog */}
+      <Dialog open={showEditTrialDialog} onOpenChange={setShowEditTrialDialog}>
+        <DialogContent className="max-w-[95vw] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Trial Booking</DialogTitle>
+            <DialogDescription>Update the trial booking details.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Class</Label>
+              <Select value={editTrialForm.classId} onValueChange={v => setEditTrialForm(f => ({ ...f, classId: v }))}>
+                <SelectTrigger data-testid="select-edit-trial-class"><SelectValue placeholder="Select class (optional)" /></SelectTrigger>
+                <SelectContent>
+                  {classes.map(c => <SelectItem key={c.id} value={c.id}>{c.name} ({c.day} {c.time})</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Date *</Label>
+              <Input type="date" value={editTrialForm.startAt} onChange={e => setEditTrialForm(f => ({ ...f, startAt: e.target.value }))} data-testid="input-edit-trial-date" />
+            </div>
+            <div>
+              <Label>Status</Label>
+              <Select value={editTrialForm.status} onValueChange={v => setEditTrialForm(f => ({ ...f, status: v }))}>
+                <SelectTrigger data-testid="select-edit-trial-status"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="BOOKED">Booked</SelectItem>
+                  <SelectItem value="ATTENDED">Attended</SelectItem>
+                  <SelectItem value="NO_SHOW">No Show</SelectItem>
+                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditTrialDialog(false)}>Cancel</Button>
+            <Button
+              onClick={() => {
+                if (!editingTrial) return;
+                updateTrialMutation.mutate({
+                  id: editingTrial.id,
+                  data: {
+                    classId: editTrialForm.classId || null,
+                    startAt: editTrialForm.startAt,
+                    status: editTrialForm.status,
+                  },
+                });
+              }}
+              disabled={updateTrialMutation.isPending}
+              data-testid="button-submit-edit-trial"
+            >
+              {updateTrialMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Save Changes
             </Button>
           </DialogFooter>
         </DialogContent>
