@@ -48,7 +48,9 @@ type InternalCalendarEvent = {
   color?: string;
   dbId?: string;
   date?: string;
+  endDate?: string;
   allDay?: boolean;
+  locationId?: string;
 };
 
 type ViewMode = "month" | "week";
@@ -154,10 +156,10 @@ function EventBadge({ event, onDragStart, onClick }: {
       data-testid={`event-badge-${event.id}`}
       className={`text-xs px-1.5 py-0.5 rounded border truncate cursor-pointer transition-all hover:opacity-80 ${
         event.type === "custom" ? "font-medium" : colorClasses
-      } ${event.type === "custom" && event.dbId ? "cursor-grab active:cursor-grabbing" : ""}`}
+      } ${event.type === "custom" && event.dbId && onDragStart ? "cursor-grab active:cursor-grabbing" : ""}`}
       style={customStyle}
       title={`${event.time ? event.time + " - " : ""}${event.title}`}
-      draggable={event.type === "custom" && !!event.dbId}
+      draggable={event.type === "custom" && !!event.dbId && !!onDragStart}
       onDragStart={onDragStart}
       onClick={(e) => { e.stopPropagation(); onClick?.(); }}
     >
@@ -301,12 +303,12 @@ function EventFormDialog({ open, onOpenChange, event, date, locations, onSave, i
     description: event?.description || "",
     eventType: event?.eventType || defaultType.value,
     date: event?.date || date || formatDateKey(new Date()),
-    endDate: "",
+    endDate: event?.endDate || "",
     time: event?.time || "",
     endTime: event?.endTime || "",
     allDay: event?.allDay !== undefined ? event.allDay : true,
     color: event?.color || defaultType.color,
-    locationId: "",
+    locationId: event?.locationId || "",
   });
 
   const handleTypeChange = (val: string) => {
@@ -675,7 +677,9 @@ export default function SchoolCalendar() {
           endTime: ce.endTime || undefined,
           color: ce.color,
           date: ce.date,
+          endDate: ce.endDate || undefined,
           allDay: ce.allDay === 1,
+          locationId: ce.locationId || undefined,
         });
         cursor.setDate(cursor.getDate() + 1);
       }
@@ -736,8 +740,10 @@ export default function SchoolCalendar() {
     setEditingEvent({
       ...event,
       date: dbEvent.date,
+      endDate: dbEvent.endDate || undefined,
       allDay: dbEvent.allDay === 1,
       endTime: dbEvent.endTime || undefined,
+      locationId: dbEvent.locationId || undefined,
     });
     setNewEventDate(dbEvent.date);
     setShowEventDialog(true);
@@ -752,11 +758,11 @@ export default function SchoolCalendar() {
   };
 
   const handleDragStart = useCallback((e: React.DragEvent, event: InternalCalendarEvent) => {
-    if (!event.dbId) return;
+    if (!event.dbId || !canManage) return;
     setDraggedEvent(event);
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", event.dbId);
-  }, []);
+  }, [canManage]);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     if (!draggedEvent) return;
