@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange } from "lucide-react";
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Search } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { awardTypesApi, studentAwardsApi, attendanceApi, attendanceSessionsApi, AwardType, AttendanceSessionData } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
@@ -70,7 +70,9 @@ export default function Classes() {
   const [isEditClassOpen, setIsEditClassOpen] = useState(false);
   const [attendanceState, setAttendanceState] = useState<Record<string, 'present' | 'absent' | 'unset'>>({});
   const [studentToAdd, setStudentToAdd] = useState("");
+  const [rosterSearch, setRosterSearch] = useState("");
   const [adhocStudentId, setAdhocStudentId] = useState("");
+  const [adhocSearch, setAdhocSearch] = useState("");
   const [adhocStudentIds, setAdhocStudentIds] = useState<string[]>([]);
   const [adhocIsCatchUp, setAdhocIsCatchUp] = useState(false);
   const [catchUpStudents, setCatchUpStudents] = useState<Set<string>>(new Set());
@@ -87,6 +89,7 @@ export default function Classes() {
   const [qrClassName, setQrClassName] = useState<string>("");
   const [currentSession, setCurrentSession] = useState<AttendanceSessionData | null>(null);
   const [deletingSession, setDeletingSession] = useState(false);
+  const [attendanceSearch, setAttendanceSearch] = useState("");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -572,6 +575,7 @@ export default function Classes() {
       });
       
       setStudentToAdd("");
+      setRosterSearch("");
       toast({
         title: "Student Added",
         description: "Student successfully added to class roster."
@@ -1433,6 +1437,7 @@ export default function Classes() {
           if (!open) {
             setIsManageStudentsOpen(false);
             setStudentToAdd("");
+            setRosterSearch("");
           }
         }}>
           <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
@@ -1444,20 +1449,42 @@ export default function Classes() {
             </DialogHeader>
             
             <div className="space-y-4 py-4">
-              <div className="flex gap-2">
-                <Select value={studentToAdd} onValueChange={setStudentToAdd}>
-                  <SelectTrigger className="flex-1">
-                    <SelectValue placeholder="Select student to add..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {students.filter(s => !selectedClass.studentIds.includes(s.id)).map(student => (
-                      <SelectItem key={student.id} value={student.id}>
-                        {student.firstName} {student.lastName} ({student.rank})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button onClick={handleAddStudent} disabled={!studentToAdd}>Add</Button>
+              <div className="flex flex-col gap-2">
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Type to search students..."
+                      value={rosterSearch}
+                      onChange={(e) => setRosterSearch(e.target.value)}
+                      className="pl-9"
+                      data-testid="input-roster-search"
+                    />
+                  </div>
+                  <Button onClick={handleAddStudent} disabled={!studentToAdd}>Add</Button>
+                </div>
+                {rosterSearch.trim() && (() => {
+                  const filtered = students
+                    .filter(s => !selectedClass.studentIds.includes(s.id))
+                    .filter(s => `${s.firstName} ${s.lastName}`.toLowerCase().includes(rosterSearch.toLowerCase()));
+                  return filtered.length > 0 ? (
+                    <div className="border rounded-md divide-y max-h-[150px] overflow-y-auto">
+                      {filtered.map(student => (
+                        <button
+                          key={student.id}
+                          className={`w-full text-left px-3 py-2 text-sm hover:bg-accent flex items-center justify-between ${studentToAdd === student.id ? 'bg-accent' : ''}`}
+                          onClick={() => { setStudentToAdd(student.id); setRosterSearch(`${student.firstName} ${student.lastName}`); }}
+                          data-testid={`roster-student-${student.id}`}
+                        >
+                          <span>{student.firstName} {student.lastName}</span>
+                          <span className="text-xs text-muted-foreground">{student.rank}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground px-1">No matching students found.</p>
+                  );
+                })()}
               </div>
 
               <div className="border rounded-md divide-y max-h-[300px] overflow-y-auto">
@@ -1507,7 +1534,10 @@ export default function Classes() {
           if (!open) {
             setIsAttendanceOpen(false);
             setAdhocStudentIds([]);
+            setAdhocSearch("");
+            setAdhocStudentId("");
             setAttendanceState({});
+            setAttendanceSearch("");
             setCatchUpStudents(new Set());
             setCurrentSession(null);
           }
@@ -1638,55 +1668,75 @@ export default function Classes() {
             </div>
 
             <div className="flex flex-col gap-2 mb-2 p-2 bg-muted/30 rounded-md">
-              <div className="flex flex-wrap items-center gap-2">
-                <Select value={adhocStudentId} onValueChange={setAdhocStudentId}>
-                  <SelectTrigger className="flex-1 min-w-[150px] h-8 text-sm">
-                    <SelectValue placeholder="Add student ad-hoc..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {students
-                      .filter(s => !selectedClass.studentIds.includes(s.id) && !adhocStudentIds.includes(s.id))
-                      .map(student => (
-                        <SelectItem key={student.id} value={student.id}>
-                          {student.firstName} {student.lastName}
-                        </SelectItem>
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[150px]">
+                    <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                    <Input
+                      placeholder="Search to add student..."
+                      value={adhocSearch}
+                      onChange={(e) => { setAdhocSearch(e.target.value); setAdhocStudentId(""); }}
+                      className="h-8 text-sm pl-7"
+                      data-testid="input-adhoc-search"
+                    />
+                  </div>
+                  <Button size="sm" variant="secondary" className="h-8" onClick={() => { handleAdhocAdd(); setAdhocSearch(""); }} disabled={!adhocStudentId}>
+                    <Plus className="w-3 h-3 mr-1" /> Add
+                  </Button>
+                  <div className="hidden sm:block w-px h-6 bg-border mx-1" />
+                  <Dialog open={walkinDialogOpen} onOpenChange={setWalkinDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button size="sm" variant="outline" className="h-8">
+                        <UserPlus className="w-3 h-3 mr-1" /> Walk-in
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[400px] max-h-[90vh] overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle>Walk-in Registration</DialogTitle>
+                        <DialogDescription>Quickly add a new student for this class.</DialogDescription>
+                      </DialogHeader>
+                      <div className="grid gap-3 py-2">
+                        <div className="grid gap-1">
+                          <Label>First Name</Label>
+                          <Input value={walkinForm.firstName} onChange={e => setWalkinForm({...walkinForm, firstName: e.target.value})} />
+                        </div>
+                        <div className="grid gap-1">
+                          <Label>Last Name</Label>
+                          <Input value={walkinForm.lastName} onChange={e => setWalkinForm({...walkinForm, lastName: e.target.value})} />
+                        </div>
+                        <div className="grid gap-1">
+                          <Label>Email (Optional)</Label>
+                          <Input value={walkinForm.email} onChange={e => setWalkinForm({...walkinForm, email: e.target.value})} />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button onClick={handleWalkinSubmit}>Register & Mark Present</Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+                {adhocSearch.trim() && !adhocStudentId && (() => {
+                  const filtered = students
+                    .filter(s => !selectedClass.studentIds.includes(s.id) && !adhocStudentIds.includes(s.id))
+                    .filter(s => `${s.firstName} ${s.lastName}`.toLowerCase().includes(adhocSearch.toLowerCase()));
+                  return filtered.length > 0 ? (
+                    <div className="border rounded-md divide-y max-h-[120px] overflow-y-auto">
+                      {filtered.map(student => (
+                        <button
+                          key={student.id}
+                          className="w-full text-left px-3 py-1.5 text-sm hover:bg-accent flex items-center justify-between"
+                          onClick={() => { setAdhocStudentId(student.id); setAdhocSearch(`${student.firstName} ${student.lastName}`); }}
+                          data-testid={`adhoc-student-${student.id}`}
+                        >
+                          <span>{student.firstName} {student.lastName}</span>
+                          <span className="text-xs text-muted-foreground">{student.rank}</span>
+                        </button>
                       ))}
-                  </SelectContent>
-                </Select>
-                <Button size="sm" variant="secondary" className="h-8" onClick={handleAdhocAdd} disabled={!adhocStudentId}>
-                  <Plus className="w-3 h-3 mr-1" /> Add
-                </Button>
-                <div className="hidden sm:block w-px h-6 bg-border mx-1" />
-                <Dialog open={walkinDialogOpen} onOpenChange={setWalkinDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button size="sm" variant="outline" className="h-8">
-                      <UserPlus className="w-3 h-3 mr-1" /> Walk-in
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="sm:max-w-[400px] max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                      <DialogTitle>Walk-in Registration</DialogTitle>
-                      <DialogDescription>Quickly add a new student for this class.</DialogDescription>
-                    </DialogHeader>
-                    <div className="grid gap-3 py-2">
-                      <div className="grid gap-1">
-                        <Label>First Name</Label>
-                        <Input value={walkinForm.firstName} onChange={e => setWalkinForm({...walkinForm, firstName: e.target.value})} />
-                      </div>
-                      <div className="grid gap-1">
-                        <Label>Last Name</Label>
-                        <Input value={walkinForm.lastName} onChange={e => setWalkinForm({...walkinForm, lastName: e.target.value})} />
-                      </div>
-                      <div className="grid gap-1">
-                        <Label>Email (Optional)</Label>
-                        <Input value={walkinForm.email} onChange={e => setWalkinForm({...walkinForm, email: e.target.value})} />
-                      </div>
                     </div>
-                    <DialogFooter>
-                      <Button onClick={handleWalkinSubmit}>Register & Mark Present</Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
+                  ) : (
+                    <p className="text-xs text-muted-foreground px-1">No matching students found.</p>
+                  );
+                })()}
               </div>
               {adhocStudentId && (
                 <div className="flex items-center gap-2 pl-1">
@@ -1703,6 +1753,19 @@ export default function Classes() {
               )}
             </div>
 
+            {(selectedClass.studentIds.length + adhocStudentIds.length) > 5 && (
+              <div className="relative">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Filter students..."
+                  value={attendanceSearch}
+                  onChange={(e) => setAttendanceSearch(e.target.value)}
+                  className="pl-9 h-9"
+                  data-testid="input-attendance-search"
+                />
+              </div>
+            )}
+
             <div className="flex-1 overflow-y-auto py-4 space-y-1 pr-2 relative">
               {loadingAttendance && (
                 <div className="absolute inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-10">
@@ -1710,7 +1773,14 @@ export default function Classes() {
                 </div>
               )}
               {(selectedClass.studentIds.length > 0 || adhocStudentIds.length > 0) ? (
-                [...selectedClass.studentIds, ...adhocStudentIds].map((studentId) => {
+                [...selectedClass.studentIds, ...adhocStudentIds]
+                .filter((studentId) => {
+                  if (!attendanceSearch.trim()) return true;
+                  const student = students.find(s => s.id === studentId);
+                  if (!student) return false;
+                  return `${student.firstName} ${student.lastName}`.toLowerCase().includes(attendanceSearch.toLowerCase());
+                })
+                .map((studentId) => {
                   const student = students.find(s => s.id === studentId);
                   if (!student) return null;
                   const status = attendanceState[student.id] || 'unset';
