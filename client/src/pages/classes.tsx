@@ -214,12 +214,20 @@ export default function Classes() {
     printWindow.print();
   };
 
-  // Reset attendance state when dialog opens for a new class
+  const pendingAttendanceDateRef = useRef<string | null>(null);
+
+  const openAttendanceForDate = (session: ClassSession, date: Date) => {
+    const dateStr = date.toISOString().split('T')[0];
+    pendingAttendanceDateRef.current = dateStr;
+    setSelectedClass(session);
+    setIsAttendanceOpen(true);
+  };
+
   useEffect(() => {
     if (isAttendanceOpen && selectedClass) {
-      const today = new Date().toISOString().split('T')[0];
-      setSelectedAttendanceDate(today);
-      // The date-driven effect below will handle the fetch
+      const dateToUse = pendingAttendanceDateRef.current || new Date().toISOString().split('T')[0];
+      setSelectedAttendanceDate(dateToUse);
+      pendingAttendanceDateRef.current = null;
     }
   }, [isAttendanceOpen, selectedClass]);
 
@@ -1343,7 +1351,7 @@ export default function Classes() {
                               <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => { setSelectedClass(session); setIsManageStudentsOpen(true); }}>
                                 Roster
                               </Button>
-                              <Button size="sm" className="text-xs h-7" onClick={() => { setSelectedClass(session); setIsAttendanceOpen(true); }}>
+                              <Button size="sm" className="text-xs h-7" onClick={() => openAttendanceForDate(session, date)}>
                                 Attendance
                               </Button>
                             </CardFooter>
@@ -1429,7 +1437,7 @@ export default function Classes() {
                         <UserPlus className="w-4 h-4 mr-2" />
                         Roster
                       </Button>
-                      <Button className="w-full" onClick={() => { setSelectedClass(session); setIsAttendanceOpen(true); }}>
+                      <Button className="w-full" onClick={() => openAttendanceForDate(session, viewDate)}>
                         Attendance
                       </Button>
                     </CardFooter>
@@ -1527,7 +1535,13 @@ export default function Classes() {
                           <UserPlus className="w-4 h-4 mr-2" />
                           Roster
                         </Button>
-                        <Button className="w-full" onClick={() => { setSelectedClass(session); setIsAttendanceOpen(true); }}>
+                        <Button className="w-full" onClick={() => {
+                          const dayIndex = allDays.indexOf(day);
+                          const monday = getMonday(viewDate);
+                          const dateForDay = new Date(monday);
+                          dateForDay.setDate(monday.getDate() + dayIndex);
+                          openAttendanceForDate(session, dateForDay);
+                        }}>
                           Attendance
                         </Button>
                       </CardFooter>
