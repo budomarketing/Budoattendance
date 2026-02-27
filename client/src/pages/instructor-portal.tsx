@@ -1530,17 +1530,29 @@ interface InstructorTimesheetEntry {
 }
 
 function InstructorTimesheetsTab({ token }: { token: string }) {
+  const { toast } = useToast();
   const [sheets, setSheets] = useState<InstructorTimesheetData[]>([]);
   const [selectedSheet, setSelectedSheet] = useState<InstructorTimesheetData | null>(null);
   const [entries, setEntries] = useState<InstructorTimesheetEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingEntries, setLoadingEntries] = useState(false);
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [entryForm, setEntryForm] = useState({
+    date: "",
+    startTime: "09:00",
+    endTime: "17:00",
+    breakMinutes: 0,
+    role: "",
+    location: "",
+    notes: "",
+  });
 
-  const authHeaders = { 'Authorization': `Bearer ${token}` };
+  const authHeaders = { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' };
 
   useEffect(() => {
     setLoading(true);
-    fetch('/api/instructor-portal/timesheets', { headers: authHeaders })
+    fetch('/api/instructor-portal/timesheets', { headers: { 'Authorization': `Bearer ${token}` } })
       .then(res => res.ok ? res.json() : [])
       .then(data => setSheets(data))
       .catch(() => setSheets([]))
@@ -1551,10 +1563,64 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
     setSelectedSheet(sheet);
     setLoadingEntries(true);
     try {
-      const res = await fetch(`/api/instructor-portal/timesheets/${sheet.id}/entries`, { headers: authHeaders });
+      const res = await fetch(`/api/instructor-portal/timesheets/${sheet.id}/entries`, { headers: { 'Authorization': `Bearer ${token}` } });
       if (res.ok) setEntries(await res.json());
     } catch {}
     setLoadingEntries(false);
+  };
+
+  const refreshEntries = async () => {
+    if (!selectedSheet) return;
+    try {
+      const res = await fetch(`/api/instructor-portal/timesheets/${selectedSheet.id}/entries`, { headers: { 'Authorization': `Bearer ${token}` } });
+      if (res.ok) setEntries(await res.json());
+    } catch {}
+  };
+
+  const addEntry = async () => {
+    if (!selectedSheet || !entryForm.date || !entryForm.startTime || !entryForm.endTime) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/instructor-portal/timesheets/${selectedSheet.id}/entries`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify(entryForm),
+      });
+      if (res.ok) {
+        toast({ title: "Hours logged", description: "Your hours have been added to this timesheet" });
+        setShowAddDialog(false);
+        resetForm();
+        await refreshEntries();
+      } else {
+        const err = await res.json();
+        toast({ title: "Error", description: err.message || "Failed to add hours", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to add hours", variant: "destructive" });
+    }
+    setSubmitting(false);
+  };
+
+  const deleteEntry = async (id: string) => {
+    try {
+      const res = await fetch(`/api/instructor-portal/timesheet-entries/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (res.ok) {
+        toast({ title: "Entry removed" });
+        await refreshEntries();
+      } else {
+        const err = await res.json();
+        toast({ title: "Error", description: err.message || "Failed to delete", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to delete entry", variant: "destructive" });
+    }
+  };
+
+  const resetForm = () => {
+    setEntryForm({ date: "", startTime: "09:00", endTime: "17:00", breakMinutes: 0, role: "", location: "", notes: "" });
   };
 
   const calcHours = (start: string, end: string, breakMins: number) => {
@@ -1570,14 +1636,20 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
     return (
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => { setSelectedSheet(null); setEntries([]); }} data-testid="button-back-timesheets">
-              <ChevronRight className="w-5 h-5 rotate-180" />
-            </Button>
-            <div>
-              <CardTitle>{selectedSheet.title}</CardTitle>
-              <CardDescription>Week starting: {selectedSheet.weekStarting}</CardDescription>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="icon" onClick={() => { setSelectedSheet(null); setEntries([]); }} data-testid="button-back-timesheets">
+                <ChevronRight className="w-5 h-5 rotate-180" />
+              </Button>
+              <div>
+                <CardTitle>{selectedSheet.title}</CardTitle>
+                <CardDescription>Week starting: {selectedSheet.weekStarting}</CardDescription>
+              </div>
             </div>
+            <Button size="sm" onClick={() => { resetForm(); setShowAddDialog(true); }} data-testid="button-add-hours">
+              <Clock className="w-4 h-4 mr-2" />
+              Log Hours
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -1586,7 +1658,7 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
           ) : entries.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <Calendar className="w-10 h-10 mx-auto mb-3 opacity-50" />
-              <p>No shifts assigned to you in this timesheet.</p>
+              <p>No hours logged yet. Tap "Log Hours" to add your worked hours.</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -1599,7 +1671,12 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
                   <div key={entry.id} className="p-3 border rounded-lg" data-testid={`timesheet-entry-${entry.id}`}>
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-medium">{entry.date}</span>
-                      <Badge variant="outline">{calcHours(entry.startTime, entry.endTime, entry.breakMinutes || 0)}h</Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline">{calcHours(entry.startTime, entry.endTime, entry.breakMinutes || 0)}h</Badge>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => deleteEntry(entry.id)} data-testid={`button-delete-entry-${entry.id}`}>
+                          <X className="w-3 h-3 text-red-500" />
+                        </Button>
+                      </div>
                     </div>
                     <div className="text-sm text-muted-foreground space-y-1">
                       <div className="flex items-center gap-2">
@@ -1617,6 +1694,56 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
             </div>
           )}
         </CardContent>
+
+        <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+          <DialogContent className="w-[95vw] sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Log Your Hours</DialogTitle>
+              <DialogDescription>Add the hours you worked for this timesheet period</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label>Date</Label>
+                <Input type="date" value={entryForm.date} onChange={e => setEntryForm(f => ({ ...f, date: e.target.value }))} data-testid="input-hours-date" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Start Time</Label>
+                  <Input type="time" value={entryForm.startTime} onChange={e => setEntryForm(f => ({ ...f, startTime: e.target.value }))} data-testid="input-hours-start" />
+                </div>
+                <div>
+                  <Label>End Time</Label>
+                  <Input type="time" value={entryForm.endTime} onChange={e => setEntryForm(f => ({ ...f, endTime: e.target.value }))} data-testid="input-hours-end" />
+                </div>
+              </div>
+              <div>
+                <Label>Break (minutes)</Label>
+                <Input type="number" min={0} value={entryForm.breakMinutes} onChange={e => setEntryForm(f => ({ ...f, breakMinutes: parseInt(e.target.value) || 0 }))} data-testid="input-hours-break" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Role (optional)</Label>
+                  <Input value={entryForm.role} onChange={e => setEntryForm(f => ({ ...f, role: e.target.value }))} placeholder="e.g. Lead Instructor" data-testid="input-hours-role" />
+                </div>
+                <div>
+                  <Label>Location (optional)</Label>
+                  <Input value={entryForm.location} onChange={e => setEntryForm(f => ({ ...f, location: e.target.value }))} placeholder="e.g. Main Hall" data-testid="input-hours-location" />
+                </div>
+              </div>
+              <div>
+                <Label>Notes (optional)</Label>
+                <Textarea value={entryForm.notes} onChange={e => setEntryForm(f => ({ ...f, notes: e.target.value }))} placeholder="Any additional notes about this shift" data-testid="input-hours-notes" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowAddDialog(false)}>Cancel</Button>
+              <Button onClick={addEntry} disabled={submitting || !entryForm.date || !entryForm.startTime || !entryForm.endTime} data-testid="button-submit-hours">
+                {submitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Log Hours
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </Card>
     );
   }
@@ -1625,7 +1752,7 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Timesheets</CardTitle>
-        <CardDescription>View your published timesheets and scheduled shifts</CardDescription>
+        <CardDescription>View your timesheets and log your worked hours</CardDescription>
       </CardHeader>
       <CardContent>
         {loading ? (

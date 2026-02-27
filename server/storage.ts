@@ -917,6 +917,7 @@ export interface IStorage {
   updateTimesheet(userId: string, id: string, data: Partial<Omit<InsertTimesheet, 'userId'>>): Promise<Timesheet>;
   deleteTimesheet(userId: string, id: string): Promise<void>;
   getTimesheetEntries(userId: string, timesheetId: string): Promise<TimesheetEntry[]>;
+  getTimesheetEntry(userId: string, id: string): Promise<TimesheetEntry | undefined>;
   createTimesheetEntry(userId: string, data: Omit<InsertTimesheetEntry, 'userId'>): Promise<TimesheetEntry>;
   updateTimesheetEntry(userId: string, id: string, data: Partial<Omit<InsertTimesheetEntry, 'userId'>>): Promise<TimesheetEntry>;
   deleteTimesheetEntry(userId: string, id: string): Promise<void>;
@@ -5160,6 +5161,12 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(timesheetEntries)
       .where(and(eq(timesheetEntries.userId, userId), eq(timesheetEntries.timesheetId, timesheetId)))
       .orderBy(asc(timesheetEntries.date), asc(timesheetEntries.startTime));
+  }
+
+  async getTimesheetEntry(userId: string, id: string): Promise<TimesheetEntry | undefined> {
+    const [entry] = await db.select().from(timesheetEntries)
+      .where(and(eq(timesheetEntries.id, id), eq(timesheetEntries.userId, userId)));
+    return entry;
   }
 
   async createTimesheetEntry(userId: string, data: Omit<InsertTimesheetEntry, 'userId'>): Promise<TimesheetEntry> {

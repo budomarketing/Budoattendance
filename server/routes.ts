@@ -10512,6 +10512,47 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/instructor-portal/timesheets/:id/entries", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const schoolId = req.instructorUser.schoolId;
+      const instructorId = req.instructorUser.id;
+      const timesheetId = req.params.id;
+      const sheet = await storage.getTimesheet(schoolId, timesheetId);
+      if (!sheet) return res.status(404).json({ message: "Timesheet not found" });
+      if (sheet.status !== 'published') return res.status(400).json({ message: "Timesheet is not published" });
+      const { date, startTime, endTime, breakMinutes, role, location, notes } = req.body;
+      if (!date || !startTime || !endTime) return res.status(400).json({ message: "Date, start time and end time are required" });
+      const entry = await storage.createTimesheetEntry(schoolId, {
+        timesheetId,
+        instructorId,
+        date,
+        startTime,
+        endTime,
+        breakMinutes: breakMinutes || 0,
+        role: role || null,
+        location: location || null,
+        notes: notes || null,
+      });
+      res.json(entry);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to add hours" });
+    }
+  });
+
+  app.delete("/api/instructor-portal/timesheet-entries/:id", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const schoolId = req.instructorUser.schoolId;
+      const instructorId = req.instructorUser.id;
+      const entry = await storage.getTimesheetEntry(schoolId, req.params.id);
+      if (!entry) return res.status(404).json({ message: "Entry not found" });
+      if (entry.instructorId !== instructorId) return res.status(403).json({ message: "Not your entry" });
+      await storage.deleteTimesheetEntry(schoolId, req.params.id);
+      res.json({ message: "Deleted" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete entry" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 
