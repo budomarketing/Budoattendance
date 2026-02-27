@@ -317,6 +317,18 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/students/:id/payment-health", protectedRoute, requirePermission("students.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { getStudentPaymentHealth } = await import("./studentPaymentHealth");
+      const health = await getStudentPaymentHealth(userId, req.params.id);
+      res.json(health);
+    } catch (error) {
+      console.error("Error fetching payment health:", error);
+      res.status(500).json({ message: "Failed to fetch payment health" });
+    }
+  });
+
   // Get all over-training students for owner dashboard
   app.get("/api/students/over-training", protectedRoute, requirePermission("students.view"), async (req, res) => {
     try {

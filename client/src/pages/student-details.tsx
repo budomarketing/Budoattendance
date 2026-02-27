@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link, useLocation } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap, Download, FileText, File, ClipboardCheck, UserMinus } from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap, Download, FileText, File, ClipboardCheck, UserMinus, HeartPulse } from "lucide-react";
 import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, beltRanksApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, locationsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor, type Location } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -106,6 +106,7 @@ export default function StudentDetails() {
   const [enrollingProgramme, setEnrollingProgramme] = useState(false);
 
   const [paymentTaskOpen, setPaymentTaskOpen] = useState(false);
+  const [paymentHealth, setPaymentHealth] = useState<any>(null);
 
   const [beltHistory, setBeltHistory] = useState<BeltHistory[]>([]);
   const [workshopRecords, setWorkshopRecords] = useState<WorkshopRecord[]>([]);
@@ -313,6 +314,10 @@ export default function StudentDetails() {
 
       fetch("/api/oos/tasks?status=pending", { credentials: "include" }).then(r => r.ok ? r.json() : []).then((tasks: any[]) => {
         setPaymentTaskOpen(tasks.some(t => t.type === "FAILED_PAYMENT_FOLLOWUP" && t.relatedStudentIds?.includes(studentId)));
+      }).catch(() => {});
+
+      fetch(`/api/students/${studentId}/payment-health`, { credentials: "include" }).then(r => r.ok ? r.json() : null).then(data => {
+        setPaymentHealth(data);
       }).catch(() => {});
     }
   }, [studentId]);
@@ -2878,6 +2883,96 @@ export default function StudentDetails() {
               )}
             </CardContent>
           </Card>
+
+          {paymentHealth && paymentHealth.status !== "ok" && (
+            <Card data-testid="card-payment-health" className={
+              paymentHealth.status === "failed" ? "border-red-300 dark:border-red-700" :
+              paymentHealth.status === "at_risk" ? "border-amber-300 dark:border-amber-700" :
+              paymentHealth.status === "needs_mapping" ? "border-blue-300 dark:border-blue-700" : ""
+            }>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium flex items-center gap-2" data-testid="title-payment-health">
+                  <HeartPulse className="w-4 h-4" />
+                  Payment Health
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Status</span>
+                  <div>
+                    {paymentHealth.status === "failed" && (
+                      <Badge variant="destructive" data-testid="badge-health-failed">
+                        <AlertCircle className="w-3 h-3 mr-1" />Failed ({paymentHealth.daysPastDue} days past due)
+                      </Badge>
+                    )}
+                    {paymentHealth.status === "at_risk" && (
+                      <Badge className="bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/40 dark:text-amber-400 dark:border-amber-700" data-testid="badge-health-at-risk">
+                        <AlertCircle className="w-3 h-3 mr-1" />At Risk (Attendance)
+                      </Badge>
+                    )}
+                    {paymentHealth.status === "needs_mapping" && (
+                      <Badge className="bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/40 dark:text-blue-400 dark:border-blue-700" data-testid="badge-health-needs-mapping">
+                        <AlertCircle className="w-3 h-3 mr-1" />Needs Mapping
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Next Action</span>
+                  {paymentHealth.linkedTaskId ? (
+                    <div className="flex items-center gap-2">
+                      <span className="text-foreground" data-testid="text-task-assignee">
+                        Task assigned{paymentHealth.linkedTaskAssigneeName ? ` to ${paymentHealth.linkedTaskAssigneeName}` : ""}{paymentHealth.linkedTaskDueAt ? ` – due ${new Date(paymentHealth.linkedTaskDueAt).toLocaleDateString("en-GB")}` : ""}
+                      </span>
+                      <Button variant="outline" size="sm" className="h-6 text-[10px] px-2" asChild data-testid="button-open-task">
+                        <Link href="/owner-dashboard">Open Task</Link>
+                      </Button>
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground" data-testid="text-no-action">None</span>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Last Attended</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-foreground" data-testid="text-last-attended">
+                      {paymentHealth.lastAttendedAt
+                        ? `${new Date(paymentHealth.lastAttendedAt).toLocaleDateString("en-GB")} (${paymentHealth.daysAbsent} days ago)`
+                        : "Never"}
+                    </span>
+                    {paymentHealth.daysAbsent !== null && paymentHealth.daysAbsent >= 14 && (
+                      <Badge variant="outline" className="text-[10px] border-amber-300 text-amber-600 dark:border-amber-600 dark:text-amber-400" data-testid="badge-14day-absence">14-day absence</Badge>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {paymentHealth && paymentHealth.status === "ok" && (
+            <Card data-testid="card-payment-health-ok">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium flex items-center gap-2" data-testid="title-payment-health">
+                  <HeartPulse className="w-4 h-4" />
+                  Payment Health
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs">
+                <div className="flex items-center gap-2">
+                  <Badge className="bg-green-100 text-green-700 border-green-200 dark:bg-green-900/40 dark:text-green-400 dark:border-green-700" data-testid="badge-health-ok">
+                    <CheckCircle2 className="w-3 h-3 mr-1" />OK
+                  </Badge>
+                  {paymentHealth.lastAttendedAt && (
+                    <span className="text-muted-foreground">
+                      Last attended: {new Date(paymentHealth.lastAttendedAt).toLocaleDateString("en-GB")}
+                    </span>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Leadership Card - only shown when feature is enabled */}
           {isLeadershipEnabled && (
