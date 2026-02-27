@@ -2140,12 +2140,13 @@ export async function registerRoutes(
       const { beltFilter, locationFilter } = req.query;
       
       // Get all required data
-      const [allStudents, beltRanks, beltRequirements, attendanceRecords, workshopRecords] = await Promise.all([
+      const [allStudents, beltRanks, beltRequirements, attendanceRecords, workshopRecords, allStudentStyles] = await Promise.all([
         storage.getStudents(userId),
         storage.getBeltRanks(userId),
         storage.getBeltRequirements(userId),
         storage.getAttendanceRecords(userId),
         storage.getWorkshopRecords(userId),
+        storage.getAllStudentStyles(userId),
       ]);
       
       // Filter students if needed
@@ -2159,9 +2160,17 @@ export async function registerRoutes(
       
       // Calculate eligibility for each student
       const candidates = students.map(student => {
-        // Find current belt and next belt within the same belt system
-        const studentSystemId = student.beltSystemId && student.beltSystemId.trim() ? student.beltSystemId : null;
-        const studentBeltId = student.currentBeltId && student.currentBeltId.trim() ? student.currentBeltId : null;
+        // Check student_styles for the primary style's belt info first
+        const studentStyleEntries = allStudentStyles.filter(ss => ss.studentId === student.id);
+        const primaryStyle = studentStyleEntries.find(ss => ss.isPrimary === 1) || studentStyleEntries[0];
+        
+        // Use student_styles belt data if available, fall back to students table
+        const styleSystemId = primaryStyle?.beltSystemId && primaryStyle.beltSystemId.trim() ? primaryStyle.beltSystemId : null;
+        const styleBeltId = primaryStyle?.beltRankId && primaryStyle.beltRankId.trim() ? primaryStyle.beltRankId : null;
+        const studentSystemId = styleSystemId || (student.beltSystemId && student.beltSystemId.trim() ? student.beltSystemId : null);
+        const studentBeltId = styleBeltId || (student.currentBeltId && student.currentBeltId.trim() ? student.currentBeltId : null);
+        
+        // Filter belt ranks to the student's belt system
         const systemRanks = studentSystemId 
           ? beltRanks.filter(b => b.beltSystemId === studentSystemId)
           : beltRanks;
@@ -2179,9 +2188,10 @@ export async function registerRoutes(
             );
           }
         }
-        if (currentBeltIndex < 0 && student.beltColor) {
+        if (currentBeltIndex < 0 && (primaryStyle?.beltColor || student.beltColor)) {
+          const colorToMatch = primaryStyle?.beltColor || student.beltColor;
           currentBeltIndex = systemRanks.findIndex(b => 
-            b.color && b.color.toLowerCase() === student.beltColor?.toLowerCase()
+            b.color && colorToMatch && b.color.toLowerCase() === colorToMatch.toLowerCase()
           );
         }
         const nextBelt = currentBeltIndex >= 0 && currentBeltIndex < systemRanks.length - 1 

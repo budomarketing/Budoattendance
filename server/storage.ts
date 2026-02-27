@@ -570,6 +570,7 @@ export interface IStorage {
   getNextBeltRank(userId: string, beltSystemId: string, currentBeltId: string): Promise<BeltRank | undefined>;
 
   // Student Styles (cross-training support)
+  getAllStudentStyles(userId: string): Promise<StudentStyle[]>;
   getStudentStyles(userId: string, studentId: string): Promise<StudentStyle[]>;
   getStudentStyle(userId: string, id: string): Promise<StudentStyle | undefined>;
   createStudentStyle(userId: string, data: Omit<InsertStudentStyle, 'userId'>): Promise<StudentStyle>;
@@ -2873,6 +2874,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Student Styles (cross-training support)
+  async getAllStudentStyles(userId: string): Promise<StudentStyle[]> {
+    return db.select().from(studentStyles)
+      .where(eq(studentStyles.userId, userId));
+  }
+
   async getStudentStyles(userId: string, studentId: string): Promise<StudentStyle[]> {
     return db.select().from(studentStyles)
       .where(and(eq(studentStyles.userId, userId), eq(studentStyles.studentId, studentId)));
