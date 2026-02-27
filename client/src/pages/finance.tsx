@@ -104,6 +104,10 @@ export default function Finance() {
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "transaction" | "recurring" | "category"; id: string; label: string } | null>(null);
   const [syncingProvider, setSyncingProvider] = useState<string | null>(null);
   const [subsStatusFilter, setSubsStatusFilter] = useState("all");
+  const [mappingTxn, setMappingTxn] = useState<UnmappedTransaction | null>(null);
+  const [mappingStudentSearch, setMappingStudentSearch] = useState("");
+  const [mappingStudentId, setMappingStudentId] = useState<string>("");
+  const [showSuggestions, setShowSuggestions] = useState<string | null>(null);
 
   type ProviderConnection = {
     id: string; userId: string; provider: string; isConnected: number;
@@ -149,6 +153,68 @@ export default function Finance() {
     queryFn: async () => { const r = await apiRequest("GET", "/api/finance/elite-bi"); return r.json(); },
     retry: false,
   });
+
+  type UnmappedTransaction = FinanceTransaction & {
+    providerCustomerId?: string | null;
+    providerSubscriptionId?: string | null;
+    mappingStatus?: string;
+    mappingReason?: string;
+    studentId?: string | null;
+  };
+  type StudentSuggestion = { id: string; firstName: string; lastName: string; email: string; score: number; reason: string };
+  type SimpleStudent = { id: string; firstName: string; lastName: string; email: string };
+
+  const { data: unmappedCount = 0 } = useQuery<number>({
+    queryKey: ["/api/finance/unmapped-count"],
+    queryFn: async () => { const r = await apiRequest("GET", "/api/finance/unmapped-count"); const d = await r.json(); return d.count || 0; },
+  });
+
+  const { data: unmappedTransactions = [], isLoading: unmappedLoading } = useQuery<UnmappedTransaction[]>({
+    queryKey: ["/api/finance/unmapped"],
+    queryFn: async () => { const r = await apiRequest("GET", "/api/finance/unmapped"); return r.json(); },
+    enabled: activeTab === "mapping",
+  });
+
+  const { data: allStudents = [] } = useQuery<SimpleStudent[]>({
+    queryKey: ["/api/students"],
+    queryFn: async () => { const r = await apiRequest("GET", "/api/students"); return r.json(); },
+    enabled: activeTab === "mapping",
+  });
+
+  const { data: suggestions = [], isLoading: suggestionsLoading } = useQuery<StudentSuggestion[]>({
+    queryKey: ["/api/finance/transactions", showSuggestions, "suggestions"],
+    queryFn: async () => {
+      if (!showSuggestions) return [];
+      const r = await apiRequest("GET", `/api/finance/transactions/${showSuggestions}/suggestions`);
+      return r.json();
+    },
+    enabled: !!showSuggestions,
+  });
+
+  const mapTransactionMutation = useMutation({
+    mutationFn: async ({ txnId, studentId }: { txnId: string; studentId: string }) => {
+      await apiRequest("POST", `/api/finance/transactions/${txnId}/map`, { studentId });
+    },
+    onSuccess: () => {
+      toast({ title: "Mapped", description: "Transaction mapped to student. Future payments from this customer will auto-map." });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/unmapped"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/unmapped-count"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+      setMappingTxn(null);
+      setMappingStudentId("");
+      setMappingStudentSearch("");
+    },
+    onError: (e: any) => { toast({ title: "Error", description: e.message || "Failed to map", variant: "destructive" }); },
+  });
+
+  const filteredMappingStudents = useMemo(() => {
+    if (!mappingStudentSearch) return allStudents.slice(0, 20);
+    const search = mappingStudentSearch.toLowerCase();
+    return allStudents.filter(s =>
+      `${s.firstName} ${s.lastName}`.toLowerCase().includes(search) ||
+      s.email.toLowerCase().includes(search)
+    ).slice(0, 20);
+  }, [allStudents, mappingStudentSearch]);
 
   const { data: locations = [] } = useQuery<Location[]>({ queryKey: ["/api/locations"], queryFn: locationsApi.getAll });
   const { data: categories = [] } = useQuery<FinanceCategory[]>({ queryKey: ["/api/finance/categories"], queryFn: financeCategoriesApi.getAll });
@@ -546,6 +612,12 @@ export default function Finance() {
           <TabsTrigger value="tax-year" data-testid="tab-tax-year">Tax Year</TabsTrigger>
           <TabsTrigger value="recurring" data-testid="tab-recurring">Recurring</TabsTrigger>
           <TabsTrigger value="categories" data-testid="tab-categories">Categories</TabsTrigger>
+          <TabsTrigger value="mapping" data-testid="tab-mapping" className="relative">
+            Mapping
+            {unmappedCount > 0 && (
+              <Badge variant="destructive" className="ml-1.5 h-5 min-w-[20px] px-1 text-[10px]" data-testid="badge-unmapped-count">{unmappedCount}</Badge>
+            )}
+          </TabsTrigger>
         </TabsList>
 
         {/* Dashboard Tab */}
@@ -607,6 +679,22 @@ export default function Finance() {
               </CardContent>
             </Card>
           </div>
+
+          {unmappedCount > 0 && (
+            <div
+              className="flex items-center gap-3 p-3 mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-950/50 transition-colors"
+              onClick={() => setActiveTab("mapping")}
+              data-testid="banner-unmapped-payments"
+            >
+              <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
+              <div className="flex-1">
+                <span className="text-sm font-medium text-amber-800 dark:text-amber-200">
+                  {unmappedCount} payment{unmappedCount !== 1 ? "s" : ""} need student mapping
+                </span>
+                <span className="text-xs text-amber-600 dark:text-amber-400 ml-2">Click to open Mapping Inbox</span>
+              </div>
+            </div>
+          )}
 
           {mrrData && providerConnections.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -1403,7 +1491,166 @@ export default function Finance() {
             </Card>
           </div>
         </TabsContent>
+
+        {/* Mapping Tab */}
+        <TabsContent value="mapping">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                Mapping Inbox
+                {unmappedCount > 0 && (
+                  <Badge variant="destructive" className="ml-2">{unmappedCount} unmapped</Badge>
+                )}
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Transactions from payment providers that haven't been linked to a student yet.
+                Map them below so future payments from the same customer auto-map.
+              </p>
+            </CardHeader>
+            <CardContent>
+              {unmappedLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                </div>
+              ) : unmappedTransactions.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground" data-testid="text-no-unmapped">
+                  <CheckCircle2 className="w-12 h-12 mx-auto mb-3 text-green-500 opacity-50" />
+                  <p className="font-medium">All caught up!</p>
+                  <p className="text-sm">No unmapped payment transactions.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {unmappedTransactions.map(txn => (
+                    <div key={txn.id} className="border rounded-lg p-4 flex flex-col sm:flex-row sm:items-center gap-3" data-testid={`row-unmapped-${txn.id}`}>
+                      <div className="flex-1 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{txn.description}</span>
+                          <Badge variant="outline" className="text-xs capitalize">{txn.provider}</Badge>
+                          {txn.status === "failed" && <Badge variant="destructive" className="text-xs">Failed</Badge>}
+                        </div>
+                        <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
+                          <span>{txn.date}</span>
+                          <span className="font-semibold text-foreground">{formatGBP(txn.amountCents)}</span>
+                          {txn.providerCustomerId && <span>Customer: {txn.providerCustomerId}</span>}
+                          {txn.providerSubscriptionId && <span>Sub: {txn.providerSubscriptionId}</span>}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setShowSuggestions(showSuggestions === txn.id ? null : txn.id)}
+                          data-testid={`button-suggest-${txn.id}`}
+                        >
+                          <Zap className="h-3 w-3 mr-1" />
+                          Suggest
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => { setMappingTxn(txn); setMappingStudentId(""); setMappingStudentSearch(""); }}
+                          data-testid={`button-map-${txn.id}`}
+                        >
+                          Map to Student
+                        </Button>
+                      </div>
+                      {showSuggestions === txn.id && (
+                        <div className="w-full mt-2 border-t pt-2">
+                          {suggestionsLoading ? (
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+                              <Loader2 className="w-4 h-4 animate-spin" /> Finding matches...
+                            </div>
+                          ) : suggestions.length === 0 ? (
+                            <p className="text-sm text-muted-foreground py-2">No automatic matches found. Use "Map to Student" to search manually.</p>
+                          ) : (
+                            <div className="space-y-2">
+                              <p className="text-xs font-medium text-muted-foreground">Suggested matches:</p>
+                              {suggestions.map(s => (
+                                <div key={s.id} className="flex items-center justify-between bg-muted/50 rounded p-2" data-testid={`suggestion-${s.id}`}>
+                                  <div>
+                                    <span className="font-medium text-sm">{s.firstName} {s.lastName}</span>
+                                    <span className="text-xs text-muted-foreground ml-2">{s.email}</span>
+                                    <Badge variant="secondary" className="ml-2 text-xs">{s.reason}</Badge>
+                                  </div>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => mapTransactionMutation.mutate({ txnId: txn.id, studentId: s.id })}
+                                    disabled={mapTransactionMutation.isPending}
+                                    data-testid={`button-map-suggestion-${s.id}`}
+                                  >
+                                    Map
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
+
+      {/* Mapping Dialog */}
+      <Dialog open={!!mappingTxn} onOpenChange={(open) => { if (!open) { setMappingTxn(null); setMappingStudentId(""); setMappingStudentSearch(""); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Map Transaction to Student</DialogTitle>
+            <DialogDescription>
+              {mappingTxn && (
+                <>Link "{mappingTxn.description}" ({formatGBP(mappingTxn.amountCents)}) to a student. Future payments from this customer will auto-map.</>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label>Search Students</Label>
+              <Input
+                placeholder="Type student name or email..."
+                value={mappingStudentSearch}
+                onChange={e => setMappingStudentSearch(e.target.value)}
+                data-testid="input-mapping-search"
+                className="mt-1"
+              />
+            </div>
+            <div className="max-h-[250px] overflow-y-auto border rounded-md">
+              {filteredMappingStudents.length === 0 ? (
+                <p className="text-sm text-muted-foreground p-3">No students found</p>
+              ) : (
+                filteredMappingStudents.map(s => (
+                  <div
+                    key={s.id}
+                    className={`flex items-center justify-between p-2.5 cursor-pointer hover:bg-muted/50 border-b last:border-b-0 ${mappingStudentId === s.id ? "bg-primary/10 border-primary/20" : ""}`}
+                    onClick={() => setMappingStudentId(s.id)}
+                    data-testid={`student-option-${s.id}`}
+                  >
+                    <div>
+                      <span className="text-sm font-medium">{s.firstName} {s.lastName}</span>
+                      <span className="text-xs text-muted-foreground ml-2">{s.email}</span>
+                    </div>
+                    {mappingStudentId === s.id && <CheckCircle2 className="w-4 h-4 text-primary" />}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMappingTxn(null)} data-testid="button-cancel-mapping">Cancel</Button>
+            <Button
+              onClick={() => { if (mappingTxn && mappingStudentId) mapTransactionMutation.mutate({ txnId: mappingTxn.id, studentId: mappingStudentId }); }}
+              disabled={!mappingStudentId || mapTransactionMutation.isPending}
+              data-testid="button-confirm-mapping"
+            >
+              {mapTransactionMutation.isPending ? <><Loader2 className="w-4 h-4 animate-spin mr-1" /> Mapping...</> : "Confirm Mapping"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Transaction Dialog */}
       <Dialog open={showTxDialog} onOpenChange={setShowTxDialog}>

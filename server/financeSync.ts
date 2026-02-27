@@ -7,6 +7,7 @@ import {
   financeDailyRollups,
 } from "@shared/schema";
 import { eq, and, sql, gte, lte } from "drizzle-orm";
+import { tryAutoMapNewTransaction } from "./studentMapping";
 
 type SyncResult = {
   synced: number;
@@ -58,6 +59,9 @@ export async function syncStripeForSchool(userId: string): Promise<SyncResult> {
     description: string | null; status: string; paid: boolean;
     customer: string | null; metadata: Record<string, string>;
     refunded: boolean; amount_refunded: number;
+    invoice?: string | null;
+    billing_details?: { email?: string; phone?: string; name?: string } | null;
+    receipt_email?: string | null;
   };
 
   const allCharges: StripeCharge[] = [];
@@ -89,7 +93,7 @@ export async function syncStripeForSchool(userId: string): Promise<SyncResult> {
     const chargeDate = new Date(charge.created * 1000).toISOString().split("T")[0];
     const txnStatus = charge.refunded ? "refunded" : charge.status === "succeeded" && charge.paid ? "succeeded" : "failed";
 
-    await storage.createFinanceTransaction(userId, {
+    const txn = await storage.createFinanceTransaction(userId, {
       type: txnStatus === "failed" ? "expense" : "income",
       categoryId: category.id,
       date: chargeDate,
@@ -104,7 +108,19 @@ export async function syncStripeForSchool(userId: string): Promise<SyncResult> {
       locationId: null,
       isRecurringInstance: 0,
       recurringRuleId: null,
+      providerCustomerId: charge.customer || null,
+      providerSubscriptionId: null,
     });
+
+    if (txn) {
+      try {
+        const custEmail = charge.billing_details?.email || charge.receipt_email || null;
+        const custPhone = charge.billing_details?.phone || null;
+        await tryAutoMapNewTransaction(userId, txn.id, charge.customer || null, null, custEmail, custPhone);
+      } catch (e) {
+        console.error("[financeSync] Auto-map error for", txn.id, e);
+      }
+    }
     synced++;
   }
 
@@ -220,7 +236,7 @@ export async function syncGoCardlessForSchool(userId: string): Promise<SyncResul
     if (await isDuplicateTransaction(provTxnId)) { skipped++; continue; }
 
     const isFailed = payment.status === "failed";
-    await storage.createFinanceTransaction(userId, {
+    const txn = await storage.createFinanceTransaction(userId, {
       type: "income",
       categoryId: category.id,
       date: payment.charge_date,
@@ -235,7 +251,17 @@ export async function syncGoCardlessForSchool(userId: string): Promise<SyncResul
       locationId: null,
       isRecurringInstance: 0,
       recurringRuleId: null,
+      providerCustomerId: null,
+      providerSubscriptionId: null,
     });
+
+    if (txn) {
+      try {
+        await tryAutoMapNewTransaction(userId, txn.id, null, null, null, null);
+      } catch (e) {
+        console.error("[financeSync] Auto-map error for GC txn", txn.id, e);
+      }
+    }
     synced++;
   }
 

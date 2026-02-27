@@ -55,6 +55,10 @@ export const students = pgTable("students", {
   maxClassesPerWeek: integer("max_classes_per_week"), // null = unlimited
   overTrainingWarningEnabled: integer("over_training_warning_enabled").default(1), // 1 = enabled
   convertedFromProspectId: varchar("converted_from_prospect_id"),
+  billingEmail: text("billing_email"),
+  billingPhone: text("billing_phone"),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
 });
 
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true });
@@ -1707,6 +1711,11 @@ export const financeTransactions = pgTable("finance_transactions", {
   providerTransactionId: text("provider_transaction_id"),
   status: text("status"),
   currency: text("currency").default("GBP"),
+  studentId: varchar("student_id"),
+  providerCustomerId: text("provider_customer_id"),
+  providerSubscriptionId: text("provider_subscription_id"),
+  mappingStatus: text("mapping_status").default("UNMAPPED"),
+  mappingReason: text("mapping_reason"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
 });

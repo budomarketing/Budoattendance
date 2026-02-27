@@ -30,6 +30,7 @@ import {
   insertCalendarEventSchema,
   financeTransactions,
   integrationSettings,
+  students,
 } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -9646,6 +9647,10 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
+      if (!body.provider) {
+        body.mappingStatus = "MAPPED";
+        body.mappingReason = "Manual entry";
+      }
       const created = await storage.createFinanceTransaction(userId, body);
       res.status(201).json(created);
     } catch (error) {
@@ -10350,6 +10355,79 @@ export async function registerRoutes(
     }
   });
 
+  // ─── Student Mapping for Finance Transactions ───
+
+  app.get("/api/finance/unmapped", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { getUnmappedTransactions } = await import("./studentMapping");
+      const txns = await getUnmappedTransactions(userId);
+      res.json(txns);
+    } catch (error) {
+      console.error("Get unmapped transactions error:", error);
+      res.status(500).json({ message: "Failed to get unmapped transactions" });
+    }
+  });
+
+  app.get("/api/finance/unmapped-count", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { getUnmappedCount } = await import("./studentMapping");
+      const count = await getUnmappedCount(userId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Get unmapped count error:", error);
+      res.status(500).json({ message: "Failed to get unmapped count" });
+    }
+  });
+
+  app.get("/api/finance/transactions/:id/suggestions", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { suggestStudentsForTransaction } = await import("./studentMapping");
+      const suggestions = await suggestStudentsForTransaction(userId, req.params.id);
+      res.json(suggestions);
+    } catch (error) {
+      console.error("Get suggestions error:", error);
+      res.status(500).json({ message: "Failed to get suggestions" });
+    }
+  });
+
+  app.post("/api/finance/transactions/:id/map", protectedRoute, requirePermission("finance.manage"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentId } = req.body;
+      if (!studentId) return res.status(400).json({ message: "studentId is required" });
+
+      const txnId = req.params.id;
+      const [txn] = await db.select().from(financeTransactions)
+        .where(and(eq(financeTransactions.id, txnId), eq(financeTransactions.userId, userId)))
+        .limit(1);
+
+      if (!txn) return res.status(404).json({ message: "Transaction not found" });
+
+      const [student] = await db.select().from(students)
+        .where(and(eq(students.id, studentId), eq(students.userId, userId)))
+        .limit(1);
+
+      if (!student) return res.status(404).json({ message: "Student not found" });
+
+      const { markTransactionMapped, backfillStudentBillingInfo } = await import("./studentMapping");
+
+      await markTransactionMapped(txnId, studentId, "Manually mapped by admin");
+
+      await backfillStudentBillingInfo(studentId, {
+        stripeCustomerId: txn.providerCustomerId,
+        stripeSubscriptionId: txn.providerSubscriptionId,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Map transaction error:", error);
+      res.status(500).json({ message: "Failed to map transaction" });
+    }
+  });
+
   // ─── Stripe Webhook ───
 
   app.post("/api/webhooks/stripe", async (req, res) => {
@@ -10370,6 +10448,7 @@ export async function registerRoutes(
       if (integrations.length === 0) return res.status(200).json({ received: true });
 
       const { upsertSubscription } = await import("./financeSync");
+      const { tryAutoMapNewTransaction } = await import("./studentMapping");
       const obj = event.data.object;
 
       for (const integration of integrations) {
@@ -10388,14 +10467,26 @@ export async function registerRoutes(
             const chargeDate = new Date(obj.created * 1000).toISOString().split("T")[0];
             const status = event.type === "charge.succeeded" ? "succeeded" : event.type === "charge.refunded" ? "refunded" : "failed";
 
-            await storage.createFinanceTransaction(userId, {
+            const txn = await storage.createFinanceTransaction(userId, {
               type: "income", categoryId: cat.id, date: chargeDate,
               amountCents: obj.amount, description: obj.description || "Stripe Payment",
               vendor: "Stripe", notes: provTxnId, provider: "stripe",
               providerTransactionId: provTxnId, status,
               currency: (obj.currency || "gbp").toUpperCase(),
               locationId: null, isRecurringInstance: 0, recurringRuleId: null,
+              providerCustomerId: obj.customer || null,
+              providerSubscriptionId: null,
             });
+
+            if (txn) {
+              try {
+                const custEmail = obj.billing_details?.email || obj.receipt_email || null;
+                const custPhone = obj.billing_details?.phone || null;
+                await tryAutoMapNewTransaction(userId, txn.id, obj.customer || null, null, custEmail, custPhone);
+              } catch (e) {
+                console.error("[webhook] Auto-map error:", e);
+              }
+            }
           } else if (event.type === "charge.refunded") {
             await db.update(financeTransactions)
               .set({ status: "refunded", updatedAt: new Date().toISOString() })
