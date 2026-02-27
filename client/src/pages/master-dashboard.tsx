@@ -39,7 +39,8 @@ import {
   Infinity,
   Ban,
   Play,
-  Timer
+  Timer,
+  KeyRound
 } from "lucide-react";
 import {
   Select,
@@ -235,6 +236,8 @@ export default function MasterDashboard() {
   const [userSearchTerm, setUserSearchTerm] = useState("");
   const [statusAction, setStatusAction] = useState<{ tenant: TenantInfo; newStatus: 'active' | 'suspended' } | null>(null);
   const [superadminAction, setSuperadminAction] = useState<{ user: UserInfo; newStatus: boolean } | null>(null);
+  const [resetPasswordUser, setResetPasswordUser] = useState<UserInfo | null>(null);
+  const [newPasswordValue, setNewPasswordValue] = useState("");
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>("");
   const [featureSearchTerm, setFeatureSearchTerm] = useState("");
   const [featureToggleConfirm, setFeatureToggleConfirm] = useState<{ featureKey: string; featureLabel: string; newState: boolean } | null>(null);
@@ -2018,6 +2021,15 @@ export default function MasterDashboard() {
                           )}
                         </div>
                         <div className="flex items-center gap-3">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => { setResetPasswordUser(user); setNewPasswordValue(""); }}
+                            data-testid={`button-reset-password-${user.id}`}
+                          >
+                            <KeyRound className="h-3 w-3 mr-1" />
+                            Reset Password
+                          </Button>
                           <span className="text-sm text-muted-foreground">
                             {user.isSuperadmin ? 'Superadmin' : 'Regular User'}
                           </span>
@@ -2424,6 +2436,50 @@ export default function MasterDashboard() {
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : null}
               {superadminAction?.newStatus ? 'Grant Access' : 'Revoke Access'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!resetPasswordUser} onOpenChange={(open) => { if (!open) { setResetPasswordUser(null); setNewPasswordValue(""); } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reset Password</AlertDialogTitle>
+            <AlertDialogDescription>
+              Set a new password for {resetPasswordUser?.email}. They will need to use this new password to log in.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="py-4">
+            <Label htmlFor="new-password">New Password</Label>
+            <Input
+              id="new-password"
+              type="text"
+              placeholder="Enter new password (min 6 characters)"
+              value={newPasswordValue}
+              onChange={(e) => setNewPasswordValue(e.target.value)}
+              data-testid="input-new-password"
+              className="mt-2"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={newPasswordValue.length < 6}
+              onClick={async () => {
+                if (resetPasswordUser && newPasswordValue.length >= 6) {
+                  try {
+                    await apiRequest("POST", `/api/admin/users/${resetPasswordUser.id}/reset-password`, { newPassword: newPasswordValue });
+                    toast({ title: "Password Reset", description: `Password has been reset for ${resetPasswordUser.email}. Please share the new password with them securely.` });
+                  } catch (error: any) {
+                    toast({ title: "Error", description: error?.message || "Failed to reset password", variant: "destructive" });
+                  }
+                  setResetPasswordUser(null);
+                  setNewPasswordValue("");
+                }
+              }}
+              data-testid="button-confirm-reset-password"
+            >
+              Reset Password
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

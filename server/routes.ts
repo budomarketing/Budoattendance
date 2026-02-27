@@ -4307,6 +4307,24 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/admin/users/:id/reset-password", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const targetUserId = req.params.id;
+      const { newPassword } = req.body;
+
+      if (!newPassword || newPassword.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
+
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+      await db.update(users).set({ password: hashedPassword }).where(eq(users.id, targetUserId));
+      res.json({ success: true, message: "Password has been reset successfully" });
+    } catch (error) {
+      console.error("Admin password reset error:", error);
+      res.status(500).json({ message: "Failed to reset password" });
+    }
+  });
+
   // Set/unset superadmin status for a user
   app.patch("/api/admin/users/:id/superadmin", protectedRoute, requireSuperadmin, async (req, res) => {
     try {

@@ -291,7 +291,6 @@ export async function setupAuth(app: Express) {
       const baseUrl = `${req.protocol}://${req.get('host')}`;
       const resetUrl = `${baseUrl}/reset-password?token=${token}`;
       
-      // Send email
       const emailSent = await sendPasswordResetEmail(
         user.email,
         user.firstName,
@@ -301,6 +300,10 @@ export async function setupAuth(app: Express) {
       
       if (!emailSent) {
         console.error('Failed to send password reset email to:', email);
+        return res.status(500).json({ 
+          message: "We couldn't send the reset email. Please contact your system administrator for a manual password reset.",
+          resetUrl
+        });
       }
       
       res.json({ message: "If an account with that email exists, a reset link has been sent." });
