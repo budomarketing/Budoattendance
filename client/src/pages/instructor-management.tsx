@@ -260,6 +260,10 @@ export default function InstructorManagement() {
             <Clock className="w-4 h-4" />
             <span className="hidden sm:inline">Submitted Logs</span>
           </TabsTrigger>
+          <TabsTrigger value="timesheets" className="gap-2 flex-1 sm:flex-initial" data-testid="tab-timesheets">
+            <Calendar className="w-4 h-4" />
+            <span className="hidden sm:inline">Timesheets</span>
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="instructors">
@@ -291,6 +295,10 @@ export default function InstructorManagement() {
 
         <TabsContent value="submitted-logs">
           <SubmittedLogsTab />
+        </TabsContent>
+
+        <TabsContent value="timesheets">
+          <TimesheetsTab instructors={instructors} />
         </TabsContent>
       </Tabs>
     </div>
@@ -1967,6 +1975,457 @@ function SubmittedLogsTab() {
           </div>
         )}
       </CardContent>
+    </Card>
+  );
+}
+
+interface TimesheetData {
+  id: string;
+  title: string;
+  weekStarting: string;
+  status: string;
+  publishedAt: string | null;
+  createdAt: string | null;
+}
+
+interface TimesheetEntryData {
+  id: string;
+  timesheetId: string;
+  instructorId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  breakMinutes: number | null;
+  role: string | null;
+  location: string | null;
+  notes: string | null;
+}
+
+function TimesheetsTab({ instructors }: { instructors: Instructor[] }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [selectedSheet, setSelectedSheet] = useState<TimesheetData | null>(null);
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [showEntryDialog, setShowEntryDialog] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<TimesheetEntryData | null>(null);
+  const [newTitle, setNewTitle] = useState("");
+  const [newWeekStarting, setNewWeekStarting] = useState("");
+  const [entryForm, setEntryForm] = useState({
+    instructorId: "",
+    date: "",
+    startTime: "09:00",
+    endTime: "17:00",
+    breakMinutes: 0,
+    role: "",
+    location: "",
+    notes: "",
+  });
+
+  const apiFetch = async (method: string, url: string, body?: any) => {
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) throw new Error("Request failed");
+    return res.json();
+  };
+
+  const { data: sheets = [], isLoading } = useQuery<TimesheetData[]>({
+    queryKey: ["/api/timesheets"],
+    queryFn: async () => {
+      const res = await fetch("/api/timesheets", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+  });
+
+  const { data: entries = [], isLoading: loadingEntries } = useQuery<TimesheetEntryData[]>({
+    queryKey: ["/api/timesheets", selectedSheet?.id, "entries"],
+    enabled: !!selectedSheet,
+    queryFn: async () => {
+      const res = await fetch(`/api/timesheets/${selectedSheet!.id}/entries`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+  });
+
+  const createSheet = async () => {
+    if (!newTitle || !newWeekStarting) return;
+    try {
+      const sheet = await apiFetch("POST", "/api/timesheets", { title: newTitle, weekStarting: newWeekStarting });
+      queryClient.invalidateQueries({ queryKey: ["/api/timesheets"] });
+      setSelectedSheet(sheet);
+      setShowCreateDialog(false);
+      setNewTitle("");
+      setNewWeekStarting("");
+      toast({ title: "Timesheet created" });
+    } catch { toast({ title: "Error", description: "Failed to create timesheet", variant: "destructive" }); }
+  };
+
+  const deleteSheet = async (id: string) => {
+    try {
+      await apiFetch("DELETE", `/api/timesheets/${id}`);
+      queryClient.invalidateQueries({ queryKey: ["/api/timesheets"] });
+      if (selectedSheet?.id === id) setSelectedSheet(null);
+      toast({ title: "Timesheet deleted" });
+    } catch { toast({ title: "Error", description: "Failed to delete", variant: "destructive" }); }
+  };
+
+  const publishSheet = async (id: string) => {
+    try {
+      const sheet = await apiFetch("POST", `/api/timesheets/${id}/publish`);
+      queryClient.invalidateQueries({ queryKey: ["/api/timesheets"] });
+      setSelectedSheet(sheet);
+      toast({ title: "Timesheet published", description: "Instructors can now see this timesheet" });
+    } catch { toast({ title: "Error", description: "Failed to publish", variant: "destructive" }); }
+  };
+
+  const unpublishSheet = async (id: string) => {
+    try {
+      const sheet = await apiFetch("POST", `/api/timesheets/${id}/unpublish`);
+      queryClient.invalidateQueries({ queryKey: ["/api/timesheets"] });
+      setSelectedSheet(sheet);
+      toast({ title: "Timesheet unpublished" });
+    } catch { toast({ title: "Error", description: "Failed to unpublish", variant: "destructive" }); }
+  };
+
+  const saveEntry = async () => {
+    if (!selectedSheet || !entryForm.instructorId || !entryForm.date || !entryForm.startTime || !entryForm.endTime) return;
+    try {
+      if (editingEntry) {
+        await apiFetch("PATCH", `/api/timesheet-entries/${editingEntry.id}`, entryForm);
+      } else {
+        await apiFetch("POST", `/api/timesheets/${selectedSheet.id}/entries`, entryForm);
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/timesheets", selectedSheet.id, "entries"] });
+      setShowEntryDialog(false);
+      setEditingEntry(null);
+      resetEntryForm();
+      toast({ title: editingEntry ? "Shift updated" : "Shift added" });
+    } catch { toast({ title: "Error", description: "Failed to save shift", variant: "destructive" }); }
+  };
+
+  const deleteEntry = async (id: string) => {
+    try {
+      await apiFetch("DELETE", `/api/timesheet-entries/${id}`);
+      queryClient.invalidateQueries({ queryKey: ["/api/timesheets", selectedSheet?.id, "entries"] });
+      toast({ title: "Shift removed" });
+    } catch { toast({ title: "Error", variant: "destructive" }); }
+  };
+
+  const resetEntryForm = () => {
+    setEntryForm({ instructorId: "", date: "", startTime: "09:00", endTime: "17:00", breakMinutes: 0, role: "", location: "", notes: "" });
+  };
+
+  const openEditEntry = (entry: TimesheetEntryData) => {
+    setEditingEntry(entry);
+    setEntryForm({
+      instructorId: entry.instructorId,
+      date: entry.date,
+      startTime: entry.startTime,
+      endTime: entry.endTime,
+      breakMinutes: entry.breakMinutes || 0,
+      role: entry.role || "",
+      location: entry.location || "",
+      notes: entry.notes || "",
+    });
+    setShowEntryDialog(true);
+  };
+
+  const getInstructorName = (id: string) => {
+    const inst = instructors.find(i => i.id === id);
+    return inst ? `${inst.firstName || ''} ${inst.lastName || ''}`.trim() || inst.email : 'Unknown';
+  };
+
+  const calcHours = (start: string, end: string, breakMins: number) => {
+    const [sh, sm] = start.split(':').map(Number);
+    const [eh, em] = end.split(':').map(Number);
+    const totalMins = (eh * 60 + em) - (sh * 60 + sm) - breakMins;
+    return Math.max(0, totalMins / 60).toFixed(1);
+  };
+
+  const groupedEntries = entries.reduce((acc, entry) => {
+    const name = getInstructorName(entry.instructorId);
+    if (!acc[name]) acc[name] = [];
+    acc[name].push(entry);
+    return acc;
+  }, {} as Record<string, TimesheetEntryData[]>);
+
+  if (selectedSheet) {
+    const totalHours = entries.reduce((sum, e) => sum + parseFloat(calcHours(e.startTime, e.endTime, e.breakMinutes || 0)), 0);
+
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => setSelectedSheet(null)} data-testid="button-back-timesheets">
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+            <div>
+              <h2 className="text-lg font-semibold">{selectedSheet.title}</h2>
+              <p className="text-sm text-muted-foreground">Week starting: {selectedSheet.weekStarting}</p>
+            </div>
+            <Badge variant={selectedSheet.status === 'published' ? 'default' : 'secondary'}>
+              {selectedSheet.status === 'published' ? 'Published' : 'Draft'}
+            </Badge>
+          </div>
+          <div className="flex gap-2">
+            {selectedSheet.status === 'draft' ? (
+              <Button onClick={() => publishSheet(selectedSheet.id)} data-testid="button-publish-timesheet">
+                <Send className="w-4 h-4 mr-2" />
+                Publish
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={() => unpublishSheet(selectedSheet.id)} data-testid="button-unpublish-timesheet">
+                Unpublish
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Total Shifts</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{entries.length}</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Total Hours</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{totalHours.toFixed(1)}</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Staff Members</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{Object.keys(groupedEntries).length}</div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>Shifts</CardTitle>
+            <Button size="sm" onClick={() => { resetEntryForm(); setEditingEntry(null); setShowEntryDialog(true); }} data-testid="button-add-shift">
+              <Plus className="w-4 h-4 mr-2" />
+              Add Shift
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {loadingEntries ? (
+              <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+            ) : entries.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Calendar className="w-10 h-10 mx-auto mb-3 opacity-50" />
+                <p>No shifts added yet. Click "Add Shift" to get started.</p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {Object.entries(groupedEntries).sort(([a], [b]) => a.localeCompare(b)).map(([name, instrEntries]) => {
+                  const instrHours = instrEntries.reduce((s, e) => s + parseFloat(calcHours(e.startTime, e.endTime, e.breakMinutes || 0)), 0);
+                  return (
+                    <div key={name}>
+                      <div className="flex items-center justify-between mb-2">
+                        <h3 className="font-semibold text-sm">{name}</h3>
+                        <span className="text-xs text-muted-foreground">{instrHours.toFixed(1)} hrs total</span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Date</TableHead>
+                              <TableHead>Start</TableHead>
+                              <TableHead>End</TableHead>
+                              <TableHead>Break</TableHead>
+                              <TableHead>Hours</TableHead>
+                              <TableHead className="hidden sm:table-cell">Role</TableHead>
+                              <TableHead className="hidden sm:table-cell">Location</TableHead>
+                              <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {instrEntries.map(entry => (
+                              <TableRow key={entry.id}>
+                                <TableCell className="font-medium">{entry.date}</TableCell>
+                                <TableCell>{entry.startTime}</TableCell>
+                                <TableCell>{entry.endTime}</TableCell>
+                                <TableCell>{entry.breakMinutes || 0}m</TableCell>
+                                <TableCell>{calcHours(entry.startTime, entry.endTime, entry.breakMinutes || 0)}h</TableCell>
+                                <TableCell className="hidden sm:table-cell">{entry.role || '-'}</TableCell>
+                                <TableCell className="hidden sm:table-cell">{entry.location || '-'}</TableCell>
+                                <TableCell className="text-right">
+                                  <div className="flex gap-1 justify-end">
+                                    <Button variant="ghost" size="icon" onClick={() => openEditEntry(entry)} data-testid={`button-edit-entry-${entry.id}`}>
+                                      <Pencil className="w-4 h-4" />
+                                    </Button>
+                                    <Button variant="ghost" size="icon" onClick={() => deleteEntry(entry.id)} data-testid={`button-delete-entry-${entry.id}`}>
+                                      <Trash2 className="w-4 h-4 text-red-500" />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Dialog open={showEntryDialog} onOpenChange={(open) => { setShowEntryDialog(open); if (!open) setEditingEntry(null); }}>
+          <DialogContent className="w-[95vw] sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>{editingEntry ? 'Edit Shift' : 'Add Shift'}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label>Instructor</Label>
+                <Select value={entryForm.instructorId} onValueChange={v => setEntryForm(f => ({ ...f, instructorId: v }))}>
+                  <SelectTrigger data-testid="select-entry-instructor"><SelectValue placeholder="Select instructor" /></SelectTrigger>
+                  <SelectContent>
+                    {instructors.filter(i => i.isActive === 1).map(i => (
+                      <SelectItem key={i.id} value={i.id}>{i.firstName} {i.lastName}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Date</Label>
+                <Input type="date" value={entryForm.date} onChange={e => setEntryForm(f => ({ ...f, date: e.target.value }))} data-testid="input-entry-date" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Start Time</Label>
+                  <Input type="time" value={entryForm.startTime} onChange={e => setEntryForm(f => ({ ...f, startTime: e.target.value }))} data-testid="input-entry-start" />
+                </div>
+                <div>
+                  <Label>End Time</Label>
+                  <Input type="time" value={entryForm.endTime} onChange={e => setEntryForm(f => ({ ...f, endTime: e.target.value }))} data-testid="input-entry-end" />
+                </div>
+              </div>
+              <div>
+                <Label>Break (minutes)</Label>
+                <Input type="number" min={0} value={entryForm.breakMinutes} onChange={e => setEntryForm(f => ({ ...f, breakMinutes: parseInt(e.target.value) || 0 }))} data-testid="input-entry-break" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Role (optional)</Label>
+                  <Input value={entryForm.role} onChange={e => setEntryForm(f => ({ ...f, role: e.target.value }))} placeholder="e.g. Lead Instructor" data-testid="input-entry-role" />
+                </div>
+                <div>
+                  <Label>Location (optional)</Label>
+                  <Input value={entryForm.location} onChange={e => setEntryForm(f => ({ ...f, location: e.target.value }))} placeholder="e.g. Main Hall" data-testid="input-entry-location" />
+                </div>
+              </div>
+              <div>
+                <Label>Notes (optional)</Label>
+                <Textarea value={entryForm.notes} onChange={e => setEntryForm(f => ({ ...f, notes: e.target.value }))} placeholder="Any additional notes" data-testid="input-entry-notes" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => { setShowEntryDialog(false); setEditingEntry(null); }}>Cancel</Button>
+              <Button onClick={saveEntry} data-testid="button-save-entry">{editingEntry ? 'Update' : 'Add'} Shift</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>Timesheets</CardTitle>
+          <CardDescription>Create and manage staff timesheets, then publish them to the instructor portal</CardDescription>
+        </div>
+        <Button onClick={() => setShowCreateDialog(true)} data-testid="button-create-timesheet">
+          <Plus className="w-4 h-4 mr-2" />
+          New Timesheet
+        </Button>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+        ) : sheets.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <Calendar className="w-12 h-12 mx-auto mb-4 opacity-50" />
+            <p>No timesheets yet. Create your first timesheet to start scheduling shifts.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {sheets.map(sheet => (
+              <div key={sheet.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 cursor-pointer" onClick={() => setSelectedSheet(sheet)} data-testid={`timesheet-row-${sheet.id}`}>
+                <div className="flex items-center gap-3">
+                  <Calendar className="w-5 h-5 text-muted-foreground" />
+                  <div>
+                    <div className="font-medium">{sheet.title}</div>
+                    <div className="text-sm text-muted-foreground">Week starting: {sheet.weekStarting}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Badge variant={sheet.status === 'published' ? 'default' : 'secondary'}>
+                    {sheet.status === 'published' ? 'Published' : 'Draft'}
+                  </Badge>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="ghost" size="icon" onClick={e => e.stopPropagation()} data-testid={`button-delete-timesheet-${sheet.id}`}>
+                        <Trash2 className="w-4 h-4 text-red-500" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Delete Timesheet</AlertDialogTitle>
+                        <AlertDialogDescription>This will permanently delete this timesheet and all its shifts. This cannot be undone.</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => deleteSheet(sheet.id)}>Delete</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+
+      <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+        <DialogContent className="w-[95vw] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>New Timesheet</DialogTitle>
+            <DialogDescription>Create a timesheet for a specific week</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Title</Label>
+              <Input value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="e.g. Week 10 - March 2026" data-testid="input-timesheet-title" />
+            </div>
+            <div>
+              <Label>Week Starting (Monday)</Label>
+              <Input type="date" value={newWeekStarting} onChange={e => setNewWeekStarting(e.target.value)} data-testid="input-timesheet-week" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCreateDialog(false)}>Cancel</Button>
+            <Button onClick={createSheet} disabled={!newTitle || !newWeekStarting} data-testid="button-save-timesheet">Create Timesheet</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

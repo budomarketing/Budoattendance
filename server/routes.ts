@@ -10368,6 +10368,150 @@ export async function registerRoutes(
     }
   });
 
+  // ============ TIMESHEETS ============
+
+  // Admin routes
+  app.get("/api/timesheets", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const sheets = await storage.getTimesheets(userId);
+      res.json(sheets);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch timesheets" });
+    }
+  });
+
+  app.post("/api/timesheets", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const sheet = await storage.createTimesheet(userId, req.body);
+      res.json(sheet);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create timesheet" });
+    }
+  });
+
+  app.get("/api/timesheets/:id", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const sheet = await storage.getTimesheet(userId, req.params.id);
+      if (!sheet) return res.status(404).json({ message: "Not found" });
+      res.json(sheet);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch timesheet" });
+    }
+  });
+
+  app.patch("/api/timesheets/:id", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const sheet = await storage.updateTimesheet(userId, req.params.id, req.body);
+      res.json(sheet);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update timesheet" });
+    }
+  });
+
+  app.delete("/api/timesheets/:id", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteTimesheet(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete timesheet" });
+    }
+  });
+
+  app.post("/api/timesheets/:id/publish", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const sheet = await storage.updateTimesheet(userId, req.params.id, { 
+        status: 'published', 
+        publishedAt: new Date().toISOString() 
+      });
+      res.json(sheet);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to publish timesheet" });
+    }
+  });
+
+  app.post("/api/timesheets/:id/unpublish", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const sheet = await storage.updateTimesheet(userId, req.params.id, { 
+        status: 'draft', 
+        publishedAt: null 
+      });
+      res.json(sheet);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to unpublish timesheet" });
+    }
+  });
+
+  // Timesheet entries (admin)
+  app.get("/api/timesheets/:id/entries", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const entries = await storage.getTimesheetEntries(userId, req.params.id);
+      res.json(entries);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch entries" });
+    }
+  });
+
+  app.post("/api/timesheets/:id/entries", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const entry = await storage.createTimesheetEntry(userId, { ...req.body, timesheetId: req.params.id });
+      res.json(entry);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create entry" });
+    }
+  });
+
+  app.patch("/api/timesheet-entries/:id", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const entry = await storage.updateTimesheetEntry(userId, req.params.id, req.body);
+      res.json(entry);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update entry" });
+    }
+  });
+
+  app.delete("/api/timesheet-entries/:id", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteTimesheetEntry(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete entry" });
+    }
+  });
+
+  // Instructor Portal - Timesheets (published only)
+  app.get("/api/instructor-portal/timesheets", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const schoolId = req.instructorUser.schoolId;
+      const instructorId = req.instructorUser.id;
+      const sheets = await storage.getTimesheetsByInstructor(schoolId, instructorId);
+      res.json(sheets);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch timesheets" });
+    }
+  });
+
+  app.get("/api/instructor-portal/timesheets/:id/entries", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const schoolId = req.instructorUser.schoolId;
+      const instructorId = req.instructorUser.id;
+      const entries = await storage.getTimesheetEntriesByInstructor(schoolId, req.params.id, instructorId);
+      res.json(entries);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch entries" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 

@@ -283,6 +283,12 @@ import {
   classLogEntries,
   type ClassLogEntry,
   type InsertClassLogEntry,
+  timesheets,
+  type Timesheet,
+  type InsertTimesheet,
+  timesheetEntries,
+  type TimesheetEntry,
+  type InsertTimesheetEntry,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -903,6 +909,20 @@ export interface IStorage {
   getClassLogEntries(userId: string, classId?: string, sessionDate?: string): Promise<ClassLogEntry[]>;
   createClassLogEntry(data: InsertClassLogEntry): Promise<ClassLogEntry>;
   getClassLogEntry(id: string): Promise<ClassLogEntry | undefined>;
+
+  // Timesheets
+  getTimesheets(userId: string): Promise<Timesheet[]>;
+  getTimesheet(userId: string, id: string): Promise<Timesheet | undefined>;
+  createTimesheet(userId: string, data: Omit<InsertTimesheet, 'userId'>): Promise<Timesheet>;
+  updateTimesheet(userId: string, id: string, data: Partial<Omit<InsertTimesheet, 'userId'>>): Promise<Timesheet>;
+  deleteTimesheet(userId: string, id: string): Promise<void>;
+  getTimesheetEntries(userId: string, timesheetId: string): Promise<TimesheetEntry[]>;
+  createTimesheetEntry(userId: string, data: Omit<InsertTimesheetEntry, 'userId'>): Promise<TimesheetEntry>;
+  updateTimesheetEntry(userId: string, id: string, data: Partial<Omit<InsertTimesheetEntry, 'userId'>>): Promise<TimesheetEntry>;
+  deleteTimesheetEntry(userId: string, id: string): Promise<void>;
+  deleteTimesheetEntriesByTimesheet(userId: string, timesheetId: string): Promise<void>;
+  getTimesheetsByInstructor(userId: string, instructorId: string): Promise<Timesheet[]>;
+  getTimesheetEntriesByInstructor(userId: string, timesheetId: string, instructorId: string): Promise<TimesheetEntry[]>;
 }
 
 // Tenant info for master dashboard
@@ -5104,6 +5124,82 @@ export class DatabaseStorage implements IStorage {
   async getClassLogEntry(id: string): Promise<ClassLogEntry | undefined> {
     const [entry] = await db.select().from(classLogEntries).where(eq(classLogEntries.id, id));
     return entry;
+  }
+
+  // Timesheets
+  async getTimesheets(userId: string): Promise<Timesheet[]> {
+    return db.select().from(timesheets)
+      .where(eq(timesheets.userId, userId))
+      .orderBy(desc(timesheets.createdAt));
+  }
+
+  async getTimesheet(userId: string, id: string): Promise<Timesheet | undefined> {
+    const [ts] = await db.select().from(timesheets)
+      .where(and(eq(timesheets.id, id), eq(timesheets.userId, userId)));
+    return ts;
+  }
+
+  async createTimesheet(userId: string, data: Omit<InsertTimesheet, 'userId'>): Promise<Timesheet> {
+    const [ts] = await db.insert(timesheets).values({ ...data, userId }).returning();
+    return ts;
+  }
+
+  async updateTimesheet(userId: string, id: string, data: Partial<Omit<InsertTimesheet, 'userId'>>): Promise<Timesheet> {
+    const [ts] = await db.update(timesheets).set(data)
+      .where(and(eq(timesheets.id, id), eq(timesheets.userId, userId)))
+      .returning();
+    return ts;
+  }
+
+  async deleteTimesheet(userId: string, id: string): Promise<void> {
+    await db.delete(timesheetEntries).where(and(eq(timesheetEntries.timesheetId, id), eq(timesheetEntries.userId, userId)));
+    await db.delete(timesheets).where(and(eq(timesheets.id, id), eq(timesheets.userId, userId)));
+  }
+
+  async getTimesheetEntries(userId: string, timesheetId: string): Promise<TimesheetEntry[]> {
+    return db.select().from(timesheetEntries)
+      .where(and(eq(timesheetEntries.userId, userId), eq(timesheetEntries.timesheetId, timesheetId)))
+      .orderBy(asc(timesheetEntries.date), asc(timesheetEntries.startTime));
+  }
+
+  async createTimesheetEntry(userId: string, data: Omit<InsertTimesheetEntry, 'userId'>): Promise<TimesheetEntry> {
+    const [entry] = await db.insert(timesheetEntries).values({ ...data, userId }).returning();
+    return entry;
+  }
+
+  async updateTimesheetEntry(userId: string, id: string, data: Partial<Omit<InsertTimesheetEntry, 'userId'>>): Promise<TimesheetEntry> {
+    const [entry] = await db.update(timesheetEntries).set(data)
+      .where(and(eq(timesheetEntries.id, id), eq(timesheetEntries.userId, userId)))
+      .returning();
+    return entry;
+  }
+
+  async deleteTimesheetEntry(userId: string, id: string): Promise<void> {
+    await db.delete(timesheetEntries).where(and(eq(timesheetEntries.id, id), eq(timesheetEntries.userId, userId)));
+  }
+
+  async deleteTimesheetEntriesByTimesheet(userId: string, timesheetId: string): Promise<void> {
+    await db.delete(timesheetEntries).where(and(eq(timesheetEntries.timesheetId, timesheetId), eq(timesheetEntries.userId, userId)));
+  }
+
+  async getTimesheetsByInstructor(userId: string, instructorId: string): Promise<Timesheet[]> {
+    const entries = await db.select({ timesheetId: timesheetEntries.timesheetId }).from(timesheetEntries)
+      .where(and(eq(timesheetEntries.userId, userId), eq(timesheetEntries.instructorId, instructorId)));
+    const timesheetIds = [...new Set(entries.map(e => e.timesheetId))];
+    if (timesheetIds.length === 0) return [];
+    return db.select().from(timesheets)
+      .where(and(eq(timesheets.userId, userId), eq(timesheets.status, 'published'), inArray(timesheets.id, timesheetIds)))
+      .orderBy(desc(timesheets.weekStarting));
+  }
+
+  async getTimesheetEntriesByInstructor(userId: string, timesheetId: string, instructorId: string): Promise<TimesheetEntry[]> {
+    return db.select().from(timesheetEntries)
+      .where(and(
+        eq(timesheetEntries.userId, userId),
+        eq(timesheetEntries.timesheetId, timesheetId),
+        eq(timesheetEntries.instructorId, instructorId)
+      ))
+      .orderBy(asc(timesheetEntries.date), asc(timesheetEntries.startTime));
   }
 }
 

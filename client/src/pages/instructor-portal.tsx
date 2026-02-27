@@ -517,6 +517,10 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
               <ClipboardList className="w-4 h-4" />
               <span className="hidden sm:inline">Class Log</span>
             </TabsTrigger>
+            <TabsTrigger value="timesheets" className="gap-1 sm:gap-2 flex-1 sm:flex-initial" data-testid="tab-timesheets">
+              <Calendar className="w-4 h-4" />
+              <span className="hidden sm:inline">Timesheets</span>
+            </TabsTrigger>
             <TabsTrigger value="profile" className="gap-1 sm:gap-2 flex-1 sm:flex-initial" data-testid="tab-profile">
               <User className="w-4 h-4" />
               <span className="hidden sm:inline">Profile</span>
@@ -707,6 +711,10 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
 
           <TabsContent value="class-log">
             <ClassLogTab token={token} instructor={instructor} />
+          </TabsContent>
+
+          <TabsContent value="timesheets">
+            <InstructorTimesheetsTab token={token} />
           </TabsContent>
 
           <TabsContent value="profile">
@@ -1493,6 +1501,151 @@ function ClassLogTab({ token, instructor }: { token: string; instructor: Instruc
                 </div>
               );
             })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+interface InstructorTimesheetData {
+  id: string;
+  title: string;
+  weekStarting: string;
+  status: string;
+  publishedAt: string | null;
+}
+
+interface InstructorTimesheetEntry {
+  id: string;
+  timesheetId: string;
+  instructorId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  breakMinutes: number | null;
+  role: string | null;
+  location: string | null;
+  notes: string | null;
+}
+
+function InstructorTimesheetsTab({ token }: { token: string }) {
+  const [sheets, setSheets] = useState<InstructorTimesheetData[]>([]);
+  const [selectedSheet, setSelectedSheet] = useState<InstructorTimesheetData | null>(null);
+  const [entries, setEntries] = useState<InstructorTimesheetEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingEntries, setLoadingEntries] = useState(false);
+
+  const authHeaders = { 'Authorization': `Bearer ${token}` };
+
+  useEffect(() => {
+    setLoading(true);
+    fetch('/api/instructor-portal/timesheets', { headers: authHeaders })
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setSheets(data))
+      .catch(() => setSheets([]))
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  const loadEntries = async (sheet: InstructorTimesheetData) => {
+    setSelectedSheet(sheet);
+    setLoadingEntries(true);
+    try {
+      const res = await fetch(`/api/instructor-portal/timesheets/${sheet.id}/entries`, { headers: authHeaders });
+      if (res.ok) setEntries(await res.json());
+    } catch {}
+    setLoadingEntries(false);
+  };
+
+  const calcHours = (start: string, end: string, breakMins: number) => {
+    const [sh, sm] = start.split(':').map(Number);
+    const [eh, em] = end.split(':').map(Number);
+    const totalMins = (eh * 60 + em) - (sh * 60 + sm) - breakMins;
+    return Math.max(0, totalMins / 60).toFixed(1);
+  };
+
+  if (selectedSheet) {
+    const totalHours = entries.reduce((sum, e) => sum + parseFloat(calcHours(e.startTime, e.endTime, e.breakMinutes || 0)), 0);
+
+    return (
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => { setSelectedSheet(null); setEntries([]); }} data-testid="button-back-timesheets">
+              <ChevronRight className="w-5 h-5 rotate-180" />
+            </Button>
+            <div>
+              <CardTitle>{selectedSheet.title}</CardTitle>
+              <CardDescription>Week starting: {selectedSheet.weekStarting}</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loadingEntries ? (
+            <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+          ) : entries.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Calendar className="w-10 h-10 mx-auto mb-3 opacity-50" />
+              <p>No shifts assigned to you in this timesheet.</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
+                <span className="text-sm font-medium">Total Hours</span>
+                <span className="text-lg font-bold">{totalHours.toFixed(1)}h</span>
+              </div>
+              <div className="space-y-3">
+                {entries.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)).map(entry => (
+                  <div key={entry.id} className="p-3 border rounded-lg" data-testid={`timesheet-entry-${entry.id}`}>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-medium">{entry.date}</span>
+                      <Badge variant="outline">{calcHours(entry.startTime, entry.endTime, entry.breakMinutes || 0)}h</Badge>
+                    </div>
+                    <div className="text-sm text-muted-foreground space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-3 h-3" />
+                        {entry.startTime} - {entry.endTime}
+                        {(entry.breakMinutes || 0) > 0 && <span>({entry.breakMinutes}m break)</span>}
+                      </div>
+                      {entry.role && <div>Role: {entry.role}</div>}
+                      {entry.location && <div>Location: {entry.location}</div>}
+                      {entry.notes && <div className="italic mt-1">{entry.notes}</div>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Timesheets</CardTitle>
+        <CardDescription>View your published timesheets and scheduled shifts</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+        ) : sheets.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <Calendar className="w-12 h-12 mx-auto mb-4 opacity-50" />
+            <p>No timesheets have been published yet.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {sheets.map(sheet => (
+              <div key={sheet.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 cursor-pointer" onClick={() => loadEntries(sheet)} data-testid={`instructor-timesheet-${sheet.id}`}>
+                <div>
+                  <div className="font-medium">{sheet.title}</div>
+                  <div className="text-sm text-muted-foreground">Week starting: {sheet.weekStarting}</div>
+                </div>
+                <ChevronRight className="w-5 h-5 text-muted-foreground" />
+              </div>
+            ))}
           </div>
         )}
       </CardContent>

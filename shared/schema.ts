@@ -1799,3 +1799,37 @@ export const classLogEntries = pgTable("class_log_entries", {
 export const insertClassLogEntrySchema = createInsertSchema(classLogEntries).omit({ id: true, submittedAt: true });
 export type InsertClassLogEntry = z.infer<typeof insertClassLogEntrySchema>;
 export type ClassLogEntry = typeof classLogEntries.$inferSelect;
+
+// Timesheets - owner builds and pushes to instructor portal
+export const timesheets = pgTable("timesheets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  title: text("title").notNull(),
+  weekStarting: text("week_starting").notNull(),
+  status: text("status").notNull().default("draft"),
+  publishedAt: text("published_at"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertTimesheetSchema = createInsertSchema(timesheets).omit({ id: true, createdAt: true });
+export type InsertTimesheet = z.infer<typeof insertTimesheetSchema>;
+export type Timesheet = typeof timesheets.$inferSelect;
+
+// Timesheet Entries - individual shifts/rows on a timesheet
+export const timesheetEntries = pgTable("timesheet_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  timesheetId: varchar("timesheet_id").notNull(),
+  instructorId: varchar("instructor_id").notNull(),
+  date: text("date").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  breakMinutes: integer("break_minutes").default(0),
+  role: text("role"),
+  location: text("location"),
+  notes: text("notes"),
+});
+
+export const insertTimesheetEntrySchema = createInsertSchema(timesheetEntries).omit({ id: true });
+export type InsertTimesheetEntry = z.infer<typeof insertTimesheetEntrySchema>;
+export type TimesheetEntry = typeof timesheetEntries.$inferSelect;
