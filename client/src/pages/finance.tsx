@@ -27,8 +27,9 @@ import {
   type FinanceDashboard,
   type TaxSummary,
 } from "@/lib/api";
-import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Loader2, FileSpreadsheet, Calculator, CheckCircle2, AlertCircle, XCircle, CreditCard, Zap, Users, Target, Info } from "lucide-react";
-import { FeatureGate } from "@/components/feature-gate";
+import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Loader2, FileSpreadsheet, Calculator, CheckCircle2, AlertCircle, XCircle, CreditCard, Zap, Users, Target, Info, Lock } from "lucide-react";
+
+import { usePlanFeatures } from "@/hooks/use-plan-features";
 import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiRequest } from "@/lib/queryClient";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer } from "recharts";
@@ -56,7 +57,16 @@ function getMonthRange() {
 export default function Finance() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { hasFeature: hasPlanFeature } = usePlanFeatures();
+  const isElite = hasPlanFeature("elite_bi");
   const [activeTab, setActiveTab] = useState("dashboard");
+
+  const trackedLocked = useState<Set<string>>(() => new Set())[0];
+  const trackLockedView = (featureName: string) => {
+    if (isElite || trackedLocked.has(featureName)) return;
+    trackedLocked.add(featureName);
+    apiRequest("POST", "/api/finance/track-locked-feature", { featureName }).catch(() => {});
+  };
 
   const defaultRange = getMonthRange();
   const [dashStartDate, setDashStartDate] = useState(defaultRange.startDate);
@@ -152,6 +162,7 @@ export default function Finance() {
   const { data: eliteBIData } = useQuery<EliteBIMetrics>({
     queryKey: ["/api/finance/elite-bi"],
     queryFn: async () => { const r = await apiRequest("GET", "/api/finance/elite-bi"); return r.json(); },
+    enabled: isElite,
     retry: false,
   });
 
@@ -217,6 +228,7 @@ export default function Finance() {
   const { data: revenueAtRisk } = useQuery<RevenueAtRiskData>({
     queryKey: ["/api/finance/revenue-at-risk"],
     queryFn: async () => { const r = await apiRequest("GET", "/api/finance/revenue-at-risk"); return r.json(); },
+    enabled: isElite,
   });
 
   const { data: uncategorisedCount = 0 } = useQuery<number>({
@@ -763,7 +775,7 @@ export default function Finance() {
             </div>
           )}
 
-          {revenueAtRisk && revenueAtRisk.atRiskCount > 0 && (
+          {isElite && revenueAtRisk && revenueAtRisk.atRiskCount > 0 && (
             <div
               className="flex items-center gap-3 p-3 mb-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-lg cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/50 transition-colors"
               onClick={() => setShowRevenueAtRisk(true)}
@@ -781,32 +793,87 @@ export default function Finance() {
             </div>
           )}
 
+          {!isElite && (
+            <div
+              className="flex items-center gap-3 p-3 mb-4 bg-gray-100 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors"
+              onClick={() => trackLockedView("revenue_at_risk")}
+              data-testid="banner-revenue-at-risk-locked"
+            >
+              <Lock className="w-5 h-5 text-gray-400 flex-shrink-0" />
+              <div className="flex-1">
+                <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                  Revenue at Risk
+                </span>
+                <span className="text-xs text-gray-400 dark:text-gray-500 ml-2">Elite Business Intelligence Feature</span>
+              </div>
+              <Badge className="bg-purple-600 text-white border-0 text-xs">Upgrade to Elite</Badge>
+            </div>
+          )}
+
           {mrrData && providerConnections.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Monthly Recurring Revenue</p>
-                      <p className="text-2xl font-bold text-blue-600" data-testid="text-mrr">{formatGBP(mrrData.mrrCents)}</p>
-                      <p className="text-xs text-muted-foreground">{mrrData.activeSubscriptions} active subscription{mrrData.activeSubscriptions !== 1 ? "s" : ""}</p>
+              {isElite ? (
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-muted-foreground">Monthly Recurring Revenue</p>
+                        <p className="text-2xl font-bold text-blue-600" data-testid="text-mrr">{formatGBP(mrrData.mrrCents)}</p>
+                        <p className="text-xs text-muted-foreground">{mrrData.activeSubscriptions} active subscription{mrrData.activeSubscriptions !== 1 ? "s" : ""}</p>
+                      </div>
+                      <CreditCard className="w-8 h-8 text-blue-500 opacity-50" />
                     </div>
-                    <CreditCard className="w-8 h-8 text-blue-500 opacity-50" />
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Projected Next Month</p>
-                      <p className="text-2xl font-bold text-purple-600" data-testid="text-projected">{formatGBP(mrrData.projectedNextMonthCents)}</p>
-                      <p className="text-xs text-muted-foreground">Based on active subscriptions</p>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card className="relative overflow-hidden" onMouseEnter={() => trackLockedView("mrr")} data-testid="card-mrr-locked">
+                  <CardContent className="p-6 blur-sm select-none pointer-events-none">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-muted-foreground">Monthly Recurring Revenue</p>
+                        <p className="text-2xl font-bold text-blue-600">£—</p>
+                        <p className="text-xs text-muted-foreground">— active subscriptions</p>
+                      </div>
+                      <CreditCard className="w-8 h-8 text-blue-500 opacity-50" />
                     </div>
-                    <Zap className="w-8 h-8 text-purple-500 opacity-50" />
+                  </CardContent>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/60 backdrop-blur-[1px]">
+                    <Lock className="w-5 h-5 text-purple-500 mb-1" />
+                    <p className="text-xs font-medium text-purple-700 dark:text-purple-400">Elite Feature</p>
                   </div>
-                </CardContent>
-              </Card>
+                </Card>
+              )}
+              {isElite ? (
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-muted-foreground">Projected Next Month</p>
+                        <p className="text-2xl font-bold text-purple-600" data-testid="text-projected">{formatGBP(mrrData.projectedNextMonthCents)}</p>
+                        <p className="text-xs text-muted-foreground">Based on active subscriptions</p>
+                      </div>
+                      <Zap className="w-8 h-8 text-purple-500 opacity-50" />
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card className="relative overflow-hidden" onMouseEnter={() => trackLockedView("projected_revenue")} data-testid="card-projected-locked">
+                  <CardContent className="p-6 blur-sm select-none pointer-events-none">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-muted-foreground">Projected Next Month</p>
+                        <p className="text-2xl font-bold text-purple-600">£—</p>
+                        <p className="text-xs text-muted-foreground">Based on active subscriptions</p>
+                      </div>
+                      <Zap className="w-8 h-8 text-purple-500 opacity-50" />
+                    </div>
+                  </CardContent>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/60 backdrop-blur-[1px]">
+                    <Lock className="w-5 h-5 text-purple-500 mb-1" />
+                    <p className="text-xs font-medium text-purple-700 dark:text-purple-400">Elite Feature</p>
+                  </div>
+                </Card>
+              )}
               <Card>
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
@@ -925,8 +992,8 @@ export default function Finance() {
             </CardContent>
           </Card>
 
-          <FeatureGate feature="elite_bi">
-            {eliteBIData && (
+          {isElite ? (
+            eliteBIData && (
               <Card className="mt-6 border-purple-200 bg-gradient-to-br from-purple-50/50 to-white dark:from-purple-950/20 dark:to-background">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2" data-testid="text-elite-bi-title">
@@ -1020,8 +1087,37 @@ export default function Finance() {
                   </TooltipProvider>
                 </CardContent>
               </Card>
-            )}
-          </FeatureGate>
+            )
+          ) : (
+            <Card className="mt-6 relative overflow-hidden border-purple-200 bg-gradient-to-br from-purple-50/50 to-white dark:from-purple-950/20 dark:to-background"
+              onMouseEnter={() => trackLockedView("elite_bi")}
+              data-testid="card-elite-bi-locked"
+            >
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Target className="h-5 w-5 text-purple-600" />
+                  Elite Business Intelligence
+                  <Badge className="bg-purple-600 text-white border-0 text-xs ml-2">Elite</Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 blur-sm select-none pointer-events-none">
+                  {["Paying Members", "Revenue Per Member", "Profit Margin", "Failed Revenue Impact", "30-Day Growth", "Break-Even Members"].map(label => (
+                    <div className="space-y-1" key={label}>
+                      <p className="text-xs text-muted-foreground">{label}</p>
+                      <p className="text-2xl font-bold text-gray-400">--</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/50 backdrop-blur-[2px]">
+                  <Lock className="w-8 h-8 text-purple-500 mb-2" />
+                  <p className="text-sm font-semibold text-purple-700 dark:text-purple-400 mb-1">Upgrade to Elite to unlock Business Intelligence</p>
+                  <p className="text-xs text-muted-foreground mb-3">Profit margins, growth trends, break-even analysis and more</p>
+                  <Badge className="bg-purple-600 hover:bg-purple-700 text-white border-0 cursor-pointer px-4 py-1">Upgrade to Elite</Badge>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         {/* Subscriptions Tab */}

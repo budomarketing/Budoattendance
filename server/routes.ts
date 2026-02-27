@@ -10457,7 +10457,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/finance/revenue-at-risk", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
+  app.get("/api/finance/revenue-at-risk", protectedRoute, requirePermission("finance.view"), requirePlanFeature("elite_bi"), async (req: any, res) => {
     try {
       const userId = getUserId(req);
       const { calculateRevenueAtRiskV1 } = await import("./transactionCategorizer");
@@ -10466,6 +10466,19 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Revenue at risk error:", error);
       res.status(500).json({ message: "Failed to calculate revenue at risk" });
+    }
+  });
+
+  app.post("/api/finance/track-locked-feature", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { featureName } = req.body;
+      if (!featureName) return res.status(400).json({ message: "featureName required" });
+      const { trackEvent } = await import("./trackEvent");
+      await trackEvent(userId, userId, "VIEW_LOCKED_ELITE_FEATURE", { feature_name: featureName });
+      res.json({ tracked: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to track" });
     }
   });
 

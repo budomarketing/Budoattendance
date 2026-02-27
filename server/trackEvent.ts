@@ -22,6 +22,7 @@ export const EVENT_TYPES = {
   ONBOARDING_STARTED: "ONBOARDING_STARTED",
   ONBOARDING_STEP_COMPLETED: "ONBOARDING_STEP_COMPLETED",
   ONBOARDING_COMPLETED: "ONBOARDING_COMPLETED",
+  VIEW_LOCKED_ELITE_FEATURE: "VIEW_LOCKED_ELITE_FEATURE",
 } as const;
 
 export type EventType = (typeof EVENT_TYPES)[keyof typeof EVENT_TYPES];
@@ -47,6 +48,7 @@ export const EVENT_CATEGORY_MAP: Record<string, string> = {
   ONBOARDING_STARTED: "onboarding",
   ONBOARDING_STEP_COMPLETED: "onboarding",
   ONBOARDING_COMPLETED: "onboarding",
+  VIEW_LOCKED_ELITE_FEATURE: "upgrade_interest",
 };
 
 export const KEY_ACTIONS: string[] = [
