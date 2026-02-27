@@ -1716,6 +1716,9 @@ export const financeTransactions = pgTable("finance_transactions", {
   providerSubscriptionId: text("provider_subscription_id"),
   mappingStatus: text("mapping_status").default("UNMAPPED"),
   mappingReason: text("mapping_reason"),
+  autoCategory: text("auto_category"),
+  categorySource: text("category_source").default("auto"),
+  rawDescription: text("raw_description"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
 });
@@ -1723,6 +1726,22 @@ export const financeTransactions = pgTable("finance_transactions", {
 export const insertFinanceTransactionSchema = createInsertSchema(financeTransactions).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertFinanceTransaction = z.infer<typeof insertFinanceTransactionSchema>;
 export type FinanceTransaction = typeof financeTransactions.$inferSelect;
+
+export const transactionCategoryRules = pgTable("transaction_category_rules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  provider: text("provider"),
+  matchType: text("match_type").notNull(),
+  matchValue: text("match_value").notNull(),
+  direction: text("direction").notNull().default("any"),
+  category: text("category").notNull(),
+  priority: integer("priority").notNull().default(0),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertTransactionCategoryRuleSchema = createInsertSchema(transactionCategoryRules).omit({ id: true, createdAt: true });
+export type InsertTransactionCategoryRule = z.infer<typeof insertTransactionCategoryRuleSchema>;
+export type TransactionCategoryRule = typeof transactionCategoryRules.$inferSelect;
 
 export const financeRecurringRules = pgTable("finance_recurring_rules", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

@@ -261,4 +261,12 @@ app.use((req, res, next) => {
       log(`Elite BI nightly snapshots scheduled (next run in ${Math.round(msUntilMidnight / 60000)}m)`, "scheduler");
     },
   );
+
+  setTimeout(async () => {
+    try {
+      const { backfillAllSchools } = await import("./transactionCategorizer");
+      const count = await backfillAllSchools();
+      if (count > 0) log(`Auto-categorised ${count} transactions across all schools`, "categorizer");
+    } catch (e) { console.error("[categorizer] Backfill error:", e); }
+  }, 10000);
 })();

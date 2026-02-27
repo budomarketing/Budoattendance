@@ -1,0 +1,89 @@
+You are a senior engineer in my multi-tenant Attendance Pro SaaS.
+
+PROBLEM:
+We want to build “Revenue at Risk v1” but finance_transactions currently do NOT have reliable categories (membership fees vs other income).
+
+GOAL:
+1) Add an automatic transaction categorisation engine (behind the scenes)
+2) Use it to power Revenue at Risk v1 (transaction-based) without subscription tables.
+
+BUILD:
+
+A) DATA MODEL
+1) Ensure finance_transactions includes:
+- category (nullable string)
+- category_source ENUM('auto','manual','provider') default 'auto'
+- raw_description (string)
+- raw_metadata (json) (already exists as metadata)
+Index (school_id, category)
+
+2) Create table: transaction_category_rules
+- id
+- school_id
+- provider (nullable)
+- match_type ENUM('contains','starts_with','regex','amount_equals','merchant_equals')
+- match_value string
+- direction ENUM('income','expense','any')
+- category string
+- priority int
+- created_at
+
+This allows us to “learn” from owner overrides.
+
+B) AUTO-CATEGORISATION ENGINE
+Create function:
+categorizeTransaction(school_id, transaction)
+
+Priority order:
+1) If category_source == manual, keep it.
+2) Apply saved transaction_category_rules for this school (highest priority first).
+3) Apply default global rules (built-in):
+
+DEFAULT INCOME RULES:
+- if description contains any of: 'membership','tuition','monthly','subscription','dojo fees' => category='membership_fees'
+- if contains: 'grading','test','belt' => category='grading'
+- if contains: 'private lesson','1-1','pt' => category='private_training'
+- else => category='other_income'
+
+DEFAULT EXPENSE RULES:
+- if contains: 'rent','lease' => category='rent'
+- if contains: 'wages','payroll' OR source == 'timesheet' => category='wages'
+- if contains: 'utilities','electric','gas','water' => category='utilities'
+- if contains: 'ads','facebook','google','marketing' => category='marketing'
+- else => category='other_expense'
+
+Also allow amount-based heuristics:
+- repeating same amount monthly for same customer_id => bias towards membership_fees
+
+After categorization:
+- write category and category_source='auto' (unless manual)
+
+C) OWNER OVERRIDE UX (simple)
+In transaction list, allow owner to change category.
+When owner changes category:
+- set category_source='manual'
+- also create a transaction_category_rules entry for future matches using the transaction’s description (contains rule) with a reasonable priority.
+
+D) BACKFILL
+Run a migration/backfill job:
+- categorize last 90 days of transactions for each school.
+
+E) REVENUE AT RISK v1
+Now implement calculateRevenueAtRiskV1 using:
+- category='membership_fees'
+- status=failed/succeeded
+- attendance 14+ days absent
+
+Use last successful membership_fees transaction amount per student as estimated monthly value.
+
+F) UI
+Finance dashboard:
+- show “Revenue at Risk (Estimated)” card (clickable list)
+- show “Uncategorised” count if any remain in last 30 days
+
+DELIVER:
+- migrations
+- categorization engine + tests
+- override UI
+- backfill job
+- revenue at risk v1 card + drilldown list

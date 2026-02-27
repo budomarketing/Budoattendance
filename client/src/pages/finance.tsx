@@ -104,6 +104,7 @@ export default function Finance() {
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "transaction" | "recurring" | "category"; id: string; label: string } | null>(null);
   const [syncingProvider, setSyncingProvider] = useState<string | null>(null);
   const [subsStatusFilter, setSubsStatusFilter] = useState("all");
+  const [showRevenueAtRisk, setShowRevenueAtRisk] = useState(false);
   const [mappingTxn, setMappingTxn] = useState<UnmappedTransaction | null>(null);
   const [mappingStudentSearch, setMappingStudentSearch] = useState("");
   const [mappingStudentId, setMappingStudentId] = useState<string>("");
@@ -205,6 +206,53 @@ export default function Finance() {
       setMappingStudentSearch("");
     },
     onError: (e: any) => { toast({ title: "Error", description: e.message || "Failed to map", variant: "destructive" }); },
+  });
+
+  type RevenueAtRiskStudent = {
+    studentId: string; firstName: string; lastName: string; email: string;
+    lastAttendance: string; daysSinceAttendance: number; estimatedMonthlyCents: number;
+  };
+  type RevenueAtRiskData = { totalAtRiskCents: number; atRiskCount: number; students: RevenueAtRiskStudent[] };
+
+  const { data: revenueAtRisk } = useQuery<RevenueAtRiskData>({
+    queryKey: ["/api/finance/revenue-at-risk"],
+    queryFn: async () => { const r = await apiRequest("GET", "/api/finance/revenue-at-risk"); return r.json(); },
+  });
+
+  const { data: uncategorisedCount = 0 } = useQuery<number>({
+    queryKey: ["/api/finance/uncategorised-count"],
+    queryFn: async () => { const r = await apiRequest("GET", "/api/finance/uncategorised-count"); const d = await r.json(); return d.count || 0; },
+  });
+
+  const { data: categoryLabels = {} } = useQuery<Record<string, string>>({
+    queryKey: ["/api/finance/category-labels"],
+    queryFn: async () => { const r = await apiRequest("GET", "/api/finance/category-labels"); return r.json(); },
+  });
+
+  const setCategoryMutation = useMutation({
+    mutationFn: async ({ txnId, category }: { txnId: string; category: string }) => {
+      await apiRequest("PATCH", `/api/finance/transactions/${txnId}/category`, { category });
+    },
+    onSuccess: () => {
+      toast({ title: "Category Updated", description: "Transaction category has been updated." });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/uncategorised-count"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/revenue-at-risk"] });
+    },
+    onError: (e: any) => { toast({ title: "Error", description: e.message || "Failed to set category", variant: "destructive" }); },
+  });
+
+  const backfillMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/finance/backfill-categories");
+      return r.json();
+    },
+    onSuccess: (data: any) => {
+      toast({ title: "Backfill Complete", description: `${data.categorized || 0} transactions categorised.` });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/uncategorised-count"] });
+    },
+    onError: (e: any) => { toast({ title: "Error", description: e.message || "Failed to backfill", variant: "destructive" }); },
   });
 
   const filteredMappingStudents = useMemo(() => {
@@ -692,6 +740,43 @@ export default function Finance() {
                   {unmappedCount} payment{unmappedCount !== 1 ? "s" : ""} need student mapping
                 </span>
                 <span className="text-xs text-amber-600 dark:text-amber-400 ml-2">Click to open Mapping Inbox</span>
+              </div>
+            </div>
+          )}
+
+          {uncategorisedCount > 0 && (
+            <div
+              className="flex items-center gap-3 p-3 mb-4 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-950/50 transition-colors"
+              onClick={() => backfillMutation.mutate()}
+              data-testid="banner-uncategorised"
+            >
+              <Target className="w-5 h-5 text-blue-600 flex-shrink-0" />
+              <div className="flex-1">
+                <span className="text-sm font-medium text-blue-800 dark:text-blue-200">
+                  {uncategorisedCount} transaction{uncategorisedCount !== 1 ? "s" : ""} uncategorised
+                </span>
+                <span className="text-xs text-blue-600 dark:text-blue-400 ml-2">
+                  {backfillMutation.isPending ? "Categorising..." : "Click to auto-categorise"}
+                </span>
+              </div>
+              {backfillMutation.isPending && <Loader2 className="w-4 h-4 animate-spin text-blue-600" />}
+            </div>
+          )}
+
+          {revenueAtRisk && revenueAtRisk.atRiskCount > 0 && (
+            <div
+              className="flex items-center gap-3 p-3 mb-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-lg cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/50 transition-colors"
+              onClick={() => setShowRevenueAtRisk(true)}
+              data-testid="banner-revenue-at-risk"
+            >
+              <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+              <div className="flex-1">
+                <span className="text-sm font-medium text-red-800 dark:text-red-200">
+                  Revenue at Risk: {formatGBP(revenueAtRisk.totalAtRiskCents)}/mo
+                </span>
+                <span className="text-xs text-red-600 dark:text-red-400 ml-2">
+                  {revenueAtRisk.atRiskCount} student{revenueAtRisk.atRiskCount !== 1 ? "s" : ""} absent 14+ days — Click to view
+                </span>
               </div>
             </div>
           )}
@@ -1310,6 +1395,7 @@ export default function Finance() {
                       <TableHead>Date</TableHead>
                       <TableHead>Type</TableHead>
                       <TableHead>Category</TableHead>
+                      <TableHead>Auto Category</TableHead>
                       <TableHead>Description</TableHead>
                       <TableHead className="hidden sm:table-cell">Vendor</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
@@ -1320,7 +1406,7 @@ export default function Finance() {
                   <TableBody>
                     {transactions.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">No transactions found</TableCell>
+                        <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">No transactions found</TableCell>
                       </TableRow>
                     ) : (
                       transactions.map(tx => (
@@ -1330,6 +1416,24 @@ export default function Finance() {
                             <Badge variant={tx.type === "income" ? "default" : "destructive"}>{tx.type === "income" ? "Income" : "Expense"}</Badge>
                           </TableCell>
                           <TableCell>{getCategoryName(tx.categoryId)}</TableCell>
+                          <TableCell>
+                            <Select
+                              value={(tx as any).autoCategory || ""}
+                              onValueChange={(val) => setCategoryMutation.mutate({ txnId: tx.id, category: val })}
+                            >
+                              <SelectTrigger className="w-[150px] h-8 text-xs" data-testid={`select-auto-category-${tx.id}`}>
+                                <SelectValue placeholder="Uncategorised" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {Object.entries(categoryLabels).map(([key, label]) => (
+                                  <SelectItem key={key} value={key}>{label as string}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            {(tx as any).categorySource === "manual" && (
+                              <Badge variant="outline" className="ml-1 text-[10px]">Manual</Badge>
+                            )}
+                          </TableCell>
                           <TableCell>{tx.description}</TableCell>
                           <TableCell className="hidden sm:table-cell">{tx.vendor || "—"}</TableCell>
                           <TableCell className="text-right font-medium">{formatGBP(tx.amountCents)}</TableCell>
@@ -1906,6 +2010,58 @@ export default function Finance() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={showRevenueAtRisk} onOpenChange={setShowRevenueAtRisk}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertCircle className="w-5 h-5 text-red-600" />
+              Revenue at Risk
+            </DialogTitle>
+            <DialogDescription>
+              Students absent for 14+ days who may be at risk of cancelling. Total estimated revenue at risk: {formatGBP(revenueAtRisk?.totalAtRiskCents ?? 0)}/mo
+            </DialogDescription>
+          </DialogHeader>
+          {revenueAtRisk && revenueAtRisk.students.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Student</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Last Attended</TableHead>
+                  <TableHead className="text-right">Days Absent</TableHead>
+                  <TableHead className="text-right">Est. Monthly</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {revenueAtRisk.students.map(s => (
+                  <TableRow key={s.studentId} data-testid={`row-at-risk-${s.studentId}`}>
+                    <TableCell className="font-medium">{s.firstName} {s.lastName}</TableCell>
+                    <TableCell className="text-muted-foreground text-sm">{s.email || "—"}</TableCell>
+                    <TableCell>
+                      {s.lastAttendance === "N/A" ? (
+                        <Badge variant="destructive">Never attended</Badge>
+                      ) : (
+                        new Date(s.lastAttendance).toLocaleDateString("en-GB")
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Badge variant={s.daysSinceAttendance > 30 ? "destructive" : "secondary"}>
+                        {s.daysSinceAttendance === 999 ? "N/A" : `${s.daysSinceAttendance}d`}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right font-medium">
+                      {s.estimatedMonthlyCents > 0 ? formatGBP(s.estimatedMonthlyCents) : "—"}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="text-center py-4 text-muted-foreground">No students currently at risk.</p>
+          )}
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }

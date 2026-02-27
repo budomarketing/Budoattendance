@@ -8,6 +8,7 @@ import {
 } from "@shared/schema";
 import { eq, and, sql, gte, lte } from "drizzle-orm";
 import { tryAutoMapNewTransaction } from "./studentMapping";
+import { categorizeAndSave } from "./transactionCategorizer";
 
 type SyncResult = {
   synced: number;
@@ -120,6 +121,7 @@ export async function syncStripeForSchool(userId: string): Promise<SyncResult> {
       } catch (e) {
         console.error("[financeSync] Auto-map error for", txn.id, e);
       }
+      try { await categorizeAndSave(userId, txn.id); } catch (e) { console.error("[financeSync] Categorize error:", e); }
     }
     synced++;
   }
@@ -261,6 +263,7 @@ export async function syncGoCardlessForSchool(userId: string): Promise<SyncResul
       } catch (e) {
         console.error("[financeSync] Auto-map error for GC txn", txn.id, e);
       }
+      try { await categorizeAndSave(userId, txn.id); } catch (e) { console.error("[financeSync] GC categorize error:", e); }
     }
     synced++;
   }
@@ -378,7 +381,7 @@ export async function syncSumUpForSchool(userId: string): Promise<SyncResult> {
     if (await isDuplicateTransaction(provTxnId)) { skipped++; continue; }
 
     const txDate = txn.timestamp ? txn.timestamp.split("T")[0] : new Date().toISOString().split("T")[0];
-    await storage.createFinanceTransaction(userId, {
+    const created = await storage.createFinanceTransaction(userId, {
       type: "income",
       categoryId: category.id,
       date: txDate,
@@ -394,6 +397,9 @@ export async function syncSumUpForSchool(userId: string): Promise<SyncResult> {
       isRecurringInstance: 0,
       recurringRuleId: null,
     });
+    if (created) {
+      try { await categorizeAndSave(userId, created.id); } catch (e) { console.error("[financeSync] SumUp categorize error:", e); }
+    }
     synced++;
   }
 

@@ -10428,6 +10428,68 @@ export async function registerRoutes(
     }
   });
 
+  // ─── Transaction Categorisation + Revenue at Risk ───
+
+  app.patch("/api/finance/transactions/:id/category", protectedRoute, requirePermission("finance.manage"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { category } = req.body;
+      if (!category) return res.status(400).json({ message: "category is required" });
+
+      const { setManualCategory } = await import("./transactionCategorizer");
+      await setManualCategory(userId, req.params.id, category);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Set category error:", error);
+      res.status(500).json({ message: error.message || "Failed to set category" });
+    }
+  });
+
+  app.get("/api/finance/uncategorised-count", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { getUncategorisedCount } = await import("./transactionCategorizer");
+      const count = await getUncategorisedCount(userId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Uncategorised count error:", error);
+      res.status(500).json({ message: "Failed to get uncategorised count" });
+    }
+  });
+
+  app.get("/api/finance/revenue-at-risk", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { calculateRevenueAtRiskV1 } = await import("./transactionCategorizer");
+      const result = await calculateRevenueAtRiskV1(userId);
+      res.json(result);
+    } catch (error) {
+      console.error("Revenue at risk error:", error);
+      res.status(500).json({ message: "Failed to calculate revenue at risk" });
+    }
+  });
+
+  app.post("/api/finance/backfill-categories", protectedRoute, requirePermission("finance.manage"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { backfillCategories } = await import("./transactionCategorizer");
+      const count = await backfillCategories(userId);
+      res.json({ categorized: count });
+    } catch (error) {
+      console.error("Backfill error:", error);
+      res.status(500).json({ message: "Failed to backfill categories" });
+    }
+  });
+
+  app.get("/api/finance/category-labels", protectedRoute, requirePermission("finance.view"), async (_req: any, res) => {
+    try {
+      const { CATEGORY_LABELS } = await import("./transactionCategorizer");
+      res.json(CATEGORY_LABELS);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get category labels" });
+    }
+  });
+
   // ─── Stripe Webhook ───
 
   app.post("/api/webhooks/stripe", async (req, res) => {
@@ -10449,6 +10511,7 @@ export async function registerRoutes(
 
       const { upsertSubscription } = await import("./financeSync");
       const { tryAutoMapNewTransaction } = await import("./studentMapping");
+      const { categorizeAndSave } = await import("./transactionCategorizer");
       const obj = event.data.object;
 
       for (const integration of integrations) {
@@ -10486,6 +10549,7 @@ export async function registerRoutes(
               } catch (e) {
                 console.error("[webhook] Auto-map error:", e);
               }
+              try { await categorizeAndSave(userId, txn.id); } catch (e) { console.error("[webhook] Categorize error:", e); }
             }
           } else if (event.type === "charge.refunded") {
             await db.update(financeTransactions)
