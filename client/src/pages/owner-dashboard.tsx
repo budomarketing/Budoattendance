@@ -52,7 +52,8 @@ import {
   ChevronDown,
   CircleDot,
   ListCheck,
-  MessageSquare
+  MessageSquare,
+  CreditCard
 } from "lucide-react";
 import { StaffAssessments } from "@/components/staff-assessments";
 
@@ -331,6 +332,16 @@ export default function OwnerDashboard() {
       return res.json();
     },
     enabled: oosSettings?.oosEnabled === 1,
+  });
+
+  const { data: paymentTasks = [] } = useQuery<any[]>({
+    queryKey: ["/api/oos/tasks", "payment"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/oos/tasks?status=pending");
+      if (!res.ok) return [];
+      const tasks = await res.json();
+      return tasks.filter((t: any) => t.type === "FAILED_PAYMENT_FOLLOWUP");
+    },
   });
 
   const { data: scorecard, isLoading: scorecardLoading } = useQuery<OosWeeklyScorecard>({
@@ -853,6 +864,64 @@ export default function OwnerDashboard() {
                 </CardContent>
               </Card>
             </div>
+
+            {paymentTasks.length > 0 && (
+              <Card className="border-red-200">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-red-500" />
+                    Payment Follow-Up Tasks
+                    <Badge variant="destructive" className="text-xs">{paymentTasks.filter(t => t.status === "pending").length} Open</Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {paymentTasks.filter(t => t.status === "pending" || t.status === "in_progress").slice(0, 5).map(task => {
+                      const isOverdue = task.dueDate && new Date(task.dueDate) < new Date();
+                      const isDueToday = task.dueDate && new Date(task.dueDate).toDateString() === new Date().toDateString();
+                      return (
+                        <div key={task.id} className={`flex items-center justify-between p-3 rounded-lg border ${isOverdue ? "border-red-300 bg-red-50/50" : isDueToday ? "border-amber-300 bg-amber-50/50" : "border-gray-200"}`} data-testid={`task-payment-${task.id}`}>
+                          <div className="flex-1 space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium">{task.title}</span>
+                              {isOverdue && <Badge variant="destructive" className="text-[10px]">Overdue</Badge>}
+                              {isDueToday && !isOverdue && <Badge className="bg-amber-500 text-[10px]">Due Today</Badge>}
+                            </div>
+                            <p className="text-xs text-muted-foreground line-clamp-2">{task.description?.split("\n")[0]}</p>
+                            {task.dueDate && <p className="text-xs text-muted-foreground">Due: {new Date(task.dueDate).toLocaleDateString("en-GB")}</p>}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {task.relatedStudentIds?.[0] && (
+                              <Button variant="outline" size="sm" asChild data-testid={`link-task-student-${task.id}`}>
+                                <Link href={`/students/${task.relatedStudentIds[0]}`}>View Student</Link>
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={async () => {
+                                try {
+                                  const resp = await fetch(`/api/oos/tasks/${task.id}/complete`, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ notes: "Manually resolved" }) });
+                                  if (!resp.ok) throw new Error("Failed");
+                                  queryClient.invalidateQueries({ queryKey: ["/api/oos/tasks"] });
+                                  toast({ title: "Task completed", description: "Payment follow-up marked as done" });
+                                } catch (e) {
+                                  toast({ title: "Error", description: "Could not complete task. Please try again.", variant: "destructive" });
+                                }
+                              }}
+                              data-testid={`button-complete-task-${task.id}`}
+                            >
+                              <CheckCircle2 className="h-3 w-3 mr-1" />
+                              Done
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           {/* FOCUS TAB (from owner-focus) */}

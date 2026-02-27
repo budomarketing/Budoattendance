@@ -15,7 +15,7 @@ import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -593,6 +593,17 @@ export default function Settings() {
   const [ghlLoadingTags, setGhlLoadingTags] = useState(false);
   const [ghlSyncing, setGhlSyncing] = useState(false);
   const [ghlSyncResult, setGhlSyncResult] = useState<{totalFetched: number; matchedTags: number; synced: number; skipped: number} | null>(null);
+
+  const [budoPulse, setBudoPulse] = useState<any>(null);
+  const [budoPulseLoading, setBudoPulseLoading] = useState(true);
+  const [budoPulseSaving, setBudoPulseSaving] = useState(false);
+  const [budoPulseTesting, setBudoPulseTesting] = useState(false);
+  const [bpEnabled, setBpEnabled] = useState(false);
+  const [bpWebhookFailed, setBpWebhookFailed] = useState("");
+  const [bpWebhookEscalation, setBpWebhookEscalation] = useState("");
+  const [bpWebhookRecovered, setBpWebhookRecovered] = useState("");
+  const [bpQuietStart, setBpQuietStart] = useState("");
+  const [bpQuietEnd, setBpQuietEnd] = useState("");
   const [ghlTagsError, setGhlTagsError] = useState<string | null>(null);
   const [ghlSyncStage, setGhlSyncStage] = useState("NEW_LEAD");
 
@@ -1226,7 +1237,74 @@ export default function Settings() {
     fetchPaymentLinks();
     fetchStarLevels();
     fetchStarRewards();
+    fetchBudoPulse();
   }, []);
+
+  const fetchBudoPulse = async () => {
+    try {
+      const r = await fetch("/api/integrations/budo-pulse", { credentials: "include" });
+      if (r.ok) {
+        const data = await r.json();
+        if (data) {
+          setBudoPulse(data);
+          setBpEnabled(!!data.enabled);
+          setBpWebhookFailed(data.webhookUrlPaymentFailed || "");
+          setBpWebhookEscalation(data.webhookUrlPaymentFailedEscalation || "");
+          setBpWebhookRecovered(data.webhookUrlPaymentRecovered || "");
+          setBpQuietStart(data.quietHoursStart || "");
+          setBpQuietEnd(data.quietHoursEnd || "");
+        }
+      }
+    } catch (e) {}
+    setBudoPulseLoading(false);
+  };
+
+  const saveBudoPulse = async () => {
+    setBudoPulseSaving(true);
+    try {
+      const r = await fetch("/api/integrations/budo-pulse", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          enabled: bpEnabled,
+          webhookUrlPaymentFailed: bpWebhookFailed || null,
+          webhookUrlPaymentFailedEscalation: bpWebhookEscalation || null,
+          webhookUrlPaymentRecovered: bpWebhookRecovered || null,
+          quietHoursStart: bpQuietStart || null,
+          quietHoursEnd: bpQuietEnd || null,
+        }),
+      });
+      if (r.ok) {
+        const data = await r.json();
+        setBudoPulse(data);
+        toast({ title: "Saved", description: "Budo Pulse settings updated" });
+      }
+    } catch (e) {
+      toast({ title: "Error", description: "Failed to save settings", variant: "destructive" });
+    }
+    setBudoPulseSaving(false);
+  };
+
+  const testBudoPulse = async () => {
+    setBudoPulseTesting(true);
+    try {
+      const r = await fetch("/api/integrations/budo-pulse/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+      });
+      const data = await r.json();
+      if (data.success) {
+        toast({ title: "Test Sent", description: "Test webhook delivered successfully" });
+      } else {
+        toast({ title: "Test Failed", description: `Webhook returned status ${data.status}`, variant: "destructive" });
+      }
+    } catch (e) {
+      toast({ title: "Error", description: "Test request failed", variant: "destructive" });
+    }
+    setBudoPulseTesting(false);
+  };
 
   // Award Functions
   const fetchAwardData = async () => {
@@ -3329,6 +3407,111 @@ export default function Settings() {
                     Connect GoHighLevel
                   </Button>
                 )}
+              </CardFooter>
+            </Card>
+
+            {/* Budo Pulse Automation Integration */}
+            <Card data-testid="card-integration-budo-pulse">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-purple-600 rounded-lg flex items-center justify-center">
+                      <Zap className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">Budo Pulse</CardTitle>
+                      <CardDescription>Failed payment automation via GHL webhooks</CardDescription>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      checked={bpEnabled}
+                      onCheckedChange={setBpEnabled}
+                      data-testid="switch-budo-pulse-enabled"
+                    />
+                    <Badge variant={bpEnabled ? "default" : "secondary"}>
+                      {bpEnabled ? "Active" : "Disabled"}
+                    </Badge>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-2">
+                  <Label>Payment Failed Webhook URL</Label>
+                  <Input
+                    placeholder="https://services.leadconnectorhq.com/hooks/..."
+                    value={bpWebhookFailed}
+                    onChange={(e) => setBpWebhookFailed(e.target.value)}
+                    data-testid="input-bp-webhook-failed"
+                  />
+                  <p className="text-xs text-muted-foreground">Triggered instantly when a payment fails</p>
+                </div>
+                <div className="grid gap-2">
+                  <Label>Escalation Webhook URL</Label>
+                  <Input
+                    placeholder="https://services.leadconnectorhq.com/hooks/..."
+                    value={bpWebhookEscalation}
+                    onChange={(e) => setBpWebhookEscalation(e.target.value)}
+                    data-testid="input-bp-webhook-escalation"
+                  />
+                  <p className="text-xs text-muted-foreground">Triggered after 3 days if payment still unresolved</p>
+                </div>
+                <div className="grid gap-2">
+                  <Label>Recovery Webhook URL (Optional)</Label>
+                  <Input
+                    placeholder="https://services.leadconnectorhq.com/hooks/..."
+                    value={bpWebhookRecovered}
+                    onChange={(e) => setBpWebhookRecovered(e.target.value)}
+                    data-testid="input-bp-webhook-recovered"
+                  />
+                  <p className="text-xs text-muted-foreground">Triggered when a failed payment is recovered</p>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label>Quiet Hours Start</Label>
+                    <Input
+                      type="number"
+                      placeholder="22"
+                      min={0}
+                      max={23}
+                      value={bpQuietStart}
+                      onChange={(e) => setBpQuietStart(e.target.value)}
+                      data-testid="input-bp-quiet-start"
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>Quiet Hours End</Label>
+                    <Input
+                      type="number"
+                      placeholder="8"
+                      min={0}
+                      max={23}
+                      value={bpQuietEnd}
+                      onChange={(e) => setBpQuietEnd(e.target.value)}
+                      data-testid="input-bp-quiet-end"
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">Webhook delivery is delayed during quiet hours (24h format)</p>
+              </CardContent>
+              <CardFooter className="border-t bg-muted/50 px-6 py-4 flex gap-2">
+                <Button
+                  onClick={saveBudoPulse}
+                  disabled={budoPulseSaving}
+                  data-testid="button-save-budo-pulse"
+                >
+                  {budoPulseSaving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  Save Settings
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={testBudoPulse}
+                  disabled={budoPulseTesting || !bpEnabled || !bpWebhookFailed}
+                  data-testid="button-test-budo-pulse"
+                >
+                  {budoPulseTesting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  Send Test
+                </Button>
               </CardFooter>
             </Card>
 

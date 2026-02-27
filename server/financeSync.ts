@@ -9,6 +9,7 @@ import {
 import { eq, and, sql, gte, lte } from "drizzle-orm";
 import { tryAutoMapNewTransaction } from "./studentMapping";
 import { categorizeAndSave } from "./transactionCategorizer";
+import { onTransactionCreated, onPaymentRecovered } from "./automationOutbox";
 
 type SyncResult = {
   synced: number;
@@ -122,6 +123,13 @@ export async function syncStripeForSchool(userId: string): Promise<SyncResult> {
         console.error("[financeSync] Auto-map error for", txn.id, e);
       }
       try { await categorizeAndSave(userId, txn.id); } catch (e) { console.error("[financeSync] Categorize error:", e); }
+      try {
+        const [freshTxn] = await db.select().from(financeTransactions).where(eq(financeTransactions.id, txn.id)).limit(1);
+        if (freshTxn) {
+          await onTransactionCreated(userId, freshTxn);
+          if (freshTxn.status === "succeeded") await onPaymentRecovered(userId, freshTxn);
+        }
+      } catch (e) { console.error("[financeSync] Outbox hook error:", e); }
     }
     synced++;
   }
@@ -264,6 +272,13 @@ export async function syncGoCardlessForSchool(userId: string): Promise<SyncResul
         console.error("[financeSync] Auto-map error for GC txn", txn.id, e);
       }
       try { await categorizeAndSave(userId, txn.id); } catch (e) { console.error("[financeSync] GC categorize error:", e); }
+      try {
+        const [freshTxn] = await db.select().from(financeTransactions).where(eq(financeTransactions.id, txn.id)).limit(1);
+        if (freshTxn) {
+          await onTransactionCreated(userId, freshTxn);
+          if (freshTxn.status === "succeeded") await onPaymentRecovered(userId, freshTxn);
+        }
+      } catch (e) { console.error("[financeSync] GC outbox hook error:", e); }
     }
     synced++;
   }

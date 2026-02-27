@@ -752,18 +752,21 @@ export type OosPlaybook = typeof oosPlaybooks.$inferSelect;
 // OOS Tasks - action items created from insights
 export const oosTasks = pgTable("oos_tasks", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull(), // Owner (tenant)
-  insightId: varchar("insight_id"), // Optional link to originating insight
+  userId: varchar("user_id").notNull(),
+  insightId: varchar("insight_id"),
   title: text("title").notNull(),
   description: text("description"),
-  assignedToUserId: varchar("assigned_to_user_id"), // Staff member assigned
-  dueDate: text("due_date"), // ISO date
-  priority: text("priority").notNull().default("medium"), // "low" | "medium" | "high" | "critical"
-  status: text("status").notNull().default("pending"), // "pending" | "in_progress" | "completed" | "cancelled"
+  assignedToUserId: varchar("assigned_to_user_id"),
+  dueDate: text("due_date"),
+  priority: text("priority").notNull().default("medium"),
+  status: text("status").notNull().default("pending"),
   completedAt: text("completed_at"),
   completedNotes: text("completed_notes"),
   relatedStudentIds: text("related_student_ids").array().default([]),
   relatedClassIds: text("related_class_ids").array().default([]),
+  type: text("type"),
+  relatedFinanceTransactionId: text("related_finance_transaction_id"),
+  eventKey: text("event_key"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
 });
@@ -1969,3 +1972,40 @@ export const eliteFinanceSnapshots = pgTable("elite_finance_snapshots", {
 export const insertEliteFinanceSnapshotSchema = createInsertSchema(eliteFinanceSnapshots).omit({ id: true, createdAt: true });
 export type InsertEliteFinanceSnapshot = z.infer<typeof insertEliteFinanceSnapshotSchema>;
 export type EliteFinanceSnapshot = typeof eliteFinanceSnapshots.$inferSelect;
+
+export const automationOutbox = pgTable("automation_outbox", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  eventKey: text("event_key").notNull(),
+  eventType: text("event_type").notNull(),
+  payloadJson: text("payload_json").notNull(),
+  status: text("status").notNull().default("pending"),
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error"),
+  nextAttemptAt: text("next_attempt_at"),
+  createdAt: text("created_at").default(sql`now()`),
+  sentAt: text("sent_at"),
+});
+
+export const insertAutomationOutboxSchema = createInsertSchema(automationOutbox).omit({ id: true, createdAt: true });
+export type InsertAutomationOutbox = z.infer<typeof insertAutomationOutboxSchema>;
+export type AutomationOutbox = typeof automationOutbox.$inferSelect;
+
+export const budoPulseIntegrations = pgTable("budo_pulse_integrations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  enabled: integer("enabled").notNull().default(0),
+  ghlLocationId: text("ghl_location_id"),
+  ghlApiKeyRef: text("ghl_api_key_ref"),
+  webhookUrlPaymentFailed: text("webhook_url_payment_failed"),
+  webhookUrlPaymentFailedEscalation: text("webhook_url_payment_failed_escalation"),
+  webhookUrlPaymentRecovered: text("webhook_url_payment_recovered"),
+  quietHoursStart: text("quiet_hours_start"),
+  quietHoursEnd: text("quiet_hours_end"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertBudoPulseIntegrationSchema = createInsertSchema(budoPulseIntegrations).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertBudoPulseIntegration = z.infer<typeof insertBudoPulseIntegrationSchema>;
+export type BudoPulseIntegration = typeof budoPulseIntegrations.$inferSelect;

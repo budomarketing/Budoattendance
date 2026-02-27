@@ -1530,7 +1530,14 @@ export default function Finance() {
                               <Badge variant="outline" className="ml-1 text-[10px]">Manual</Badge>
                             )}
                           </TableCell>
-                          <TableCell>{tx.description}</TableCell>
+                          <TableCell>
+                            <span>{tx.description}</span>
+                            {tx.status === "failed" && (tx as any).provider && (
+                              <Badge variant="outline" className="ml-2 text-[10px] border-amber-300 text-amber-600" data-testid={`badge-automation-${tx.id}`}>
+                                <Zap className="w-2.5 h-2.5 mr-0.5" />Pulse
+                              </Badge>
+                            )}
+                          </TableCell>
                           <TableCell className="hidden sm:table-cell">{tx.vendor || "—"}</TableCell>
                           <TableCell className="text-right font-medium">{formatGBP(tx.amountCents)}</TableCell>
                           <TableCell className="hidden sm:table-cell">{getLocationName(tx.locationId)}</TableCell>

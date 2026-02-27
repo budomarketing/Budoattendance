@@ -31,6 +31,9 @@ import {
   financeTransactions,
   integrationSettings,
   students,
+  budoPulseIntegrations,
+  automationOutbox,
+  oosTasks,
 } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -10503,6 +10506,119 @@ export async function registerRoutes(
     }
   });
 
+  // ─── Budo Pulse Integration Settings ───
+
+  app.get("/api/integrations/budo-pulse", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const [integration] = await db.select().from(budoPulseIntegrations)
+        .where(eq(budoPulseIntegrations.userId, userId)).limit(1);
+      res.json(integration || null);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get Budo Pulse settings" });
+    }
+  });
+
+  app.put("/api/integrations/budo-pulse", protectedRoute, requirePermission("finance.manage"), async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const data = req.body;
+      const [existing] = await db.select().from(budoPulseIntegrations)
+        .where(eq(budoPulseIntegrations.userId, userId)).limit(1);
+
+      if (existing) {
+        const [updated] = await db.update(budoPulseIntegrations).set({
+          enabled: data.enabled ? 1 : 0,
+          ghlLocationId: data.ghlLocationId || null,
+          ghlApiKeyRef: data.ghlApiKeyRef || null,
+          webhookUrlPaymentFailed: data.webhookUrlPaymentFailed || null,
+          webhookUrlPaymentFailedEscalation: data.webhookUrlPaymentFailedEscalation || null,
+          webhookUrlPaymentRecovered: data.webhookUrlPaymentRecovered || null,
+          quietHoursStart: data.quietHoursStart || null,
+          quietHoursEnd: data.quietHoursEnd || null,
+          updatedAt: new Date().toISOString(),
+        }).where(eq(budoPulseIntegrations.id, existing.id)).returning();
+        res.json(updated);
+      } else {
+        const [created] = await db.insert(budoPulseIntegrations).values({
+          userId,
+          enabled: data.enabled ? 1 : 0,
+          ghlLocationId: data.ghlLocationId || null,
+          ghlApiKeyRef: data.ghlApiKeyRef || null,
+          webhookUrlPaymentFailed: data.webhookUrlPaymentFailed || null,
+          webhookUrlPaymentFailedEscalation: data.webhookUrlPaymentFailedEscalation || null,
+          webhookUrlPaymentRecovered: data.webhookUrlPaymentRecovered || null,
+          quietHoursStart: data.quietHoursStart || null,
+          quietHoursEnd: data.quietHoursEnd || null,
+        }).returning();
+        res.json(created);
+      }
+    } catch (error) {
+      res.status(500).json({ message: "Failed to save Budo Pulse settings" });
+    }
+  });
+
+  app.post("/api/integrations/budo-pulse/test", protectedRoute, requirePermission("finance.manage"), async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const [integration] = await db.select().from(budoPulseIntegrations)
+        .where(and(eq(budoPulseIntegrations.userId, userId), eq(budoPulseIntegrations.enabled, 1))).limit(1);
+
+      if (!integration || !integration.webhookUrlPaymentFailed) {
+        return res.status(400).json({ message: "No webhook URL configured" });
+      }
+
+      const testPayload = {
+        eventType: "test",
+        eventKey: "test:" + Date.now(),
+        timestamp: new Date().toISOString(),
+        data: { message: "Test event from Budo Attendance", schoolId: userId },
+      };
+
+      const response = await fetch(integration.webhookUrlPaymentFailed, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(testPayload),
+      });
+
+      res.json({ success: response.ok, status: response.status });
+    } catch (error: any) {
+      res.status(500).json({ message: "Test failed: " + (error.message || "Unknown error") });
+    }
+  });
+
+  // ─── Automation Outbox ───
+
+  app.get("/api/automation/outbox", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
+    try {
+      const { getOutboxEvents } = await import("./automationOutbox");
+      const events = await getOutboxEvents(req.user.id, req.query.status as string || undefined, 50);
+      res.json(events);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get outbox events" });
+    }
+  });
+
+  app.get("/api/automation/outbox/failures", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
+    try {
+      const { getOutboxFailures } = await import("./automationOutbox");
+      const failures = await getOutboxFailures(100);
+      res.json(failures);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get outbox failures" });
+    }
+  });
+
+  app.get("/api/automation/outbox/transaction/:transactionId", protectedRoute, async (req: any, res) => {
+    try {
+      const { getOutboxStatusForTransaction } = await import("./automationOutbox");
+      const status = await getOutboxStatusForTransaction(req.params.transactionId);
+      res.json({ status });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get outbox status" });
+    }
+  });
+
   // ─── Stripe Webhook ───
 
   app.post("/api/webhooks/stripe", async (req, res) => {
@@ -10563,6 +10679,14 @@ export async function registerRoutes(
                 console.error("[webhook] Auto-map error:", e);
               }
               try { await categorizeAndSave(userId, txn.id); } catch (e) { console.error("[webhook] Categorize error:", e); }
+              try {
+                const { onTransactionCreated, onPaymentRecovered } = await import("./automationOutbox");
+                const [freshTxn] = await db.select().from(financeTransactions).where(eq(financeTransactions.id, txn.id)).limit(1);
+                if (freshTxn) {
+                  await onTransactionCreated(userId, freshTxn);
+                  if (freshTxn.status === "succeeded") await onPaymentRecovered(userId, freshTxn);
+                }
+              } catch (e) { console.error("[webhook] Outbox hook error:", e); }
             }
           } else if (event.type === "charge.refunded") {
             await db.update(financeTransactions)
@@ -10645,6 +10769,16 @@ export async function registerRoutes(
               await db.update(financeTransactions)
                 .set({ status: "failed", updatedAt: new Date().toISOString() })
                 .where(eq(financeTransactions.id, existing.id));
+              try {
+                const { onTransactionCreated } = await import("./automationOutbox");
+                const [updatedTxn] = await db.select().from(financeTransactions).where(eq(financeTransactions.id, existing.id)).limit(1);
+                if (updatedTxn) await onTransactionCreated(userId, updatedTxn);
+              } catch (e) { console.error("[webhook] GC outbox hook error:", e); }
+            } else if (event.action === "confirmed" && existing && existing.status === "failed") {
+              try {
+                const { onPaymentRecovered } = await import("./automationOutbox");
+                await onPaymentRecovered(userId, existing);
+              } catch (e) { console.error("[webhook] GC recovery hook error:", e); }
             }
           }
 

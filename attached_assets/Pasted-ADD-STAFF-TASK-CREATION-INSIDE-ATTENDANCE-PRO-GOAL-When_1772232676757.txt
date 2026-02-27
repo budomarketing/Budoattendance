@@ -1,0 +1,60 @@
+ADD STAFF TASK CREATION INSIDE ATTENDANCE PRO
+
+GOAL:
+When a payment failure remains unresolved after 3 days, create an internal staff task in Attendance Pro, linked to the student and the failed transaction, so staff follow up manually.
+
+BUILD:
+
+1) DATA MODEL
+If tasks system exists, extend it. If not, create:
+table: tasks
+- id
+- school_id
+- location_id nullable
+- assigned_to_user_id nullable (default owner)
+- related_student_id nullable
+- related_finance_transaction_id nullable
+- type ENUM('FAILED_PAYMENT_FOLLOWUP', ...)
+- title
+- description
+- priority ENUM('LOW','MEDIUM','HIGH') default 'HIGH'
+- status ENUM('OPEN','IN_PROGRESS','COMPLETED','CANCELLED') default 'OPEN'
+- due_at timestamp
+- created_at, updated_at
+Indexes: (school_id, status), (assigned_to_user_id, status)
+
+2) ASSIGNMENT RULES
+Create function: resolveTaskAssignee(school_id, location_id)
+- If school has a designated payments manager setting, assign to them
+- Else assign to owner/admin
+- If location-based manager exists for location_id, prefer them
+
+3) TASK CREATION TRIGGER (Day 3 escalation job)
+When generating payment_failed_escalation outbox event:
+- Also create a task (if one doesn’t already exist) with unique key:
+  "FAILED_PAYMENT_FOLLOWUP:<provider>:<transaction_id>"
+- Task title: "Failed Payment Follow-Up"
+- Due date: now + 24 hours (or end of today)
+- Description includes:
+  Student name, amount, provider, failed date, days past due,
+  last attended date and days absent,
+  and suggested next step: "Call/text to update payment details."
+
+4) DEDUPE
+Do not create duplicate tasks for the same failure.
+If task exists and is OPEN, do nothing.
+If task exists but COMPLETED and failure is still unresolved, reopen task.
+
+5) AUTO-RESOLVE
+When payment is recovered:
+- Find any OPEN task linked to that transaction and mark COMPLETED with note "Resolved automatically: payment recovered"
+- Also mark relevant outbox records as resolved if applicable.
+
+6) UI
+- Show task badge in Student profile: "Payments: Action needed"
+- Show tasks list in Staff/Owner dashboard with filters:
+  OPEN, DUE TODAY, OVERDUE
+- Clicking task opens student + transaction context
+
+DELIVER:
+migrations, task creation logic, dedupe, auto-resolve, and UI hooks.

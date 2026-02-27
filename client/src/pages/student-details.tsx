@@ -105,6 +105,8 @@ export default function StudentDetails() {
   const [selectedProgrammeId, setSelectedProgrammeId] = useState("");
   const [enrollingProgramme, setEnrollingProgramme] = useState(false);
 
+  const [paymentTaskOpen, setPaymentTaskOpen] = useState(false);
+
   const [beltHistory, setBeltHistory] = useState<BeltHistory[]>([]);
   const [workshopRecords, setWorkshopRecords] = useState<WorkshopRecord[]>([]);
   const [beltRequirements, setBeltRequirements] = useState<BeltRequirement[]>([]);
@@ -308,6 +310,10 @@ export default function StudentDetails() {
       fetchStudentUploads();
       fetchOverTrainingStatus();
       fetchGradingHistory();
+
+      fetch("/api/oos/tasks?status=pending", { credentials: "include" }).then(r => r.ok ? r.json() : []).then((tasks: any[]) => {
+        setPaymentTaskOpen(tasks.some(t => t.type === "FAILED_PAYMENT_FOLLOWUP" && t.relatedStudentIds?.includes(studentId)));
+      }).catch(() => {});
     }
   }, [studentId]);
 
@@ -2699,6 +2705,12 @@ export default function StudentDetails() {
                   <span>Status:</span>
                   <span className="capitalize text-foreground font-medium">{student.status}</span>
                 </div>
+                {paymentTaskOpen && (
+                  <div className="flex items-center gap-2 p-2 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded text-xs text-red-700 dark:text-red-400" data-testid="badge-payment-action">
+                    <AlertCircle className="w-3 h-3" />
+                    Payments: Action needed
+                  </div>
+                )}
                 <div className="flex items-center justify-between pt-2">
                   <span>Photo Permission:</span>
                   <div className="flex items-center gap-2">

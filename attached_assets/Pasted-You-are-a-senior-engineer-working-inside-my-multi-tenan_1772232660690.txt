@@ -1,0 +1,102 @@
+You are a senior engineer working inside my multi-tenant Attendance Pro SaaS.
+
+GOAL:
+Trigger Budo Pulse (GHL) automations from Attendance Pro for failed payments using strategy C:
+- Instant trigger on first failed payment
+- Escalation trigger if unresolved after 3 days
+- Optional recovery trigger when resolved
+Also include attendance context (days absent) in the payload for smarter messaging.
+
+CURRENT STATE:
+- We sync Stripe/GoCardless transactions into finance_transactions
+- Transactions can be mapped to student_id
+- We track attendance and can compute days_absent and last_attended_at
+- We will integrate to Budo Pulse via API or workflow webhook URL per school
+
+BUILD:
+
+1) INTEGRATION SETTINGS (per school)
+Create table: budo_pulse_integrations
+- school_id
+- enabled boolean
+- ghl_location_id
+- ghl_api_key_ref (secure ref)
+- webhook_url_payment_failed (string)
+- webhook_url_payment_failed_escalation (string)
+- webhook_url_payment_recovered (string, optional)
+- quiet_hours_start, quiet_hours_end (optional)
+- created_at, updated_at
+
+2) AUTOMATION OUTBOX (idempotency + retries)
+Create table: automation_outbox
+- id
+- school_id
+- event_key UNIQUE
+- event_type
+- payload_json
+- status ENUM('pending','sent','failed','skipped','resolved')
+- attempts int default 0
+- last_error text null
+- next_attempt_at timestamp null
+- created_at, sent_at
+
+3) EVENT CREATION — INSTANT FAILED PAYMENT
+When a finance transaction is created/updated with status == FAILED (and mapped student_id exists):
+- Build payload with:
+  event_type='payment_failed'
+  student fields, payer email/phone if available, amount/currency/provider/transaction_id/failed_at
+  last_attended_at + days_absent
+  risk_context = (days_absent >= 14 ? 'finance_plus_attendance' : 'finance_only')
+  days_past_due = 0
+- Create outbox record with:
+  event_key = "payment_failed:<provider>:<transaction_id>"
+- Do not duplicate if key exists.
+
+4) ESCALATION JOB (unresolved after 3 days)
+Create scheduled job daily:
+- Find failed transactions (or failed payment outbox records) older than 3 days that are NOT resolved
+- Determine unresolved by checking:
+   a) no successful payment recorded for same provider_customer_id/subscription_id since failure
+   b) or invoice not marked paid
+- For each unresolved:
+   create outbox event:
+   event_type='payment_failed_escalation'
+   event_key="payment_failed_escalation:<provider>:<transaction_id>:d3"
+   payload includes days_past_due = 3 and risk_context
+
+If days_absent >= 14, optionally also queue:
+ event_type='payment_failed_retention' OR reuse escalation with risk_context='finance_plus_attendance'
+(choose reuse escalation with risk_context to avoid extra workflows unless needed)
+
+5) RECOVERY DETECTION + EVENT (optional)
+When a successful payment arrives that resolves a prior failure (same provider_customer_id/subscription_id):
+- Mark failure as resolved in db (linking table or status field)
+- Queue outbox event:
+  event_type='payment_recovered'
+  event_key="payment_recovered:<provider>:<resolved_transaction_id>"
+- Also update UI badges accordingly
+
+6) SENDER WORKER
+Worker picks pending outbox rows and POSTs payload to the appropriate webhook URL based on event_type.
+- Respect quiet hours if enabled (delay next_attempt_at)
+- Retry up to 5 times with exponential backoff
+- On success mark sent with sent_at
+- On permanent failure mark failed and surface in master admin dashboard
+
+7) UI
+- Integration settings page: fields for webhook URLs + enable toggle + test button
+- Finance screen: on each failed payment show status “Automation: Sent / Pending / Failed”
+- Master admin: show integration errors and outbox failures per school
+
+8) SECURITY
+- Never expose GHL keys client-side
+- Strict tenant scoping
+- Log minimal PII (mask email/phone in logs)
+
+DELIVER:
+- migrations
+- event creation hooks in finance sync pipeline
+- escalation job
+- outbox sender worker
+- UI integration settings + visibility
+- tests for idempotency and escalation logic

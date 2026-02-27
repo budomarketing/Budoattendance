@@ -259,6 +259,34 @@ app.use((req, res, next) => {
         }, 24 * 60 * 60 * 1000);
       }, msUntilMidnight);
       log(`Elite BI nightly snapshots scheduled (next run in ${Math.round(msUntilMidnight / 60000)}m)`, "scheduler");
+
+      const outboxWorkerInterval = setInterval(async () => {
+        try {
+          const { processOutboxQueue } = await import("./automationOutbox");
+          await processOutboxQueue();
+        } catch (e) { console.error("Outbox worker error:", e); }
+      }, 60000);
+      log("Automation outbox worker started (runs every 60s)", "scheduler");
+
+      const escalationInterval = setInterval(async () => {
+        try {
+          const { runEscalationJob } = await import("./automationOutbox");
+          const result = await runEscalationJob();
+          if (result.escalated > 0 || result.tasksCreated > 0) {
+            log(`Escalation job: ${result.escalated} escalated, ${result.tasksCreated} tasks created`, "scheduler");
+          }
+        } catch (e) { console.error("Escalation job error:", e); }
+      }, 24 * 60 * 60 * 1000);
+      setTimeout(async () => {
+        try {
+          const { runEscalationJob } = await import("./automationOutbox");
+          const result = await runEscalationJob();
+          if (result.escalated > 0 || result.tasksCreated > 0) {
+            log(`Escalation startup: ${result.escalated} escalated, ${result.tasksCreated} tasks created`, "scheduler");
+          }
+        } catch (e) { console.error("Escalation startup error:", e); }
+      }, 15000);
+      log("Escalation job scheduled (runs daily + on startup)", "scheduler");
     },
   );
 
