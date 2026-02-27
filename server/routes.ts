@@ -2160,14 +2160,30 @@ export async function registerRoutes(
       // Calculate eligibility for each student
       const candidates = students.map(student => {
         // Find current belt and next belt within the same belt system
-        const studentSystemId = student.beltSystemId;
+        const studentSystemId = student.beltSystemId && student.beltSystemId.trim() ? student.beltSystemId : null;
+        const studentBeltId = student.currentBeltId && student.currentBeltId.trim() ? student.currentBeltId : null;
         const systemRanks = studentSystemId 
           ? beltRanks.filter(b => b.beltSystemId === studentSystemId)
           : beltRanks;
         
-        const currentBeltIndex = student.currentBeltId 
-          ? systemRanks.findIndex(b => b.id === student.currentBeltId)
-          : systemRanks.findIndex(b => b.name === student.rank);
+        let currentBeltIndex = -1;
+        if (studentBeltId) {
+          currentBeltIndex = systemRanks.findIndex(b => b.id === studentBeltId);
+        }
+        if (currentBeltIndex < 0 && student.rank) {
+          currentBeltIndex = systemRanks.findIndex(b => b.name === student.rank);
+          if (currentBeltIndex < 0) {
+            currentBeltIndex = systemRanks.findIndex(b => 
+              b.name.toLowerCase() === student.rank.toLowerCase() ||
+              b.name.toLowerCase().replace(' belt', '') === student.rank.toLowerCase().replace(' belt', '')
+            );
+          }
+        }
+        if (currentBeltIndex < 0 && student.beltColor) {
+          currentBeltIndex = systemRanks.findIndex(b => 
+            b.color && b.color.toLowerCase() === student.beltColor?.toLowerCase()
+          );
+        }
         const nextBelt = currentBeltIndex >= 0 && currentBeltIndex < systemRanks.length - 1 
           ? systemRanks[currentBeltIndex + 1] 
           : null;
