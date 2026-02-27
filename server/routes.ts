@@ -2159,10 +2159,17 @@ export async function registerRoutes(
       
       // Calculate eligibility for each student
       const candidates = students.map(student => {
-        // Find current belt and next belt
-        const currentBeltIndex = beltRanks.findIndex(b => b.name === student.rank);
-        const nextBelt = currentBeltIndex >= 0 && currentBeltIndex < beltRanks.length - 1 
-          ? beltRanks[currentBeltIndex + 1] 
+        // Find current belt and next belt within the same belt system
+        const studentSystemId = student.beltSystemId;
+        const systemRanks = studentSystemId 
+          ? beltRanks.filter(b => b.beltSystemId === studentSystemId)
+          : beltRanks;
+        
+        const currentBeltIndex = student.currentBeltId 
+          ? systemRanks.findIndex(b => b.id === student.currentBeltId)
+          : systemRanks.findIndex(b => b.name === student.rank);
+        const nextBelt = currentBeltIndex >= 0 && currentBeltIndex < systemRanks.length - 1 
+          ? systemRanks[currentBeltIndex + 1] 
           : null;
         
         if (!nextBelt) {
