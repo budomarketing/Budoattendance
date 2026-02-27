@@ -5190,12 +5190,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTimesheetsByInstructor(userId: string, instructorId: string): Promise<Timesheet[]> {
-    const entries = await db.select({ timesheetId: timesheetEntries.timesheetId }).from(timesheetEntries)
-      .where(and(eq(timesheetEntries.userId, userId), eq(timesheetEntries.instructorId, instructorId)));
-    const timesheetIds = [...new Set(entries.map(e => e.timesheetId))];
-    if (timesheetIds.length === 0) return [];
     return db.select().from(timesheets)
-      .where(and(eq(timesheets.userId, userId), eq(timesheets.status, 'published'), inArray(timesheets.id, timesheetIds)))
+      .where(and(eq(timesheets.userId, userId), eq(timesheets.status, 'published')))
       .orderBy(desc(timesheets.weekStarting));
   }
 
