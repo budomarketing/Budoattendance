@@ -8,6 +8,7 @@ import { authStorage } from "./storage";
 import { isValidRole } from "@shared/permissions";
 import { sendPasswordResetEmail, sendSignupNotificationEmail } from "../../email";
 import { storage } from "../../storage";
+import { trackEvent, EVENT_TYPES } from "../../trackEvent";
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
@@ -237,6 +238,7 @@ export async function setupAuth(app: Express) {
         } catch (e) {
           console.error("[login] Failed to update last login:", e);
         }
+        try { await trackEvent(user.ownerId || user.id, user.id, EVENT_TYPES.LOGIN); } catch {}
         res.json({
           id: user.id,
           email: user.email,

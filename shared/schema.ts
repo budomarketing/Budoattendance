@@ -1835,3 +1835,34 @@ export const timesheetEntries = pgTable("timesheet_entries", {
 export const insertTimesheetEntrySchema = createInsertSchema(timesheetEntries).omit({ id: true });
 export type InsertTimesheetEntry = z.infer<typeof insertTimesheetEntrySchema>;
 export type TimesheetEntry = typeof timesheetEntries.$inferSelect;
+
+export const usageEvents = pgTable("usage_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  userId: varchar("user_id"),
+  eventType: text("event_type").notNull(),
+  eventCategory: text("event_category").notNull(),
+  eventValue: integer("event_value"),
+  metadata: text("metadata"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertUsageEventSchema = createInsertSchema(usageEvents).omit({ id: true, createdAt: true });
+export type InsertUsageEvent = z.infer<typeof insertUsageEventSchema>;
+export type UsageEvent = typeof usageEvents.$inferSelect;
+
+export const engagementDailyRollups = pgTable("engagement_daily_rollups", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  date: text("date").notNull(),
+  loginsCount: integer("logins_count").notNull().default(0),
+  attendanceLogsCount: integer("attendance_logs_count").notNull().default(0),
+  studentEditsCount: integer("student_edits_count").notNull().default(0),
+  reportsViewedCount: integer("reports_viewed_count").notNull().default(0),
+  distinctFeaturesUsed: integer("distinct_features_used").notNull().default(0),
+  totalEventsCount: integer("total_events_count").notNull().default(0),
+});
+
+export const insertEngagementDailyRollupSchema = createInsertSchema(engagementDailyRollups).omit({ id: true });
+export type InsertEngagementDailyRollup = z.infer<typeof insertEngagementDailyRollupSchema>;
+export type EngagementDailyRollup = typeof engagementDailyRollups.$inferSelect;

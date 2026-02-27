@@ -2,6 +2,7 @@ import type { Express, Request } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
+import { trackEvent, EVENT_TYPES } from "./trackEvent";
 import { eq, and } from "drizzle-orm";
 import { users } from "@shared/models/auth";
 import {
@@ -342,6 +343,7 @@ export async function registerRoutes(
       const body = sanitizeBody(req.body);
       const data = insertStudentSchema.omit({ userId: true }).parse(body);
       const student = await storage.createStudent(userId, data);
+      try { await trackEvent(userId, userId, EVENT_TYPES.ADD_STUDENT); } catch {}
       res.status(201).json(student);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -356,6 +358,7 @@ export async function registerRoutes(
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
       const student = await storage.updateStudent(userId, req.params.id, body);
+      try { await trackEvent(userId, userId, EVENT_TYPES.EDIT_STUDENT); } catch {}
       res.json(student);
     } catch (error) {
       res.status(500).json({ message: "Failed to update student" });
@@ -605,6 +608,7 @@ export async function registerRoutes(
       const data = insertClassSchema.omit({ userId: true }).parse(body);
       const created = await storage.createClass(userId, data);
       const cls = await storage.getClass(userId, created.id);
+      try { await trackEvent(userId, userId, EVENT_TYPES.CREATE_CLASS); } catch {}
       res.status(201).json(cls);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -782,6 +786,7 @@ export async function registerRoutes(
       const body = sanitizeBody(req.body);
       const data = insertAttendanceSchema.omit({ userId: true }).parse(body);
       const record = await storage.createAttendance(userId, data);
+      try { await trackEvent(userId, userId, EVENT_TYPES.LOG_ATTENDANCE, { classId: data.classId }); } catch {}
       res.status(201).json(record);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -823,6 +828,7 @@ export async function registerRoutes(
         }
       }
 
+      try { await trackEvent(userId, userId, EVENT_TYPES.BULK_LOG_ATTENDANCE, { count: parsedRecords.length }); } catch {}
       res.status(201).json(created);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -952,6 +958,7 @@ export async function registerRoutes(
       const staffData = sanitizeBody(rawStaffData);
       const data = insertStaffMemberSchema.omit({ userId: true }).parse(staffData);
       const staff = await storage.createStaffMember(userId, data, locations || []);
+      try { await trackEvent(userId, userId, EVENT_TYPES.INVITE_STAFF); } catch {}
       res.status(201).json(staff);
     } catch (error) {
       console.error("Error creating staff member:", error);
@@ -1832,6 +1839,7 @@ export async function registerRoutes(
         promotionEventId,
         promotions: createdPromotions,
       });
+      try { await trackEvent(userId, userId, EVENT_TYPES.PROMOTE_BELT, { count: studentPromotions.length }); } catch {}
     } catch (error) {
       console.error("Bulk promotion error:", error);
       res.status(500).json({ message: "Failed to process bulk promotions" });
@@ -2625,6 +2633,7 @@ export async function registerRoutes(
         csvRows.push(`${firstName},${lastName},${email},${phone},${rank},${status},${enrollmentNumber}`);
       }
       
+      try { await trackEvent(userId, userId, EVENT_TYPES.EXPORT_REPORT, { report: "students" }); } catch {}
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', 'attachment; filename="student-list.csv"');
       res.send(csvRows.join('\n'));
@@ -2678,6 +2687,7 @@ export async function registerRoutes(
         csvRows.push(`${studentName},${className},${date},Present`);
       }
       
+      try { await trackEvent(userId, userId, EVENT_TYPES.EXPORT_REPORT, { report: "attendance" }); } catch {}
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', 'attachment; filename="attendance-report.csv"');
       res.send(csvRows.join('\n'));
@@ -4920,6 +4930,92 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Engagement Scores for all schools
+  app.get("/api/admin/engagement/scores", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const { getEngagementScore, getActivitySummary, getOnboardingCompletion, getLastKeyActionDate } = await import("./engagementScoring");
+      const tenants = await storage.getAllTenants();
+      const allSettings = await storage.getAllTenantSettings();
+      const settingsMap = new Map(allSettings.map(s => [s.userId, s]));
+
+      const results = await Promise.all(tenants.map(async (tenant) => {
+        const engagement = await getEngagementScore(tenant.id, tenant.lastLoginAt);
+        const activity = await getActivitySummary(tenant.id, 7);
+        const onboarding = await getOnboardingCompletion(tenant.id);
+        const lastKeyAction = await getLastKeyActionDate(tenant.id);
+        const settings = settingsMap.get(tenant.id);
+
+        const daysSinceLogin = tenant.lastLoginAt ? Math.max(0, Math.floor((Date.now() - new Date(tenant.lastLoginAt).getTime()) / 86400000)) : null;
+        const daysSinceKeyAction = lastKeyAction ? Math.max(0, Math.floor((Date.now() - new Date(lastKeyAction).getTime()) / 86400000)) : null;
+
+        return {
+          schoolId: tenant.id,
+          schoolName: tenant.schoolName || tenant.name || "Unnamed School",
+          email: tenant.email,
+          plan: settings?.plan || null,
+          lastLoginAt: tenant.lastLoginAt,
+          daysSinceLogin,
+          daysSinceKeyAction,
+          score: engagement.score,
+          status: engagement.status,
+          onboardingPct: onboarding.percentage,
+          activitySummary: activity,
+          topMissingStep: onboarding.missingSteps.length > 0 ? onboarding.missingSteps[0].label : null,
+        };
+      }));
+
+      res.json(results);
+    } catch (error) {
+      console.error("Failed to fetch engagement scores:", error);
+      res.status(500).json({ message: "Failed to fetch engagement scores" });
+    }
+  });
+
+  // Admin: Engagement Detail for a single school
+  app.get("/api/admin/engagement/:schoolId", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const { getEngagementScore, getOnboardingCompletion, getActivitySummary, getEngagementHistory, getEventBreakdown, getSuggestedActions, getLastKeyActionDate } = await import("./engagementScoring");
+      const schoolId = req.params.schoolId;
+      const tenant = await storage.getTenantById(schoolId);
+      if (!tenant) return res.status(404).json({ message: "School not found" });
+
+      const engagement = await getEngagementScore(schoolId, tenant.lastLoginAt);
+      const onboarding = await getOnboardingCompletion(schoolId);
+      const activity = await getActivitySummary(schoolId, 14);
+      const history = await getEngagementHistory(schoolId, 30);
+      const eventBreakdown = await getEventBreakdown(schoolId, 14);
+      const lastKeyAction = await getLastKeyActionDate(schoolId);
+
+      const daysSinceLogin = tenant.lastLoginAt ? Math.max(0, Math.floor((Date.now() - new Date(tenant.lastLoginAt).getTime()) / 86400000)) : null;
+      const daysSinceKeyAction = lastKeyAction ? Math.max(0, Math.floor((Date.now() - new Date(lastKeyAction).getTime()) / 86400000)) : null;
+
+      const suggestedActions = getSuggestedActions(engagement, onboarding, activity, daysSinceLogin, daysSinceKeyAction);
+
+      res.json({
+        schoolId,
+        schoolName: tenant.schoolName || tenant.name || "Unnamed School",
+        score: engagement.score,
+        status: engagement.status,
+        factors: engagement.factors,
+        daysSinceLogin,
+        daysSinceKeyAction,
+        onboarding: {
+          completedSteps: onboarding.completedSteps,
+          totalSteps: onboarding.totalSteps,
+          percentage: onboarding.percentage,
+          missingSteps: onboarding.missingSteps,
+        },
+        activitySummary: activity,
+        history,
+        eventBreakdown,
+        suggestedActions,
+      });
+    } catch (error) {
+      console.error("Failed to fetch engagement detail:", error);
+      res.status(500).json({ message: "Failed to fetch engagement detail" });
+    }
+  });
+
   // OOS Insights
   app.get("/api/oos/insights", protectedRoute, requireOosEnabled, async (req, res) => {
     try {
@@ -5285,6 +5381,7 @@ export async function registerRoutes(
       const body = sanitizeBody(req.body);
       const data = insertAnnouncementSchema.omit({ userId: true }).parse(body);
       const announcement = await storage.createAnnouncement(userId, data);
+      try { await trackEvent(userId, userId, EVENT_TYPES.CREATE_ANNOUNCEMENT); } catch {}
       res.status(201).json(announcement);
     } catch (error) {
       if (error instanceof z.ZodError) {

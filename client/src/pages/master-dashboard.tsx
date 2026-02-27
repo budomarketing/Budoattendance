@@ -60,6 +60,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { apiRequest } from "@/lib/queryClient";
 import { format } from "date-fns";
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { Progress } from "@/components/ui/progress";
+import { Activity, TrendingUp, TrendingDown, BarChart3, Target, Zap, ArrowUpDown } from "lucide-react";
+// Note: Gauge already imported above with other lucide icons
 
 interface TenantInfo {
   id: string;
@@ -186,6 +190,43 @@ interface FeatureCatalogItem {
   sortOrder: number | null;
 }
 
+interface EngagementSchoolData {
+  schoolId: string;
+  schoolName: string;
+  email: string;
+  plan: string | null;
+  lastLoginAt: string | null;
+  daysSinceLogin: number | null;
+  daysSinceKeyAction: number | null;
+  score: number;
+  status: 'ACTIVATED' | 'PASSIVE' | 'AT_RISK' | 'NEVER_LOGGED_IN';
+  onboardingPct: number;
+  activitySummary: { logins: number; attendanceLogs: number; studentEdits: number; reports: number; promotions: number };
+  topMissingStep: string | null;
+}
+
+interface EngagementDetail {
+  schoolId: string;
+  schoolName: string;
+  score: number;
+  status: string;
+  factors: { recency: number; breadth: number; frequency: number; onboarding: number; trend: number };
+  daysSinceLogin: number | null;
+  daysSinceKeyAction: number | null;
+  onboarding: { completedSteps: string[]; totalSteps: number; percentage: number; missingSteps: { key: string; label: string }[] };
+  activitySummary: { logins: number; attendanceLogs: number; studentEdits: number; reports: number; promotions: number };
+  history: { date: string; events: number; keyActions: number; categories: number }[];
+  eventBreakdown: Record<string, number>;
+  suggestedActions: string[];
+}
+
+const ENGAGEMENT_STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
+  ACTIVATED: { label: 'Activated', color: 'text-green-700', bg: 'bg-green-100' },
+  PASSIVE: { label: 'Passive', color: 'text-amber-700', bg: 'bg-amber-100' },
+  AT_RISK: { label: 'At Risk', color: 'text-red-700', bg: 'bg-red-100' },
+  NEVER_LOGGED_IN: { label: 'Never Logged In', color: 'text-gray-700', bg: 'bg-gray-100' },
+};
+
 export default function MasterDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -216,6 +257,14 @@ export default function MasterDashboard() {
   const [trialDialogOpen, setTrialDialogOpen] = useState(false);
   const [selectedTenantForTrial, setSelectedTenantForTrial] = useState<TenantWithAccess | null>(null);
   const [trialDays, setTrialDays] = useState(7);
+  const [engagementTagFilter, setEngagementTagFilter] = useState("all");
+  const [engagementPlanFilter, setEngagementPlanFilter] = useState("all");
+  const [engagementOnboardingFilter, setEngagementOnboardingFilter] = useState("all");
+  const [engagementLoginFilter, setEngagementLoginFilter] = useState("all");
+  const [engagementSort, setEngagementSort] = useState("score-desc");
+  const [engagementSearch, setEngagementSearch] = useState("");
+  const [selectedEngagementSchool, setSelectedEngagementSchool] = useState<string | null>(null);
+  const [engagementDetailOpen, setEngagementDetailOpen] = useState(false);
 
   const { data: tenants = [], isLoading, error } = useQuery<TenantInfo[]>({
     queryKey: ["/api/admin/tenants"],
@@ -271,6 +320,23 @@ export default function MasterDashboard() {
       const res = await apiRequest("GET", "/api/admin/tenants-access");
       return res.json();
     },
+  });
+
+  const { data: engagementScores = [], isLoading: isLoadingEngagement } = useQuery<EngagementSchoolData[]>({
+    queryKey: ["/api/admin/engagement/scores"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/admin/engagement/scores");
+      return res.json();
+    },
+  });
+
+  const { data: engagementDetail, isLoading: isLoadingEngagementDetail, isError: isEngagementDetailError } = useQuery<EngagementDetail>({
+    queryKey: ["/api/admin/engagement", selectedEngagementSchool],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/admin/engagement/${selectedEngagementSchool}`);
+      return res.json();
+    },
+    enabled: !!selectedEngagementSchool && engagementDetailOpen,
   });
 
   const setTrialMutation = useMutation({
@@ -673,6 +739,44 @@ export default function MasterDashboard() {
     return accessInfo?.plan === planFilter;
   });
 
+  const filteredEngagement = engagementScores.filter((school) => {
+    if (engagementSearch) {
+      const s = engagementSearch.toLowerCase();
+      if (!school.schoolName.toLowerCase().includes(s) && !school.email.toLowerCase().includes(s)) return false;
+    }
+    if (engagementPlanFilter !== "all" && school.plan !== engagementPlanFilter) return false;
+    if (engagementTagFilter !== "all" && school.status !== engagementTagFilter) return false;
+    if (engagementOnboardingFilter !== "all") {
+      const pct = school.onboardingPct;
+      if (engagementOnboardingFilter === "0-25" && pct > 25) return false;
+      if (engagementOnboardingFilter === "26-50" && (pct < 26 || pct > 50)) return false;
+      if (engagementOnboardingFilter === "51-75" && (pct < 51 || pct > 75)) return false;
+      if (engagementOnboardingFilter === "76-100" && pct < 76) return false;
+    }
+    if (engagementLoginFilter !== "all") {
+      const d = school.daysSinceLogin;
+      if (engagementLoginFilter === "0-3" && (d === null || d > 3)) return false;
+      if (engagementLoginFilter === "4-7" && (d === null || d < 4 || d > 7)) return false;
+      if (engagementLoginFilter === "8-14" && (d === null || d < 8 || d > 14)) return false;
+      if (engagementLoginFilter === "15+" && (d !== null && d < 15)) return false;
+    }
+    return true;
+  }).sort((a, b) => {
+    if (engagementSort === "score-desc") return b.score - a.score;
+    if (engagementSort === "score-asc") return a.score - b.score;
+    if (engagementSort === "login") return (a.daysSinceLogin ?? 999) - (b.daysSinceLogin ?? 999);
+    if (engagementSort === "onboarding") return b.onboardingPct - a.onboardingPct;
+    return 0;
+  });
+
+  const engagementSummary = {
+    total: engagementScores.length,
+    activated: engagementScores.filter(s => s.status === 'ACTIVATED').length,
+    passive: engagementScores.filter(s => s.status === 'PASSIVE').length,
+    atRisk: engagementScores.filter(s => s.status === 'AT_RISK').length,
+    neverLoggedIn: engagementScores.filter(s => s.status === 'NEVER_LOGGED_IN').length,
+  };
+
   const filteredUsers = allUsers.filter((user) => {
     const searchLower = userSearchTerm.toLowerCase();
     return (
@@ -801,6 +905,10 @@ export default function MasterDashboard() {
             <TabsTrigger value="superadmins" data-testid="tab-superadmins">
               <Crown className="h-4 w-4 mr-2" />
               Superadmins
+            </TabsTrigger>
+            <TabsTrigger value="engagement" data-testid="tab-engagement">
+              <Gauge className="h-4 w-4 mr-2" />
+              Engagement
             </TabsTrigger>
           </TabsList>
 
@@ -1928,8 +2036,363 @@ export default function MasterDashboard() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          <TabsContent value="engagement" className="mt-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+              <Card>
+                <CardContent className="pt-4 pb-4 text-center">
+                  <div className="text-2xl font-bold text-green-600" data-testid="text-activated-count">{engagementSummary.activated}</div>
+                  <div className="text-xs text-muted-foreground">Activated</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-4 pb-4 text-center">
+                  <div className="text-2xl font-bold text-amber-600" data-testid="text-passive-count">{engagementSummary.passive}</div>
+                  <div className="text-xs text-muted-foreground">Passive</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-4 pb-4 text-center">
+                  <div className="text-2xl font-bold text-red-600" data-testid="text-atrisk-count">{engagementSummary.atRisk}</div>
+                  <div className="text-xs text-muted-foreground">At Risk</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-4 pb-4 text-center">
+                  <div className="text-2xl font-bold text-gray-500" data-testid="text-neverlogged-count">{engagementSummary.neverLoggedIn}</div>
+                  <div className="text-xs text-muted-foreground">Never Logged In</div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Activity className="h-5 w-5" />
+                  Engagement Quality &amp; Churn Risk
+                </CardTitle>
+                <CardDescription>
+                  Track school engagement scores, onboarding progress, and identify at-risk accounts.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-wrap items-center gap-3 mb-6">
+                  <div className="relative flex-1 min-w-[200px] max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      data-testid="input-engagement-search"
+                      placeholder="Search schools..."
+                      value={engagementSearch}
+                      onChange={(e) => setEngagementSearch(e.target.value)}
+                      className="pl-9"
+                    />
+                  </div>
+                  <Select value={engagementTagFilter} onValueChange={setEngagementTagFilter}>
+                    <SelectTrigger className="w-[150px]" data-testid="select-engagement-status">
+                      <SelectValue placeholder="Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      <SelectItem value="ACTIVATED">Activated</SelectItem>
+                      <SelectItem value="PASSIVE">Passive</SelectItem>
+                      <SelectItem value="AT_RISK">At Risk</SelectItem>
+                      <SelectItem value="NEVER_LOGGED_IN">Never Logged In</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={engagementPlanFilter} onValueChange={setEngagementPlanFilter}>
+                    <SelectTrigger className="w-[130px]" data-testid="select-engagement-plan">
+                      <SelectValue placeholder="Plan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Plans</SelectItem>
+                      <SelectItem value="starter">Starter</SelectItem>
+                      <SelectItem value="pro">Pro</SelectItem>
+                      <SelectItem value="elite">Elite</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={engagementOnboardingFilter} onValueChange={setEngagementOnboardingFilter}>
+                    <SelectTrigger className="w-[150px]" data-testid="select-engagement-onboarding">
+                      <SelectValue placeholder="Onboarding" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Onboarding</SelectItem>
+                      <SelectItem value="0-25">0–25%</SelectItem>
+                      <SelectItem value="26-50">26–50%</SelectItem>
+                      <SelectItem value="51-75">51–75%</SelectItem>
+                      <SelectItem value="76-100">76–100%</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={engagementLoginFilter} onValueChange={setEngagementLoginFilter}>
+                    <SelectTrigger className="w-[160px]" data-testid="select-engagement-login">
+                      <SelectValue placeholder="Last Login" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Logins</SelectItem>
+                      <SelectItem value="0-3">0–3 days</SelectItem>
+                      <SelectItem value="4-7">4–7 days</SelectItem>
+                      <SelectItem value="8-14">8–14 days</SelectItem>
+                      <SelectItem value="15+">15+ days</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={engagementSort} onValueChange={setEngagementSort}>
+                    <SelectTrigger className="w-[160px]" data-testid="select-engagement-sort">
+                      <ArrowUpDown className="h-4 w-4 mr-1" />
+                      <SelectValue placeholder="Sort" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="score-desc">Score (High→Low)</SelectItem>
+                      <SelectItem value="score-asc">Score (Low→High)</SelectItem>
+                      <SelectItem value="login">Last Login</SelectItem>
+                      <SelectItem value="onboarding">Onboarding %</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {isLoadingEngagement ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : filteredEngagement.length === 0 ? (
+                  <div className="text-center py-12 text-muted-foreground">
+                    <Activity className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p>No schools match the current filters</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {filteredEngagement.map((school) => {
+                      const statusCfg = ENGAGEMENT_STATUS_CONFIG[school.status] || ENGAGEMENT_STATUS_CONFIG.PASSIVE;
+                      const scoreColor = school.score >= 70 ? 'text-green-600' : school.score >= 40 ? 'text-amber-600' : 'text-red-600';
+                      const scoreBg = school.score >= 70 ? 'bg-green-50 border-green-200' : school.score >= 40 ? 'bg-amber-50 border-amber-200' : 'bg-red-50 border-red-200';
+                      return (
+                        <div
+                          key={school.schoolId}
+                          data-testid={`engagement-school-${school.schoolId}`}
+                          className="flex flex-col md:flex-row md:items-center gap-3 p-4 border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors"
+                          onClick={() => {
+                            setSelectedEngagementSchool(school.schoolId);
+                            setEngagementDetailOpen(true);
+                          }}
+                        >
+                          <div className="flex items-center gap-3 flex-1 min-w-0">
+                            <div className={`flex items-center justify-center w-12 h-12 rounded-lg border ${scoreBg}`}>
+                              <span className={`text-lg font-bold ${scoreColor}`}>{school.score}</span>
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-medium truncate">{school.schoolName}</span>
+                                <Badge variant="outline" className={`text-xs ${statusCfg.bg} ${statusCfg.color} border-0`}>
+                                  {statusCfg.label}
+                                </Badge>
+                                {school.plan && (
+                                  <Badge variant="secondary" className="text-xs capitalize">{school.plan}</Badge>
+                                )}
+                              </div>
+                              <div className="text-sm text-muted-foreground truncate">{school.email}</div>
+                              {school.activitySummary && (
+                                <div className="text-xs text-muted-foreground mt-0.5">
+                                  {school.activitySummary.logins} logins · {school.activitySummary.attendanceLogs} attendance · {school.activitySummary.studentEdits} edits · {school.activitySummary.reports} reports
+                                </div>
+                              )}
+                              {school.topMissingStep && (
+                                <div className="text-xs text-orange-600 mt-0.5">Missing: {school.topMissingStep}</div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-4 md:gap-6">
+                            <div className="min-w-[120px]">
+                              <div className="text-xs text-muted-foreground mb-1">Onboarding</div>
+                              <div className="flex items-center gap-2">
+                                <Progress value={school.onboardingPct} className="h-2 flex-1" />
+                                <span className="text-xs font-medium w-8 text-right">{school.onboardingPct}%</span>
+                              </div>
+                            </div>
+
+                            <div className="text-right min-w-[100px]">
+                              <div className="text-xs text-muted-foreground">Last Login</div>
+                              <div className="text-sm font-medium">
+                                {school.daysSinceLogin === null ? 'Never' : school.daysSinceLogin === 0 ? 'Today' : `${school.daysSinceLogin}d ago`}
+                              </div>
+                            </div>
+
+                            <div className="text-right min-w-[100px] hidden lg:block">
+                              <div className="text-xs text-muted-foreground">Last Key Action</div>
+                              <div className="text-sm font-medium">
+                                {school.daysSinceKeyAction === null ? 'Never' : school.daysSinceKeyAction === 0 ? 'Today' : `${school.daysSinceKeyAction}d ago`}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
       </div>
+
+      <Dialog open={engagementDetailOpen} onOpenChange={(open) => {
+        setEngagementDetailOpen(open);
+        if (!open) setSelectedEngagementSchool(null);
+      }}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          {isEngagementDetailError ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <Activity className="w-12 h-12 mx-auto mb-4 opacity-50" />
+              <p>Failed to load engagement data for this school.</p>
+            </div>
+          ) : isLoadingEngagementDetail || !engagementDetail ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-3">
+                  <span>{engagementDetail.schoolName}</span>
+                  <Badge variant="outline" className={`text-xs ${(ENGAGEMENT_STATUS_CONFIG[engagementDetail.status] || ENGAGEMENT_STATUS_CONFIG.PASSIVE).bg} ${(ENGAGEMENT_STATUS_CONFIG[engagementDetail.status] || ENGAGEMENT_STATUS_CONFIG.PASSIVE).color} border-0`}>
+                    {(ENGAGEMENT_STATUS_CONFIG[engagementDetail.status] || ENGAGEMENT_STATUS_CONFIG.PASSIVE).label}
+                  </Badge>
+                </DialogTitle>
+                <DialogDescription>
+                  Engagement score: <span className="font-bold">{engagementDetail.score}/100</span>
+                  {engagementDetail.daysSinceLogin !== null && (
+                    <> · Last login: {engagementDetail.daysSinceLogin === 0 ? 'Today' : `${engagementDetail.daysSinceLogin} days ago`}</>
+                  )}
+                  {engagementDetail.daysSinceKeyAction !== null && (
+                    <> · Last key action: {engagementDetail.daysSinceKeyAction === 0 ? 'Today' : `${engagementDetail.daysSinceKeyAction} days ago`}</>
+                  )}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-6 mt-4">
+                <div>
+                  <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                    <BarChart3 className="h-4 w-4" />
+                    Score Factors
+                  </h4>
+                  <div className="grid grid-cols-5 gap-2">
+                    {Object.entries(engagementDetail.factors).map(([key, value]) => (
+                      <div key={key} className="text-center p-2 bg-muted/50 rounded">
+                        <div className="text-lg font-bold">{Math.round(value as number)}</div>
+                        <div className="text-xs text-muted-foreground capitalize">{key}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {engagementDetail.history && engagementDetail.history.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                      <TrendingUp className="h-4 w-4" />
+                      Activity Trend (Last 30 Days — Events &amp; Key Actions)
+                    </h4>
+                    <div className="h-48">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={engagementDetail.history}>
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis dataKey="date" tick={{ fontSize: 11 }} tickFormatter={(v) => { const d = new Date(v); return `${d.getDate()}/${d.getMonth()+1}`; }} />
+                          <YAxis tick={{ fontSize: 11 }} />
+                          <Tooltip labelFormatter={(v) => format(new Date(v), 'dd MMM yyyy')} />
+                          <Line type="monotone" dataKey="events" stroke="#2563eb" strokeWidth={2} name="Events" dot={false} />
+                          <Line type="monotone" dataKey="keyActions" stroke="#16a34a" strokeWidth={2} name="Key Actions" dot={false} />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                    <Zap className="h-4 w-4" />
+                    Activity Summary (Last 14 Days)
+                  </h4>
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                    <div className="p-2 bg-muted/50 rounded text-center">
+                      <div className="text-lg font-bold">{engagementDetail.activitySummary?.logins ?? 0}</div>
+                      <div className="text-xs text-muted-foreground">Logins</div>
+                    </div>
+                    <div className="p-2 bg-muted/50 rounded text-center">
+                      <div className="text-lg font-bold">{engagementDetail.activitySummary?.attendanceLogs ?? 0}</div>
+                      <div className="text-xs text-muted-foreground">Attendance</div>
+                    </div>
+                    <div className="p-2 bg-muted/50 rounded text-center">
+                      <div className="text-lg font-bold">{engagementDetail.activitySummary?.studentEdits ?? 0}</div>
+                      <div className="text-xs text-muted-foreground">Student Edits</div>
+                    </div>
+                    <div className="p-2 bg-muted/50 rounded text-center">
+                      <div className="text-lg font-bold">{engagementDetail.activitySummary?.reports ?? 0}</div>
+                      <div className="text-xs text-muted-foreground">Reports</div>
+                    </div>
+                    <div className="p-2 bg-muted/50 rounded text-center">
+                      <div className="text-lg font-bold">{engagementDetail.activitySummary?.promotions ?? 0}</div>
+                      <div className="text-xs text-muted-foreground">Promotions</div>
+                    </div>
+                  </div>
+                </div>
+
+                {engagementDetail.eventBreakdown && Object.keys(engagementDetail.eventBreakdown).length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                      <BarChart3 className="h-4 w-4" />
+                      Event Breakdown (Last 14 Days)
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2">
+                      {Object.entries(engagementDetail.eventBreakdown).sort((a, b) => (b[1] as number) - (a[1] as number)).map(([type, count]) => (
+                        <div key={type} className="flex items-center justify-between p-2 bg-muted/50 rounded text-sm">
+                          <span className="text-muted-foreground truncate mr-2">{type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase())}</span>
+                          <span className="font-medium">{count as number}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                    <Target className="h-4 w-4" />
+                    Onboarding Checklist ({engagementDetail.onboarding?.percentage ?? 0}%)
+                  </h4>
+                  <Progress value={engagementDetail.onboarding?.percentage ?? 0} className="h-2 mb-3" />
+                  <div className="space-y-2">
+                    {engagementDetail.onboarding?.completedSteps?.map((step: string) => (
+                      <div key={step} className="flex items-center gap-2 text-sm">
+                        <div className="w-5 h-5 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xs">✓</div>
+                        <span>{step.replace(/_/g, ' ').replace(/^has /, '').replace(/\b\w/g, c => c.toUpperCase())}</span>
+                      </div>
+                    ))}
+                    {engagementDetail.onboarding?.missingSteps?.map((step: { key: string; label: string }) => (
+                      <div key={step.key} className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <div className="w-5 h-5 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-xs">✗</div>
+                        <span>{step.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {engagementDetail.suggestedActions && engagementDetail.suggestedActions.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                      <TrendingDown className="h-4 w-4" />
+                      Suggested Actions
+                    </h4>
+                    <div className="space-y-2">
+                      {engagementDetail.suggestedActions.map((action: string, idx: number) => (
+                        <div key={idx} className="flex items-start gap-2 text-sm p-2 bg-blue-50 text-blue-800 rounded">
+                          <span className="font-medium">→</span>
+                          <span>{action}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={!!superadminAction} onOpenChange={(open) => !open && setSuperadminAction(null)}>
         <AlertDialogContent>
