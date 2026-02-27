@@ -19,9 +19,6 @@ import {
   financeTransactionsApi,
   financeRecurringApi,
   financeDashboardApi,
-  financeGoCardlessApi,
-  financeStripeApi,
-  financeSumUpApi,
   financeTaxApi,
   type Location,
   type FinanceCategory,
@@ -30,7 +27,8 @@ import {
   type FinanceDashboard,
   type TaxSummary,
 } from "@/lib/api";
-import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Download, Loader2, FileSpreadsheet, Calculator } from "lucide-react";
+import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Loader2, FileSpreadsheet, Calculator, CheckCircle2, AlertCircle, XCircle, CreditCard, Zap } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 function formatGBP(cents: number): string {
@@ -102,9 +100,40 @@ export default function Finance() {
   const [editingCategory, setEditingCategory] = useState<FinanceCategory | null>(null);
   const [categoryForm, setCategoryForm] = useState({ type: "income", name: "" });
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "transaction" | "recurring" | "category"; id: string; label: string } | null>(null);
-  const [syncingGC, setSyncingGC] = useState(false);
-  const [syncingStripe, setSyncingStripe] = useState(false);
-  const [syncingSumUp, setSyncingSumUp] = useState(false);
+  const [syncingProvider, setSyncingProvider] = useState<string | null>(null);
+  const [subsStatusFilter, setSubsStatusFilter] = useState("all");
+
+  type ProviderConnection = {
+    id: string; userId: string; provider: string; isConnected: number;
+    lastSyncedAt: string | null; syncStatus: string; lastError: string | null;
+    syncIntervalHours: number;
+  };
+  type SubscriptionRecord = {
+    id: string; userId: string; studentId: string | null; provider: string;
+    providerSubscriptionId: string; providerCustomerId: string | null;
+    status: string; amountCents: number; currency: string; interval: string;
+    nextBillingDate: string | null; startDate: string; cancelledAt: string | null;
+    needsMapping: number;
+  };
+  type MRRData = {
+    mrrCents: number; activeSubscriptions: number; projectedNextMonthCents: number;
+    failedPaymentsCount: number; failedPaymentsCents: number;
+  };
+
+  const { data: providerConnections = [] } = useQuery<ProviderConnection[]>({
+    queryKey: ["/api/finance/provider-connections"],
+    queryFn: async () => { const r = await apiRequest("GET", "/api/finance/provider-connections"); return r.json(); },
+  });
+
+  const { data: mrrData } = useQuery<MRRData>({
+    queryKey: ["/api/finance/mrr"],
+    queryFn: async () => { const r = await apiRequest("GET", "/api/finance/mrr"); return r.json(); },
+  });
+
+  const { data: allSubscriptions = [] } = useQuery<SubscriptionRecord[]>({
+    queryKey: ["/api/finance/subscriptions"],
+    queryFn: async () => { const r = await apiRequest("GET", "/api/finance/subscriptions"); return r.json(); },
+  });
 
   const { data: locations = [] } = useQuery<Location[]>({ queryKey: ["/api/locations"], queryFn: locationsApi.getAll });
   const { data: categories = [] } = useQuery<FinanceCategory[]>({ queryKey: ["/api/finance/categories"], queryFn: financeCategoriesApi.getAll });
@@ -417,99 +446,88 @@ export default function Finance() {
           <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight" data-testid="text-finance-title">Finance</h1>
           <p className="text-muted-foreground">Manage income, expenses, and financial reporting</p>
         </div>
-        <div className="flex gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            disabled={syncingStripe}
-            onClick={async () => {
-              setSyncingStripe(true);
-              try {
-                const result = await financeStripeApi.sync({
-                  startDate: dashStartDate,
-                  endDate: dashEndDate,
-                });
-                queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
-                queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
-                queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
-                toast({ title: "Stripe Sync Complete", description: result.message });
-              } catch (error: any) {
-                toast({ title: "Sync Failed", description: error.message || "Could not sync with Stripe", variant: "destructive" });
-              } finally {
-                setSyncingStripe(false);
-              }
-            }}
-            data-testid="button-sync-stripe"
-          >
-            {syncingStripe ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}<span className="hidden sm:inline ml-2">Sync Stripe</span><span className="sm:hidden ml-2">Stripe</span>
-          </Button>
-          <Button
-            variant="outline"
-            disabled={syncingGC}
-            onClick={async () => {
-              setSyncingGC(true);
-              try {
-                const result = await financeGoCardlessApi.sync({
-                  startDate: dashStartDate,
-                  endDate: dashEndDate,
-                });
-                queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
-                queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
-                queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
-                toast({ title: "GoCardless Sync Complete", description: result.message });
-              } catch (error: any) {
-                toast({ title: "Sync Failed", description: error.message || "Could not sync with GoCardless", variant: "destructive" });
-              } finally {
-                setSyncingGC(false);
-              }
-            }}
-            data-testid="button-sync-gocardless"
-          >
-            {syncingGC ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}<span className="hidden sm:inline ml-2">Sync GoCardless</span><span className="sm:hidden ml-2">GC</span>
-          </Button>
-          <Button
-            variant="outline"
-            disabled={syncingSumUp}
-            onClick={async () => {
-              setSyncingSumUp(true);
-              try {
-                const result = await financeSumUpApi.sync({
-                  startDate: dashStartDate,
-                  endDate: dashEndDate,
-                });
-                queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
-                queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
-                queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
-                toast({ title: "SumUp Sync Complete", description: result.message });
-              } catch (error: any) {
-                toast({ title: "Sync Failed", description: error.message || "Could not sync with SumUp", variant: "destructive" });
-              } finally {
-                setSyncingSumUp(false);
-              }
-            }}
-            data-testid="button-sync-sumup"
-          >
-            {syncingSumUp ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}<span className="hidden sm:inline ml-2">Sync SumUp</span><span className="sm:hidden ml-2">SumUp</span>
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
-              queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
-              queryClient.invalidateQueries({ queryKey: ["/api/finance/recurring"] });
-              queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
-              toast({ title: "Refreshed", description: "Finance data has been refreshed." });
-            }}
-            data-testid="button-refresh-finance"
-          >
-            <RefreshCw className="w-4 h-4" /><span className="hidden sm:inline ml-2">Refresh</span>
-          </Button>
-        </div>
+        <Button
+          variant="outline"
+          onClick={() => {
+            queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/finance/recurring"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/finance/categories"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/finance/mrr"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/finance/subscriptions"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/finance/provider-connections"] });
+            toast({ title: "Refreshed", description: "Finance data has been refreshed." });
+          }}
+          data-testid="button-refresh-finance"
+        >
+          <RefreshCw className="w-4 h-4" /><span className="hidden sm:inline ml-2">Refresh</span>
+        </Button>
       </div>
+
+      {providerConnections.length > 0 && (
+        <div className="flex flex-wrap gap-3 mb-4">
+          {providerConnections.map((conn) => {
+            const statusIcon = conn.syncStatus === "OK"
+              ? <CheckCircle2 className="w-4 h-4 text-green-500" />
+              : conn.syncStatus === "WARN"
+              ? <AlertCircle className="w-4 h-4 text-amber-500" />
+              : <XCircle className="w-4 h-4 text-red-500" />;
+            const lastSync = conn.lastSyncedAt
+              ? (() => {
+                  const diff = Date.now() - new Date(conn.lastSyncedAt).getTime();
+                  const mins = Math.floor(diff / 60000);
+                  if (mins < 60) return `${mins}m ago`;
+                  const hrs = Math.floor(mins / 60);
+                  if (hrs < 24) return `${hrs}h ago`;
+                  return `${Math.floor(hrs / 24)}d ago`;
+                })()
+              : "Never";
+
+            return (
+              <div key={conn.id} className="flex items-center gap-2 px-3 py-2 bg-muted/50 rounded-lg border" data-testid={`provider-status-${conn.provider}`}>
+                {statusIcon}
+                <span className="text-sm font-medium capitalize">{conn.provider}</span>
+                <span className="text-xs text-muted-foreground">{lastSync}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-2"
+                  disabled={syncingProvider === conn.provider}
+                  onClick={async () => {
+                    setSyncingProvider(conn.provider);
+                    try {
+                      const r = await apiRequest("POST", `/api/finance/provider-connections/${conn.provider}/sync`);
+                      const result = await r.json();
+                      queryClient.invalidateQueries({ queryKey: ["/api/finance/provider-connections"] });
+                      queryClient.invalidateQueries({ queryKey: ["/api/finance/dashboard"] });
+                      queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+                      queryClient.invalidateQueries({ queryKey: ["/api/finance/mrr"] });
+                      queryClient.invalidateQueries({ queryKey: ["/api/finance/subscriptions"] });
+                      toast({ title: `${conn.provider} Sync Complete`, description: result.message });
+                    } catch (error: any) {
+                      toast({ title: "Sync Failed", description: error.message || `Could not sync ${conn.provider}`, variant: "destructive" });
+                    } finally {
+                      setSyncingProvider(null);
+                    }
+                  }}
+                  data-testid={`button-sync-${conn.provider}`}
+                >
+                  {syncingProvider === conn.provider ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                </Button>
+                {conn.lastError && (
+                  <span className="text-xs text-red-500 max-w-[150px] truncate" title={conn.lastError}>{conn.lastError}</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="mb-4 flex-wrap">
           <TabsTrigger value="dashboard" data-testid="tab-dashboard">Dashboard</TabsTrigger>
           <TabsTrigger value="transactions" data-testid="tab-transactions">Transactions</TabsTrigger>
+          <TabsTrigger value="subscriptions" data-testid="tab-subscriptions">Subscriptions</TabsTrigger>
           <TabsTrigger value="tax-year" data-testid="tab-tax-year">Tax Year</TabsTrigger>
           <TabsTrigger value="recurring" data-testid="tab-recurring">Recurring</TabsTrigger>
           <TabsTrigger value="categories" data-testid="tab-categories">Categories</TabsTrigger>
@@ -574,6 +592,49 @@ export default function Finance() {
               </CardContent>
             </Card>
           </div>
+
+          {mrrData && providerConnections.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Monthly Recurring Revenue</p>
+                      <p className="text-2xl font-bold text-blue-600" data-testid="text-mrr">{formatGBP(mrrData.mrrCents)}</p>
+                      <p className="text-xs text-muted-foreground">{mrrData.activeSubscriptions} active subscription{mrrData.activeSubscriptions !== 1 ? "s" : ""}</p>
+                    </div>
+                    <CreditCard className="w-8 h-8 text-blue-500 opacity-50" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Projected Next Month</p>
+                      <p className="text-2xl font-bold text-purple-600" data-testid="text-projected">{formatGBP(mrrData.projectedNextMonthCents)}</p>
+                      <p className="text-xs text-muted-foreground">Based on active subscriptions</p>
+                    </div>
+                    <Zap className="w-8 h-8 text-purple-500 opacity-50" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Failed Payments (This Month)</p>
+                      <p className={`text-2xl font-bold ${mrrData.failedPaymentsCount > 0 ? "text-red-600" : "text-green-600"}`} data-testid="text-failed-payments">
+                        {mrrData.failedPaymentsCount > 0 ? `${mrrData.failedPaymentsCount} (${formatGBP(mrrData.failedPaymentsCents)})` : "None"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{mrrData.failedPaymentsCount > 0 ? "Outstanding this month" : "All payments collected"}</p>
+                    </div>
+                    <AlertCircle className={`w-8 h-8 ${mrrData.failedPaymentsCount > 0 ? "text-red-500" : "text-green-500"} opacity-50`} />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
@@ -672,6 +733,95 @@ export default function Finance() {
                 </Table>
               ) : (
                 <p className="text-center text-muted-foreground py-8">No data for the selected period.</p>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Subscriptions Tab */}
+        <TabsContent value="subscriptions">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard className="h-5 w-5" />
+                Subscriptions
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap items-center gap-3 mb-4">
+                <Select value={subsStatusFilter} onValueChange={setSubsStatusFilter}>
+                  <SelectTrigger className="w-[160px]" data-testid="select-subs-status">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="cancelled">Cancelled</SelectItem>
+                    <SelectItem value="past_due">Past Due</SelectItem>
+                    <SelectItem value="paused">Paused</SelectItem>
+                  </SelectContent>
+                </Select>
+                {allSubscriptions.some(s => s.needsMapping === 1) && (
+                  <Badge variant="destructive" data-testid="badge-needs-mapping">
+                    {allSubscriptions.filter(s => s.needsMapping === 1).length} need mapping
+                  </Badge>
+                )}
+              </div>
+
+              {allSubscriptions.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <CreditCard className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                  <p>No subscriptions found. Subscriptions will appear here after syncing with Stripe or GoCardless.</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Provider</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Interval</TableHead>
+                      <TableHead>Next Billing</TableHead>
+                      <TableHead>Student</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {allSubscriptions
+                      .filter(s => subsStatusFilter === "all" || s.status === subsStatusFilter)
+                      .map((sub) => {
+                        const statusColors: Record<string, string> = {
+                          active: "bg-green-100 text-green-700",
+                          cancelled: "bg-gray-100 text-gray-700",
+                          past_due: "bg-red-100 text-red-700",
+                          paused: "bg-amber-100 text-amber-700",
+                        };
+                        return (
+                          <TableRow key={sub.id} data-testid={`sub-row-${sub.id}`}>
+                            <TableCell>
+                              <Badge variant="outline" className="capitalize">{sub.provider}</Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge className={`${statusColors[sub.status] || "bg-gray-100 text-gray-700"} border-0`}>
+                                {sub.status.replace("_", " ")}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="font-medium">{formatGBP(sub.amountCents)}</TableCell>
+                            <TableCell className="capitalize">{sub.interval}</TableCell>
+                            <TableCell>{sub.nextBillingDate || "—"}</TableCell>
+                            <TableCell>
+                              {sub.needsMapping === 1 ? (
+                                <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">Needs Mapping</Badge>
+                              ) : sub.studentId ? (
+                                <span className="text-sm text-muted-foreground">Mapped</span>
+                              ) : (
+                                <span className="text-sm text-muted-foreground">—</span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                  </TableBody>
+                </Table>
               )}
             </CardContent>
           </Card>

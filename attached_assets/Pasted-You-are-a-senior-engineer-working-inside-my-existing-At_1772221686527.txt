@@ -1,0 +1,49 @@
+You are a senior engineer working inside my existing Attendance Pro SaaS codebase.
+
+GOAL:
+Remove manual finance sync. Implement automated finance input with scheduled sync jobs + subscription intelligence.
+
+CURRENT STATE:
+Finance pulls transaction history only, and the owner must manually click “Sync Stripe / Sync GoCardless / Sync SumUp”.
+
+BUILD:
+
+1) Create payment_provider_connections table:
+- id, school_id, provider (stripe/gocardless/sumup), is_connected, credential_ref/secret_ref, last_synced_at, sync_status (OK/WARN/ERROR), last_error, updated_at
+
+2) Create background sync jobs:
+- Run every 6 hours per school/provider
+- Fetch transactions since last_synced_at
+- Store normalized transactions in finance_transactions table
+- Update last_synced_at and sync_status
+
+3) Create finance_transactions (if not exists) as a normalized ledger:
+- id, school_id, student_id(optional), provider, provider_transaction_id, type (income/expense/refund), category, amount, currency, status, transaction_date, metadata json, created_at
+
+4) Add subscriptions table:
+- id, school_id, student_id(optional), provider, provider_subscription_id, status, amount, currency, interval, next_billing_date, start_date, cancelled_at, metadata
+
+5) Populate/maintain subscriptions:
+- When syncing transactions OR receiving provider events, reconcile subscription status + next billing date.
+- Map provider customer/subscription to student where possible; if no match, store as unmapped and show in admin “Needs mapping”.
+
+6) Add Stripe + GoCardless webhooks for near-real-time updates.
+- Webhooks update finance_transactions and subscriptions.
+- Background sync remains as fallback.
+
+7) Finance Dashboard improvements:
+- Show “Last sync per provider” with status colour
+- Show MRR (sum active monthly subscriptions)
+- Show Projected Next Month Income (based on next_billing_date and active subscriptions)
+- Show Failed payments count + outstanding revenue this month
+
+8) Performance:
+- Use indexes on (school_id, provider, transaction_date)
+- Store daily rollups for MRR and totals to avoid heavy calculations
+
+9) Security:
+- Ensure strict tenant scoping; master admin can see all, school owners only see their school.
+
+DELIVER:
+- migrations, jobs/cron setup, webhook endpoints, dashboard updates, and tests for rollup calculations.
+Start by scanning existing finance code, then implement step-by-step.

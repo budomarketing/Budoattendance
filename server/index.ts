@@ -231,6 +231,15 @@ app.use((req, res, next) => {
       const financeRecurringInterval = setInterval(processRecurringFinance, 3600000);
       processRecurringFinance();
       log("Finance recurring scheduler started", "scheduler");
+
+      const financeSyncInterval = setInterval(async () => {
+        try {
+          const { runScheduledSync } = await import("./financeSync");
+          const count = await runScheduledSync();
+          if (count > 0) log(`Finance sync completed: ${count} provider(s) synced`, "scheduler");
+        } catch (e) { console.error("Finance sync scheduler error:", e); }
+      }, 3600000);
+      log("Finance provider sync scheduler started (checks every hour)", "scheduler");
     },
   );
 })();

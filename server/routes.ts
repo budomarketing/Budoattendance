@@ -28,6 +28,8 @@ import {
   schoolProfile,
   studentStyles,
   insertCalendarEventSchema,
+  financeTransactions,
+  integrationSettings,
 } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -10240,6 +10242,254 @@ export async function registerRoutes(
     } catch (error) {
       console.error("SumUp sync error:", error);
       res.status(500).json({ message: "Failed to sync SumUp payments" });
+    }
+  });
+
+  // ─── Finance Provider Connections + Subscriptions + MRR ───
+
+  app.get("/api/finance/provider-connections", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { getProviderConnections } = await import("./financeSync");
+      const connections = await getProviderConnections(userId);
+      res.json(connections);
+    } catch (error) {
+      console.error("Get provider connections error:", error);
+      res.status(500).json({ message: "Failed to get provider connections" });
+    }
+  });
+
+  app.post("/api/finance/provider-connections/:provider/sync", protectedRoute, requirePermission("finance.manage"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { provider } = req.params;
+      const { syncProviderForSchool } = await import("./financeSync");
+      const result = await syncProviderForSchool(userId, provider);
+      if (result.error) {
+        return res.status(400).json({ message: result.error });
+      }
+      res.json({
+        message: `Synced ${result.synced} transaction(s) from ${provider}. ${result.skipped} already existed.${result.subscriptionsSynced ? ` ${result.subscriptionsSynced} subscription(s) updated.` : ""}`,
+        ...result,
+      });
+    } catch (error: any) {
+      console.error(`Sync ${req.params.provider} error:`, error);
+      res.status(500).json({ message: `Failed to sync ${req.params.provider}` });
+    }
+  });
+
+  app.get("/api/finance/subscriptions", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { status, needsMapping } = req.query;
+      const { getSubscriptionsForSchool } = await import("./financeSync");
+      const subs = await getSubscriptionsForSchool(userId, {
+        status: status as string | undefined,
+        needsMapping: needsMapping === "true",
+      });
+      res.json(subs);
+    } catch (error) {
+      console.error("Get subscriptions error:", error);
+      res.status(500).json({ message: "Failed to get subscriptions" });
+    }
+  });
+
+  app.patch("/api/finance/subscriptions/:id/map", protectedRoute, requirePermission("finance.manage"), async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const { studentId } = req.body;
+      if (!studentId) return res.status(400).json({ message: "Student ID is required" });
+      const { mapSubscriptionToStudent } = await import("./financeSync");
+      await mapSubscriptionToStudent(id, studentId);
+      res.json({ message: "Subscription mapped to student" });
+    } catch (error) {
+      console.error("Map subscription error:", error);
+      res.status(500).json({ message: "Failed to map subscription" });
+    }
+  });
+
+  app.get("/api/finance/mrr", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { computeMRR } = await import("./financeSync");
+      const mrr = await computeMRR(userId);
+      res.json(mrr);
+    } catch (error) {
+      console.error("Get MRR error:", error);
+      res.status(500).json({ message: "Failed to compute MRR" });
+    }
+  });
+
+  // ─── Stripe Webhook ───
+
+  app.post("/api/webhooks/stripe", async (req, res) => {
+    try {
+      const sig = req.headers["stripe-signature"] as string;
+      if (!sig) return res.status(400).json({ message: "Missing signature" });
+
+      const rawBody = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
+      const event = JSON.parse(rawBody);
+
+      if (!event || !event.type || !event.data?.object) {
+        return res.status(400).json({ message: "Invalid event" });
+      }
+
+      const integrations = await db.select().from(integrationSettings)
+        .where(eq(integrationSettings.provider, "stripe"));
+
+      if (integrations.length === 0) return res.status(200).json({ received: true });
+
+      const { upsertSubscription } = await import("./financeSync");
+      const obj = event.data.object;
+
+      for (const integration of integrations) {
+        const userId = integration.userId;
+
+        if (event.type === "charge.succeeded" || event.type === "charge.failed" || event.type === "charge.refunded") {
+          const provTxnId = `stripe:${obj.id}`;
+          const [existing] = await db.select().from(financeTransactions)
+            .where(eq(financeTransactions.providerTransactionId, provTxnId)).limit(1);
+
+          if (!existing) {
+            const categories = await storage.getFinanceCategories(userId);
+            let cat = categories.find(c => c.name === "Stripe Payments" && c.type === "income");
+            if (!cat) cat = await storage.createFinanceCategory(userId, { name: "Stripe Payments", type: "income", isDefault: 0, isArchived: 0 });
+
+            const chargeDate = new Date(obj.created * 1000).toISOString().split("T")[0];
+            const status = event.type === "charge.succeeded" ? "succeeded" : event.type === "charge.refunded" ? "refunded" : "failed";
+
+            await storage.createFinanceTransaction(userId, {
+              type: "income", categoryId: cat.id, date: chargeDate,
+              amountCents: obj.amount, description: obj.description || "Stripe Payment",
+              vendor: "Stripe", notes: provTxnId, provider: "stripe",
+              providerTransactionId: provTxnId, status,
+              currency: (obj.currency || "gbp").toUpperCase(),
+              locationId: null, isRecurringInstance: 0, recurringRuleId: null,
+            });
+          } else if (event.type === "charge.refunded") {
+            await db.update(financeTransactions)
+              .set({ status: "refunded", updatedAt: new Date().toISOString() })
+              .where(eq(financeTransactions.id, existing.id));
+          }
+        }
+
+        if (event.type.startsWith("customer.subscription.")) {
+          const sub = obj;
+          const item = sub.items?.data?.[0];
+          const intervalMap: Record<string, string> = { day: "daily", week: "weekly", month: "monthly", year: "yearly" };
+
+          await upsertSubscription(userId, {
+            provider: "stripe",
+            providerSubscriptionId: sub.id,
+            providerCustomerId: sub.customer,
+            status: sub.status === "active" ? "active" : sub.status === "canceled" ? "cancelled" : sub.status === "past_due" ? "past_due" : sub.status,
+            amountCents: item?.price?.unit_amount || 0,
+            currency: (item?.price?.currency || "gbp").toUpperCase(),
+            interval: intervalMap[item?.price?.recurring?.interval] || "monthly",
+            nextBillingDate: sub.current_period_end ? new Date(sub.current_period_end * 1000).toISOString().split("T")[0] : null,
+            startDate: new Date(sub.start_date * 1000).toISOString().split("T")[0],
+            cancelledAt: sub.canceled_at ? new Date(sub.canceled_at * 1000).toISOString().split("T")[0] : null,
+          });
+        }
+      }
+
+      res.status(200).json({ received: true });
+    } catch (error) {
+      console.error("Stripe webhook error:", error);
+      res.status(200).json({ received: true });
+    }
+  });
+
+  // ─── GoCardless Webhook ───
+
+  app.post("/api/webhooks/gocardless", async (req, res) => {
+    try {
+      const rawBody = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
+      const payload = JSON.parse(rawBody);
+
+      if (!payload || !payload.events) {
+        return res.status(400).json({ message: "Invalid payload" });
+      }
+
+      const integrations = await db.select().from(integrationSettings)
+        .where(eq(integrationSettings.provider, "gocardless"));
+
+      if (integrations.length === 0) return res.status(200).json({ received: true });
+
+      const { upsertSubscription } = await import("./financeSync");
+
+      for (const event of payload.events) {
+        for (const integration of integrations) {
+          const userId = integration.userId;
+
+          if (event.resource_type === "payments") {
+            const payment = event.links?.payment;
+            if (!payment) continue;
+
+            const provTxnId = `gc:${payment}`;
+            const [existing] = await db.select().from(financeTransactions)
+              .where(eq(financeTransactions.providerTransactionId, provTxnId)).limit(1);
+
+            if (!existing && (event.action === "confirmed" || event.action === "paid_out")) {
+              const categories = await storage.getFinanceCategories(userId);
+              let cat = categories.find(c => c.name === "GoCardless Payments" && c.type === "income");
+              if (!cat) cat = await storage.createFinanceCategory(userId, { name: "GoCardless Payments", type: "income", isDefault: 0, isArchived: 0 });
+
+              const date = new Date().toISOString().split("T")[0];
+              await storage.createFinanceTransaction(userId, {
+                type: "income", categoryId: cat.id, date,
+                amountCents: 0, description: "GoCardless Payment (webhook)",
+                vendor: "GoCardless", notes: provTxnId, provider: "gocardless",
+                providerTransactionId: provTxnId, status: "succeeded",
+                currency: "GBP", locationId: null, isRecurringInstance: 0, recurringRuleId: null,
+              });
+            } else if (event.action === "failed" && existing) {
+              await db.update(financeTransactions)
+                .set({ status: "failed", updatedAt: new Date().toISOString() })
+                .where(eq(financeTransactions.id, existing.id));
+            }
+          }
+
+          if (event.resource_type === "subscriptions") {
+            const subId = event.links?.subscription;
+            if (!subId) continue;
+
+            const gcHeaders = {
+              "Authorization": `Bearer ${integration.apiKey}`,
+              "GoCardless-Version": "2015-07-06",
+              "Content-Type": "application/json",
+            };
+
+            try {
+              const subRes = await fetch(`https://api.gocardless.com/subscriptions/${subId}`, { headers: gcHeaders });
+              if (subRes.ok) {
+                const { subscriptions: sub } = await subRes.json() as any;
+                const intervalMap: Record<string, string> = { weekly: "weekly", monthly: "monthly", yearly: "yearly" };
+
+                await upsertSubscription(userId, {
+                  provider: "gocardless",
+                  providerSubscriptionId: sub.id,
+                  providerCustomerId: sub.links?.customer || null,
+                  status: sub.status === "active" ? "active" : sub.status === "cancelled" ? "cancelled" : sub.status,
+                  amountCents: sub.amount,
+                  currency: (sub.currency || "GBP").toUpperCase(),
+                  interval: intervalMap[sub.interval_unit] || "monthly",
+                  nextBillingDate: sub.upcoming_payments?.[0]?.charge_date || null,
+                  startDate: sub.start_date,
+                  cancelledAt: sub.status === "cancelled" ? sub.end_date : null,
+                });
+              }
+            } catch (e) {
+              console.error("[webhook] Failed to fetch GC subscription details:", e);
+            }
+          }
+        }
+      }
+
+      res.status(200).json({ received: true });
+    } catch (error) {
+      console.error("GoCardless webhook error:", error);
+      res.status(200).json({ received: true });
     }
   });
 

@@ -1702,6 +1702,10 @@ export const financeTransactions = pgTable("finance_transactions", {
   receiptRef: text("receipt_ref"),
   isRecurringInstance: integer("is_recurring_instance").notNull().default(0),
   recurringRuleId: varchar("recurring_rule_id"),
+  provider: text("provider"),
+  providerTransactionId: text("provider_transaction_id"),
+  status: text("status"),
+  currency: text("currency").default("GBP"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
 });
@@ -1866,3 +1870,61 @@ export const engagementDailyRollups = pgTable("engagement_daily_rollups", {
 export const insertEngagementDailyRollupSchema = createInsertSchema(engagementDailyRollups).omit({ id: true });
 export type InsertEngagementDailyRollup = z.infer<typeof insertEngagementDailyRollupSchema>;
 export type EngagementDailyRollup = typeof engagementDailyRollups.$inferSelect;
+
+export const paymentProviderConnections = pgTable("payment_provider_connections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  provider: text("provider").notNull(),
+  isConnected: integer("is_connected").notNull().default(0),
+  lastSyncedAt: text("last_synced_at"),
+  syncStatus: text("sync_status").notNull().default("OK"),
+  lastError: text("last_error"),
+  syncIntervalHours: integer("sync_interval_hours").notNull().default(6),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertPaymentProviderConnectionSchema = createInsertSchema(paymentProviderConnections).omit({ id: true });
+export type InsertPaymentProviderConnection = z.infer<typeof insertPaymentProviderConnectionSchema>;
+export type PaymentProviderConnection = typeof paymentProviderConnections.$inferSelect;
+
+export const subscriptions = pgTable("subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  studentId: varchar("student_id"),
+  provider: text("provider").notNull(),
+  providerSubscriptionId: text("provider_subscription_id").notNull(),
+  providerCustomerId: text("provider_customer_id"),
+  status: text("status").notNull().default("active"),
+  amountCents: integer("amount_cents").notNull(),
+  currency: text("currency").notNull().default("GBP"),
+  interval: text("interval").notNull().default("monthly"),
+  nextBillingDate: text("next_billing_date"),
+  startDate: text("start_date").notNull(),
+  cancelledAt: text("cancelled_at"),
+  metadata: text("metadata"),
+  needsMapping: integer("needs_mapping").notNull().default(0),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
+export type Subscription = typeof subscriptions.$inferSelect;
+
+export const financeDailyRollups = pgTable("finance_daily_rollups", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  date: text("date").notNull(),
+  totalIncomeCents: integer("total_income_cents").notNull().default(0),
+  totalExpenseCents: integer("total_expense_cents").notNull().default(0),
+  totalRefundCents: integer("total_refund_cents").notNull().default(0),
+  mrrCents: integer("mrr_cents").notNull().default(0),
+  activeSubscriptions: integer("active_subscriptions").notNull().default(0),
+  failedPaymentsCents: integer("failed_payments_cents").notNull().default(0),
+  failedPaymentsCount: integer("failed_payments_count").notNull().default(0),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertFinanceDailyRollupSchema = createInsertSchema(financeDailyRollups).omit({ id: true, createdAt: true });
+export type InsertFinanceDailyRollup = z.infer<typeof insertFinanceDailyRollupSchema>;
+export type FinanceDailyRollup = typeof financeDailyRollups.$inferSelect;
