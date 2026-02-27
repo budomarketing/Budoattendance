@@ -1529,11 +1529,21 @@ interface InstructorTimesheetEntry {
   notes: string | null;
 }
 
+const INSTRUCTOR_ROLES = [
+  "Lead Instructor",
+  "Assistant Instructor",
+  "Trainee Instructor",
+  "Cover Instructor",
+  "Front Desk",
+  "Admin",
+];
+
 function InstructorTimesheetsTab({ token }: { token: string }) {
   const { toast } = useToast();
   const [sheets, setSheets] = useState<InstructorTimesheetData[]>([]);
   const [selectedSheet, setSelectedSheet] = useState<InstructorTimesheetData | null>(null);
   const [entries, setEntries] = useState<InstructorTimesheetEntry[]>([]);
+  const [locationsList, setLocationsList] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingEntries, setLoadingEntries] = useState(false);
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -1552,11 +1562,16 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
 
   useEffect(() => {
     setLoading(true);
-    fetch('/api/instructor-portal/timesheets', { headers: { 'Authorization': `Bearer ${token}` } })
-      .then(res => res.ok ? res.json() : [])
-      .then(data => setSheets(data))
-      .catch(() => setSheets([]))
-      .finally(() => setLoading(false));
+    Promise.all([
+      fetch('/api/instructor-portal/timesheets', { headers: { 'Authorization': `Bearer ${token}` } }).then(r => r.ok ? r.json() : []),
+      fetch('/api/instructor-portal/locations', { headers: { 'Authorization': `Bearer ${token}` } }).then(r => r.ok ? r.json() : []),
+    ]).then(([sheetsData, locsData]) => {
+      setSheets(sheetsData);
+      setLocationsList(locsData);
+    }).catch(() => {
+      setSheets([]);
+      setLocationsList([]);
+    }).finally(() => setLoading(false));
   }, [token]);
 
   const loadEntries = async (sheet: InstructorTimesheetData) => {
@@ -1723,11 +1738,27 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label>Role (optional)</Label>
-                  <Input value={entryForm.role} onChange={e => setEntryForm(f => ({ ...f, role: e.target.value }))} placeholder="e.g. Lead Instructor" data-testid="input-hours-role" />
+                  <Select value={entryForm.role} onValueChange={v => setEntryForm(f => ({ ...f, role: v === "__none__" ? "" : v }))}>
+                    <SelectTrigger data-testid="select-hours-role"><SelectValue placeholder="Select role" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">None</SelectItem>
+                      {INSTRUCTOR_ROLES.map(r => (
+                        <SelectItem key={r} value={r}>{r}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <Label>Location (optional)</Label>
-                  <Input value={entryForm.location} onChange={e => setEntryForm(f => ({ ...f, location: e.target.value }))} placeholder="e.g. Main Hall" data-testid="input-hours-location" />
+                  <Select value={entryForm.location} onValueChange={v => setEntryForm(f => ({ ...f, location: v === "__none__" ? "" : v }))}>
+                    <SelectTrigger data-testid="select-hours-location"><SelectValue placeholder="Select location" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">None</SelectItem>
+                      {locationsList.map(l => (
+                        <SelectItem key={l.id} value={l.name}>{l.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div>

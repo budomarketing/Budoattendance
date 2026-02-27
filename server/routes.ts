@@ -10490,6 +10490,16 @@ export async function registerRoutes(
   });
 
   // Instructor Portal - Timesheets (published only)
+  app.get("/api/instructor-portal/locations", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const schoolId = req.instructorUser.schoolId;
+      const locs = await storage.getLocations(schoolId);
+      res.json(locs);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch locations" });
+    }
+  });
+
   app.get("/api/instructor-portal/timesheets", verifyInstructorToken, async (req: any, res) => {
     try {
       const schoolId = req.instructorUser.schoolId;

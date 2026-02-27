@@ -2001,9 +2001,22 @@ interface TimesheetEntryData {
   notes: string | null;
 }
 
+const INSTRUCTOR_ROLES = [
+  "Lead Instructor",
+  "Assistant Instructor",
+  "Trainee Instructor",
+  "Cover Instructor",
+  "Front Desk",
+  "Admin",
+];
+
 function TimesheetsTab({ instructors }: { instructors: Instructor[] }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  const { data: locationsList = [] } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ['/api/locations'],
+  });
   const [selectedSheet, setSelectedSheet] = useState<TimesheetData | null>(null);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showEntryDialog, setShowEntryDialog] = useState(false);
@@ -2323,11 +2336,27 @@ function TimesheetsTab({ instructors }: { instructors: Instructor[] }) {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label>Role (optional)</Label>
-                  <Input value={entryForm.role} onChange={e => setEntryForm(f => ({ ...f, role: e.target.value }))} placeholder="e.g. Lead Instructor" data-testid="input-entry-role" />
+                  <Select value={entryForm.role} onValueChange={v => setEntryForm(f => ({ ...f, role: v === "__none__" ? "" : v }))}>
+                    <SelectTrigger data-testid="select-entry-role"><SelectValue placeholder="Select role" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">None</SelectItem>
+                      {INSTRUCTOR_ROLES.map(r => (
+                        <SelectItem key={r} value={r}>{r}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <Label>Location (optional)</Label>
-                  <Input value={entryForm.location} onChange={e => setEntryForm(f => ({ ...f, location: e.target.value }))} placeholder="e.g. Main Hall" data-testid="input-entry-location" />
+                  <Select value={entryForm.location} onValueChange={v => setEntryForm(f => ({ ...f, location: v === "__none__" ? "" : v }))}>
+                    <SelectTrigger data-testid="select-entry-location"><SelectValue placeholder="Select location" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">None</SelectItem>
+                      {locationsList.map(l => (
+                        <SelectItem key={l.id} value={l.name}>{l.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div>
