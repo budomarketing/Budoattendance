@@ -1524,6 +1524,8 @@ interface InstructorTimesheetEntry {
   startTime: string;
   endTime: string;
   breakMinutes: number | null;
+  hourlyRatePence: number | null;
+  status: string;
   role: string | null;
   location: string | null;
   notes: string | null;
@@ -1553,6 +1555,7 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
     startTime: "09:00",
     endTime: "17:00",
     breakMinutes: 0,
+    hourlyRate: "",
     role: "",
     location: "",
     notes: "",
@@ -1596,10 +1599,11 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
     if (!selectedSheet || !entryForm.date || !entryForm.startTime || !entryForm.endTime) return;
     setSubmitting(true);
     try {
+      const hourlyRatePence = entryForm.hourlyRate ? Math.round(parseFloat(entryForm.hourlyRate) * 100) : null;
       const res = await fetch(`/api/instructor-portal/timesheets/${selectedSheet.id}/entries`, {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify(entryForm),
+        body: JSON.stringify({ ...entryForm, hourlyRatePence, hourlyRate: undefined }),
       });
       if (res.ok) {
         toast({ title: "Hours logged", description: "Your hours have been added to this timesheet" });
@@ -1635,7 +1639,25 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
   };
 
   const resetForm = () => {
-    setEntryForm({ date: "", startTime: "09:00", endTime: "17:00", breakMinutes: 0, role: "", location: "", notes: "" });
+    setEntryForm({ date: "", startTime: "09:00", endTime: "17:00", breakMinutes: 0, hourlyRate: "", role: "", location: "", notes: "" });
+  };
+
+  const submitEntry = async (id: string) => {
+    try {
+      const res = await fetch(`/api/instructor-portal/timesheet-entries/${id}/submit`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (res.ok) {
+        toast({ title: "Hours submitted", description: "Your hours have been sent for approval" });
+        await refreshEntries();
+      } else {
+        const err = await res.json();
+        toast({ title: "Error", description: err.message || "Failed to submit", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to submit hours", variant: "destructive" });
+    }
   };
 
   const calcHours = (start: string, end: string, breakMins: number) => {
@@ -1682,29 +1704,47 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
                 <span className="text-lg font-bold">{totalHours.toFixed(1)}h</span>
               </div>
               <div className="space-y-3">
-                {entries.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)).map(entry => (
-                  <div key={entry.id} className="p-3 border rounded-lg" data-testid={`timesheet-entry-${entry.id}`}>
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="font-medium">{entry.date}</span>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline">{calcHours(entry.startTime, entry.endTime, entry.breakMinutes || 0)}h</Badge>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => deleteEntry(entry.id)} data-testid={`button-delete-entry-${entry.id}`}>
-                          <X className="w-3 h-3 text-red-500" />
-                        </Button>
+                {entries.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)).map(entry => {
+                  const hrs = parseFloat(calcHours(entry.startTime, entry.endTime, entry.breakMinutes || 0));
+                  const earnings = entry.hourlyRatePence ? (hrs * entry.hourlyRatePence / 100).toFixed(2) : null;
+                  const statusColour = entry.status === 'approved' ? 'default' : entry.status === 'denied' ? 'destructive' : entry.status === 'submitted' ? 'secondary' : 'outline';
+                  const statusLabel = entry.status === 'approved' ? 'Approved' : entry.status === 'denied' ? 'Denied' : entry.status === 'submitted' ? 'Submitted' : 'Pending';
+                  return (
+                    <div key={entry.id} className="p-3 border rounded-lg" data-testid={`timesheet-entry-${entry.id}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{entry.date}</span>
+                          <Badge variant={statusColour as any}>{statusLabel}</Badge>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline">{hrs.toFixed(1)}h</Badge>
+                          {earnings && <Badge variant="outline" className="text-green-600">£{earnings}</Badge>}
+                          {entry.status === 'pending' && (
+                            <>
+                              <Button variant="default" size="sm" className="h-7 text-xs" onClick={() => submitEntry(entry.id)} data-testid={`button-submit-entry-${entry.id}`}>
+                                <Check className="w-3 h-3 mr-1" /> Submit
+                              </Button>
+                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => deleteEntry(entry.id)} data-testid={`button-delete-entry-${entry.id}`}>
+                                <X className="w-3 h-3 text-red-500" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-sm text-muted-foreground space-y-1">
+                        <div className="flex items-center gap-2">
+                          <Clock className="w-3 h-3" />
+                          {entry.startTime} - {entry.endTime}
+                          {(entry.breakMinutes || 0) > 0 && <span>({entry.breakMinutes}m break)</span>}
+                        </div>
+                        {entry.hourlyRatePence && <div>Rate: £{(entry.hourlyRatePence / 100).toFixed(2)}/hr</div>}
+                        {entry.role && <div>Role: {entry.role}</div>}
+                        {entry.location && <div>Location: {entry.location}</div>}
+                        {entry.notes && <div className="italic mt-1">{entry.notes}</div>}
                       </div>
                     </div>
-                    <div className="text-sm text-muted-foreground space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-3 h-3" />
-                        {entry.startTime} - {entry.endTime}
-                        {(entry.breakMinutes || 0) > 0 && <span>({entry.breakMinutes}m break)</span>}
-                      </div>
-                      {entry.role && <div>Role: {entry.role}</div>}
-                      {entry.location && <div>Location: {entry.location}</div>}
-                      {entry.notes && <div className="italic mt-1">{entry.notes}</div>}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1731,9 +1771,15 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
                   <Input type="time" value={entryForm.endTime} onChange={e => setEntryForm(f => ({ ...f, endTime: e.target.value }))} data-testid="input-hours-end" />
                 </div>
               </div>
-              <div>
-                <Label>Break (minutes)</Label>
-                <Input type="number" min={0} value={entryForm.breakMinutes} onChange={e => setEntryForm(f => ({ ...f, breakMinutes: parseInt(e.target.value) || 0 }))} data-testid="input-hours-break" />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Break (minutes)</Label>
+                  <Input type="number" min={0} value={entryForm.breakMinutes} onChange={e => setEntryForm(f => ({ ...f, breakMinutes: parseInt(e.target.value) || 0 }))} data-testid="input-hours-break" />
+                </div>
+                <div>
+                  <Label>Hourly Rate (£)</Label>
+                  <Input type="number" min={0} step="0.01" value={entryForm.hourlyRate} onChange={e => setEntryForm(f => ({ ...f, hourlyRate: e.target.value }))} placeholder="e.g. 15.00" data-testid="input-hours-rate" />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>

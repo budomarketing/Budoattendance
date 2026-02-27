@@ -1825,6 +1825,8 @@ export const timesheetEntries = pgTable("timesheet_entries", {
   startTime: text("start_time").notNull(),
   endTime: text("end_time").notNull(),
   breakMinutes: integer("break_minutes").default(0),
+  hourlyRatePence: integer("hourly_rate_pence"),
+  status: text("status").notNull().default("pending"),
   role: text("role"),
   location: text("location"),
   notes: text("notes"),

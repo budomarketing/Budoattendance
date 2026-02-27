@@ -10488,6 +10488,63 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/timesheet-entries/:id/approve", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const entry = await storage.getTimesheetEntry(userId, req.params.id);
+      if (!entry) return res.status(404).json({ message: "Entry not found" });
+      const updated = await storage.updateTimesheetEntry(userId, req.params.id, { status: "approved" });
+
+      if (updated.hourlyRatePence && updated.hourlyRatePence > 0) {
+        const [sh, sm] = updated.startTime.split(':').map(Number);
+        const [eh, em] = updated.endTime.split(':').map(Number);
+        const totalMins = (eh * 60 + em) - (sh * 60 + sm) - (updated.breakMinutes || 0);
+        const hours = Math.max(0, totalMins / 60);
+        const amountCents = Math.round(hours * updated.hourlyRatePence);
+
+        const categories = await storage.getFinanceCategories(userId);
+        let category = categories.find(c => c.name === "Instructor Wages" && c.type === "expense");
+        if (!category) {
+          category = await storage.createFinanceCategory(userId, { type: "expense", name: "Instructor Wages", isDefault: 0, isArchived: 0 });
+        }
+
+        const instructors = await storage.getInstructors(userId);
+        const instructor = instructors.find(i => i.id === updated.instructorId);
+        const instructorName = instructor ? `${instructor.firstName || ''} ${instructor.lastName || ''}`.trim() || instructor.email : 'Instructor';
+
+        await storage.createFinanceTransaction(userId, {
+          type: "expense",
+          categoryId: category.id,
+          date: updated.date,
+          amountCents,
+          description: `${instructorName} - ${updated.date} (${hours.toFixed(1)}h @ £${(updated.hourlyRatePence / 100).toFixed(2)}/hr)`,
+          vendor: instructorName,
+          notes: `timesheet_entry:${updated.id}`,
+          locationId: null,
+          receiptRef: null,
+          isRecurringInstance: 0,
+          recurringRuleId: null,
+        });
+      }
+
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to approve entry" });
+    }
+  });
+
+  app.post("/api/timesheet-entries/:id/deny", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const entry = await storage.getTimesheetEntry(userId, req.params.id);
+      if (!entry) return res.status(404).json({ message: "Entry not found" });
+      const updated = await storage.updateTimesheetEntry(userId, req.params.id, { status: "denied" });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to deny entry" });
+    }
+  });
+
   app.delete("/api/timesheet-entries/:id", protectedRoute, async (req: any, res) => {
     try {
       const userId = getUserId(req);
@@ -10567,6 +10624,21 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/instructor-portal/timesheet-entries/:id/submit", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const schoolId = req.instructorUser.schoolId;
+      const instructorId = req.instructorUser.id;
+      const entry = await storage.getTimesheetEntry(schoolId, req.params.id);
+      if (!entry) return res.status(404).json({ message: "Entry not found" });
+      if (entry.instructorId !== instructorId) return res.status(403).json({ message: "Not your entry" });
+      if (entry.status !== 'pending') return res.status(400).json({ message: "Entry has already been submitted" });
+      const updated = await storage.updateTimesheetEntry(schoolId, req.params.id, { status: "submitted" });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to submit entry" });
+    }
+  });
+
   app.delete("/api/instructor-portal/timesheet-entries/:id", verifyInstructorToken, async (req: any, res) => {
     try {
       const schoolId = req.instructorUser.schoolId;
@@ -10574,6 +10646,7 @@ export async function registerRoutes(
       const entry = await storage.getTimesheetEntry(schoolId, req.params.id);
       if (!entry) return res.status(404).json({ message: "Entry not found" });
       if (entry.instructorId !== instructorId) return res.status(403).json({ message: "Not your entry" });
+      if (entry.status === 'approved') return res.status(400).json({ message: "Cannot delete approved entry" });
       await storage.deleteTimesheetEntry(schoolId, req.params.id);
       res.json({ message: "Deleted" });
     } catch (error) {
