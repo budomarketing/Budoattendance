@@ -47,18 +47,18 @@ const DEFAULT_EXPENSE_RULES: DefaultRule[] = [
 ];
 
 function matchesRule(description: string, rule: { matchType: string; matchValue: string }): boolean {
-  const desc = description.toLowerCase();
+  const lowerDesc = description.toLowerCase();
   const val = rule.matchValue.toLowerCase();
 
   switch (rule.matchType) {
     case "contains":
-      return desc.includes(val);
+      return lowerDesc.includes(val);
     case "starts_with":
-      return desc.startsWith(val);
+      return lowerDesc.startsWith(val);
     case "regex":
       try { return new RegExp(val, "i").test(description); } catch { return false; }
     case "merchant_equals":
-      return desc === val;
+      return lowerDesc === val;
     default:
       return false;
   }
@@ -86,7 +86,7 @@ export async function categorizeTransaction(
     .where(eq(transactionCategoryRules.userId, userId))
     .orderBy(desc(transactionCategoryRules.priority));
 
-  const desc = txn.description || "";
+  const txnDesc = txn.description || "";
   const direction = txn.type;
 
   for (const rule of schoolRules) {
@@ -97,12 +97,12 @@ export async function categorizeTransaction(
       if (txn.amountCents === parseInt(rule.matchValue, 10)) {
         return { category: rule.category, source: "auto" };
       }
-    } else if (matchesRule(desc, rule)) {
+    } else if (matchesRule(txnDesc, rule)) {
       return { category: rule.category, source: "auto" };
     }
   }
 
-  const descLower = desc.toLowerCase();
+  const descLower = txnDesc.toLowerCase();
   const vendorLower = (txn.vendor || "").toLowerCase();
   const searchText = `${descLower} ${vendorLower}`;
 
@@ -318,14 +318,14 @@ export async function setManualCategory(
     })
     .where(eq(financeTransactions.id, txnId));
 
-  const desc = (txn.description || "").toLowerCase().trim();
-  if (desc.length > 2) {
+  const txnDescNorm = (txn.description || "").toLowerCase().trim();
+  if (txnDescNorm.length > 2) {
     const [existing] = await db.select()
       .from(transactionCategoryRules)
       .where(and(
         eq(transactionCategoryRules.userId, userId),
         eq(transactionCategoryRules.matchType, "contains"),
-        eq(transactionCategoryRules.matchValue, desc),
+        eq(transactionCategoryRules.matchValue, txnDescNorm),
       ))
       .limit(1);
 
@@ -333,7 +333,7 @@ export async function setManualCategory(
       await db.insert(transactionCategoryRules).values({
         userId,
         matchType: "contains",
-        matchValue: desc,
+        matchValue: txnDescNorm,
         direction: txn.type,
         category,
         priority: 10,
