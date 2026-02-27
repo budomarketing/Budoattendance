@@ -2133,155 +2133,120 @@ export async function registerRoutes(
     }
   });
 
-  // Testing Candidates - students with their eligibility status
+  // Testing Candidates - students with their eligibility status, separated by style
   app.get("/api/testing-candidates", protectedRoute, async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { beltFilter, locationFilter } = req.query;
+      const { beltFilter, locationFilter, styleFilter } = req.query;
       
       // Get all required data
-      const [allStudents, beltRanks, beltRequirements, attendanceRecords, workshopRecords, allStudentStyles] = await Promise.all([
+      const [allStudents, beltRanks, beltRequirements, attendanceRecords, workshopRecords, allStudentStyles, allStyles] = await Promise.all([
         storage.getStudents(userId),
         storage.getBeltRanks(userId),
         storage.getBeltRequirements(userId),
         storage.getAttendanceRecords(userId),
         storage.getWorkshopRecords(userId),
         storage.getAllStudentStyles(userId),
+        storage.getStyles(userId),
       ]);
       
       // Filter students if needed
       let students = allStudents.filter(s => s.status === 'active');
-      if (beltFilter && beltFilter !== 'all') {
-        students = students.filter(s => s.rank === beltFilter);
-      }
       if (locationFilter && locationFilter !== 'all') {
         students = students.filter(s => s.school === locationFilter);
       }
+
+      // Build a map of style id -> style name
+      const styleMap = new Map(allStyles.map(s => [s.id, s.name]));
       
-      // Calculate eligibility for each student
-      const candidates = students.map(student => {
-        // Check student_styles for the primary style's belt info first
+      // Build candidates: one entry per student per style
+      const candidates: any[] = [];
+      
+      for (const student of students) {
         const studentStyleEntries = allStudentStyles.filter(ss => ss.studentId === student.id);
-        const primaryStyle = studentStyleEntries.find(ss => ss.isPrimary === 1) || studentStyleEntries[0];
         
-        // Use student_styles belt data if available, fall back to students table
-        const styleSystemId = primaryStyle?.beltSystemId && primaryStyle.beltSystemId.trim() ? primaryStyle.beltSystemId : null;
-        const styleBeltId = primaryStyle?.beltRankId && primaryStyle.beltRankId.trim() ? primaryStyle.beltRankId : null;
-        const studentSystemId = styleSystemId || (student.beltSystemId && student.beltSystemId.trim() ? student.beltSystemId : null);
-        const studentBeltId = styleBeltId || (student.currentBeltId && student.currentBeltId.trim() ? student.currentBeltId : null);
-        
-        // Filter belt ranks to the student's belt system
-        const systemRanks = studentSystemId 
-          ? beltRanks.filter(b => b.beltSystemId === studentSystemId)
-          : beltRanks;
-        
-        let currentBeltIndex = -1;
-        if (studentBeltId) {
-          currentBeltIndex = systemRanks.findIndex(b => b.id === studentBeltId);
-        }
-        if (currentBeltIndex < 0 && student.rank) {
-          currentBeltIndex = systemRanks.findIndex(b => b.name === student.rank);
-          if (currentBeltIndex < 0) {
-            currentBeltIndex = systemRanks.findIndex(b => 
-              b.name.toLowerCase() === student.rank.toLowerCase() ||
-              b.name.toLowerCase().replace(' belt', '') === student.rank.toLowerCase().replace(' belt', '')
+        // If student has styles, create one candidate entry per style
+        if (studentStyleEntries.length > 0) {
+          for (const ss of studentStyleEntries) {
+            const styleName = styleMap.get(ss.styleId) || 'Unknown Style';
+            const ssSystemId = ss.beltSystemId && ss.beltSystemId.trim() ? ss.beltSystemId : null;
+            const ssBeltId = ss.beltRankId && ss.beltRankId.trim() ? ss.beltRankId : null;
+            const currentBeltName = ss.beltName || student.rank || '';
+            const currentBeltColor = ss.beltColor || student.beltColor || '';
+            
+            // Filter by belt if needed
+            if (beltFilter && beltFilter !== 'all' && currentBeltName !== beltFilter) continue;
+            // Filter by style if needed
+            if (styleFilter && styleFilter !== 'all' && ss.styleId !== styleFilter) continue;
+            
+            const systemRanks = ssSystemId 
+              ? beltRanks.filter(b => b.beltSystemId === ssSystemId)
+              : beltRanks;
+            
+            let currentBeltIndex = -1;
+            if (ssBeltId && systemRanks.length > 0) {
+              currentBeltIndex = systemRanks.findIndex(b => b.id === ssBeltId);
+            }
+            if (currentBeltIndex < 0 && currentBeltName && systemRanks.length > 0) {
+              currentBeltIndex = systemRanks.findIndex(b => b.name === currentBeltName);
+              if (currentBeltIndex < 0) {
+                currentBeltIndex = systemRanks.findIndex(b => 
+                  b.name.toLowerCase() === currentBeltName.toLowerCase() ||
+                  b.name.toLowerCase().replace(' belt', '') === currentBeltName.toLowerCase().replace(' belt', '')
+                );
+              }
+            }
+            
+            const nextBelt = currentBeltIndex >= 0 && currentBeltIndex < systemRanks.length - 1 
+              ? systemRanks[currentBeltIndex + 1] 
+              : null;
+            
+            const candidateEntry = buildCandidateEntry(
+              student, nextBelt, currentBeltName, currentBeltColor, 
+              styleName, ss.styleId, beltRequirements, attendanceRecords, workshopRecords
             );
+            candidates.push(candidateEntry);
           }
-        }
-        if (currentBeltIndex < 0 && (primaryStyle?.beltColor || student.beltColor)) {
-          const colorToMatch = primaryStyle?.beltColor || student.beltColor;
-          currentBeltIndex = systemRanks.findIndex(b => 
-            b.color && colorToMatch && b.color.toLowerCase() === colorToMatch.toLowerCase()
-          );
-        }
-        const nextBelt = currentBeltIndex >= 0 && currentBeltIndex < systemRanks.length - 1 
-          ? systemRanks[currentBeltIndex + 1] 
-          : null;
-        
-        if (!nextBelt) {
-          return {
-            ...student,
-            nextBelt: null,
-            eligibilityStatus: 'highest_rank',
-            attendanceCount: 0,
-            requiredAttendance: 0,
-            workshopCount: 0,
-            requiredWorkshops: 0,
-            attendancePercentage: 100,
-            workshopPercentage: 100,
-          };
-        }
-        
-        // Get requirements for next belt
-        const requirement = beltRequirements.find(r => r.beltRankId === nextBelt.id);
-        const requiredAttendance = requirement?.requiredAttendanceCount || 20;
-        const requiredWorkshops = requirement?.requiredWorkshopCount || 2;
-        const attendanceWindowDays = requirement?.attendanceWindowDays || 90;
-        const workshopWindowDays = requirement?.workshopWindowDays || 180;
-        const nearlyReadyThreshold = requirement?.nearlyReadyThreshold || 80;
-        
-        // Calculate attendance count within window
-        const now = new Date();
-        const attendanceWindow = attendanceWindowDays === 0 
-          ? new Date(0) 
-          : new Date(now.getTime() - attendanceWindowDays * 24 * 60 * 60 * 1000);
-        const workshopWindow = workshopWindowDays === 0
-          ? new Date(0)
-          : new Date(now.getTime() - workshopWindowDays * 24 * 60 * 60 * 1000);
-        
-        const studentAttendance = attendanceRecords.filter(a => 
-          a.studentId === student.id && 
-          a.status?.toLowerCase() === 'present' &&
-          new Date(a.date) >= attendanceWindow
-        );
-        
-        const studentWorkshops = workshopRecords.filter(w => 
-          w.studentId === student.id &&
-          new Date(w.date) >= workshopWindow
-        );
-        
-        const attendanceCount = studentAttendance.length;
-        const workshopCount = studentWorkshops.length;
-        
-        const attendancePercentage = requiredAttendance > 0 
-          ? Math.min(100, Math.round((attendanceCount / requiredAttendance) * 100))
-          : 100;
-        const workshopPercentage = requiredWorkshops > 0
-          ? Math.min(100, Math.round((workshopCount / requiredWorkshops) * 100))
-          : 100;
-        
-        // Determine status
-        let eligibilityStatus: string;
-        if (student.eligibilityOverride === 1) {
-          eligibilityStatus = 'override';
-        } else if (attendancePercentage >= 100 && workshopPercentage >= 100) {
-          eligibilityStatus = 'ready';
-        } else if (attendancePercentage >= nearlyReadyThreshold && workshopPercentage >= nearlyReadyThreshold) {
-          eligibilityStatus = 'nearly_ready';
         } else {
-          eligibilityStatus = 'not_ready';
+          // No styles assigned — use the student table fields directly
+          if (beltFilter && beltFilter !== 'all' && student.rank !== beltFilter) continue;
+          if (styleFilter && styleFilter !== 'all') continue;
+          
+          const studentSystemId = student.beltSystemId && student.beltSystemId.trim() ? student.beltSystemId : null;
+          const studentBeltId = student.currentBeltId && student.currentBeltId.trim() ? student.currentBeltId : null;
+          const systemRanks = studentSystemId 
+            ? beltRanks.filter(b => b.beltSystemId === studentSystemId)
+            : beltRanks;
+          
+          let currentBeltIndex = -1;
+          if (studentBeltId) {
+            currentBeltIndex = systemRanks.findIndex(b => b.id === studentBeltId);
+          }
+          if (currentBeltIndex < 0 && student.rank) {
+            currentBeltIndex = systemRanks.findIndex(b => b.name === student.rank);
+            if (currentBeltIndex < 0) {
+              currentBeltIndex = systemRanks.findIndex(b => 
+                b.name.toLowerCase() === student.rank.toLowerCase() ||
+                b.name.toLowerCase().replace(' belt', '') === student.rank.toLowerCase().replace(' belt', '')
+              );
+            }
+          }
+          
+          const nextBelt = currentBeltIndex >= 0 && currentBeltIndex < systemRanks.length - 1 
+            ? systemRanks[currentBeltIndex + 1] 
+            : null;
+          
+          const candidateEntry = buildCandidateEntry(
+            student, nextBelt, student.rank || '', student.beltColor || '',
+            'No Style Assigned', null, beltRequirements, attendanceRecords, workshopRecords
+          );
+          candidates.push(candidateEntry);
         }
-        
-        return {
-          ...student,
-          nextBelt: {
-            id: nextBelt.id,
-            name: nextBelt.name,
-            color: nextBelt.color,
-          },
-          eligibilityStatus,
-          attendanceCount,
-          requiredAttendance,
-          workshopCount,
-          requiredWorkshops,
-          attendancePercentage,
-          workshopPercentage,
-        };
-      });
+      }
       
       // Sort: override/ready first, then nearly_ready, then not_ready
       const statusOrder = { 'override': 0, 'ready': 1, 'nearly_ready': 2, 'not_ready': 3, 'highest_rank': 4 };
-      candidates.sort((a, b) => (statusOrder[a.eligibilityStatus as keyof typeof statusOrder] || 4) - (statusOrder[b.eligibilityStatus as keyof typeof statusOrder] || 4));
+      candidates.sort((a: any, b: any) => (statusOrder[a.eligibilityStatus as keyof typeof statusOrder] || 4) - (statusOrder[b.eligibilityStatus as keyof typeof statusOrder] || 4));
       
       res.json(candidates);
     } catch (error) {
@@ -2289,6 +2254,97 @@ export async function registerRoutes(
       res.status(500).json({ message: "Failed to fetch testing candidates" });
     }
   });
+  
+  function buildCandidateEntry(
+    student: any, nextBelt: any, currentBeltName: string, currentBeltColor: string,
+    styleName: string, styleId: string | null,
+    beltRequirements: any[], attendanceRecords: any[], workshopRecords: any[]
+  ) {
+    if (!nextBelt) {
+      return {
+        ...student,
+        rank: currentBeltName,
+        beltColor: currentBeltColor,
+        styleName,
+        styleId,
+        nextBelt: null,
+        eligibilityStatus: 'highest_rank',
+        attendanceCount: 0,
+        requiredAttendance: 0,
+        workshopCount: 0,
+        requiredWorkshops: 0,
+        attendancePercentage: 100,
+        workshopPercentage: 100,
+      };
+    }
+    
+    const requirement = beltRequirements.find((r: any) => r.beltRankId === nextBelt.id);
+    const requiredAttendance = requirement?.requiredAttendanceCount || 20;
+    const requiredWorkshops = requirement?.requiredWorkshopCount || 2;
+    const attendanceWindowDays = requirement?.attendanceWindowDays || 90;
+    const workshopWindowDays = requirement?.workshopWindowDays || 180;
+    const nearlyReadyThreshold = requirement?.nearlyReadyThreshold || 80;
+    
+    const now = new Date();
+    const attendanceWindow = attendanceWindowDays === 0 
+      ? new Date(0) 
+      : new Date(now.getTime() - attendanceWindowDays * 24 * 60 * 60 * 1000);
+    const workshopWindow = workshopWindowDays === 0
+      ? new Date(0)
+      : new Date(now.getTime() - workshopWindowDays * 24 * 60 * 60 * 1000);
+    
+    const studentAttendance = attendanceRecords.filter((a: any) => 
+      a.studentId === student.id && 
+      a.status?.toLowerCase() === 'present' &&
+      new Date(a.date) >= attendanceWindow
+    );
+    
+    const studentWorkshops = workshopRecords.filter((w: any) => 
+      w.studentId === student.id &&
+      new Date(w.date) >= workshopWindow
+    );
+    
+    const attendanceCount = studentAttendance.length;
+    const workshopCount = studentWorkshops.length;
+    
+    const attendancePercentage = requiredAttendance > 0 
+      ? Math.min(100, Math.round((attendanceCount / requiredAttendance) * 100))
+      : 100;
+    const workshopPercentage = requiredWorkshops > 0
+      ? Math.min(100, Math.round((workshopCount / requiredWorkshops) * 100))
+      : 100;
+    
+    let eligibilityStatus: string;
+    if (student.eligibilityOverride === 1) {
+      eligibilityStatus = 'override';
+    } else if (attendancePercentage >= 100 && workshopPercentage >= 100) {
+      eligibilityStatus = 'ready';
+    } else if (attendancePercentage >= nearlyReadyThreshold && workshopPercentage >= nearlyReadyThreshold) {
+      eligibilityStatus = 'nearly_ready';
+    } else {
+      eligibilityStatus = 'not_ready';
+    }
+    
+    return {
+      ...student,
+      rank: currentBeltName,
+      beltColor: currentBeltColor,
+      styleName,
+      styleId,
+      nextBelt: {
+        id: nextBelt.id,
+        name: nextBelt.name,
+        color: nextBelt.color,
+      },
+      eligibilityStatus,
+      attendanceCount,
+      requiredAttendance,
+      workshopCount,
+      requiredWorkshops,
+      attendancePercentage,
+      workshopPercentage,
+    };
+  }
 
   // Award Types
   app.get("/api/award-types", protectedRoute, async (req, res) => {

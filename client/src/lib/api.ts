@@ -899,6 +899,8 @@ export interface TestingCandidate {
   photoUrl?: string | null;
   eligibilityOverride?: number;
   overrideReason?: string | null;
+  styleName: string;
+  styleId: string | null;
   nextBelt: {
     id: string;
     name: string;
@@ -1044,10 +1046,11 @@ export const eligibilityApi = {
     if (!res.ok) throw new Error("Failed to mark belt passed");
   },
 
-  getTestingCandidates: async (filters?: { beltFilter?: string; locationFilter?: string }): Promise<TestingCandidate[]> => {
+  getTestingCandidates: async (filters?: { beltFilter?: string; locationFilter?: string; styleFilter?: string }): Promise<TestingCandidate[]> => {
     const params = new URLSearchParams();
     if (filters?.beltFilter) params.append('beltFilter', filters.beltFilter);
     if (filters?.locationFilter) params.append('locationFilter', filters.locationFilter);
+    if (filters?.styleFilter) params.append('styleFilter', filters.styleFilter);
     const res = await fetchWithCredentials(`${API_BASE}/testing-candidates?${params.toString()}`);
     if (!res.ok) throw new Error("Failed to fetch testing candidates");
     return res.json();
