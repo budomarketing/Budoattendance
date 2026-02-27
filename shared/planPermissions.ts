@@ -44,6 +44,7 @@ const PLAN_FEATURES: Record<PlanName, FeatureName[]> = {
     "exports.advanced",
     "oos.full",
     "instructor_portal",
+    "elite_bi",
   ],
 };
 

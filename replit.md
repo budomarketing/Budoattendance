@@ -49,6 +49,7 @@ The PostgreSQL database stores entities such as Students (multi-style and belt p
 - **Timesheet System**: Enables owners to build and publish timesheets for instructors, visible in the instructor portal with shift details and total hours.
 - **Engagement Quality Tracking & Churn Risk Scoring**: Master Admin Dashboard feature that tracks school engagement quality and identifies churn risk using weighted factors (recency, breadth, frequency, onboarding, trend) based on usage events.
 - **GoHighLevel CRM Integration**: Configurable contact sync from GoHighLevel CRM to Prospects, allowing filtering by tags, duplicate prevention, and automatic prospect creation.
+- **Elite Business Intelligence**: Plan-gated (Elite only) finance analytics panel on the Finance Dashboard. Service: `server/eliteFinanceMetrics.ts` computes 11 metrics from subscriptions + transactions: paying members, MRR, revenue per member, 30-day income/expenses/profit, profit margin %, failed revenue impact %, 30-day revenue growth %, and break-even member count. Cached via `elite_finance_snapshots` table (daily snapshots, 90-day retention). Nightly scheduler runs at midnight to precompute. Dashboard loads from cache if <12 hours old, otherwise recalculates live. UI: Purple-themed card in Dashboard tab with 6 metric tiles and info tooltips. Gated by `elite_bi` feature (in `planPermissions.ts` and `feature-gate.tsx`). Backend gated via `requirePlanFeature("elite_bi")`. API: GET `/api/finance/elite-bi`. Table: `elite_finance_snapshots`.
 
 ## External Dependencies
 

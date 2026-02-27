@@ -10320,6 +10320,18 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/finance/elite-bi", protectedRoute, requirePermission("finance.view"), requirePlanFeature("elite_bi"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { getCachedOrComputeMetrics } = await import("./eliteFinanceMetrics");
+      const metrics = await getCachedOrComputeMetrics(userId);
+      res.json(metrics);
+    } catch (error) {
+      console.error("Elite BI metrics error:", error);
+      res.status(500).json({ message: "Failed to compute elite business intelligence metrics" });
+    }
+  });
+
   // ─── Stripe Webhook ───
 
   app.post("/api/webhooks/stripe", async (req, res) => {

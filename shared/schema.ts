@@ -976,7 +976,8 @@ export type FeatureName =
   | "multi_programme_tracking"
   | "exports.advanced"
   | "oos.full"
-  | "instructor_portal";
+  | "instructor_portal"
+  | "elite_bi";
 
 // ============================================
 // DYNAMIC PLAN MANAGEMENT TABLES
@@ -1928,3 +1929,15 @@ export const financeDailyRollups = pgTable("finance_daily_rollups", {
 export const insertFinanceDailyRollupSchema = createInsertSchema(financeDailyRollups).omit({ id: true, createdAt: true });
 export type InsertFinanceDailyRollup = z.infer<typeof insertFinanceDailyRollupSchema>;
 export type FinanceDailyRollup = typeof financeDailyRollups.$inferSelect;
+
+export const eliteFinanceSnapshots = pgTable("elite_finance_snapshots", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  snapshotDate: text("snapshot_date").notNull(),
+  metrics: text("metrics").notNull(),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertEliteFinanceSnapshotSchema = createInsertSchema(eliteFinanceSnapshots).omit({ id: true, createdAt: true });
+export type InsertEliteFinanceSnapshot = z.infer<typeof insertEliteFinanceSnapshotSchema>;
+export type EliteFinanceSnapshot = typeof eliteFinanceSnapshots.$inferSelect;

@@ -3630,6 +3630,7 @@ export class DatabaseStorage implements IStorage {
       "backups": { label: "Automatic Backups", category: "admin", sortOrder: 107 },
       "document_sharing": { label: "Document Sharing", category: "admin", sortOrder: 108 },
       "announcements": { label: "Announcements", category: "admin", sortOrder: 109 },
+      "elite_bi": { label: "Elite Business Intelligence", category: "insights", sortOrder: 45 },
     };
   }
 
@@ -3674,7 +3675,8 @@ export class DatabaseStorage implements IStorage {
       "training_library", "training_assignments",
       "student_portal", "parent_portal", "instructor_portal",
       "exports.advanced", "oos.full",
-      "settings.programmes", "integrations", "backups", "document_sharing", "announcements"
+      "settings.programmes", "integrations", "backups", "document_sharing", "announcements",
+      "elite_bi"
     ];
 
     const PLAN_CONFIGS = [

@@ -84,8 +84,9 @@ app.use((req, res, next) => {
   // Ensure instructor_portal feature is added to elite plan (migration for existing installs)
   try {
     await storage.ensureEliteFeature("instructor_portal");
+    await storage.ensureEliteFeature("elite_bi");
   } catch (error) {
-    console.log("Note: Could not ensure instructor_portal feature");
+    console.log("Note: Could not ensure elite plan features");
   }
   
   await registerRoutes(httpServer, app);
@@ -240,6 +241,24 @@ app.use((req, res, next) => {
         } catch (e) { console.error("Finance sync scheduler error:", e); }
       }, 3600000);
       log("Finance provider sync scheduler started (checks every hour)", "scheduler");
+
+      const now = new Date();
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      const msUntilMidnight = midnight.getTime() - now.getTime();
+      setTimeout(async () => {
+        try {
+          const { runNightlyEliteSnapshots } = await import("./eliteFinanceMetrics");
+          await runNightlyEliteSnapshots();
+        } catch (e) { console.error("Elite BI nightly snapshot error:", e); }
+        setInterval(async () => {
+          try {
+            const { runNightlyEliteSnapshots } = await import("./eliteFinanceMetrics");
+            await runNightlyEliteSnapshots();
+          } catch (e) { console.error("Elite BI nightly snapshot error:", e); }
+        }, 24 * 60 * 60 * 1000);
+      }, msUntilMidnight);
+      log(`Elite BI nightly snapshots scheduled (next run in ${Math.round(msUntilMidnight / 60000)}m)`, "scheduler");
     },
   );
 })();

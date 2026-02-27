@@ -1,0 +1,107 @@
+You are a senior engineer working in my existing multi-tenant Attendance Pro SaaS codebase.
+
+GOAL:
+Implement an "Elite Business Intelligence" finance layer visible ONLY to schools on the Elite plan.
+
+CONTEXT:
+- Multi-tenant architecture
+- Finance auto-sync already implemented
+- Subscription data is pulled directly from provider APIs (Stripe, GoCardless)
+- Transactions are normalized into finance_transactions table
+- Plans already exist (Starter, Pro, Elite)
+- Each school has a plan field
+
+BUILD:
+
+1) PLAN GATING
+- Only show this new intelligence panel if school.plan == "Elite"
+- Backend must enforce this (not just frontend hiding)
+
+2) CREATE NEW SERVICE: calculateEliteFinanceMetrics(school_id)
+
+This function must compute:
+
+A) paying_members
+Count of active monthly subscriptions from provider data
+
+B) monthly_recurring_revenue (MRR)
+Sum of active monthly subscription values
+
+C) revenue_per_paying_member
+MRR ÷ paying_members
+(Handle divide-by-zero safely)
+
+D) total_income_30d
+Sum of income transactions last 30 days
+
+E) total_expenses_30d
+Sum of expense transactions last 30 days
+
+F) net_profit_30d
+income - expenses
+
+G) profit_margin_percent
+(net_profit ÷ total_income) * 100
+Return 0 if income is 0
+
+H) failed_revenue_30d
+Sum of failed or unpaid invoices last 30 days
+
+I) failed_revenue_impact_percent
+(failed_revenue ÷ MRR) * 100
+
+J) revenue_growth_percent
+Compare last 30 days income vs previous 30 days income
+
+K) break_even_members
+monthly_expenses ÷ average_subscription_value
+(round up)
+
+3) CREATE NEW TABLE (optional optimization)
+elite_finance_snapshots
+- school_id
+- snapshot_date
+- metrics json
+- created_at
+
+This allows caching daily calculations.
+
+4) SCHEDULER
+Run nightly job:
+- Recalculate elite metrics
+- Store snapshot
+- Keep 90 days history
+
+5) UI (Finance Dashboard – Elite Only Section)
+
+Add new card section below existing summary cards:
+
+Title: "Elite Business Intelligence"
+
+Display:
+
+• Paying Members
+• Revenue Per Paying Member
+• Profit Margin %
+• Failed Revenue Impact %
+• 30-Day Revenue Growth %
+• Break-Even Member Count
+
+Add small info tooltips explaining each metric.
+
+6) PERFORMANCE
+- Add DB indexes on school_id + transaction_date
+- Use cached snapshot if available for dashboard load
+- Recalculate live only if snapshot older than 12 hours
+
+7) SECURITY
+Strict tenant scoping.
+Master admin can view all.
+School owners only their own.
+
+DELIVER:
+- Backend service
+- Gated route
+- Nightly snapshot job
+- UI section
+- Unit tests for divide-by-zero + negative growth

@@ -27,9 +27,11 @@ import {
   type FinanceDashboard,
   type TaxSummary,
 } from "@/lib/api";
-import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Loader2, FileSpreadsheet, Calculator, CheckCircle2, AlertCircle, XCircle, CreditCard, Zap } from "lucide-react";
+import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Loader2, FileSpreadsheet, Calculator, CheckCircle2, AlertCircle, XCircle, CreditCard, Zap, Users, Target, Info } from "lucide-react";
+import { FeatureGate } from "@/components/feature-gate";
+import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiRequest } from "@/lib/queryClient";
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer } from "recharts";
 
 function formatGBP(cents: number): string {
   return `£${(cents / 100).toFixed(2)}`;
@@ -133,6 +135,19 @@ export default function Finance() {
   const { data: allSubscriptions = [] } = useQuery<SubscriptionRecord[]>({
     queryKey: ["/api/finance/subscriptions"],
     queryFn: async () => { const r = await apiRequest("GET", "/api/finance/subscriptions"); return r.json(); },
+  });
+
+  type EliteBIMetrics = {
+    payingMembers: number; mrrCents: number; revenuePerPayingMemberCents: number;
+    totalIncome30dCents: number; totalExpenses30dCents: number; netProfit30dCents: number;
+    profitMarginPercent: number; failedRevenue30dCents: number; failedRevenueImpactPercent: number;
+    revenueGrowthPercent: number; breakEvenMembers: number; averageSubscriptionValueCents: number;
+  };
+
+  const { data: eliteBIData } = useQuery<EliteBIMetrics>({
+    queryKey: ["/api/finance/elite-bi"],
+    queryFn: async () => { const r = await apiRequest("GET", "/api/finance/elite-bi"); return r.json(); },
+    retry: false,
   });
 
   const { data: locations = [] } = useQuery<Location[]>({ queryKey: ["/api/locations"], queryFn: locationsApi.getAll });
@@ -648,7 +663,7 @@ export default function Finance() {
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="date" tick={{ fontSize: 12 }} />
                       <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `£${v}`} />
-                      <Tooltip formatter={(value: number) => `£${value.toFixed(2)}`} />
+                      <RechartsTooltip formatter={(value: number) => `£${value.toFixed(2)}`} />
                       <Legend />
                       <Bar dataKey="income" name="Income" fill="#16a34a" radius={[4, 4, 0, 0]} />
                       <Bar dataKey="expenses" name="Expenses" fill="#dc2626" radius={[4, 4, 0, 0]} />
@@ -685,7 +700,7 @@ export default function Finance() {
                             <Cell key={`cell-${i}`} fill={CHART_COLOURS[i % CHART_COLOURS.length]} />
                           ))}
                         </Pie>
-                        <Tooltip formatter={(value: number) => `£${value.toFixed(2)}`} />
+                        <RechartsTooltip formatter={(value: number) => `£${value.toFixed(2)}`} />
                       </PieChart>
                     </ResponsiveContainer>
                     <div className="flex flex-wrap gap-3 mt-2 justify-center">
@@ -736,6 +751,104 @@ export default function Finance() {
               )}
             </CardContent>
           </Card>
+
+          <FeatureGate feature="elite_bi">
+            {eliteBIData && (
+              <Card className="mt-6 border-purple-200 bg-gradient-to-br from-purple-50/50 to-white dark:from-purple-950/20 dark:to-background">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2" data-testid="text-elite-bi-title">
+                    <Target className="h-5 w-5 text-purple-600" />
+                    Elite Business Intelligence
+                    <Badge className="bg-purple-600 text-white border-0 text-xs ml-2">Elite</Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <TooltipProvider>
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                      <div className="space-y-1" data-testid="elite-metric-paying-members">
+                        <div className="flex items-center gap-1">
+                          <p className="text-xs text-muted-foreground">Paying Members</p>
+                          <UITooltip>
+                            <TooltipTrigger><Info className="h-3 w-3 text-muted-foreground" /></TooltipTrigger>
+                            <TooltipContent><p className="max-w-[200px] text-xs">Count of active monthly subscriptions from your payment providers</p></TooltipContent>
+                          </UITooltip>
+                        </div>
+                        <p className="text-2xl font-bold text-purple-700">{eliteBIData.payingMembers}</p>
+                      </div>
+
+                      <div className="space-y-1" data-testid="elite-metric-rev-per-member">
+                        <div className="flex items-center gap-1">
+                          <p className="text-xs text-muted-foreground">Revenue Per Member</p>
+                          <UITooltip>
+                            <TooltipTrigger><Info className="h-3 w-3 text-muted-foreground" /></TooltipTrigger>
+                            <TooltipContent><p className="max-w-[200px] text-xs">Monthly recurring revenue divided by number of paying members</p></TooltipContent>
+                          </UITooltip>
+                        </div>
+                        <p className="text-2xl font-bold">{formatGBP(eliteBIData.revenuePerPayingMemberCents)}</p>
+                      </div>
+
+                      <div className="space-y-1" data-testid="elite-metric-profit-margin">
+                        <div className="flex items-center gap-1">
+                          <p className="text-xs text-muted-foreground">Profit Margin</p>
+                          <UITooltip>
+                            <TooltipTrigger><Info className="h-3 w-3 text-muted-foreground" /></TooltipTrigger>
+                            <TooltipContent><p className="max-w-[200px] text-xs">Net profit as a percentage of total income over the last 30 days</p></TooltipContent>
+                          </UITooltip>
+                        </div>
+                        <p className={`text-2xl font-bold ${eliteBIData.profitMarginPercent >= 0 ? "text-green-600" : "text-red-600"}`}>
+                          {eliteBIData.profitMarginPercent}%
+                        </p>
+                      </div>
+
+                      <div className="space-y-1" data-testid="elite-metric-failed-impact">
+                        <div className="flex items-center gap-1">
+                          <p className="text-xs text-muted-foreground">Failed Revenue Impact</p>
+                          <UITooltip>
+                            <TooltipTrigger><Info className="h-3 w-3 text-muted-foreground" /></TooltipTrigger>
+                            <TooltipContent><p className="max-w-[200px] text-xs">Failed/unpaid invoices as a percentage of your MRR over the last 30 days</p></TooltipContent>
+                          </UITooltip>
+                        </div>
+                        <p className={`text-2xl font-bold ${eliteBIData.failedRevenueImpactPercent > 5 ? "text-red-600" : eliteBIData.failedRevenueImpactPercent > 0 ? "text-amber-600" : "text-green-600"}`}>
+                          {eliteBIData.failedRevenueImpactPercent}%
+                        </p>
+                      </div>
+
+                      <div className="space-y-1" data-testid="elite-metric-revenue-growth">
+                        <div className="flex items-center gap-1">
+                          <p className="text-xs text-muted-foreground">30-Day Growth</p>
+                          <UITooltip>
+                            <TooltipTrigger><Info className="h-3 w-3 text-muted-foreground" /></TooltipTrigger>
+                            <TooltipContent><p className="max-w-[200px] text-xs">Compares last 30 days income vs the previous 30 days</p></TooltipContent>
+                          </UITooltip>
+                        </div>
+                        <p className={`text-2xl font-bold ${eliteBIData.revenueGrowthPercent > 0 ? "text-green-600" : eliteBIData.revenueGrowthPercent < 0 ? "text-red-600" : ""}`}>
+                          {eliteBIData.revenueGrowthPercent > 0 ? "+" : ""}{eliteBIData.revenueGrowthPercent}%
+                        </p>
+                      </div>
+
+                      <div className="space-y-1" data-testid="elite-metric-breakeven">
+                        <div className="flex items-center gap-1">
+                          <p className="text-xs text-muted-foreground">Break-Even Members</p>
+                          <UITooltip>
+                            <TooltipTrigger><Info className="h-3 w-3 text-muted-foreground" /></TooltipTrigger>
+                            <TooltipContent><p className="max-w-[200px] text-xs">Number of members needed at average subscription value to cover your monthly expenses</p></TooltipContent>
+                          </UITooltip>
+                        </div>
+                        <p className="text-2xl font-bold">{eliteBIData.breakEvenMembers}</p>
+                        {eliteBIData.payingMembers > 0 && eliteBIData.breakEvenMembers > 0 && (
+                          <p className={`text-xs ${eliteBIData.payingMembers >= eliteBIData.breakEvenMembers ? "text-green-600" : "text-amber-600"}`}>
+                            {eliteBIData.payingMembers >= eliteBIData.breakEvenMembers
+                              ? `${eliteBIData.payingMembers - eliteBIData.breakEvenMembers} above break-even`
+                              : `${eliteBIData.breakEvenMembers - eliteBIData.payingMembers} below break-even`}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </TooltipProvider>
+                </CardContent>
+              </Card>
+            )}
+          </FeatureGate>
         </TabsContent>
 
         {/* Subscriptions Tab */}
@@ -936,7 +1049,7 @@ export default function Finance() {
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="label" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `£${v / 100}`} />
-                    <Tooltip formatter={(value: number) => formatGBP(value)} />
+                    <RechartsTooltip formatter={(value: number) => formatGBP(value)} />
                     <Legend />
                     <Bar dataKey="income" name="Income" fill="#16a34a" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="expenses" name="Expenses" fill="#dc2626" radius={[4, 4, 0, 0]} />
