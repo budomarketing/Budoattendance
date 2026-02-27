@@ -10462,6 +10462,15 @@ export async function registerRoutes(
   app.post("/api/timesheets/:id/entries", protectedRoute, async (req: any, res) => {
     try {
       const userId = getUserId(req);
+      const { instructorId, date } = req.body;
+      if (instructorId && date) {
+        const existing = await storage.getTimesheetEntriesByInstructor(userId, req.params.id, instructorId);
+        const duplicate = existing.find(e => e.date === date);
+        if (duplicate) {
+          const updated = await storage.updateTimesheetEntry(userId, duplicate.id, { ...req.body, timesheetId: req.params.id });
+          return res.json(updated);
+        }
+      }
       const entry = await storage.createTimesheetEntry(userId, { ...req.body, timesheetId: req.params.id });
       res.json(entry);
     } catch (error) {
@@ -10532,6 +10541,15 @@ export async function registerRoutes(
       if (sheet.status !== 'published') return res.status(400).json({ message: "Timesheet is not published" });
       const { date, startTime, endTime, breakMinutes, role, location, notes } = req.body;
       if (!date || !startTime || !endTime) return res.status(400).json({ message: "Date, start time and end time are required" });
+      const existing = await storage.getTimesheetEntriesByInstructor(schoolId, timesheetId, instructorId);
+      const duplicate = existing.find(e => e.date === date);
+      if (duplicate) {
+        const updated = await storage.updateTimesheetEntry(schoolId, duplicate.id, {
+          startTime, endTime, breakMinutes: breakMinutes || 0,
+          role: role || null, location: location || null, notes: notes || null,
+        });
+        return res.json(updated);
+      }
       const entry = await storage.createTimesheetEntry(schoolId, {
         timesheetId,
         instructorId,
