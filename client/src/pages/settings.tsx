@@ -551,37 +551,48 @@ function GhlAppointmentSyncCard() {
           <div className="pt-2 border-t space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-medium">Calendar → Programme Mapping</h4>
+              <Badge variant="secondary" className="text-xs">{calendarMappings.length} mapped</Badge>
             </div>
-            <p className="text-xs text-muted-foreground">Map GHL calendar names to your programmes so prospects are auto-assigned the right programme</p>
+            <p className="text-xs text-muted-foreground">Map each GHL calendar name to a programme. Add as many as you need — one row per calendar.</p>
+
             {calendarMappings.length > 0 && (
-              <div className="space-y-1">
+              <div className="space-y-1.5 p-2 rounded-lg border bg-muted/20">
                 {calendarMappings.map(m => (
-                  <div key={m.id} className="flex items-center justify-between py-1.5 px-2 rounded border text-sm">
-                    <span>{m.ghlCalendarName || m.ghlCalendarId} → <strong>{m.programmeName}</strong></span>
-                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => handleDeleteMapping(m.id)}>
-                      <Trash2 className="w-3 h-3" />
+                  <div key={m.id} className="flex items-center justify-between py-2 px-3 rounded-md border bg-background text-sm" data-testid={`mapping-row-${m.id}`}>
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      <span className="truncate">{m.ghlCalendarName || m.ghlCalendarId}</span>
+                      <ChevronRight className="w-3 h-3 text-muted-foreground flex-shrink-0" />
+                      <strong className="truncate">{m.programmeName}</strong>
+                    </div>
+                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0 ml-2 flex-shrink-0 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteMapping(m.id)}>
+                      <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   </div>
                 ))}
               </div>
             )}
-            <div className="flex gap-2">
-              <Input
-                value={newMapping.ghlCalendarName}
-                onChange={e => setNewMapping(m => ({ ...m, ghlCalendarName: e.target.value }))}
-                placeholder="GHL Calendar Name"
-                className="flex-1"
-                data-testid="input-ghl-calendar-name"
-              />
-              <Input
-                value={newMapping.programmeName}
-                onChange={e => setNewMapping(m => ({ ...m, programmeName: e.target.value }))}
-                placeholder="Programme Name"
-                className="flex-1"
-                data-testid="input-ghl-programme-name"
-              />
-              <Button variant="outline" size="sm" onClick={handleAddMapping} disabled={!newMapping.programmeName} data-testid="button-add-mapping">
-                Add
+
+            <div className="flex gap-2 items-end">
+              <div className="flex-1">
+                <Label className="text-xs text-muted-foreground">GHL Calendar Name</Label>
+                <Input
+                  value={newMapping.ghlCalendarName}
+                  onChange={e => setNewMapping(m => ({ ...m, ghlCalendarName: e.target.value }))}
+                  placeholder="e.g. Childs - Sedgeford Pre Assessment"
+                  data-testid="input-ghl-calendar-name"
+                />
+              </div>
+              <div className="flex-1">
+                <Label className="text-xs text-muted-foreground">Programme Name</Label>
+                <Input
+                  value={newMapping.programmeName}
+                  onChange={e => setNewMapping(m => ({ ...m, programmeName: e.target.value }))}
+                  placeholder="e.g. Pre Assessment"
+                  data-testid="input-ghl-programme-name"
+                />
+              </div>
+              <Button variant="outline" onClick={handleAddMapping} disabled={!newMapping.ghlCalendarName || !newMapping.programmeName} className="flex-shrink-0" data-testid="button-add-mapping">
+                <Plus className="w-4 h-4 mr-1" /> Add
               </Button>
             </div>
           </div>
