@@ -396,7 +396,6 @@ export default function Classes() {
       }
       
       const records: AttendanceRecord[] = Object.entries(attendanceState)
-        .filter(([_, status]) => status !== 'unset')
         .filter(([studentId]) => !studentId.startsWith('prospect-'))
         .map(([studentId, status]) => ({
           id: Math.random().toString(36).substr(2, 9),
@@ -404,7 +403,7 @@ export default function Classes() {
           classId: selectedClass.id,
           className: selectedClass.name,
           date: selectedAttendanceDate,
-          status: status as 'present' | 'absent',
+          status: (status === 'unset' ? 'absent' : status) as 'present' | 'absent',
           instructor: selectedClass.instructor,
           isCatchUp: catchUpStudents.has(studentId) ? 1 : 0,
           isTrial: 0,
@@ -2226,7 +2225,15 @@ export default function Classes() {
                   </>
                 )}
               </div>
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2">
+                {(() => {
+                  const unsetCount = Object.values(attendanceState).filter(s => s === 'unset').length;
+                  return unsetCount > 0 ? (
+                    <span className="text-xs text-muted-foreground" data-testid="text-unset-warning">
+                      {unsetCount} unmarked = absent
+                    </span>
+                  ) : null;
+                })()}
                 <Button variant="outline" onClick={() => setIsAttendanceOpen(false)}>Cancel</Button>
                 <Button onClick={handleAttendanceSubmit} className="min-w-[120px]" data-testid="button-save-attendance">
                   {currentSession ? "Update Log" : "Save Log"}
