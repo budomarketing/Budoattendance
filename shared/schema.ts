@@ -541,6 +541,7 @@ export const programmes = pgTable("programmes", {
   name: text("name").notNull(),
   description: text("description"),
   billingType: text("billing_type").notNull().default("monthly"), // monthly, weekly, one_time, annual
+  billingDuration: integer("billing_duration"), // e.g. 3, 6, 9 months/weeks
   amount: integer("amount").notNull(), // Amount in cents/pence
   currency: text("currency").notNull().default("GBP"),
   freeTrialEnabled: integer("free_trial_enabled").notNull().default(0),
