@@ -3659,15 +3659,15 @@ export async function registerRoutes(
       const userId = getUserId(req);
       const { name, description, billingType, amount, currency, isActive, freeTrialEnabled, freeTrialDays } = req.body;
       
-      if (!name || amount === undefined) {
-        return res.status(400).json({ message: "Name and amount are required" });
+      if (!name) {
+        return res.status(400).json({ message: "Programme name is required" });
       }
       
       const programme = await storage.createProgramme(userId, {
         name,
         description: description || null,
         billingType: billingType || "monthly",
-        amount: parseInt(amount),
+        amount: amount !== undefined && amount !== null ? parseInt(amount) : 0,
         currency: currency || "GBP",
         freeTrialEnabled: freeTrialEnabled ? 1 : 0,
         freeTrialDays: freeTrialDays ? parseInt(freeTrialDays) : null,

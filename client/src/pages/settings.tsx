@@ -1769,13 +1769,13 @@ export default function Settings() {
   };
 
   const saveProgramme = async () => {
-    if (!programmeName || !programmeAmount) {
-      toast({ title: "Error", description: "Name and amount are required", variant: "destructive" });
+    if (!programmeName) {
+      toast({ title: "Error", description: "Programme name is required", variant: "destructive" });
       return;
     }
-    const parsedAmount = parseFloat(programmeAmount);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      toast({ title: "Error", description: "Amount must be a positive number", variant: "destructive" });
+    const parsedAmount = programmeAmount ? parseFloat(programmeAmount) : 0;
+    if (isNaN(parsedAmount) || parsedAmount < 0) {
+      toast({ title: "Error", description: "Amount must be zero or a positive number", variant: "destructive" });
       return;
     }
     setSavingProgramme(true);
