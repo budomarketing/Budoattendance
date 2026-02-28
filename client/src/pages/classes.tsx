@@ -78,7 +78,10 @@ export default function Classes() {
   const [adhocStudentIds, setAdhocStudentIds] = useState<string[]>([]);
   const [adhocIsCatchUp, setAdhocIsCatchUp] = useState(false);
   const [catchUpStudents, setCatchUpStudents] = useState<Set<string>>(new Set());
-  const [selectedAttendanceDate, setSelectedAttendanceDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [selectedAttendanceDate, setSelectedAttendanceDate] = useState<string>(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
   const [loadingAttendance, setLoadingAttendance] = useState(false);
   const latestRequestRef = useRef<{ classId: string; date: string } | null>(null);
   const [walkinDialogOpen, setWalkinDialogOpen] = useState(false);
@@ -216,8 +219,15 @@ export default function Classes() {
 
   const pendingAttendanceDateRef = useRef<string | null>(null);
 
+  const toLocalDateString = (d: Date): string => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
   const openAttendanceForDate = (session: ClassSession, date: Date) => {
-    const dateStr = date.toISOString().split('T')[0];
+    const dateStr = toLocalDateString(date);
     pendingAttendanceDateRef.current = dateStr;
     setSelectedClass(session);
     setIsAttendanceOpen(true);
@@ -225,7 +235,8 @@ export default function Classes() {
 
   useEffect(() => {
     if (isAttendanceOpen && selectedClass) {
-      const dateToUse = pendingAttendanceDateRef.current || new Date().toISOString().split('T')[0];
+      const now = new Date();
+      const dateToUse = pendingAttendanceDateRef.current || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       setSelectedAttendanceDate(dateToUse);
       pendingAttendanceDateRef.current = null;
     }
@@ -1763,9 +1774,9 @@ export default function Classes() {
                   variant="ghost" 
                   className="h-7 px-2"
                   onClick={() => {
-                    const d = new Date(selectedAttendanceDate);
+                    const d = new Date(selectedAttendanceDate + 'T12:00:00');
                     d.setDate(d.getDate() - 7);
-                    setSelectedAttendanceDate(d.toISOString().split('T')[0]);
+                    setSelectedAttendanceDate(toLocalDateString(d));
                   }}
                 >
                   ← Week
@@ -1782,9 +1793,9 @@ export default function Classes() {
                   variant="ghost" 
                   className="h-7 px-2"
                   onClick={() => {
-                    const d = new Date(selectedAttendanceDate);
+                    const d = new Date(selectedAttendanceDate + 'T12:00:00');
                     d.setDate(d.getDate() + 7);
-                    setSelectedAttendanceDate(d.toISOString().split('T')[0]);
+                    setSelectedAttendanceDate(toLocalDateString(d));
                   }}
                 >
                   Week →
@@ -1793,7 +1804,7 @@ export default function Classes() {
                   size="sm" 
                   variant="outline" 
                   className="h-7 px-2 text-xs"
-                  onClick={() => setSelectedAttendanceDate(new Date().toISOString().split('T')[0])}
+                  onClick={() => setSelectedAttendanceDate(toLocalDateString(new Date()))}
                 >
                   Today
                 </Button>
