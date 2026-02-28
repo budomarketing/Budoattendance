@@ -1632,7 +1632,8 @@ export default function Classes() {
             </TabsContent>
           ))}
         </Tabs>
-      ) : viewMode === 'insights' ? (
+      ) }
+      {viewMode === 'insights' && (
         <div className="space-y-6 animate-in fade-in duration-300">
           {analyticsLoading ? (
             <div className="flex items-center justify-center py-20">
@@ -1757,7 +1758,7 @@ export default function Classes() {
             </>
           )}
         </div>
-      ) : null}
+      )}
 
       {/* Shared Manage Roster Dialog */}
       {selectedClass && (
