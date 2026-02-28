@@ -190,8 +190,14 @@ export default function Finance() {
   const { data: allStudents = [] } = useQuery<SimpleStudent[]>({
     queryKey: ["/api/students"],
     queryFn: async () => { const r = await apiRequest("GET", "/api/students"); return r.json(); },
-    enabled: activeTab === "mapping",
+    enabled: activeTab === "mapping" || activeTab === "transactions",
   });
+
+  const studentNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    allStudents.forEach(s => { map[s.id] = `${s.firstName} ${s.lastName}`; });
+    return map;
+  }, [allStudents]);
 
   const { data: suggestions = [], isLoading: suggestionsLoading } = useQuery<StudentSuggestion[]>({
     queryKey: ["/api/finance/transactions", showSuggestions, "suggestions"],
@@ -1493,6 +1499,7 @@ export default function Finance() {
                       <TableHead>Category</TableHead>
                       <TableHead>Auto Category</TableHead>
                       <TableHead>Description</TableHead>
+                      <TableHead>Student</TableHead>
                       <TableHead className="hidden sm:table-cell">Vendor</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead className="hidden sm:table-cell">Location</TableHead>
@@ -1502,7 +1509,7 @@ export default function Finance() {
                   <TableBody>
                     {transactions.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">No transactions found</TableCell>
+                        <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">No transactions found</TableCell>
                       </TableRow>
                     ) : (
                       transactions.map(tx => (
@@ -1537,6 +1544,11 @@ export default function Finance() {
                                 <Zap className="w-2.5 h-2.5 mr-0.5" />Pulse
                               </Badge>
                             )}
+                          </TableCell>
+                          <TableCell data-testid={`text-student-${tx.id}`}>
+                            {tx.studentId && studentNameMap[tx.studentId]
+                              ? <span className="text-sm">{studentNameMap[tx.studentId]}</span>
+                              : <span className="text-xs text-muted-foreground">—</span>}
                           </TableCell>
                           <TableCell className="hidden sm:table-cell">{tx.vendor || "—"}</TableCell>
                           <TableCell className="text-right font-medium">{formatGBP(tx.amountCents)}</TableCell>
