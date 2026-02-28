@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
 import { Textarea } from "@/components/ui/textarea";
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Search, ClipboardList, ChevronDown, ChevronUp } from "lucide-react";
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Search, ClipboardList, ChevronDown, ChevronUp, BarChart3, TrendingUp } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { awardTypesApi, studentAwardsApi, attendanceApi, attendanceSessionsApi, trialBookingsApi, AwardType, AttendanceSessionData, TrialBookingWithProspect } from "@/lib/api";
@@ -31,6 +31,48 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useStore } from "@/lib/store";
+
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Area, AreaChart } from "recharts";
+
+function AttendanceWeeklyChart({ data }: { data: any[] }) {
+  return (
+    <div className="h-[300px] w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+          <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+          <XAxis dataKey="label" tick={{ fontSize: 11 }} className="text-muted-foreground" />
+          <YAxis tick={{ fontSize: 11 }} className="text-muted-foreground" />
+          <Tooltip
+            contentStyle={{ borderRadius: '8px', border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))' }}
+            labelStyle={{ fontWeight: 600, marginBottom: 4 }}
+          />
+          <Legend wrapperStyle={{ fontSize: 12 }} />
+          <Bar dataKey="present" name="Present" fill="#22c55e" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="absent" name="Absent" fill="#ef4444" radius={[4, 4, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function AttendanceDailyChart({ data }: { data: any[] }) {
+  return (
+    <div className="h-[250px] w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+          <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+          <XAxis dataKey="label" tick={{ fontSize: 10 }} interval="preserveStartEnd" className="text-muted-foreground" />
+          <YAxis tick={{ fontSize: 11 }} unit="%" domain={[0, 100]} className="text-muted-foreground" />
+          <Tooltip
+            contentStyle={{ borderRadius: '8px', border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))' }}
+            formatter={(value: number) => [`${value}%`, 'Attendance Rate']}
+          />
+          <Area type="monotone" dataKey="rate" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.15} strokeWidth={2} dot={{ r: 2 }} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
 
 const classSchema = z.object({
   name: z.string().min(2, "Class name is required"),
@@ -751,9 +793,19 @@ export default function Classes() {
   };
 
   const allDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-  type ViewMode = 'day' | 'week' | 'month';
+  type ViewMode = 'day' | 'week' | 'month' | 'insights';
   const [viewMode, setViewMode] = useState<ViewMode>('week');
   const [viewDate, setViewDate] = useState<Date>(new Date());
+
+  const { data: attendanceAnalytics, isLoading: analyticsLoading } = useQuery<any>({
+    queryKey: ["/api/attendance/analytics"],
+    queryFn: async () => {
+      const r = await fetch("/api/attendance/analytics?weeks=12", { credentials: "include" });
+      if (!r.ok) return null;
+      return r.json();
+    },
+    enabled: viewMode === 'insights',
+  });
 
   const getDayName = (date: Date): string => {
     return date.toLocaleDateString('en-GB', { weekday: 'long' });
@@ -1305,19 +1357,31 @@ export default function Classes() {
             <CalendarRange className="w-4 h-4 mr-1.5" />
             Month
           </Button>
+          <Button
+            variant={viewMode === 'insights' ? 'default' : 'ghost'}
+            size="sm"
+            onClick={() => setViewMode('insights')}
+            className="px-4"
+            data-testid="button-view-insights"
+          >
+            <BarChart3 className="w-4 h-4 mr-1.5" />
+            Insights
+          </Button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => navigateDate('prev')} data-testid="button-nav-prev">
-            <ChevronLeft className="w-4 h-4" />
-          </Button>
-          <Button variant="ghost" size="sm" className="text-sm font-semibold min-w-0 sm:min-w-[200px] justify-center" onClick={goToToday} data-testid="button-nav-today">
-            {getViewLabel()}
-          </Button>
-          <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => navigateDate('next')} data-testid="button-nav-next">
-            <ChevronRight className="w-4 h-4" />
-          </Button>
-        </div>
+        {viewMode !== 'insights' && (
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => navigateDate('prev')} data-testid="button-nav-prev">
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            <Button variant="ghost" size="sm" className="text-sm font-semibold min-w-0 sm:min-w-[200px] justify-center" onClick={goToToday} data-testid="button-nav-today">
+              {getViewLabel()}
+            </Button>
+            <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => navigateDate('next')} data-testid="button-nav-next">
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          </div>
+        )}
       </div>
 
       {viewMode === 'month' ? (
@@ -1568,7 +1632,132 @@ export default function Classes() {
             </TabsContent>
           ))}
         </Tabs>
-      )}
+      ) : viewMode === 'insights' ? (
+        <div className="space-y-6 animate-in fade-in duration-300">
+          {analyticsLoading ? (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : !attendanceAnalytics ? (
+            <Card>
+              <CardContent className="py-12 text-center text-muted-foreground">
+                <BarChart3 className="w-12 h-12 mx-auto mb-4 opacity-20" />
+                <p>No attendance data available yet.</p>
+                <p className="text-sm mt-1">Start logging attendance to see insights here.</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <Card data-testid="stat-total-present">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Total Present</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold text-green-600">{attendanceAnalytics.summary.totalPresent}</div>
+                    <p className="text-xs text-muted-foreground">last {attendanceAnalytics.summary.weeksAnalysed} weeks</p>
+                  </CardContent>
+                </Card>
+                <Card data-testid="stat-total-absent">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Total Absent</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold text-red-600">{attendanceAnalytics.summary.totalAbsent}</div>
+                    <p className="text-xs text-muted-foreground">last {attendanceAnalytics.summary.weeksAnalysed} weeks</p>
+                  </CardContent>
+                </Card>
+                <Card data-testid="stat-total-records">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Total Records</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{attendanceAnalytics.summary.totalRecords}</div>
+                    <p className="text-xs text-muted-foreground">attendance logs</p>
+                  </CardContent>
+                </Card>
+                <Card data-testid="stat-overall-rate">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Overall Rate</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className={`text-2xl font-bold ${attendanceAnalytics.summary.overallRate >= 75 ? 'text-green-600' : attendanceAnalytics.summary.overallRate >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
+                      {attendanceAnalytics.summary.overallRate}%
+                    </div>
+                    <p className="text-xs text-muted-foreground">attendance rate</p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {attendanceAnalytics.weeklyTrend.length > 0 && (
+                <Card data-testid="chart-weekly-trend">
+                  <CardHeader>
+                    <CardTitle className="text-sm font-medium flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4" />
+                      Weekly Attendance Trend
+                    </CardTitle>
+                    <CardDescription>Attendance numbers and rate over the last {attendanceAnalytics.summary.weeksAnalysed} weeks</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <AttendanceWeeklyChart data={attendanceAnalytics.weeklyTrend} />
+                  </CardContent>
+                </Card>
+              )}
+
+              {attendanceAnalytics.dailyTrend.length > 0 && (
+                <Card data-testid="chart-daily-trend">
+                  <CardHeader>
+                    <CardTitle className="text-sm font-medium flex items-center gap-2">
+                      <Calendar className="w-4 h-4" />
+                      Daily Attendance (Last 30 Days)
+                    </CardTitle>
+                    <CardDescription>Day-by-day breakdown of attendance</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <AttendanceDailyChart data={attendanceAnalytics.dailyTrend} />
+                  </CardContent>
+                </Card>
+              )}
+
+              {attendanceAnalytics.perClass.length > 0 && (
+                <Card data-testid="table-per-class">
+                  <CardHeader>
+                    <CardTitle className="text-sm font-medium flex items-center gap-2">
+                      <ClipboardList className="w-4 h-4" />
+                      Attendance by Class
+                    </CardTitle>
+                    <CardDescription>How each class is performing</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      {attendanceAnalytics.perClass.map((cls: any) => (
+                        <div key={cls.classId} className="flex items-center justify-between p-3 rounded-lg border" data-testid={`row-class-stats-${cls.classId}`}>
+                          <div className="flex-1">
+                            <span className="font-medium text-sm">{cls.className}</span>
+                            <div className="flex gap-3 text-xs text-muted-foreground mt-1">
+                              <span className="text-green-600">{cls.present} present</span>
+                              <span className="text-red-600">{cls.absent} absent</span>
+                              <span>{cls.total} total</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div className="w-24 h-2 bg-muted rounded-full overflow-hidden">
+                              <div className={`h-full rounded-full ${cls.rate >= 75 ? 'bg-green-500' : cls.rate >= 50 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${cls.rate}%` }} />
+                            </div>
+                            <span className={`text-sm font-semibold min-w-[3rem] text-right ${cls.rate >= 75 ? 'text-green-600' : cls.rate >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
+                              {cls.rate}%
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </>
+          )}
+        </div>
+      ) : null}
 
       {/* Shared Manage Roster Dialog */}
       {selectedClass && (

@@ -2714,6 +2714,106 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/attendance/analytics", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const weeksBack = parseInt(req.query.weeks as string) || 12;
+
+      const [allRecords, classes] = await Promise.all([
+        storage.getAttendanceRecords(userId),
+        storage.getClasses(userId),
+      ]);
+
+      const classMap = new Map(classes.map(c => [c.id, c]));
+      const now = new Date();
+      const cutoff = new Date(now);
+      cutoff.setDate(cutoff.getDate() - weeksBack * 7);
+      const cutoffStr = cutoff.toISOString().split('T')[0];
+
+      const records = allRecords.filter(r => r.date && r.date >= cutoffStr);
+
+      const perClass: Record<string, { className: string; present: number; absent: number; total: number }> = {};
+      for (const r of records) {
+        const cls = classMap.get(r.classId);
+        const name = cls?.name || r.className || 'Unknown';
+        if (!perClass[r.classId]) perClass[r.classId] = { className: name, present: 0, absent: 0, total: 0 };
+        perClass[r.classId].total++;
+        if (r.status === 'present') perClass[r.classId].present++;
+        else perClass[r.classId].absent++;
+      }
+
+      const getWeekStart = (dateStr: string) => {
+        const d = new Date(dateStr + 'T12:00:00');
+        const day = d.getDay();
+        const diff = day === 0 ? -6 : 1 - day;
+        d.setDate(d.getDate() + diff);
+        return d.toISOString().split('T')[0];
+      };
+
+      const weeklyMap: Record<string, { present: number; absent: number; total: number }> = {};
+      for (const r of records) {
+        if (!r.date) continue;
+        const week = getWeekStart(r.date);
+        if (!weeklyMap[week]) weeklyMap[week] = { present: 0, absent: 0, total: 0 };
+        weeklyMap[week].total++;
+        if (r.status === 'present') weeklyMap[week].present++;
+        else weeklyMap[week].absent++;
+      }
+
+      const weeklyTrend = Object.entries(weeklyMap)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([weekStart, data]) => ({
+          weekStart,
+          label: new Date(weekStart + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+          ...data,
+          rate: data.total > 0 ? Math.round((data.present / data.total) * 100) : 0,
+        }));
+
+      const dailyMap: Record<string, { present: number; absent: number; total: number }> = {};
+      for (const r of records) {
+        if (!r.date) continue;
+        if (!dailyMap[r.date]) dailyMap[r.date] = { present: 0, absent: 0, total: 0 };
+        dailyMap[r.date].total++;
+        if (r.status === 'present') dailyMap[r.date].present++;
+        else dailyMap[r.date].absent++;
+      }
+
+      const dailyTrend = Object.entries(dailyMap)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .slice(-30)
+        .map(([date, data]) => ({
+          date,
+          label: new Date(date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+          ...data,
+          rate: data.total > 0 ? Math.round((data.present / data.total) * 100) : 0,
+        }));
+
+      const totalPresent = records.filter(r => r.status === 'present').length;
+      const totalAbsent = records.filter(r => r.status === 'absent').length;
+      const totalRecords = records.length;
+
+      res.json({
+        summary: {
+          totalPresent,
+          totalAbsent,
+          totalRecords,
+          overallRate: totalRecords > 0 ? Math.round((totalPresent / totalRecords) * 100) : 0,
+          weeksAnalysed: weeksBack,
+        },
+        perClass: Object.entries(perClass).map(([classId, data]) => ({
+          classId,
+          ...data,
+          rate: data.total > 0 ? Math.round((data.present / data.total) * 100) : 0,
+        })).sort((a, b) => b.total - a.total),
+        weeklyTrend,
+        dailyTrend,
+      });
+    } catch (error) {
+      console.error("Error fetching attendance analytics:", error);
+      res.status(500).json({ message: "Failed to fetch attendance analytics" });
+    }
+  });
+
   app.get("/api/reports/missed-classes", protectedRoute, requirePermission("reports.view"), async (req, res) => {
     try {
       const userId = getUserId(req);
