@@ -3657,7 +3657,7 @@ export async function registerRoutes(
   app.post("/api/programmes", protectedRoute, requirePermission("billing.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { name, description, billingType, amount, currency, isActive, freeTrialEnabled, freeTrialDays } = req.body;
+      const { name, description, billingType, billingDuration, amount, currency, isActive, freeTrialEnabled, freeTrialDays } = req.body;
       
       if (!name) {
         return res.status(400).json({ message: "Programme name is required" });
@@ -3667,6 +3667,7 @@ export async function registerRoutes(
         name,
         description: description || null,
         billingType: billingType || "monthly",
+        billingDuration: billingDuration ? parseInt(billingDuration) : null,
         amount: amount !== undefined && amount !== null ? parseInt(amount) : 0,
         currency: currency || "GBP",
         freeTrialEnabled: freeTrialEnabled ? 1 : 0,
@@ -3683,12 +3684,13 @@ export async function registerRoutes(
   app.put("/api/programmes/:id", protectedRoute, requirePermission("billing.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { name, description, billingType, amount, currency, isActive, freeTrialEnabled, freeTrialDays } = req.body;
+      const { name, description, billingType, billingDuration, amount, currency, isActive, freeTrialEnabled, freeTrialDays } = req.body;
       
       const updateData: any = {};
       if (name !== undefined) updateData.name = name;
       if (description !== undefined) updateData.description = description;
       if (billingType !== undefined) updateData.billingType = billingType;
+      if (billingDuration !== undefined) updateData.billingDuration = billingDuration ? parseInt(billingDuration) : null;
       if (amount !== undefined) updateData.amount = parseInt(amount);
       if (currency !== undefined) updateData.currency = currency;
       if (isActive !== undefined) updateData.isActive = isActive ? 1 : 0;

@@ -941,6 +941,7 @@ export default function Settings() {
   const [programmeBillingType, setProgrammeBillingType] = useState("monthly");
   const [programmeAmount, setProgrammeAmount] = useState("");
   const [programmeCurrency, setProgrammeCurrency] = useState("GBP");
+  const [programmeBillingDuration, setProgrammeBillingDuration] = useState("");
   const [programmeFreeTrialEnabled, setProgrammeFreeTrialEnabled] = useState(false);
   const [programmeFreeTrialDays, setProgrammeFreeTrialDays] = useState("");
   const [savingProgramme, setSavingProgramme] = useState(false);
@@ -1786,6 +1787,7 @@ export default function Settings() {
           name: programmeName,
           description: programmeDescription || null,
           billingType: programmeBillingType,
+          billingDuration: programmeBillingDuration && programmeBillingDuration !== "custom" ? parseInt(programmeBillingDuration) : null,
           amount: amountInPence,
           currency: programmeCurrency,
           freeTrialEnabled: programmeFreeTrialEnabled ? 1 : 0,
@@ -1798,6 +1800,7 @@ export default function Settings() {
           name: programmeName,
           description: programmeDescription || null,
           billingType: programmeBillingType,
+          billingDuration: programmeBillingDuration && programmeBillingDuration !== "custom" ? parseInt(programmeBillingDuration) : null,
           amount: amountInPence,
           currency: programmeCurrency,
           freeTrialEnabled: programmeFreeTrialEnabled ? 1 : 0,
@@ -1830,6 +1833,7 @@ export default function Settings() {
     setProgrammeName(programme.name);
     setProgrammeDescription(programme.description || "");
     setProgrammeBillingType(programme.billingType);
+    setProgrammeBillingDuration(programme.billingDuration ? String(programme.billingDuration) : "");
     setProgrammeAmount((programme.amount / 100).toFixed(2));
     setProgrammeCurrency(programme.currency);
     setProgrammeFreeTrialEnabled(programme.freeTrialEnabled === 1);
@@ -1842,6 +1846,7 @@ export default function Settings() {
     setProgrammeName("");
     setProgrammeDescription("");
     setProgrammeBillingType("monthly");
+    setProgrammeBillingDuration("");
     setProgrammeAmount("");
     setProgrammeCurrency("GBP");
     setProgrammeFreeTrialEnabled(false);
@@ -2853,7 +2858,12 @@ export default function Settings() {
                           </div>
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
-                          <Badge variant="outline">{formatBillingType(programme.billingType)}</Badge>
+                          <div className="flex flex-col gap-1">
+                            <Badge variant="outline">{formatBillingType(programme.billingType)}</Badge>
+                            {programme.billingDuration && (
+                              <span className="text-xs text-muted-foreground">{programme.billingDuration} payments</span>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell className="font-mono">
                           {formatAmount(programme.amount, programme.currency)}
@@ -2958,8 +2968,11 @@ export default function Settings() {
                       </div>
                     </div>
                     <div className="grid gap-2">
-                      <Label htmlFor="programme-billing">Billing Type</Label>
-                      <Select value={programmeBillingType} onValueChange={setProgrammeBillingType}>
+                      <Label htmlFor="programme-billing">Billing Frequency</Label>
+                      <Select value={programmeBillingType} onValueChange={(val) => {
+                        setProgrammeBillingType(val);
+                        if (val === "one_time") setProgrammeBillingDuration("");
+                      }}>
                         <SelectTrigger id="programme-billing" data-testid="select-programme-billing">
                           <SelectValue />
                         </SelectTrigger>
@@ -2971,6 +2984,48 @@ export default function Settings() {
                         </SelectContent>
                       </Select>
                     </div>
+                    {programmeBillingType !== "one_time" && (() => {
+                      const presetValues = ["", "3", "6", "9", "12"];
+                      const isCustom = programmeBillingDuration && !presetValues.includes(programmeBillingDuration);
+                      const selectVal = isCustom ? "custom" : (programmeBillingDuration || "ongoing");
+                      return (
+                        <div className="grid gap-2">
+                          <Label htmlFor="programme-duration">Number of Payments</Label>
+                          <Select value={selectVal} onValueChange={(val) => {
+                            if (val === "ongoing") setProgrammeBillingDuration("");
+                            else if (val === "custom") setProgrammeBillingDuration("custom");
+                            else setProgrammeBillingDuration(val);
+                          }}>
+                            <SelectTrigger id="programme-duration" data-testid="select-programme-duration">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="ongoing">Ongoing (no end date)</SelectItem>
+                              <SelectItem value="3">3 payments</SelectItem>
+                              <SelectItem value="6">6 payments</SelectItem>
+                              <SelectItem value="9">9 payments</SelectItem>
+                              <SelectItem value="12">12 payments</SelectItem>
+                              <SelectItem value="custom">Custom number</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          {(isCustom || programmeBillingDuration === "custom") && (
+                            <Input
+                              type="number"
+                              min="1"
+                              value={programmeBillingDuration === "custom" ? "" : programmeBillingDuration}
+                              onChange={(e) => setProgrammeBillingDuration(e.target.value || "custom")}
+                              placeholder="Enter number of payments"
+                              data-testid="input-programme-custom-duration"
+                            />
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            {programmeBillingDuration && programmeBillingDuration !== "custom"
+                              ? `Student pays ${programmeBillingDuration} ${programmeBillingType} payments then stops`
+                              : "Ongoing means payments continue until cancelled"}
+                          </p>
+                        </div>
+                      );
+                    })()}
                     <div className="rounded-lg border p-3 space-y-3">
                       <div className="flex items-center justify-between">
                         <div>
