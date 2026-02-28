@@ -3657,7 +3657,7 @@ export async function registerRoutes(
   app.post("/api/programmes", protectedRoute, requirePermission("billing.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { name, description, billingType, amount, currency, isActive } = req.body;
+      const { name, description, billingType, amount, currency, isActive, freeTrialEnabled, freeTrialDays } = req.body;
       
       if (!name || amount === undefined) {
         return res.status(400).json({ message: "Name and amount are required" });
@@ -3669,6 +3669,8 @@ export async function registerRoutes(
         billingType: billingType || "monthly",
         amount: parseInt(amount),
         currency: currency || "GBP",
+        freeTrialEnabled: freeTrialEnabled ? 1 : 0,
+        freeTrialDays: freeTrialDays ? parseInt(freeTrialDays) : null,
         isActive: isActive !== undefined ? (isActive ? 1 : 0) : 1,
       });
       
@@ -3681,7 +3683,7 @@ export async function registerRoutes(
   app.put("/api/programmes/:id", protectedRoute, requirePermission("billing.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { name, description, billingType, amount, currency, isActive } = req.body;
+      const { name, description, billingType, amount, currency, isActive, freeTrialEnabled, freeTrialDays } = req.body;
       
       const updateData: any = {};
       if (name !== undefined) updateData.name = name;
@@ -3690,6 +3692,8 @@ export async function registerRoutes(
       if (amount !== undefined) updateData.amount = parseInt(amount);
       if (currency !== undefined) updateData.currency = currency;
       if (isActive !== undefined) updateData.isActive = isActive ? 1 : 0;
+      if (freeTrialEnabled !== undefined) updateData.freeTrialEnabled = freeTrialEnabled ? 1 : 0;
+      if (freeTrialDays !== undefined) updateData.freeTrialDays = freeTrialDays ? parseInt(freeTrialDays) : null;
       
       const programme = await storage.updateProgramme(userId, req.params.id, updateData);
       res.json(programme);

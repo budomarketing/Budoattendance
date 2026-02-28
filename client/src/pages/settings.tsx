@@ -941,6 +941,8 @@ export default function Settings() {
   const [programmeBillingType, setProgrammeBillingType] = useState("monthly");
   const [programmeAmount, setProgrammeAmount] = useState("");
   const [programmeCurrency, setProgrammeCurrency] = useState("GBP");
+  const [programmeFreeTrialEnabled, setProgrammeFreeTrialEnabled] = useState(false);
+  const [programmeFreeTrialDays, setProgrammeFreeTrialDays] = useState("");
   const [savingProgramme, setSavingProgramme] = useState(false);
 
   // Payment Links State
@@ -1786,6 +1788,8 @@ export default function Settings() {
           billingType: programmeBillingType,
           amount: amountInPence,
           currency: programmeCurrency,
+          freeTrialEnabled: programmeFreeTrialEnabled ? 1 : 0,
+          freeTrialDays: programmeFreeTrialEnabled && programmeFreeTrialDays ? parseInt(programmeFreeTrialDays) : null,
         });
         setProgrammesList(prev => prev.map(p => p.id === updated.id ? updated : p));
         toast({ title: "Updated", description: "Programme updated successfully" });
@@ -1796,6 +1800,8 @@ export default function Settings() {
           billingType: programmeBillingType,
           amount: amountInPence,
           currency: programmeCurrency,
+          freeTrialEnabled: programmeFreeTrialEnabled ? 1 : 0,
+          freeTrialDays: programmeFreeTrialEnabled && programmeFreeTrialDays ? parseInt(programmeFreeTrialDays) : null,
           isActive: 1,
         });
         setProgrammesList(prev => [...prev, created]);
@@ -1826,6 +1832,8 @@ export default function Settings() {
     setProgrammeBillingType(programme.billingType);
     setProgrammeAmount((programme.amount / 100).toFixed(2));
     setProgrammeCurrency(programme.currency);
+    setProgrammeFreeTrialEnabled(programme.freeTrialEnabled === 1);
+    setProgrammeFreeTrialDays(programme.freeTrialDays ? String(programme.freeTrialDays) : "");
     setIsAddProgrammeOpen(true);
   };
 
@@ -1836,6 +1844,8 @@ export default function Settings() {
     setProgrammeBillingType("monthly");
     setProgrammeAmount("");
     setProgrammeCurrency("GBP");
+    setProgrammeFreeTrialEnabled(false);
+    setProgrammeFreeTrialDays("");
     setIsAddProgrammeOpen(false);
   };
 
@@ -2829,7 +2839,14 @@ export default function Settings() {
                       <TableRow key={programme.id}>
                         <TableCell>
                           <div>
-                            <p className="font-medium">{programme.name}</p>
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium">{programme.name}</p>
+                              {programme.freeTrialEnabled === 1 && (
+                                <Badge variant="outline" className="text-xs border-green-500 text-green-700 bg-green-50">
+                                  {programme.freeTrialDays ? `${programme.freeTrialDays}-day trial` : "Free trial"}
+                                </Badge>
+                              )}
+                            </div>
                             {programme.description && (
                               <p className="text-xs text-muted-foreground">{programme.description}</p>
                             )}
@@ -2953,6 +2970,35 @@ export default function Settings() {
                           <SelectItem value="one_time">One-time</SelectItem>
                         </SelectContent>
                       </Select>
+                    </div>
+                    <div className="rounded-lg border p-3 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label htmlFor="programme-free-trial" className="text-sm font-medium">Free Trial</Label>
+                          <p className="text-xs text-muted-foreground">Allow new students to try this programme for free</p>
+                        </div>
+                        <Switch
+                          id="programme-free-trial"
+                          checked={programmeFreeTrialEnabled}
+                          onCheckedChange={setProgrammeFreeTrialEnabled}
+                          data-testid="switch-programme-free-trial"
+                        />
+                      </div>
+                      {programmeFreeTrialEnabled && (
+                        <div className="grid gap-2">
+                          <Label htmlFor="programme-trial-days">Trial Length (days)</Label>
+                          <Input
+                            id="programme-trial-days"
+                            type="number"
+                            min="1"
+                            value={programmeFreeTrialDays}
+                            onChange={(e) => setProgrammeFreeTrialDays(e.target.value)}
+                            placeholder="e.g. 7, 14, 30"
+                            data-testid="input-programme-trial-days"
+                          />
+                          <p className="text-xs text-muted-foreground">How many days the free trial lasts before billing starts</p>
+                        </div>
+                      )}
                     </div>
                   </div>
                   <DialogFooter>

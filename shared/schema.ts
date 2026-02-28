@@ -543,6 +543,8 @@ export const programmes = pgTable("programmes", {
   billingType: text("billing_type").notNull().default("monthly"), // monthly, weekly, one_time, annual
   amount: integer("amount").notNull(), // Amount in cents/pence
   currency: text("currency").notNull().default("GBP"),
+  freeTrialEnabled: integer("free_trial_enabled").notNull().default(0),
+  freeTrialDays: integer("free_trial_days"),
   isActive: integer("is_active").notNull().default(1),
   createdAt: text("created_at").default(sql`now()`),
 });
