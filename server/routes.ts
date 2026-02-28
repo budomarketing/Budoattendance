@@ -3,7 +3,7 @@ import { type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
 import { trackEvent, EVENT_TYPES } from "./trackEvent";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { users } from "@shared/models/auth";
 import {
   insertStudentSchema,
@@ -34,6 +34,9 @@ import {
   budoPulseIntegrations,
   automationOutbox,
   oosTasks,
+  ghlIntegrations,
+  ghlCalendarProgrammeMap,
+  webhookEventLogs,
 } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -10756,6 +10759,173 @@ export async function registerRoutes(
       res.json({ status });
     } catch (error) {
       res.status(500).json({ message: "Failed to get outbox status" });
+    }
+  });
+
+  // ─── GHL Appointment Webhook (Inbound) ───
+
+  app.post("/api/integrations/ghl/appointment-event", async (req, res) => {
+    try {
+      const { validateWebhookSecret, processAppointmentEvent, logWebhookEvent } = await import("./ghlAppointmentWebhook");
+
+      const secret = req.headers["x-ap-secret"] as string;
+      const payload = req.body;
+
+      if (!payload || !payload.location_id || !payload.appointment_id || !payload.event) {
+        return res.status(400).json({ message: "Missing required fields: event, location_id, appointment_id" });
+      }
+
+      const validation = await validateWebhookSecret(payload.location_id, secret || "");
+      if (!validation.valid || !validation.userId) {
+        await logWebhookEvent(null, payload.event, payload.appointment_id, payload, "ERROR", validation.reason || "Validation failed");
+        return res.status(401).json({ message: validation.reason || "Unauthorized" });
+      }
+
+      const result = await processAppointmentEvent(validation.userId, payload);
+      await logWebhookEvent(validation.userId, payload.event, payload.appointment_id, payload, "OK");
+
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      console.error("[ghl-webhook] Error processing appointment event:", error);
+      try {
+        const { logWebhookEvent } = await import("./ghlAppointmentWebhook");
+        await logWebhookEvent(null, req.body?.event, req.body?.appointment_id, req.body, "ERROR", error.message);
+      } catch (_) {}
+      res.status(500).json({ message: "Internal error processing webhook" });
+    }
+  });
+
+  // GHL Integration Settings (CRUD)
+  app.get("/api/integrations/ghl", protectedRoute, requirePermission("prospects.view"), async (req: any, res) => {
+    try {
+      const [integration] = await db
+        .select()
+        .from(ghlIntegrations)
+        .where(eq(ghlIntegrations.userId, req.user.id))
+        .limit(1);
+      res.json(integration || null);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get GHL integration settings" });
+    }
+  });
+
+  app.put("/api/integrations/ghl", protectedRoute, requirePermission("prospects.manage"), async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const { ghlLocationId, inboundWebhookSecret, isEnabled } = req.body;
+
+      const [existing] = await db
+        .select()
+        .from(ghlIntegrations)
+        .where(eq(ghlIntegrations.userId, userId))
+        .limit(1);
+
+      if (existing) {
+        const [updated] = await db
+          .update(ghlIntegrations)
+          .set({ ghlLocationId, inboundWebhookSecret, isEnabled: isEnabled ? 1 : 0, updatedAt: new Date().toISOString() })
+          .where(eq(ghlIntegrations.id, existing.id))
+          .returning();
+        res.json(updated);
+      } else {
+        const [created] = await db
+          .insert(ghlIntegrations)
+          .values({ userId, ghlLocationId, inboundWebhookSecret, isEnabled: isEnabled ? 1 : 0 })
+          .returning();
+        res.json(created);
+      }
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update GHL integration" });
+    }
+  });
+
+  app.post("/api/integrations/ghl/test-webhook", protectedRoute, requirePermission("prospects.manage"), async (req: any, res) => {
+    try {
+      const [integration] = await db
+        .select()
+        .from(ghlIntegrations)
+        .where(eq(ghlIntegrations.userId, req.user.id))
+        .limit(1);
+
+      if (!integration || !integration.inboundWebhookSecret) {
+        return res.status(400).json({ message: "No webhook secret configured" });
+      }
+
+      res.json({
+        success: true,
+        webhookUrl: `/api/integrations/ghl/appointment-event`,
+        secret: integration.inboundWebhookSecret,
+        samplePayload: {
+          event: "appointment_booked",
+          location_id: integration.ghlLocationId || "YOUR_GHL_LOCATION_ID",
+          contact_id: "test_contact_123",
+          appointment_id: "test_appointment_123",
+          calendar_id: "cal_123",
+          calendar_name: "Trial Class",
+          start_time: new Date().toISOString(),
+          end_time: new Date(Date.now() + 3600000).toISOString(),
+          first_name: "Test",
+          last_name: "Prospect",
+          email: "test@example.com",
+          phone: "07700900000",
+        },
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate test payload" });
+    }
+  });
+
+  // GHL Calendar-Programme Mapping
+  app.get("/api/integrations/ghl/calendar-map", protectedRoute, requirePermission("prospects.view"), async (req: any, res) => {
+    try {
+      const mappings = await db
+        .select()
+        .from(ghlCalendarProgrammeMap)
+        .where(eq(ghlCalendarProgrammeMap.userId, req.user.id));
+      res.json(mappings);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get calendar mappings" });
+    }
+  });
+
+  app.post("/api/integrations/ghl/calendar-map", protectedRoute, requirePermission("prospects.manage"), async (req: any, res) => {
+    try {
+      const { ghlCalendarId, ghlCalendarName, programmeName } = req.body;
+      if (!programmeName) return res.status(400).json({ message: "Programme name is required" });
+
+      const [created] = await db
+        .insert(ghlCalendarProgrammeMap)
+        .values({ userId: req.user.id, ghlCalendarId, ghlCalendarName, programmeName })
+        .returning();
+      res.json(created);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create calendar mapping" });
+    }
+  });
+
+  app.delete("/api/integrations/ghl/calendar-map/:id", protectedRoute, requirePermission("prospects.manage"), async (req: any, res) => {
+    try {
+      await db.delete(ghlCalendarProgrammeMap).where(
+        and(eq(ghlCalendarProgrammeMap.id, req.params.id), eq(ghlCalendarProgrammeMap.userId, req.user.id))
+      );
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete calendar mapping" });
+    }
+  });
+
+  // Webhook Event Logs
+  app.get("/api/integrations/ghl/webhook-logs", protectedRoute, requirePermission("prospects.view"), async (req: any, res) => {
+    try {
+      const logs = await db
+        .select()
+        .from(webhookEventLogs)
+        .where(eq(webhookEventLogs.userId, req.user.id))
+        .orderBy(sql`${webhookEventLogs.receivedAt} DESC`)
+        .limit(50);
+      res.json(logs);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get webhook logs" });
     }
   });
 

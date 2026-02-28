@@ -297,4 +297,11 @@ app.use((req, res, next) => {
       if (count > 0) log(`Auto-categorised ${count} transactions across all schools`, "categorizer");
     } catch (e) { console.error("[categorizer] Backfill error:", e); }
   }, 10000);
+
+  setInterval(async () => {
+    try {
+      const { cleanupOldWebhookLogs } = await import("./ghlAppointmentWebhook");
+      await cleanupOldWebhookLogs(30);
+    } catch (e) { console.error("[webhook-logs] Cleanup error:", e); }
+  }, 24 * 60 * 60 * 1000);
 })();

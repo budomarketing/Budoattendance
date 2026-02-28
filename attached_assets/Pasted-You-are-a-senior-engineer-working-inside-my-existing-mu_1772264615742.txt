@@ -1,0 +1,134 @@
+You are a senior engineer working inside my existing multi-tenant Attendance Pro SaaS codebase.
+
+GOAL:
+When a prospect books an appointment in Budo Pulse (GHL) Calendar, automatically create/update a Prospect inside Attendance Pro (Prospects section). This is a one-way sync from GHL → Attendance Pro using a GHL Workflow Webhook action.
+
+CONTEXT:
+- Multi-tenant: many schools
+- Each school has its own GHL Location
+- Attendance Pro already has a Prospects module
+- We want owners/staff to see booked trials from GHL inside the app
+- We are using OPTION A: Calendar appointment booking trigger in GHL
+
+BUILD REQUIREMENTS:
+
+1) DATABASE / MODELS
+A) Add/extend table: ghl_integrations (or equivalent)
+Fields:
+- school_id (unique)
+- ghl_location_id (string)
+- inbound_webhook_secret (string)  // per school shared secret
+- is_enabled (boolean)
+- created_at, updated_at
+
+B) Add/extend table: prospects
+Add fields (nullable where needed):
+- school_id
+- first_name, last_name
+- email, phone
+- status ENUM('NEW','TRIAL_BOOKED','CANCELLED','NO_SHOW','ATTENDED','CONVERTED') default 'NEW'
+- source ENUM('budo_pulse','manual','import') default 'budo_pulse'
+- trial_start_at datetime nullable
+- trial_end_at datetime nullable
+- programme nullable (derived from calendar mapping)
+- location_id nullable (internal location if you have multi-location)
+- ghl_location_id string nullable
+- ghl_contact_id string nullable
+- ghl_appointment_id string nullable UNIQUE per school
+- ghl_calendar_id string nullable
+- ghl_calendar_name string nullable
+- last_event_type string nullable
+- last_event_at datetime nullable
+Indexes:
+- (school_id, email)
+- (school_id, phone)
+- (school_id, ghl_appointment_id) UNIQUE
+
+C) Add table: ghl_calendar_programme_map (optional but recommended)
+- id
+- school_id
+- ghl_calendar_id OR ghl_calendar_name
+- programme_name (e.g., Ninjas, Juniors, Teens, Adults)
+- created_at
+
+2) SECURE INBOUND WEBHOOK ENDPOINT (Attendance Pro)
+Create endpoint:
+POST /api/integrations/ghl/appointment-event
+
+Security:
+- Require header: X-AP-SECRET
+- Validate against the school’s inbound_webhook_secret
+- Identify school by ghl_location_id in payload (must be present)
+- Reject if integration disabled
+
+Payload expected (JSON):
+{
+  "event": "appointment_booked" | "appointment_cancelled" | "appointment_no_show",
+  "location_id": "...",
+  "contact_id": "...",
+  "appointment_id": "...",
+  "calendar_id": "...",
+  "calendar_name": "...",
+  "start_time": "...",
+  "end_time": "...",
+  "first_name": "...",
+  "last_name": "...",
+  "email": "...",
+  "phone": "..."
+}
+
+3) UPSERT LOGIC
+On receiving event:
+A) Resolve school via payload.location_id == school.ghl_location_id
+B) Dedupe by (school_id, appointment_id). If exists, update that prospect record.
+C) If no appointment match:
+   - Try match existing prospect by email (preferred) else phone
+   - If match found, update and attach ghl_appointment_id
+   - Else create new prospect
+D) Set fields:
+- status mapping:
+   appointment_booked  -> TRIAL_BOOKED
+   appointment_cancelled -> CANCELLED
+   appointment_no_show -> NO_SHOW
+- trial_start_at = start_time
+- trial_end_at = end_time
+- ghl_* ids/names
+- last_event_type, last_event_at
+
+Programme mapping:
+- If ghl_calendar_programme_map exists, set programme accordingly (match by calendar_id, fallback calendar_name)
+- Else set programme = calendar_name (raw) until mapped
+
+4) AUDIT / LOGGING
+Create table: webhook_event_logs (recommended)
+- id, school_id, source='ghl', event_type, appointment_id, payload_json, received_at, status('OK','ERROR'), error_message
+Store last 30 days for debugging.
+
+5) UI IMPROVEMENTS (Prospects Section)
+- Show “Source: Budo Pulse” badge
+- Show Trial date/time and calendar name
+- Filters: Trial Booked / Cancelled / No Show
+- Click prospect -> details show booking info and last event
+
+6) GHL SETUP OUTPUT (provide as instructions in-app or docs)
+- In GHL, create 3 workflows:
+   1) Appointment Booked -> Webhook (POST) to /api/integrations/ghl/appointment-event with event='appointment_booked'
+   2) Appointment Cancelled -> Webhook with event='appointment_cancelled'
+   3) Appointment No Show -> Webhook with event='appointment_no_show'
+- Each webhook must include header X-AP-SECRET = inbound_webhook_secret
+- Each webhook must send location_id, appointment_id, contact info, start_time, calendar details
+
+7) TESTING
+- Unit tests: secret validation, school resolution, dedupe, status mapping
+- Integration test: simulate booked->cancelled update using same appointment_id
+- Ensure tenant scoping: cannot write prospects to another school
+
+DELIVERABLES:
+- migrations
+- endpoint + validation
+- upsert service
+- optional calendar-programme mapping table + UI
+- webhook logs
+- basic tests
+
+Start by scanning existing Prospects module and existing integrations patterns, then implement endpoint and upsert, then add UI enhancements.

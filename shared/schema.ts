@@ -1519,6 +1519,17 @@ export const prospects = pgTable("prospects", {
   nextActionType: varchar("next_action_type").default("NONE"),
   nextActionDueAt: text("next_action_due_at"),
   createdByUserId: varchar("created_by_user_id"),
+  source: text("source").default("manual"),
+  trialStartAt: text("trial_start_at"),
+  trialEndAt: text("trial_end_at"),
+  programme: text("programme"),
+  ghlLocationId: text("ghl_location_id"),
+  ghlContactId: text("ghl_contact_id"),
+  ghlAppointmentId: text("ghl_appointment_id"),
+  ghlCalendarId: text("ghl_calendar_id"),
+  ghlCalendarName: text("ghl_calendar_name"),
+  lastEventType: text("last_event_type"),
+  lastEventAt: text("last_event_at"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
 });
@@ -2009,3 +2020,42 @@ export const budoPulseIntegrations = pgTable("budo_pulse_integrations", {
 export const insertBudoPulseIntegrationSchema = createInsertSchema(budoPulseIntegrations).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertBudoPulseIntegration = z.infer<typeof insertBudoPulseIntegrationSchema>;
 export type BudoPulseIntegration = typeof budoPulseIntegrations.$inferSelect;
+
+export const ghlIntegrations = pgTable("ghl_integrations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  ghlLocationId: text("ghl_location_id"),
+  inboundWebhookSecret: text("inbound_webhook_secret"),
+  isEnabled: integer("is_enabled").notNull().default(1),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertGhlIntegrationSchema = createInsertSchema(ghlIntegrations).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertGhlIntegration = z.infer<typeof insertGhlIntegrationSchema>;
+export type GhlIntegration = typeof ghlIntegrations.$inferSelect;
+
+export const ghlCalendarProgrammeMap = pgTable("ghl_calendar_programme_map", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  ghlCalendarId: text("ghl_calendar_id"),
+  ghlCalendarName: text("ghl_calendar_name"),
+  programmeName: text("programme_name").notNull(),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertGhlCalendarProgrammeMapSchema = createInsertSchema(ghlCalendarProgrammeMap).omit({ id: true, createdAt: true });
+export type InsertGhlCalendarProgrammeMap = z.infer<typeof insertGhlCalendarProgrammeMapSchema>;
+export type GhlCalendarProgrammeMap = typeof ghlCalendarProgrammeMap.$inferSelect;
+
+export const webhookEventLogs = pgTable("webhook_event_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id"),
+  source: text("source").notNull().default("ghl"),
+  eventType: text("event_type"),
+  appointmentId: text("appointment_id"),
+  payloadJson: text("payload_json"),
+  receivedAt: text("received_at").default(sql`now()`),
+  status: text("status").notNull().default("OK"),
+  errorMessage: text("error_message"),
+});

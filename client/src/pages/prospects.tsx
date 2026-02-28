@@ -130,6 +130,7 @@ export default function Prospects() {
   const [searchTerm, setSearchTerm] = useState("");
   const [stageFilter, setStageFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [sourceFilter, setSourceFilter] = useState("all");
 
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showDetailDialog, setShowDetailDialog] = useState(false);
@@ -331,9 +332,10 @@ export default function Prospects() {
         `${p.firstName} ${p.lastName}`.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesStage = stageFilter === "all" || p.stage === stageFilter;
       const matchesStatus = statusFilter === "all" || p.status === statusFilter;
-      return matchesSearch && matchesStage && matchesStatus;
+      const matchesSource = sourceFilter === "all" || (p as any).source === sourceFilter;
+      return matchesSearch && matchesStage && matchesStatus && matchesSource;
     });
-  }, [prospects, searchTerm, stageFilter, statusFilter]);
+  }, [prospects, searchTerm, stageFilter, statusFilter, sourceFilter]);
 
   const sortedStages = useMemo(() =>
     [...stages].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)),
@@ -536,6 +538,17 @@ export default function Prospects() {
                     ))}
                   </SelectContent>
                 </Select>
+                <Select value={sourceFilter} onValueChange={setSourceFilter}>
+                  <SelectTrigger className="w-full sm:w-[160px]" data-testid="select-source-filter">
+                    <SelectValue placeholder="All Sources" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Sources</SelectItem>
+                    <SelectItem value="manual">Manual</SelectItem>
+                    <SelectItem value="budo_pulse">Budo Pulse</SelectItem>
+                    <SelectItem value="import">Import</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </CardHeader>
             <CardContent className="p-0">
@@ -568,7 +581,20 @@ export default function Prospects() {
                           onClick={() => openDetail(p)}
                           data-testid={`row-prospect-${p.id}`}
                         >
-                          <TableCell className="font-medium">{p.firstName} {p.lastName}</TableCell>
+                          <TableCell className="font-medium">
+                            <div className="flex items-center gap-2">
+                              {p.firstName} {p.lastName}
+                              {(p as any).source === "budo_pulse" && (
+                                <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950 dark:text-purple-300 dark:border-purple-800" data-testid={`badge-source-${p.id}`}>Budo Pulse</Badge>
+                              )}
+                            </div>
+                            {(p as any).trialStartAt && (
+                              <div className="text-xs text-muted-foreground mt-0.5">
+                                Trial: {new Date((p as any).trialStartAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                                {(p as any).ghlCalendarName && <span className="ml-1">({(p as any).ghlCalendarName})</span>}
+                              </div>
+                            )}
+                          </TableCell>
                           <TableCell>
                             <div className="text-sm">{p.phone || "—"}</div>
                             <div className="text-xs text-muted-foreground">{p.email || "—"}</div>
@@ -991,6 +1017,34 @@ export default function Prospects() {
                       <div className="col-span-2"><span className="text-muted-foreground">Notes:</span> {selectedProspect.notes}</div>
                     )}
                     <div><span className="text-muted-foreground">Created:</span> {selectedProspect.createdAt ? new Date(selectedProspect.createdAt).toLocaleDateString("en-GB") : "—"}</div>
+                  </div>
+                )}
+
+                {(selectedProspect as any).source === "budo_pulse" && (
+                  <div className="mt-4 p-3 rounded-lg border border-purple-200 bg-purple-50 dark:bg-purple-950/30 dark:border-purple-800" data-testid="section-ghl-booking">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Badge variant="outline" className="bg-purple-100 text-purple-700 border-purple-300 dark:bg-purple-900 dark:text-purple-300 dark:border-purple-700">Budo Pulse</Badge>
+                      {(selectedProspect as any).lastEventType && (
+                        <span className="text-xs text-muted-foreground">Last event: {(selectedProspect as any).lastEventType?.replace(/_/g, " ")}</span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      {(selectedProspect as any).trialStartAt && (
+                        <div>
+                          <span className="text-muted-foreground">Trial:</span>{" "}
+                          {new Date((selectedProspect as any).trialStartAt).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                        </div>
+                      )}
+                      {(selectedProspect as any).ghlCalendarName && (
+                        <div><span className="text-muted-foreground">Calendar:</span> {(selectedProspect as any).ghlCalendarName}</div>
+                      )}
+                      {(selectedProspect as any).programme && (
+                        <div><span className="text-muted-foreground">Programme:</span> {(selectedProspect as any).programme}</div>
+                      )}
+                      {(selectedProspect as any).lastEventAt && (
+                        <div><span className="text-muted-foreground">Last sync:</span> {new Date((selectedProspect as any).lastEventAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

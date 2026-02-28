@@ -403,6 +403,281 @@ function ProspectsSettingsTab() {
   );
 }
 
+function GhlAppointmentSyncCard() {
+  const { toast } = useToast();
+  const [ghlSettings, setGhlSettings] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ ghlLocationId: "", inboundWebhookSecret: "", isEnabled: true });
+  const [calendarMappings, setCalendarMappings] = useState<any[]>([]);
+  const [newMapping, setNewMapping] = useState({ ghlCalendarId: "", ghlCalendarName: "", programmeName: "" });
+  const [webhookLogs, setWebhookLogs] = useState<any[]>([]);
+  const [showLogs, setShowLogs] = useState(false);
+  const [showSetup, setShowSetup] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/integrations/ghl", { credentials: "include" })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data) {
+          setGhlSettings(data);
+          setForm({ ghlLocationId: data.ghlLocationId || "", inboundWebhookSecret: data.inboundWebhookSecret || "", isEnabled: !!data.isEnabled });
+        }
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+
+    fetch("/api/integrations/ghl/calendar-map", { credentials: "include" })
+      .then(r => r.ok ? r.json() : [])
+      .then(setCalendarMappings)
+      .catch(() => {});
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const r = await fetch("/api/integrations/ghl", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(form),
+      });
+      if (r.ok) {
+        const data = await r.json();
+        setGhlSettings(data);
+        toast({ title: "Saved", description: "GHL appointment sync settings updated" });
+      }
+    } catch (e) {
+      toast({ title: "Error", description: "Failed to save settings", variant: "destructive" });
+    }
+    setSaving(false);
+  };
+
+  const handleAddMapping = async () => {
+    if (!newMapping.programmeName) return;
+    try {
+      const r = await fetch("/api/integrations/ghl/calendar-map", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(newMapping),
+      });
+      if (r.ok) {
+        const created = await r.json();
+        setCalendarMappings(prev => [...prev, created]);
+        setNewMapping({ ghlCalendarId: "", ghlCalendarName: "", programmeName: "" });
+        toast({ title: "Mapping added" });
+      }
+    } catch (e) {
+      toast({ title: "Error", variant: "destructive" });
+    }
+  };
+
+  const handleDeleteMapping = async (id: string) => {
+    try {
+      await fetch(`/api/integrations/ghl/calendar-map/${id}`, { method: "DELETE", credentials: "include" });
+      setCalendarMappings(prev => prev.filter(m => m.id !== id));
+    } catch (e) {}
+  };
+
+  const loadLogs = async () => {
+    try {
+      const r = await fetch("/api/integrations/ghl/webhook-logs", { credentials: "include" });
+      if (r.ok) setWebhookLogs(await r.json());
+    } catch (e) {}
+    setShowLogs(true);
+  };
+
+  const generateSecret = () => {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    let result = "";
+    for (let i = 0; i < 32; i++) result += chars.charAt(Math.floor(Math.random() * chars.length));
+    setForm(f => ({ ...f, inboundWebhookSecret: result }));
+  };
+
+  if (loading) return null;
+
+  const webhookUrl = `${window.location.origin}/api/integrations/ghl/appointment-event`;
+
+  return (
+    <>
+      <Card data-testid="card-integration-ghl-appointments">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-orange-100 dark:bg-orange-950 flex items-center justify-center">
+                <Zap className="w-5 h-5 text-orange-600" />
+              </div>
+              <div>
+                <CardTitle className="text-lg">GHL Appointment Sync</CardTitle>
+                <CardDescription>Auto-create prospects when appointments are booked in GoHighLevel</CardDescription>
+              </div>
+            </div>
+            <Switch
+              checked={form.isEnabled}
+              onCheckedChange={v => setForm(f => ({ ...f, isEnabled: v }))}
+              data-testid="switch-ghl-appt-enabled"
+            />
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-3">
+            <div>
+              <Label>GHL Location ID</Label>
+              <Input
+                value={form.ghlLocationId}
+                onChange={e => setForm(f => ({ ...f, ghlLocationId: e.target.value }))}
+                placeholder="Your GHL Location ID"
+                data-testid="input-ghl-location-id"
+              />
+            </div>
+            <div>
+              <Label>Webhook Secret</Label>
+              <div className="flex gap-2">
+                <Input
+                  value={form.inboundWebhookSecret}
+                  onChange={e => setForm(f => ({ ...f, inboundWebhookSecret: e.target.value }))}
+                  placeholder="Shared secret for webhook authentication"
+                  data-testid="input-ghl-webhook-secret"
+                />
+                <Button variant="outline" size="sm" onClick={generateSecret} data-testid="button-generate-secret">
+                  Generate
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">Use this secret as the X-AP-SECRET header in your GHL workflows</p>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-medium">Calendar → Programme Mapping</h4>
+            </div>
+            <p className="text-xs text-muted-foreground">Map GHL calendar names to your programmes so prospects are auto-assigned the right programme</p>
+            {calendarMappings.length > 0 && (
+              <div className="space-y-1">
+                {calendarMappings.map(m => (
+                  <div key={m.id} className="flex items-center justify-between py-1.5 px-2 rounded border text-sm">
+                    <span>{m.ghlCalendarName || m.ghlCalendarId} → <strong>{m.programmeName}</strong></span>
+                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => handleDeleteMapping(m.id)}>
+                      <Trash2 className="w-3 h-3" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex gap-2">
+              <Input
+                value={newMapping.ghlCalendarName}
+                onChange={e => setNewMapping(m => ({ ...m, ghlCalendarName: e.target.value }))}
+                placeholder="GHL Calendar Name"
+                className="flex-1"
+                data-testid="input-ghl-calendar-name"
+              />
+              <Input
+                value={newMapping.programmeName}
+                onChange={e => setNewMapping(m => ({ ...m, programmeName: e.target.value }))}
+                placeholder="Programme Name"
+                className="flex-1"
+                data-testid="input-ghl-programme-name"
+              />
+              <Button variant="outline" size="sm" onClick={handleAddMapping} disabled={!newMapping.programmeName} data-testid="button-add-mapping">
+                Add
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 pt-2">
+            <Button variant="outline" size="sm" onClick={() => setShowSetup(!showSetup)} data-testid="button-ghl-setup-guide">
+              {showSetup ? "Hide" : "Show"} Setup Guide
+            </Button>
+            <Button variant="outline" size="sm" onClick={loadLogs} data-testid="button-ghl-webhook-logs">
+              Webhook Logs
+            </Button>
+          </div>
+
+          {showSetup && (
+            <div className="p-3 rounded-lg border bg-muted/30 text-sm space-y-2">
+              <h4 className="font-semibold">GHL Workflow Setup</h4>
+              <p>Create 3 workflows in GoHighLevel with these triggers and webhook actions:</p>
+              <div className="space-y-2 text-xs">
+                <div className="p-2 rounded border bg-background">
+                  <strong>1. Appointment Booked</strong>
+                  <p>Trigger: Calendar → Appointment Booked</p>
+                  <p>Action: Webhook (POST) → <code className="bg-muted px-1 rounded break-all">{webhookUrl}</code></p>
+                </div>
+                <div className="p-2 rounded border bg-background">
+                  <strong>2. Appointment Cancelled</strong>
+                  <p>Trigger: Calendar → Appointment Cancelled</p>
+                  <p>Action: Webhook (POST) → same URL</p>
+                </div>
+                <div className="p-2 rounded border bg-background">
+                  <strong>3. Appointment No Show</strong>
+                  <p>Trigger: Calendar → Appointment No Show</p>
+                  <p>Action: Webhook (POST) → same URL</p>
+                </div>
+              </div>
+              <div className="p-2 rounded border bg-background text-xs">
+                <strong>Headers:</strong> <code>X-AP-SECRET: {form.inboundWebhookSecret || "your-secret-here"}</code>
+              </div>
+              <div className="p-2 rounded border bg-background text-xs">
+                <strong>JSON Body fields:</strong>
+                <pre className="mt-1 whitespace-pre-wrap text-[11px]">{`{
+  "event": "appointment_booked",
+  "location_id": "{{location.id}}",
+  "contact_id": "{{contact.id}}",
+  "appointment_id": "{{appointment.id}}",
+  "calendar_id": "{{calendar.id}}",
+  "calendar_name": "{{calendar.name}}",
+  "start_time": "{{appointment.startTime}}",
+  "end_time": "{{appointment.endTime}}",
+  "first_name": "{{contact.first_name}}",
+  "last_name": "{{contact.last_name}}",
+  "email": "{{contact.email}}",
+  "phone": "{{contact.phone}}"
+}`}</pre>
+              </div>
+            </div>
+          )}
+        </CardContent>
+        <CardFooter className="flex gap-2">
+          <Button onClick={handleSave} disabled={saving} data-testid="button-save-ghl-appt">
+            {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+            Save Settings
+          </Button>
+        </CardFooter>
+      </Card>
+
+      <Dialog open={showLogs} onOpenChange={setShowLogs}>
+        <DialogContent className="max-w-[95vw] sm:max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Webhook Event Logs</DialogTitle>
+            <DialogDescription>Last 50 inbound webhook events from GoHighLevel</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {webhookLogs.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-4 text-center">No webhook events received yet</p>
+            ) : (
+              webhookLogs.map(log => (
+                <div key={log.id} className={`p-2 rounded border text-xs ${log.status === "ERROR" ? "border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-800" : "border-green-200 bg-green-50 dark:bg-green-950/30 dark:border-green-800"}`}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Badge variant={log.status === "OK" ? "default" : "destructive"} className="text-[10px]">{log.status}</Badge>
+                      <span className="font-medium">{log.eventType}</span>
+                    </div>
+                    <span className="text-muted-foreground">{log.receivedAt ? new Date(log.receivedAt).toLocaleString("en-GB") : ""}</span>
+                  </div>
+                  {log.appointmentId && <div className="mt-1 text-muted-foreground">Appointment: {log.appointmentId}</div>}
+                  {log.errorMessage && <div className="mt-1 text-red-600">{log.errorMessage}</div>}
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export default function Settings() {
   const { toast } = useToast();
   const { locations, addLocation: storeAddLocation, updateLocation: storeUpdateLocation, deleteLocation: storeDeleteLocation, refreshSchoolProfile, externalLinks, refreshExternalLinks, beltRanks, refreshBeltRanks } = useStore();
@@ -3514,6 +3789,9 @@ export default function Settings() {
                 </Button>
               </CardFooter>
             </Card>
+
+            {/* GHL Appointment Sync Integration */}
+            <GhlAppointmentSyncCard />
 
             {/* GHL Sync Dialog */}
             <Dialog open={ghlSyncOpen} onOpenChange={(open) => { setGhlSyncOpen(open); if (!open) { setGhlSelectedTags([]); setGhlSyncResult(null); setGhlSyncStage("NEW_LEAD"); setGhlTagsError(null); } }}>
