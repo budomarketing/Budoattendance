@@ -2718,6 +2718,7 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const weeksBack = parseInt(req.query.weeks as string) || 12;
+      const filterDate = req.query.date as string | undefined;
 
       const [allRecords, classes] = await Promise.all([
         storage.getAttendanceRecords(userId),
@@ -2725,6 +2726,33 @@ export async function registerRoutes(
       ]);
 
       const classMap = new Map(classes.map(c => [c.id, c]));
+
+      if (filterDate) {
+        const dateRecords = allRecords.filter(r => r.date === filterDate);
+        const perClass: Record<string, { className: string; classId: number; present: number; absent: number; total: number; students: { name: string; status: string }[] }> = {};
+        for (const r of dateRecords) {
+          const cls = classMap.get(r.classId);
+          const name = cls?.name || r.className || 'Unknown';
+          if (!perClass[r.classId]) perClass[r.classId] = { className: name, classId: r.classId, present: 0, absent: 0, total: 0, students: [] };
+          perClass[r.classId].total++;
+          if (r.status === 'present') perClass[r.classId].present++;
+          else perClass[r.classId].absent++;
+          perClass[r.classId].students.push({ name: r.studentName || 'Unknown', status: r.status });
+        }
+        const perClassArr = Object.values(perClass).map(c => ({
+          ...c,
+          rate: c.total > 0 ? Math.round((c.present / c.total) * 100) : 0,
+          students: c.students.sort((a, b) => a.name.localeCompare(b.name)),
+        }));
+        const totalPresent = dateRecords.filter(r => r.status === 'present').length;
+        const totalAbsent = dateRecords.filter(r => r.status === 'absent').length;
+        return res.json({
+          date: filterDate,
+          summary: { totalPresent, totalAbsent, totalRecords: dateRecords.length, overallRate: dateRecords.length > 0 ? Math.round((totalPresent / dateRecords.length) * 100) : 0 },
+          perClass: perClassArr,
+        });
+      }
+
       const now = new Date();
       const cutoff = new Date(now);
       cutoff.setDate(cutoff.getDate() - weeksBack * 7);

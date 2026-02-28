@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
 import { Textarea } from "@/components/ui/textarea";
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Search, ClipboardList, ChevronDown, ChevronUp, BarChart3, TrendingUp } from "lucide-react";
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Search, ClipboardList, ChevronDown, ChevronUp, BarChart3, TrendingUp, X } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { awardTypesApi, studentAwardsApi, attendanceApi, attendanceSessionsApi, trialBookingsApi, AwardType, AttendanceSessionData, TrialBookingWithProspect } from "@/lib/api";
@@ -797,10 +797,15 @@ export default function Classes() {
   const [viewMode, setViewMode] = useState<ViewMode>('week');
   const [viewDate, setViewDate] = useState<Date>(new Date());
 
+  const [insightsDate, setInsightsDate] = useState<string>('');
+
   const { data: attendanceAnalytics, isLoading: analyticsLoading } = useQuery<any>({
-    queryKey: ["/api/attendance/analytics"],
+    queryKey: ["/api/attendance/analytics", insightsDate],
     queryFn: async () => {
-      const r = await fetch("/api/attendance/analytics?weeks=12", { credentials: "include" });
+      const url = insightsDate
+        ? `/api/attendance/analytics?date=${insightsDate}`
+        : "/api/attendance/analytics?weeks=12";
+      const r = await fetch(url, { credentials: "include" });
       if (!r.ok) return null;
       return r.json();
     },
@@ -1635,6 +1640,29 @@ export default function Classes() {
       ) }
       {viewMode === 'insights' && (
         <div className="space-y-6 animate-in fade-in duration-300">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <label className="text-sm font-medium text-muted-foreground">Date:</label>
+              <input
+                type="date"
+                value={insightsDate}
+                onChange={(e) => setInsightsDate(e.target.value)}
+                className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                data-testid="input-insights-date"
+              />
+            </div>
+            {insightsDate && (
+              <Button variant="ghost" size="sm" onClick={() => setInsightsDate('')} data-testid="button-clear-date">
+                <X className="w-3 h-3 mr-1" /> Clear date
+              </Button>
+            )}
+            <span className="text-xs text-muted-foreground">
+              {insightsDate
+                ? `Showing attendance for ${new Date(insightsDate + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`
+                : 'Showing overview of last 12 weeks'}
+            </span>
+          </div>
+
           {analyticsLoading ? (
             <div className="flex items-center justify-center py-20">
               <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
@@ -1643,8 +1671,8 @@ export default function Classes() {
             <Card>
               <CardContent className="py-12 text-center text-muted-foreground">
                 <BarChart3 className="w-12 h-12 mx-auto mb-4 opacity-20" />
-                <p>No attendance data available yet.</p>
-                <p className="text-sm mt-1">Start logging attendance to see insights here.</p>
+                <p>No attendance data available{insightsDate ? ' for this date' : ' yet'}.</p>
+                <p className="text-sm mt-1">{insightsDate ? 'Try choosing a different date.' : 'Start logging attendance to see insights here.'}</p>
               </CardContent>
             </Card>
           ) : (
@@ -1652,20 +1680,20 @@ export default function Classes() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <Card data-testid="stat-total-present">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-xs font-medium text-muted-foreground">Total Present</CardTitle>
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Present</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold text-green-600">{attendanceAnalytics.summary.totalPresent}</div>
-                    <p className="text-xs text-muted-foreground">last {attendanceAnalytics.summary.weeksAnalysed} weeks</p>
+                    <p className="text-xs text-muted-foreground">{insightsDate ? 'on this date' : `last ${attendanceAnalytics.summary.weeksAnalysed || 12} weeks`}</p>
                   </CardContent>
                 </Card>
                 <Card data-testid="stat-total-absent">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-xs font-medium text-muted-foreground">Total Absent</CardTitle>
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Absent</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold text-red-600">{attendanceAnalytics.summary.totalAbsent}</div>
-                    <p className="text-xs text-muted-foreground">last {attendanceAnalytics.summary.weeksAnalysed} weeks</p>
+                    <p className="text-xs text-muted-foreground">{insightsDate ? 'on this date' : `last ${attendanceAnalytics.summary.weeksAnalysed || 12} weeks`}</p>
                   </CardContent>
                 </Card>
                 <Card data-testid="stat-total-records">
@@ -1679,18 +1707,68 @@ export default function Classes() {
                 </Card>
                 <Card data-testid="stat-overall-rate">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-xs font-medium text-muted-foreground">Overall Rate</CardTitle>
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Attendance Rate</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className={`text-2xl font-bold ${attendanceAnalytics.summary.overallRate >= 75 ? 'text-green-600' : attendanceAnalytics.summary.overallRate >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
                       {attendanceAnalytics.summary.overallRate}%
                     </div>
-                    <p className="text-xs text-muted-foreground">attendance rate</p>
+                    <p className="text-xs text-muted-foreground">{insightsDate ? 'for this date' : 'overall'}</p>
                   </CardContent>
                 </Card>
               </div>
 
-              {attendanceAnalytics.weeklyTrend.length > 0 && (
+              {attendanceAnalytics.perClass?.length > 0 && (
+                <Card data-testid="table-per-class">
+                  <CardHeader>
+                    <CardTitle className="text-sm font-medium flex items-center gap-2">
+                      <ClipboardList className="w-4 h-4" />
+                      {insightsDate ? 'Attendance by Class' : 'Attendance by Class'}
+                    </CardTitle>
+                    <CardDescription>{insightsDate ? `Class breakdown for ${new Date(insightsDate + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'How each class is performing'}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {attendanceAnalytics.perClass.map((cls: any) => (
+                        <div key={cls.classId} className="rounded-lg border overflow-hidden" data-testid={`row-class-stats-${cls.classId}`}>
+                          <div className="flex items-center justify-between p-3">
+                            <div className="flex-1">
+                              <span className="font-medium text-sm">{cls.className}</span>
+                              <div className="flex gap-3 text-xs text-muted-foreground mt-1">
+                                <span className="text-green-600">{cls.present} present</span>
+                                <span className="text-red-600">{cls.absent} absent</span>
+                                <span>{cls.total} total</span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <div className="w-24 h-2 bg-muted rounded-full overflow-hidden">
+                                <div className={`h-full rounded-full ${cls.rate >= 75 ? 'bg-green-500' : cls.rate >= 50 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${cls.rate}%` }} />
+                              </div>
+                              <span className={`text-sm font-semibold min-w-[3rem] text-right ${cls.rate >= 75 ? 'text-green-600' : cls.rate >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
+                                {cls.rate}%
+                              </span>
+                            </div>
+                          </div>
+                          {insightsDate && cls.students?.length > 0 && (
+                            <div className="border-t bg-muted/30 px-3 py-2">
+                              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5">
+                                {cls.students.map((s: any, i: number) => (
+                                  <div key={i} className="flex items-center gap-1.5 text-xs" data-testid={`student-attendance-${cls.classId}-${i}`}>
+                                    <div className={`w-2 h-2 rounded-full ${s.status === 'present' ? 'bg-green-500' : 'bg-red-500'}`} />
+                                    <span className={s.status === 'present' ? 'text-foreground' : 'text-muted-foreground'}>{s.name}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {!insightsDate && attendanceAnalytics.weeklyTrend?.length > 0 && (
                 <Card data-testid="chart-weekly-trend">
                   <CardHeader>
                     <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -1705,7 +1783,7 @@ export default function Classes() {
                 </Card>
               )}
 
-              {attendanceAnalytics.dailyTrend.length > 0 && (
+              {!insightsDate && attendanceAnalytics.dailyTrend?.length > 0 && (
                 <Card data-testid="chart-daily-trend">
                   <CardHeader>
                     <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -1716,42 +1794,6 @@ export default function Classes() {
                   </CardHeader>
                   <CardContent>
                     <AttendanceDailyChart data={attendanceAnalytics.dailyTrend} />
-                  </CardContent>
-                </Card>
-              )}
-
-              {attendanceAnalytics.perClass.length > 0 && (
-                <Card data-testid="table-per-class">
-                  <CardHeader>
-                    <CardTitle className="text-sm font-medium flex items-center gap-2">
-                      <ClipboardList className="w-4 h-4" />
-                      Attendance by Class
-                    </CardTitle>
-                    <CardDescription>How each class is performing</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      {attendanceAnalytics.perClass.map((cls: any) => (
-                        <div key={cls.classId} className="flex items-center justify-between p-3 rounded-lg border" data-testid={`row-class-stats-${cls.classId}`}>
-                          <div className="flex-1">
-                            <span className="font-medium text-sm">{cls.className}</span>
-                            <div className="flex gap-3 text-xs text-muted-foreground mt-1">
-                              <span className="text-green-600">{cls.present} present</span>
-                              <span className="text-red-600">{cls.absent} absent</span>
-                              <span>{cls.total} total</span>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <div className="w-24 h-2 bg-muted rounded-full overflow-hidden">
-                              <div className={`h-full rounded-full ${cls.rate >= 75 ? 'bg-green-500' : cls.rate >= 50 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${cls.rate}%` }} />
-                            </div>
-                            <span className={`text-sm font-semibold min-w-[3rem] text-right ${cls.rate >= 75 ? 'text-green-600' : cls.rate >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
-                              {cls.rate}%
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
                   </CardContent>
                 </Card>
               )}
