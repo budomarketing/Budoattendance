@@ -186,15 +186,32 @@ export default function Vault() {
               </div>
             )}
 
-            {selectedDoc.currentVersion && (
-              <div className="border rounded-lg overflow-hidden" style={{ height: "600px" }}>
-                <iframe
-                  src={selectedDoc.currentVersion.objectPath}
-                  className="w-full h-full"
-                  title={selectedDoc.title}
-                />
-              </div>
-            )}
+            {selectedDoc.currentVersion && (() => {
+              const fileName = selectedDoc.currentVersion.fileName?.toLowerCase() || "";
+              const canPreview = fileName.endsWith(".pdf") || fileName.endsWith(".png") || fileName.endsWith(".jpg") || fileName.endsWith(".jpeg") || fileName.endsWith(".gif") || fileName.endsWith(".svg") || fileName.endsWith(".webp") || fileName.endsWith(".html") || fileName.endsWith(".txt");
+              return canPreview ? (
+                <div className="border rounded-lg overflow-hidden" style={{ height: "600px" }}>
+                  <iframe
+                    src={selectedDoc.currentVersion.objectPath}
+                    className="w-full h-full"
+                    title={selectedDoc.title}
+                  />
+                </div>
+              ) : (
+                <div className="border rounded-lg flex flex-col items-center justify-center py-16 px-4 text-center bg-muted/20">
+                  <FileText className="w-16 h-16 text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium mb-2">Preview not available</h3>
+                  <p className="text-sm text-muted-foreground mb-6 max-w-md">
+                    This file type ({fileName.split(".").pop()?.toUpperCase()}) cannot be previewed in the browser. Please download the file to view it.
+                  </p>
+                  <a href={selectedDoc.currentVersion.objectPath} target="_blank" rel="noopener noreferrer">
+                    <Button size="lg" data-testid="button-download-doc-inline">
+                      <Download className="w-5 h-5 mr-2" /> Download {selectedDoc.currentVersion.fileName}
+                    </Button>
+                  </a>
+                </div>
+              );
+            })()}
 
             {selectedDoc.isRequired === 1 && currentStaff && (
               <div className="flex items-center gap-4 p-4 border rounded-lg bg-muted/30">
