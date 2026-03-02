@@ -165,7 +165,10 @@ export class ObjectStorageService {
       throw new ObjectNotFoundError();
     }
 
-    const entityId = parts.slice(1).join("/");
+    let entityId = parts.slice(1).join("/");
+    if (entityId.startsWith("objects/")) {
+      entityId = entityId.slice("objects/".length);
+    }
     let entityDir = this.getPrivateObjectDir();
     if (!entityDir.endsWith("/")) {
       entityDir = `${entityDir}/`;

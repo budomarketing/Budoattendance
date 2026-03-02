@@ -86,6 +86,13 @@ export async function ensureUserOwnerIdColumn(): Promise<void> {
         AND l.id = (SELECT id FROM locations WHERE user_id = sm.user_id ORDER BY created_at LIMIT 1)
       `);
     }
+    await pool.query(`
+      UPDATE vault_document_versions
+      SET object_path = REPLACE(object_path, '/objects/objects/', '/objects/')
+      WHERE object_path LIKE '/objects/objects/%'
+    `).then(r => {
+      if (r.rowCount && r.rowCount > 0) console.log(`Fixed ${r.rowCount} vault document paths`);
+    }).catch(() => {});
   } catch (error) {
     console.error("Error ensuring users owner_id column:", error);
   }
