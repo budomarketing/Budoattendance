@@ -177,7 +177,8 @@ export default function VaultAdmin() {
       });
       const { uploadURL, objectPath } = await urlRes.json();
       await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": contentType } });
-      setVersionForm(prev => ({ ...prev, objectPath: `/objects${objectPath}`, fileName: file.name, fileSize: file.size }));
+      const normalizedPath = objectPath.startsWith("/objects") ? objectPath : `/objects${objectPath}`;
+      setVersionForm(prev => ({ ...prev, objectPath: normalizedPath, fileName: file.name, fileSize: file.size }));
       toast({ title: "File uploaded", description: file.name });
     } catch {
       toast({ title: "Upload failed", variant: "destructive" });
@@ -231,7 +232,8 @@ export default function VaultAdmin() {
       });
       const { uploadURL, objectPath } = await urlRes.json();
       await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": contentType } });
-      setDocForm(prev => ({ ...prev, initialFile: { ...prev.initialFile, objectPath: `/objects${objectPath}`, fileName: file.name, fileSize: file.size } }));
+      const normalizedPath = objectPath.startsWith("/objects") ? objectPath : `/objects${objectPath}`;
+      setDocForm(prev => ({ ...prev, initialFile: { ...prev.initialFile, objectPath: normalizedPath, fileName: file.name, fileSize: file.size } }));
       toast({ title: "File uploaded", description: file.name });
     } catch {
       toast({ title: "Upload failed", variant: "destructive" });
