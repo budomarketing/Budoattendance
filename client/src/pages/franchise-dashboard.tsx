@@ -20,6 +20,7 @@ import {
   PlayCircle,
   XCircle,
   Network,
+  UserMinus,
 } from "lucide-react";
 
 interface FranchiseGroup {
@@ -154,6 +155,21 @@ export default function FranchiseDashboard() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to remove member.", variant: "destructive" });
+    },
+  });
+
+  const releaseMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/franchise/members/${id}/release`);
+      if (!res.ok) throw new Error("Failed to release member");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["franchise-dashboard"] });
+      toast({ title: "School Released", description: "The school has been released to independent. They keep their access and data, and will pay directly." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to release member.", variant: "destructive" });
     },
   });
 
@@ -381,43 +397,79 @@ export default function FranchiseDashboard() {
                             )}
                           </TableCell>
                           <TableCell className="text-right">
-                            {member.status === "active" && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => statusMutation.mutate({ id: member.id, status: "suspended" })}
-                                disabled={statusMutation.isPending}
-                                data-testid={`button-suspend-${member.id}`}
-                              >
-                                <Ban className="h-4 w-4 mr-1" />
-                                Suspend
-                              </Button>
-                            )}
-                            {member.status === "suspended" && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => statusMutation.mutate({ id: member.id, status: "active" })}
-                                disabled={statusMutation.isPending}
-                                data-testid={`button-reactivate-${member.id}`}
-                              >
-                                <PlayCircle className="h-4 w-4 mr-1" />
-                                Reactivate
-                              </Button>
-                            )}
-                            {member.status === "pending" && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-destructive"
-                                onClick={() => deleteMutation.mutate(member.id)}
-                                disabled={deleteMutation.isPending}
-                                data-testid={`button-cancel-${member.id}`}
-                              >
-                                <XCircle className="h-4 w-4 mr-1" />
-                                Cancel
-                              </Button>
-                            )}
+                            <div className="flex items-center justify-end gap-1">
+                              {member.status === "active" && (
+                                <>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => statusMutation.mutate({ id: member.id, status: "suspended" })}
+                                    disabled={statusMutation.isPending}
+                                    data-testid={`button-suspend-${member.id}`}
+                                  >
+                                    <Ban className="h-4 w-4 mr-1" />
+                                    Suspend
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-amber-600 hover:text-amber-700"
+                                    onClick={() => {
+                                      if (confirm("Release this school to independent? They will keep all their data and access, but will need to pay us directly. This cannot be undone.")) {
+                                        releaseMutation.mutate(member.id);
+                                      }
+                                    }}
+                                    disabled={releaseMutation.isPending}
+                                    data-testid={`button-release-${member.id}`}
+                                  >
+                                    <UserMinus className="h-4 w-4 mr-1" />
+                                    Release
+                                  </Button>
+                                </>
+                              )}
+                              {member.status === "suspended" && (
+                                <>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => statusMutation.mutate({ id: member.id, status: "active" })}
+                                    disabled={statusMutation.isPending}
+                                    data-testid={`button-reactivate-${member.id}`}
+                                  >
+                                    <PlayCircle className="h-4 w-4 mr-1" />
+                                    Reactivate
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-amber-600 hover:text-amber-700"
+                                    onClick={() => {
+                                      if (confirm("Release this school to independent? They will keep all their data and access, but will need to pay us directly. This cannot be undone.")) {
+                                        releaseMutation.mutate(member.id);
+                                      }
+                                    }}
+                                    disabled={releaseMutation.isPending}
+                                    data-testid={`button-release-${member.id}`}
+                                  >
+                                    <UserMinus className="h-4 w-4 mr-1" />
+                                    Release
+                                  </Button>
+                                </>
+                              )}
+                              {member.status === "pending" && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-destructive"
+                                  onClick={() => deleteMutation.mutate(member.id)}
+                                  disabled={deleteMutation.isPending}
+                                  data-testid={`button-cancel-${member.id}`}
+                                >
+                                  <XCircle className="h-4 w-4 mr-1" />
+                                  Cancel
+                                </Button>
+                              )}
+                            </div>
                           </TableCell>
                         </TableRow>
                       );

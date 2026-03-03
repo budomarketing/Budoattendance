@@ -4852,6 +4852,32 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/franchise/members/:id/release", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const enabled = await storage.isFranchiseEnabled(userId);
+      if (!enabled) return res.status(403).json({ message: "Franchise not enabled" });
+      const group = await storage.getFranchiseGroupByOwner(userId);
+      if (!group) return res.status(404).json({ message: "No franchise group found" });
+      const existingMember = await storage.getFranchiseMember(req.params.id);
+      if (!existingMember || existingMember.franchiseGroupId !== group.id) {
+        return res.status(403).json({ message: "Member does not belong to your franchise group" });
+      }
+      if (existingMember.schoolUserId) {
+        await storage.updateTenantAccess(existingMember.schoolUserId, {
+          accessMode: 'subscription',
+          accessStatus: 'active',
+        });
+      }
+      await storage.updateFranchiseMember(req.params.id, { status: 'removed' });
+      await storage.deleteFranchiseMember(req.params.id);
+      res.json({ success: true, message: "School released to independent. They retain their access and data." });
+    } catch (error) {
+      console.error("Failed to release franchise member:", error);
+      res.status(500).json({ message: "Failed to release franchise member" });
+    }
+  });
+
   // ===== Global App Settings Routes =====
   
   // Get plan settings for all authenticated users (for UI feature gating)
