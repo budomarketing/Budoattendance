@@ -4817,7 +4817,16 @@ export async function registerRoutes(
       const totalStudents = activeMembers.reduce((sum, m) => sum + (m.studentCount || 0), 0);
       const estimatedRevenue = activeMembers.length * (group.ownerShare || 5000);
       res.json({
-        group,
+        group: {
+          id: group.id,
+          name: group.name,
+          ownerShare: group.ownerShare,
+          isActive: group.isActive,
+          platformName: group.platformName,
+          logoUrl: group.logoUrl,
+          primaryColor: group.primaryColor,
+          tagline: group.tagline,
+        },
         members,
         stats: {
           totalSchools: activeMembers.length,

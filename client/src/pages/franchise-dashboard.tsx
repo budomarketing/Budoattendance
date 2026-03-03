@@ -8,7 +8,6 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import {
   Building2,
-  Clock,
   Users,
   PoundSterling,
   Loader2,
@@ -22,9 +21,8 @@ import {
 interface FranchiseGroup {
   id: string;
   name: string;
-  hqMonthlyFee: number;
-  franchiseeMonthlyFee: number;
   ownerShare: number;
+  isActive: number;
 }
 
 interface FranchiseMember {
@@ -191,7 +189,7 @@ export default function FranchiseDashboard() {
           </div>
         </div>
 
-        <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Schools in Network</CardTitle>
@@ -199,18 +197,6 @@ export default function FranchiseDashboard() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold" data-testid="stat-total-schools">{stats.totalSchools}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Pending Invites</CardTitle>
-              <Clock className={`h-4 w-4 ${stats.pendingInvites > 0 ? "text-amber-500" : "text-muted-foreground"}`} />
-            </CardHeader>
-            <CardContent>
-              <div className={`text-2xl font-bold ${stats.pendingInvites > 0 ? "text-amber-600" : ""}`} data-testid="stat-pending-invites">
-                {stats.pendingInvites}
-              </div>
             </CardContent>
           </Card>
 
@@ -226,34 +212,35 @@ export default function FranchiseDashboard() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Monthly Revenue Share</CardTitle>
+              <CardTitle className="text-sm font-medium">Your Monthly Revenue</CardTitle>
               <PoundSterling className="h-4 w-4 text-green-500" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600" data-testid="stat-monthly-revenue">
                 {formatPence(stats.estimatedMonthlyRevenue)}
               </div>
+              <p className="text-xs text-muted-foreground mt-1">{formatPence(group.ownerShare)} per school</p>
             </CardContent>
           </Card>
         </div>
 
-        <Card className="border-dashed">
+        <Card className="border-dashed border-green-200 dark:border-green-800">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">{group.name} — Pricing Overview</CardTitle>
+            <CardTitle className="text-base">{group.name} — Your Revenue</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap gap-6 text-sm">
-              <div data-testid="text-hq-fee">
-                <span className="text-muted-foreground">HQ Fee:</span>{" "}
-                <span className="font-semibold">{formatPence(group.hqMonthlyFee)}/mo</span>
-              </div>
-              <div data-testid="text-per-school-fee">
-                <span className="text-muted-foreground">Per School:</span>{" "}
-                <span className="font-semibold">{formatPence(group.franchiseeMonthlyFee)}/mo</span>
-              </div>
               <div data-testid="text-owner-share">
-                <span className="text-muted-foreground">Your Share:</span>{" "}
-                <span className="font-semibold text-green-600">{formatPence(group.ownerShare)}/school/mo</span>
+                <span className="text-muted-foreground">Revenue per School:</span>{" "}
+                <span className="font-semibold text-green-600">{formatPence(group.ownerShare)}/mo</span>
+              </div>
+              <div data-testid="text-active-schools">
+                <span className="text-muted-foreground">Active Schools:</span>{" "}
+                <span className="font-semibold">{stats.totalSchools}</span>
+              </div>
+              <div data-testid="text-total-monthly-revenue">
+                <span className="text-muted-foreground">Total Monthly Revenue:</span>{" "}
+                <span className="font-bold text-green-600">{formatPence(stats.estimatedMonthlyRevenue)}</span>
               </div>
             </div>
           </CardContent>
