@@ -46,6 +46,7 @@ import Prospects from "@/pages/prospects";
 import ClassBookings from "@/pages/class-bookings";
 import SchoolCalendar from "@/pages/school-calendar";
 import Finance from "@/pages/finance";
+import FranchiseDashboard from "@/pages/franchise-dashboard";
 import { useSchoolFeatures } from "@/hooks/use-school-features";
 import { Loader2 } from "lucide-react";
 
@@ -219,6 +220,11 @@ function AuthenticatedRouter() {
           <SuperadminRoute>
             <MasterDashboard />
           </SuperadminRoute>
+        </Route>
+        <Route path="/franchise">
+          <ProtectedRoute permission="owner_dashboard.view">
+            <FranchiseDashboard />
+          </ProtectedRoute>
         </Route>
         <Route path="/parents">
           <ProtectedRoute permission="students.view">

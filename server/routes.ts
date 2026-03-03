@@ -4660,6 +4660,198 @@ export async function registerRoutes(
     }
   });
 
+  // ===== Franchise Management Routes (Superadmin) =====
+
+  app.get("/api/admin/franchise-groups", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const groups = await storage.getFranchiseGroups();
+      res.json(groups);
+    } catch (error) {
+      console.error("Failed to get franchise groups:", error);
+      res.status(500).json({ message: "Failed to get franchise groups" });
+    }
+  });
+
+  app.post("/api/admin/franchise-groups", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const { ownerId, name, hqMonthlyFee, franchiseeMonthlyFee, platformShare, ownerShare, notes } = req.body;
+      if (!ownerId || !name) return res.status(400).json({ message: "Owner ID and name are required" });
+      const existing = await storage.getFranchiseGroupByOwner(ownerId);
+      if (existing) return res.status(400).json({ message: "This owner already has a franchise group" });
+      const group = await storage.createFranchiseGroup({
+        ownerId, name, isActive: 1,
+        hqMonthlyFee: hqMonthlyFee || 19900,
+        franchiseeMonthlyFee: franchiseeMonthlyFee || 12900,
+        platformShare: platformShare || 7900,
+        ownerShare: ownerShare || 5000,
+        notes: notes || null,
+      });
+      await storage.setFranchiseEnabled(ownerId, true);
+      res.json(group);
+    } catch (error) {
+      console.error("Failed to create franchise group:", error);
+      res.status(500).json({ message: "Failed to create franchise group" });
+    }
+  });
+
+  app.patch("/api/admin/franchise-groups/:id", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const group = await storage.updateFranchiseGroup(req.params.id, req.body);
+      res.json(group);
+    } catch (error) {
+      console.error("Failed to update franchise group:", error);
+      res.status(500).json({ message: "Failed to update franchise group" });
+    }
+  });
+
+  app.delete("/api/admin/franchise-groups/:id", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const group = await storage.getFranchiseGroup(req.params.id);
+      if (group) {
+        await storage.setFranchiseEnabled(group.ownerId, false);
+      }
+      await storage.deleteFranchiseGroup(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to delete franchise group:", error);
+      res.status(500).json({ message: "Failed to delete franchise group" });
+    }
+  });
+
+  app.patch("/api/admin/tenants/:id/franchise", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const { enabled } = req.body;
+      await storage.setFranchiseEnabled(req.params.id, !!enabled);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to toggle franchise:", error);
+      res.status(500).json({ message: "Failed to toggle franchise" });
+    }
+  });
+
+  // ===== Franchise Owner Routes =====
+
+  app.get("/api/franchise/status", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const enabled = await storage.isFranchiseEnabled(userId);
+      res.json({ enabled });
+    } catch (error) {
+      res.json({ enabled: false });
+    }
+  });
+
+  app.get("/api/franchise/dashboard", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const enabled = await storage.isFranchiseEnabled(userId);
+      if (!enabled) return res.status(403).json({ message: "Franchise not enabled" });
+      const group = await storage.getFranchiseGroupByOwner(userId);
+      if (!group) return res.status(404).json({ message: "No franchise group found" });
+      const members = await storage.getFranchiseMembers(group.id);
+      const activeMembers = members.filter(m => m.status === 'active');
+      const pendingMembers = members.filter(m => m.status === 'pending');
+      const totalStudents = activeMembers.reduce((sum, m) => sum + (m.studentCount || 0), 0);
+      const estimatedRevenue = activeMembers.length * (group.ownerShare || 5000);
+      res.json({
+        group,
+        members,
+        stats: {
+          totalSchools: activeMembers.length,
+          pendingInvites: pendingMembers.length,
+          totalStudents,
+          estimatedMonthlyRevenue: estimatedRevenue,
+        }
+      });
+    } catch (error) {
+      console.error("Failed to get franchise dashboard:", error);
+      res.status(500).json({ message: "Failed to get franchise dashboard" });
+    }
+  });
+
+  app.get("/api/franchise/members", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const enabled = await storage.isFranchiseEnabled(userId);
+      if (!enabled) return res.status(403).json({ message: "Franchise not enabled" });
+      const group = await storage.getFranchiseGroupByOwner(userId);
+      if (!group) return res.status(404).json({ message: "No franchise group found" });
+      const members = await storage.getFranchiseMembers(group.id);
+      res.json(members);
+    } catch (error) {
+      console.error("Failed to get franchise members:", error);
+      res.status(500).json({ message: "Failed to get franchise members" });
+    }
+  });
+
+  app.post("/api/franchise/invite", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const enabled = await storage.isFranchiseEnabled(userId);
+      if (!enabled) return res.status(403).json({ message: "Franchise not enabled" });
+      const group = await storage.getFranchiseGroupByOwner(userId);
+      if (!group) return res.status(404).json({ message: "No franchise group found" });
+      const { email, schoolName } = req.body;
+      if (!email) return res.status(400).json({ message: "Email is required" });
+      const inviteCode = `FRN-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      const member = await storage.createFranchiseMember({
+        franchiseGroupId: group.id,
+        inviteEmail: email,
+        inviteCode,
+        schoolName: schoolName || null,
+        status: 'pending',
+        schoolUserId: null,
+        joinedAt: null,
+      });
+      res.json(member);
+    } catch (error) {
+      console.error("Failed to send franchise invite:", error);
+      res.status(500).json({ message: "Failed to send franchise invite" });
+    }
+  });
+
+  app.patch("/api/franchise/members/:id/status", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const enabled = await storage.isFranchiseEnabled(userId);
+      if (!enabled) return res.status(403).json({ message: "Franchise not enabled" });
+      const group = await storage.getFranchiseGroupByOwner(userId);
+      if (!group) return res.status(404).json({ message: "No franchise group found" });
+      const existingMember = await storage.getFranchiseMember(req.params.id);
+      if (!existingMember || existingMember.franchiseGroupId !== group.id) {
+        return res.status(403).json({ message: "Member does not belong to your franchise group" });
+      }
+      const { status } = req.body;
+      if (!['active', 'suspended', 'removed'].includes(status)) {
+        return res.status(400).json({ message: "Invalid status" });
+      }
+      const member = await storage.updateFranchiseMember(req.params.id, { status });
+      res.json(member);
+    } catch (error) {
+      console.error("Failed to update member status:", error);
+      res.status(500).json({ message: "Failed to update member status" });
+    }
+  });
+
+  app.delete("/api/franchise/members/:id", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const enabled = await storage.isFranchiseEnabled(userId);
+      if (!enabled) return res.status(403).json({ message: "Franchise not enabled" });
+      const group = await storage.getFranchiseGroupByOwner(userId);
+      if (!group) return res.status(404).json({ message: "No franchise group found" });
+      const existingMember = await storage.getFranchiseMember(req.params.id);
+      if (!existingMember || existingMember.franchiseGroupId !== group.id) {
+        return res.status(403).json({ message: "Member does not belong to your franchise group" });
+      }
+      await storage.deleteFranchiseMember(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to delete franchise member:", error);
+      res.status(500).json({ message: "Failed to delete franchise member" });
+    }
+  });
+
   // ===== Global App Settings Routes =====
   
   // Get plan settings for all authenticated users (for UI feature gating)

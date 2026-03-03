@@ -228,6 +228,222 @@ const ENGAGEMENT_STATUS_CONFIG: Record<string, { label: string; color: string; b
   NEVER_LOGGED_IN: { label: 'Never Logged In', color: 'text-gray-700', bg: 'bg-gray-100' },
 };
 
+function FranchiseTab({ tenants }: { tenants: any[] }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [selectedOwnerId, setSelectedOwnerId] = useState("");
+  const [groupName, setGroupName] = useState("");
+  const [hqFee, setHqFee] = useState("199");
+  const [franchiseeFee, setFranchiseeFee] = useState("129");
+  const [platformShareVal, setPlatformShareVal] = useState("79");
+  const [ownerShareVal, setOwnerShareVal] = useState("50");
+  const [groupNotes, setGroupNotes] = useState("");
+  const [detailGroupId, setDetailGroupId] = useState<string | null>(null);
+
+  const { data: franchiseGroups = [], isLoading } = useQuery<any[]>({
+    queryKey: ["admin-franchise-groups"],
+    queryFn: () => fetch("/api/admin/franchise-groups").then(r => r.json()),
+  });
+
+  const { data: detailMembers = [] } = useQuery<any[]>({
+    queryKey: ["admin-franchise-members", detailGroupId],
+    queryFn: () => fetch(`/api/franchise/members`).then(r => r.json()),
+    enabled: false,
+  });
+
+  const createGroupMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await fetch("/api/admin/franchise-groups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      if (!res.ok) { const err = await res.json(); throw new Error(err.message); }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-franchise-groups"] });
+      setCreateDialogOpen(false);
+      setSelectedOwnerId(""); setGroupName(""); setGroupNotes("");
+      toast({ title: "Franchise group created" });
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+
+  const deleteGroupMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/admin/franchise-groups/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-franchise-groups"] });
+      toast({ title: "Franchise group deleted" });
+    },
+  });
+
+  const toggleFranchiseMutation = useMutation({
+    mutationFn: async ({ tenantId, enabled }: { tenantId: string; enabled: boolean }) => {
+      const res = await fetch(`/api/admin/tenants/${tenantId}/franchise`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) });
+      if (!res.ok) throw new Error("Failed to toggle");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-franchise-groups"] });
+      toast({ title: "Franchise mode updated" });
+    },
+  });
+
+  const ownerTenants = tenants.filter(t => t.status !== 'suspended');
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Franchise Groups</CardTitle>
+              <CardDescription>Manage franchise/licence holders and their sub-schools</CardDescription>
+            </div>
+            <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+              <DialogTrigger asChild>
+                <Button data-testid="button-create-franchise">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Create Franchise Group
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Create Franchise Group</DialogTitle>
+                  <DialogDescription>Set up a new franchise/licence holder</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div>
+                    <Label>HQ Owner (School)</Label>
+                    <Select value={selectedOwnerId} onValueChange={setSelectedOwnerId}>
+                      <SelectTrigger data-testid="select-franchise-owner">
+                        <SelectValue placeholder="Select a school owner..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ownerTenants.map(t => (
+                          <SelectItem key={t.id} value={t.id}>
+                            {t.schoolName || t.email} ({t.email})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Franchise Name</Label>
+                    <Input data-testid="input-franchise-name" value={groupName} onChange={e => setGroupName(e.target.value)} placeholder="e.g. ABC Martial Arts Network" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>HQ Monthly Fee (£)</Label>
+                      <Input data-testid="input-hq-fee" type="number" value={hqFee} onChange={e => setHqFee(e.target.value)} />
+                    </div>
+                    <div>
+                      <Label>Franchisee Monthly Fee (£)</Label>
+                      <Input data-testid="input-franchisee-fee" type="number" value={franchiseeFee} onChange={e => setFranchiseeFee(e.target.value)} />
+                    </div>
+                    <div>
+                      <Label>Platform Share (£)</Label>
+                      <Input data-testid="input-platform-share" type="number" value={platformShareVal} onChange={e => setPlatformShareVal(e.target.value)} />
+                    </div>
+                    <div>
+                      <Label>Owner Share (£)</Label>
+                      <Input data-testid="input-owner-share" type="number" value={ownerShareVal} onChange={e => setOwnerShareVal(e.target.value)} />
+                    </div>
+                  </div>
+                  <div>
+                    <Label>Notes</Label>
+                    <Input data-testid="input-franchise-notes" value={groupNotes} onChange={e => setGroupNotes(e.target.value)} placeholder="Optional notes..." />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setCreateDialogOpen(false)}>Cancel</Button>
+                  <Button
+                    data-testid="button-save-franchise"
+                    disabled={!selectedOwnerId || !groupName || createGroupMutation.isPending}
+                    onClick={() => createGroupMutation.mutate({
+                      ownerId: selectedOwnerId,
+                      name: groupName,
+                      hqMonthlyFee: Math.round(parseFloat(hqFee) * 100),
+                      franchiseeMonthlyFee: Math.round(parseFloat(franchiseeFee) * 100),
+                      platformShare: Math.round(parseFloat(platformShareVal) * 100),
+                      ownerShare: Math.round(parseFloat(ownerShareVal) * 100),
+                      notes: groupNotes || null,
+                    })}
+                  >
+                    {createGroupMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                    Create
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
+          ) : franchiseGroups.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <Building2 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No franchise groups yet</p>
+              <p className="text-sm mt-1">Create one to start offering franchise access to school owners</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {franchiseGroups.map((group: any) => (
+                <div key={group.id} className="border rounded-lg p-4" data-testid={`franchise-group-${group.id}`}>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-2">
+                        <h3 className="font-semibold text-lg">{group.name}</h3>
+                        <Badge variant={group.isActive ? "default" : "secondary"}>
+                          {group.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                        <Badge variant="outline" className="text-blue-600">
+                          {group.memberCount} {group.memberCount === 1 ? 'school' : 'schools'}
+                        </Badge>
+                      </div>
+                      <div className="text-sm text-muted-foreground mb-2">
+                        HQ: {group.ownerName || group.ownerEmail}
+                      </div>
+                      <div className="flex flex-wrap gap-4 text-sm">
+                        <span>HQ Fee: <strong>£{(group.hqMonthlyFee / 100).toFixed(2)}/mo</strong></span>
+                        <span>Per School: <strong>£{(group.franchiseeMonthlyFee / 100).toFixed(2)}/mo</strong></span>
+                        <span className="text-green-600">Platform: <strong>£{(group.platformShare / 100).toFixed(2)}</strong></span>
+                        <span className="text-blue-600">Owner: <strong>£{(group.ownerShare / 100).toFixed(2)}</strong></span>
+                      </div>
+                      {group.notes && <p className="text-sm text-muted-foreground mt-2 italic">{group.notes}</p>}
+                      <div className="mt-3 p-3 bg-muted/30 rounded text-sm">
+                        <strong>Estimated Monthly Revenue:</strong>{' '}
+                        Platform: £{((group.hqMonthlyFee + group.memberCount * group.platformShare) / 100).toFixed(2)}{' · '}
+                        Owner: £{((group.memberCount * group.ownerShare) / 100).toFixed(2)}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="ghost" size="icon"
+                        data-testid={`button-delete-franchise-${group.id}`}
+                        onClick={() => {
+                          if (confirm("Delete this franchise group? This will remove all members and disable franchise mode for the owner.")) {
+                            deleteGroupMutation.mutate(group.id);
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export default function MasterDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -912,6 +1128,10 @@ export default function MasterDashboard() {
             <TabsTrigger value="engagement" data-testid="tab-engagement">
               <Gauge className="h-4 w-4 mr-2" />
               Engagement
+            </TabsTrigger>
+            <TabsTrigger value="franchise" data-testid="tab-franchise">
+              <Building2 className="h-4 w-4 mr-2" />
+              Franchise
             </TabsTrigger>
           </TabsList>
 
@@ -2241,6 +2461,10 @@ export default function MasterDashboard() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="franchise" className="mt-6">
+            <FranchiseTab tenants={tenants} />
           </TabsContent>
         </Tabs>
       </div>

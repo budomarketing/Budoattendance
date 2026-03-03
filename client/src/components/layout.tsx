@@ -34,9 +34,11 @@ import {
   UserSearch,
   CalendarCheck,
   CalendarDays,
-  PoundSterling
+  PoundSterling,
+  Network
 } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
@@ -125,6 +127,13 @@ export default function Layout({ children }: LayoutProps) {
 
   const { can, role } = usePermissions();
   const { hasFeature } = usePlanFeatures();
+
+  const { data: franchiseStatus } = useQuery<{ enabled: boolean }>({
+    queryKey: ["franchise-status"],
+    queryFn: () => fetch("/api/franchise/status").then(r => r.json()),
+    staleTime: 60000,
+  });
+  const isFranchiseEnabled = franchiseStatus?.enabled === true;
 
   type NavItem = { name: string; href: string; icon: any; permission: Permission; feature?: string };
 
@@ -229,6 +238,22 @@ export default function Layout({ children }: LayoutProps) {
             >
               <ShieldCheck className={`w-5 h-5 ${location === "/admin" ? "text-orange-500" : "group-hover:text-orange-500 transition-colors"}`} />
               {t('nav.masterDashboard')}
+            </div>
+          </Link>
+        )}
+
+        {isFranchiseEnabled && (
+          <Link href="/franchise">
+            <div
+              className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                location === "/franchise"
+                  ? "bg-purple-500/20 text-purple-400 shadow-sm border-l-4 border-purple-500"
+                  : "hover:bg-purple-500/10 hover:text-purple-400 text-sidebar-foreground/80"
+              }`}
+              data-testid="nav-franchise"
+            >
+              <Network className={`w-5 h-5 ${location === "/franchise" ? "text-purple-500" : "group-hover:text-purple-500 transition-colors"}`} />
+              Franchise Network
             </div>
           </Link>
         )}

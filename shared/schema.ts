@@ -2062,3 +2062,39 @@ export const webhookEventLogs = pgTable("webhook_event_logs", {
   status: text("status").notNull().default("OK"),
   errorMessage: text("error_message"),
 });
+
+// Franchise Groups — HQ franchise/licence holders
+export const franchiseGroups = pgTable("franchise_groups", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ownerId: varchar("owner_id").notNull(), // HQ owner userId
+  name: text("name").notNull(),
+  isActive: integer("is_active").notNull().default(1),
+  hqMonthlyFee: integer("hq_monthly_fee").notNull().default(19900), // £199 in pence
+  franchiseeMonthlyFee: integer("franchisee_monthly_fee").notNull().default(12900), // £129 in pence
+  platformShare: integer("platform_share").notNull().default(7900), // £79 in pence
+  ownerShare: integer("owner_share").notNull().default(5000), // £50 in pence
+  notes: text("notes"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertFranchiseGroupSchema = createInsertSchema(franchiseGroups).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertFranchiseGroup = z.infer<typeof insertFranchiseGroupSchema>;
+export type FranchiseGroup = typeof franchiseGroups.$inferSelect;
+
+// Franchise Members — sub-schools linked to a franchise group
+export const franchiseMembers = pgTable("franchise_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  franchiseGroupId: varchar("franchise_group_id").notNull(),
+  schoolUserId: varchar("school_user_id"), // franchisee owner userId, null until accepted
+  status: text("status").notNull().default("pending"), // pending | active | suspended | removed
+  joinedAt: text("joined_at"),
+  inviteEmail: text("invite_email").notNull(),
+  inviteCode: varchar("invite_code").notNull(),
+  schoolName: text("school_name"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertFranchiseMemberSchema = createInsertSchema(franchiseMembers).omit({ id: true, createdAt: true });
+export type InsertFranchiseMember = z.infer<typeof insertFranchiseMemberSchema>;
+export type FranchiseMember = typeof franchiseMembers.$inferSelect;

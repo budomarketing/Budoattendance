@@ -289,6 +289,12 @@ import {
   timesheetEntries,
   type TimesheetEntry,
   type InsertTimesheetEntry,
+  franchiseGroups,
+  franchiseMembers,
+  type FranchiseGroup,
+  type InsertFranchiseGroup,
+  type FranchiseMember,
+  type InsertFranchiseMember,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -924,6 +930,26 @@ export interface IStorage {
   deleteTimesheetEntriesByTimesheet(userId: string, timesheetId: string): Promise<void>;
   getTimesheetsByInstructor(userId: string, instructorId: string): Promise<Timesheet[]>;
   getTimesheetEntriesByInstructor(userId: string, timesheetId: string, instructorId: string): Promise<TimesheetEntry[]>;
+
+  // Franchise Groups
+  getFranchiseGroups(): Promise<(FranchiseGroup & { memberCount: number; ownerEmail: string; ownerName: string })[]>;
+  getFranchiseGroup(id: string): Promise<FranchiseGroup | undefined>;
+  getFranchiseGroupByOwner(ownerId: string): Promise<FranchiseGroup | undefined>;
+  createFranchiseGroup(data: InsertFranchiseGroup): Promise<FranchiseGroup>;
+  updateFranchiseGroup(id: string, data: Partial<InsertFranchiseGroup>): Promise<FranchiseGroup>;
+  deleteFranchiseGroup(id: string): Promise<void>;
+
+  // Franchise Members
+  getFranchiseMembers(franchiseGroupId: string): Promise<(FranchiseMember & { studentCount?: number })[]>;
+  getFranchiseMember(id: string): Promise<FranchiseMember | undefined>;
+  getFranchiseMemberByInviteCode(inviteCode: string): Promise<FranchiseMember | undefined>;
+  createFranchiseMember(data: InsertFranchiseMember): Promise<FranchiseMember>;
+  updateFranchiseMember(id: string, data: Partial<InsertFranchiseMember>): Promise<FranchiseMember>;
+  deleteFranchiseMember(id: string): Promise<void>;
+
+  // Franchise tenant setting
+  setFranchiseEnabled(userId: string, enabled: boolean): Promise<void>;
+  isFranchiseEnabled(userId: string): Promise<boolean>;
 }
 
 // Tenant info for master dashboard
@@ -5205,6 +5231,102 @@ export class DatabaseStorage implements IStorage {
         eq(timesheetEntries.instructorId, instructorId)
       ))
       .orderBy(asc(timesheetEntries.date), asc(timesheetEntries.startTime));
+  }
+  // Franchise Groups
+  async getFranchiseGroups(): Promise<(FranchiseGroup & { memberCount: number; ownerEmail: string; ownerName: string })[]> {
+    const groups = await db.select().from(franchiseGroups).orderBy(desc(franchiseGroups.createdAt));
+    const results = [];
+    for (const group of groups) {
+      const members = await db.select().from(franchiseMembers)
+        .where(and(eq(franchiseMembers.franchiseGroupId, group.id), eq(franchiseMembers.status, 'active')));
+      const [owner] = await db.select().from(users).where(eq(users.id, group.ownerId));
+      results.push({
+        ...group,
+        memberCount: members.length,
+        ownerEmail: owner?.email || '',
+        ownerName: owner ? `${owner.firstName || ''} ${owner.lastName || ''}`.trim() : '',
+      });
+    }
+    return results;
+  }
+
+  async getFranchiseGroup(id: string): Promise<FranchiseGroup | undefined> {
+    const [group] = await db.select().from(franchiseGroups).where(eq(franchiseGroups.id, id));
+    return group;
+  }
+
+  async getFranchiseGroupByOwner(ownerId: string): Promise<FranchiseGroup | undefined> {
+    const [group] = await db.select().from(franchiseGroups).where(eq(franchiseGroups.ownerId, ownerId));
+    return group;
+  }
+
+  async createFranchiseGroup(data: InsertFranchiseGroup): Promise<FranchiseGroup> {
+    const [group] = await db.insert(franchiseGroups).values(data).returning();
+    return group;
+  }
+
+  async updateFranchiseGroup(id: string, data: Partial<InsertFranchiseGroup>): Promise<FranchiseGroup> {
+    const [group] = await db.update(franchiseGroups).set({ ...data, updatedAt: new Date().toISOString() })
+      .where(eq(franchiseGroups.id, id)).returning();
+    return group;
+  }
+
+  async deleteFranchiseGroup(id: string): Promise<void> {
+    await db.delete(franchiseMembers).where(eq(franchiseMembers.franchiseGroupId, id));
+    await db.delete(franchiseGroups).where(eq(franchiseGroups.id, id));
+  }
+
+  // Franchise Members
+  async getFranchiseMembers(franchiseGroupId: string): Promise<(FranchiseMember & { studentCount?: number })[]> {
+    const members = await db.select().from(franchiseMembers)
+      .where(eq(franchiseMembers.franchiseGroupId, franchiseGroupId))
+      .orderBy(desc(franchiseMembers.createdAt));
+    const results = [];
+    for (const member of members) {
+      let studentCount = 0;
+      if (member.schoolUserId) {
+        const studentRows = await db.select().from(students)
+          .where(eq(students.userId, member.schoolUserId));
+        studentCount = studentRows.length;
+      }
+      results.push({ ...member, studentCount });
+    }
+    return results;
+  }
+
+  async getFranchiseMember(id: string): Promise<FranchiseMember | undefined> {
+    const [member] = await db.select().from(franchiseMembers).where(eq(franchiseMembers.id, id));
+    return member;
+  }
+
+  async getFranchiseMemberByInviteCode(inviteCode: string): Promise<FranchiseMember | undefined> {
+    const [member] = await db.select().from(franchiseMembers).where(eq(franchiseMembers.inviteCode, inviteCode));
+    return member;
+  }
+
+  async createFranchiseMember(data: InsertFranchiseMember): Promise<FranchiseMember> {
+    const [member] = await db.insert(franchiseMembers).values(data).returning();
+    return member;
+  }
+
+  async updateFranchiseMember(id: string, data: Partial<InsertFranchiseMember>): Promise<FranchiseMember> {
+    const [member] = await db.update(franchiseMembers).set(data)
+      .where(eq(franchiseMembers.id, id)).returning();
+    return member;
+  }
+
+  async deleteFranchiseMember(id: string): Promise<void> {
+    await db.delete(franchiseMembers).where(eq(franchiseMembers.id, id));
+  }
+
+  // Franchise tenant setting
+  async setFranchiseEnabled(userId: string, enabled: boolean): Promise<void> {
+    await pool.query('UPDATE tenant_settings SET franchise_enabled = $1 WHERE user_id = $2', [enabled ? 1 : 0, userId]);
+  }
+
+  async isFranchiseEnabled(userId: string): Promise<boolean> {
+    const result = await pool.query('SELECT franchise_enabled FROM tenant_settings WHERE user_id = $1', [userId]);
+    return result.rows.length > 0 && result.rows[0].franchise_enabled === 1;
   }
 }
 
