@@ -2074,6 +2074,11 @@ export const franchiseGroups = pgTable("franchise_groups", {
   platformShare: integer("platform_share").notNull().default(7900), // £79 in pence
   ownerShare: integer("owner_share").notNull().default(5000), // £50 in pence
   notes: text("notes"),
+  platformName: text("platform_name"),
+  logoUrl: text("logo_url"),
+  primaryColor: text("primary_color").default("#7c3aed"),
+  supportEmail: text("support_email"),
+  tagline: text("tagline"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
 });

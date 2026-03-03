@@ -40,7 +40,12 @@ import {
   Ban,
   Play,
   Timer,
-  KeyRound
+  KeyRound,
+  Paintbrush,
+  UserPlus,
+  Eye,
+  ChevronRight,
+  Palette,
 } from "lucide-react";
 import {
   Select,
@@ -239,17 +244,15 @@ function FranchiseTab({ tenants }: { tenants: any[] }) {
   const [platformShareVal, setPlatformShareVal] = useState("79");
   const [ownerShareVal, setOwnerShareVal] = useState("50");
   const [groupNotes, setGroupNotes] = useState("");
-  const [detailGroupId, setDetailGroupId] = useState<string | null>(null);
+  const [expandedGroupId, setExpandedGroupId] = useState<string | null>(null);
+  const [addSchoolGroupId, setAddSchoolGroupId] = useState<string | null>(null);
+  const [addSchoolSelectedId, setAddSchoolSelectedId] = useState("");
+  const [brandingGroupId, setBrandingGroupId] = useState<string | null>(null);
+  const [brandingForm, setBrandingForm] = useState({ platformName: "", logoUrl: "", primaryColor: "#7c3aed", supportEmail: "", tagline: "" });
 
   const { data: franchiseGroups = [], isLoading } = useQuery<any[]>({
     queryKey: ["admin-franchise-groups"],
     queryFn: () => fetch("/api/admin/franchise-groups").then(r => r.json()),
-  });
-
-  const { data: detailMembers = [] } = useQuery<any[]>({
-    queryKey: ["admin-franchise-members", detailGroupId],
-    queryFn: () => fetch(`/api/franchise/members`).then(r => r.json()),
-    enabled: false,
   });
 
   const createGroupMutation = useMutation({
@@ -279,19 +282,50 @@ function FranchiseTab({ tenants }: { tenants: any[] }) {
     },
   });
 
-  const toggleFranchiseMutation = useMutation({
-    mutationFn: async ({ tenantId, enabled }: { tenantId: string; enabled: boolean }) => {
-      const res = await fetch(`/api/admin/tenants/${tenantId}/franchise`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) });
-      if (!res.ok) throw new Error("Failed to toggle");
+  const addSchoolMutation = useMutation({
+    mutationFn: async ({ groupId, schoolUserId, schoolEmail, schoolName }: { groupId: string; schoolUserId: string; schoolEmail: string; schoolName: string }) => {
+      const res = await fetch(`/api/admin/franchise-groups/${groupId}/add-school`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ schoolUserId, schoolEmail, schoolName }),
+      });
+      if (!res.ok) { const err = await res.json(); throw new Error(err.message); }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-franchise-groups"] });
-      toast({ title: "Franchise mode updated" });
+      setAddSchoolGroupId(null);
+      setAddSchoolSelectedId("");
+      toast({ title: "School added to franchise group" });
     },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+
+  const updateBrandingMutation = useMutation({
+    mutationFn: async ({ groupId, branding }: { groupId: string; branding: any }) => {
+      const res = await fetch(`/api/admin/franchise-groups/${groupId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(branding),
+      });
+      if (!res.ok) throw new Error("Failed to update branding");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-franchise-groups"] });
+      setBrandingGroupId(null);
+      toast({ title: "White-label branding updated" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to update branding.", variant: "destructive" }),
   });
 
   const ownerTenants = tenants.filter(t => t.status !== 'suspended');
+
+  const getAvailableSchools = (group: any) => {
+    const memberUserIds = new Set((group.members || []).filter((m: any) => m.status !== 'removed').map((m: any) => m.schoolUserId));
+    memberUserIds.add(group.ownerId);
+    return ownerTenants.filter(t => !memberUserIds.has(t.id));
+  };
 
   return (
     <div className="space-y-6">
@@ -391,51 +425,258 @@ function FranchiseTab({ tenants }: { tenants: any[] }) {
             </div>
           ) : (
             <div className="space-y-4">
-              {franchiseGroups.map((group: any) => (
-                <div key={group.id} className="border rounded-lg p-4" data-testid={`franchise-group-${group.id}`}>
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="font-semibold text-lg">{group.name}</h3>
-                        <Badge variant={group.isActive ? "default" : "secondary"}>
-                          {group.isActive ? "Active" : "Inactive"}
-                        </Badge>
-                        <Badge variant="outline" className="text-blue-600">
-                          {group.memberCount} {group.memberCount === 1 ? 'school' : 'schools'}
-                        </Badge>
-                      </div>
-                      <div className="text-sm text-muted-foreground mb-2">
-                        HQ: {group.ownerName || group.ownerEmail}
-                      </div>
-                      <div className="flex flex-wrap gap-4 text-sm">
-                        <span>HQ Fee: <strong>£{(group.hqMonthlyFee / 100).toFixed(2)}/mo</strong></span>
-                        <span>Per School: <strong>£{(group.franchiseeMonthlyFee / 100).toFixed(2)}/mo</strong></span>
-                        <span className="text-green-600">Platform: <strong>£{(group.platformShare / 100).toFixed(2)}</strong></span>
-                        <span className="text-blue-600">Owner: <strong>£{(group.ownerShare / 100).toFixed(2)}</strong></span>
-                      </div>
-                      {group.notes && <p className="text-sm text-muted-foreground mt-2 italic">{group.notes}</p>}
-                      <div className="mt-3 p-3 bg-muted/30 rounded text-sm">
-                        <strong>Estimated Monthly Revenue:</strong>{' '}
-                        Platform: £{((group.hqMonthlyFee + group.memberCount * group.platformShare) / 100).toFixed(2)}{' · '}
-                        Owner: £{((group.memberCount * group.ownerShare) / 100).toFixed(2)}
+              {franchiseGroups.map((group: any) => {
+                const isExpanded = expandedGroupId === group.id;
+                const availableSchools = getAvailableSchools(group);
+                return (
+                  <div key={group.id} className="border rounded-lg" data-testid={`franchise-group-${group.id}`}>
+                    <div className="p-4">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-3 mb-2">
+                            <h3 className="font-semibold text-lg">{group.name}</h3>
+                            <Badge variant={group.isActive ? "default" : "secondary"}>
+                              {group.isActive ? "Active" : "Inactive"}
+                            </Badge>
+                            <Badge variant="outline" className="text-blue-600">
+                              {group.memberCount} {group.memberCount === 1 ? 'school' : 'schools'}
+                            </Badge>
+                            {group.platformName && (
+                              <Badge variant="outline" className="text-purple-600">
+                                <Palette className="h-3 w-3 mr-1" />
+                                White-labelled
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="text-sm text-muted-foreground mb-2">
+                            HQ: {group.ownerName || group.ownerEmail}
+                          </div>
+                          <div className="flex flex-wrap gap-4 text-sm">
+                            <span>HQ Fee: <strong>£{(group.hqMonthlyFee / 100).toFixed(2)}/mo</strong></span>
+                            <span>Per School: <strong>£{(group.franchiseeMonthlyFee / 100).toFixed(2)}/mo</strong></span>
+                            <span className="text-green-600">Platform: <strong>£{(group.platformShare / 100).toFixed(2)}</strong></span>
+                            <span className="text-blue-600">Owner: <strong>£{(group.ownerShare / 100).toFixed(2)}</strong></span>
+                          </div>
+                          {group.notes && <p className="text-sm text-muted-foreground mt-2 italic">{group.notes}</p>}
+                          <div className="mt-3 p-3 bg-muted/30 rounded text-sm">
+                            <strong>Estimated Monthly Revenue:</strong>{' '}
+                            Platform: £{((group.hqMonthlyFee + group.memberCount * group.platformShare) / 100).toFixed(2)}{' · '}
+                            Owner: £{((group.memberCount * group.ownerShare) / 100).toFixed(2)}
+                          </div>
+                        </div>
+                        <div className="flex gap-1">
+                          <Button
+                            variant="ghost" size="icon"
+                            data-testid={`button-add-school-${group.id}`}
+                            title="Add school to group"
+                            onClick={() => { setAddSchoolGroupId(addSchoolGroupId === group.id ? null : group.id); setAddSchoolSelectedId(""); }}
+                          >
+                            <UserPlus className="h-4 w-4 text-blue-600" />
+                          </Button>
+                          <Button
+                            variant="ghost" size="icon"
+                            data-testid={`button-branding-${group.id}`}
+                            title="White-label branding"
+                            onClick={() => {
+                              if (brandingGroupId === group.id) { setBrandingGroupId(null); return; }
+                              setBrandingGroupId(group.id);
+                              setBrandingForm({
+                                platformName: group.platformName || "",
+                                logoUrl: group.logoUrl || "",
+                                primaryColor: group.primaryColor || "#7c3aed",
+                                supportEmail: group.supportEmail || "",
+                                tagline: group.tagline || "",
+                              });
+                            }}
+                          >
+                            <Paintbrush className="h-4 w-4 text-purple-600" />
+                          </Button>
+                          <Button
+                            variant="ghost" size="icon"
+                            data-testid={`button-expand-franchise-${group.id}`}
+                            onClick={() => setExpandedGroupId(isExpanded ? null : group.id)}
+                          >
+                            {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                          </Button>
+                          <Button
+                            variant="ghost" size="icon"
+                            data-testid={`button-delete-franchise-${group.id}`}
+                            onClick={() => {
+                              if (confirm("Delete this franchise group? This will remove all members and disable franchise mode for the owner.")) {
+                                deleteGroupMutation.mutate(group.id);
+                              }
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
                       </div>
                     </div>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="ghost" size="icon"
-                        data-testid={`button-delete-franchise-${group.id}`}
-                        onClick={() => {
-                          if (confirm("Delete this franchise group? This will remove all members and disable franchise mode for the owner.")) {
-                            deleteGroupMutation.mutate(group.id);
-                          }
-                        }}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
+
+                    {addSchoolGroupId === group.id && (
+                      <div className="border-t px-4 py-3 bg-blue-50/50 dark:bg-blue-950/20">
+                        <div className="flex items-center gap-2 mb-2">
+                          <UserPlus className="h-4 w-4 text-blue-600" />
+                          <span className="font-medium text-sm">Add School to Group</span>
+                        </div>
+                        <div className="flex gap-3 items-end">
+                          <div className="flex-1">
+                            <Select value={addSchoolSelectedId} onValueChange={setAddSchoolSelectedId}>
+                              <SelectTrigger data-testid={`select-add-school-${group.id}`}>
+                                <SelectValue placeholder="Select a school to add..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {availableSchools.length === 0 ? (
+                                  <SelectItem value="_none" disabled>No available schools</SelectItem>
+                                ) : (
+                                  availableSchools.map(t => (
+                                    <SelectItem key={t.id} value={t.id}>
+                                      {t.schoolName || t.email} ({t.email})
+                                    </SelectItem>
+                                  ))
+                                )}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <Button
+                            size="sm"
+                            disabled={!addSchoolSelectedId || addSchoolMutation.isPending}
+                            data-testid={`button-confirm-add-school-${group.id}`}
+                            onClick={() => {
+                              const tenant = ownerTenants.find(t => t.id === addSchoolSelectedId);
+                              if (tenant) {
+                                addSchoolMutation.mutate({
+                                  groupId: group.id,
+                                  schoolUserId: tenant.id,
+                                  schoolEmail: tenant.email,
+                                  schoolName: tenant.schoolName || "",
+                                });
+                              }
+                            }}
+                          >
+                            {addSchoolMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Plus className="h-4 w-4 mr-1" />}
+                            Add
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => setAddSchoolGroupId(null)}>
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {brandingGroupId === group.id && (
+                      <div className="border-t px-4 py-3 bg-purple-50/50 dark:bg-purple-950/20">
+                        <div className="flex items-center gap-2 mb-3">
+                          <Palette className="h-4 w-4 text-purple-600" />
+                          <span className="font-medium text-sm">White-Label Branding</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mb-3">
+                          Customise how the platform appears for this franchise's schools. Leave blank to use default Budo Attendance branding.
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <Label className="text-xs">Platform Name</Label>
+                            <Input
+                              data-testid={`input-branding-name-${group.id}`}
+                              value={brandingForm.platformName}
+                              onChange={e => setBrandingForm(f => ({ ...f, platformName: e.target.value }))}
+                              placeholder="e.g. ABC Martial Arts System"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-xs">Logo URL</Label>
+                            <Input
+                              data-testid={`input-branding-logo-${group.id}`}
+                              value={brandingForm.logoUrl}
+                              onChange={e => setBrandingForm(f => ({ ...f, logoUrl: e.target.value }))}
+                              placeholder="https://example.com/logo.png"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-xs">Primary Colour</Label>
+                            <div className="flex gap-2">
+                              <input
+                                type="color"
+                                value={brandingForm.primaryColor}
+                                onChange={e => setBrandingForm(f => ({ ...f, primaryColor: e.target.value }))}
+                                className="w-10 h-9 rounded border cursor-pointer"
+                                data-testid={`input-branding-color-${group.id}`}
+                              />
+                              <Input
+                                value={brandingForm.primaryColor}
+                                onChange={e => setBrandingForm(f => ({ ...f, primaryColor: e.target.value }))}
+                                placeholder="#7c3aed"
+                                className="flex-1"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <Label className="text-xs">Support Email</Label>
+                            <Input
+                              data-testid={`input-branding-email-${group.id}`}
+                              value={brandingForm.supportEmail}
+                              onChange={e => setBrandingForm(f => ({ ...f, supportEmail: e.target.value }))}
+                              placeholder="support@example.com"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <Label className="text-xs">Tagline</Label>
+                            <Input
+                              data-testid={`input-branding-tagline-${group.id}`}
+                              value={brandingForm.tagline}
+                              onChange={e => setBrandingForm(f => ({ ...f, tagline: e.target.value }))}
+                              placeholder="e.g. Building Champions Together"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex justify-end gap-2 mt-3">
+                          <Button variant="ghost" size="sm" onClick={() => setBrandingGroupId(null)}>Cancel</Button>
+                          <Button
+                            size="sm"
+                            data-testid={`button-save-branding-${group.id}`}
+                            disabled={updateBrandingMutation.isPending}
+                            onClick={() => updateBrandingMutation.mutate({ groupId: group.id, branding: brandingForm })}
+                          >
+                            {updateBrandingMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Check className="h-4 w-4 mr-1" />}
+                            Save Branding
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {isExpanded && (
+                      <div className="border-t px-4 py-3 bg-muted/30">
+                        <h4 className="font-medium text-sm mb-2">Member Schools</h4>
+                        {!group.members || group.members.length === 0 ? (
+                          <p className="text-sm text-muted-foreground py-2">No schools added yet. Use the + button above to add schools.</p>
+                        ) : (
+                          <div className="space-y-2">
+                            {group.members.map((member: any) => (
+                              <div key={member.id} className="flex items-center justify-between py-2 px-3 bg-background rounded border text-sm">
+                                <div className="flex items-center gap-3">
+                                  <Building2 className="h-4 w-4 text-muted-foreground" />
+                                  <span className="font-medium">{member.schoolName || member.inviteEmail}</span>
+                                  <Badge variant="outline" className={
+                                    member.status === 'active' ? 'text-green-600 border-green-200' :
+                                    member.status === 'suspended' ? 'text-red-600 border-red-200' :
+                                    member.status === 'pending' ? 'text-amber-600 border-amber-200' :
+                                    'text-gray-600 border-gray-200'
+                                  }>
+                                    {member.status}
+                                  </Badge>
+                                </div>
+                                <span className="text-muted-foreground text-xs">
+                                  {member.joinedAt ? new Date(member.joinedAt).toLocaleDateString("en-GB") : "Pending"}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>

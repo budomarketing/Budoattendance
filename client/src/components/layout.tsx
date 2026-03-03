@@ -135,6 +135,13 @@ export default function Layout({ children }: LayoutProps) {
   });
   const isFranchiseEnabled = franchiseStatus?.enabled === true;
 
+  const { data: franchiseBranding } = useQuery<{ branded: boolean; platformName?: string; logoUrl?: string; primaryColor?: string; tagline?: string }>({
+    queryKey: ["franchise-branding"],
+    queryFn: () => fetch("/api/franchise/branding").then(r => r.json()),
+    staleTime: 300000,
+  });
+  const isBranded = franchiseBranding?.branded === true;
+
   type NavItem = { name: string; href: string; icon: any; permission: Permission; feature?: string };
 
   const navigation: NavItem[] = [
@@ -212,17 +219,30 @@ export default function Layout({ children }: LayoutProps) {
 
   const filteredNavigation = filterByPermissionAndFeature(navigation);
 
+  const brandedColor = isBranded && franchiseBranding?.primaryColor ? franchiseBranding.primaryColor : undefined;
+
   const SidebarContent = () => (
-    <div className="flex flex-col h-full bg-sidebar text-sidebar-foreground border-r border-sidebar-border">
+    <div
+      className="flex flex-col h-full bg-sidebar text-sidebar-foreground border-r border-sidebar-border"
+      style={brandedColor ? { '--franchise-accent': brandedColor } as React.CSSProperties : undefined}
+    >
       <div className="p-6 flex items-center gap-3">
         <img 
-          src="/assets/logo.png" 
-          alt="Budo Attendance Logo" 
+          src={isBranded && franchiseBranding?.logoUrl ? franchiseBranding.logoUrl : "/assets/logo.png"} 
+          alt={isBranded && franchiseBranding?.platformName ? `${franchiseBranding.platformName} Logo` : "Budo Attendance Logo"}
           className="w-10 h-10 object-contain"
         />
         <div>
-          <h1 className="text-xl font-display font-bold tracking-wider uppercase">Budo Attendance</h1>
+          <h1
+            className="text-xl font-display font-bold tracking-wider uppercase"
+            style={brandedColor ? { color: brandedColor } : undefined}
+          >
+            {isBranded && franchiseBranding?.platformName ? franchiseBranding.platformName : "Budo Attendance"}
+          </h1>
           <p className="text-xs text-sidebar-foreground/60">{schoolProfile.schoolName || "Global Management"}</p>
+          {isBranded && franchiseBranding?.tagline && (
+            <p className="text-xs text-sidebar-foreground/40 italic mt-0.5">{franchiseBranding.tagline}</p>
+          )}
         </div>
       </div>
 

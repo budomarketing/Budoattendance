@@ -1,10 +1,7 @@
-import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
@@ -14,7 +11,6 @@ import {
   Clock,
   Users,
   PoundSterling,
-  Send,
   Loader2,
   Ban,
   PlayCircle,
@@ -68,8 +64,6 @@ function formatPence(pence: number): string {
 export default function FranchiseDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteSchoolName, setInviteSchoolName] = useState("");
 
   const { data: franchiseStatus, isLoading: statusLoading } = useQuery<{ enabled: boolean }>({
     queryKey: ["franchise-status"],
@@ -107,26 +101,6 @@ export default function FranchiseDashboard() {
       </Layout>
     );
   }
-
-  const inviteMutation = useMutation({
-    mutationFn: async (payload: { email: string; schoolName?: string }) => {
-      const res = await apiRequest("POST", "/api/franchise/invite", payload);
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ message: "Failed to send invite" }));
-        throw new Error(err.message || "Failed to send invite");
-      }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["franchise-dashboard"] });
-      setInviteEmail("");
-      setInviteSchoolName("");
-      toast({ title: "Invite Sent", description: "The franchise invite has been sent successfully." });
-    },
-    onError: (err: Error) => {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-    },
-  });
 
   const statusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
@@ -172,17 +146,6 @@ export default function FranchiseDashboard() {
       toast({ title: "Error", description: "Failed to release member.", variant: "destructive" });
     },
   });
-
-  const handleSendInvite = () => {
-    if (!inviteEmail.trim()) {
-      toast({ title: "Email Required", description: "Please enter an email address.", variant: "destructive" });
-      return;
-    }
-    inviteMutation.mutate({
-      email: inviteEmail.trim(),
-      schoolName: inviteSchoolName.trim() || undefined,
-    });
-  };
 
   if (isLoading) {
     return (
@@ -298,58 +261,13 @@ export default function FranchiseDashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Invite a School</CardTitle>
-            <CardDescription>Send an invite to add a new school to your franchise network.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="flex-1">
-                <Label htmlFor="invite-email" className="sr-only">Email</Label>
-                <Input
-                  id="invite-email"
-                  type="email"
-                  placeholder="Email address *"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  data-testid="input-invite-email"
-                />
-              </div>
-              <div className="flex-1">
-                <Label htmlFor="invite-school-name" className="sr-only">School Name</Label>
-                <Input
-                  id="invite-school-name"
-                  type="text"
-                  placeholder="School name (optional)"
-                  value={inviteSchoolName}
-                  onChange={(e) => setInviteSchoolName(e.target.value)}
-                  data-testid="input-invite-school-name"
-                />
-              </div>
-              <Button
-                onClick={handleSendInvite}
-                disabled={inviteMutation.isPending}
-                data-testid="button-send-invite"
-              >
-                {inviteMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                ) : (
-                  <Send className="h-4 w-4 mr-2" />
-                )}
-                Send Invite
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
             <CardTitle>Network Schools</CardTitle>
             <CardDescription>All schools and pending invites in your franchise network.</CardDescription>
           </CardHeader>
           <CardContent>
             {members.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8" data-testid="text-no-members">
-                No schools in your network yet. Send an invite above to get started.
+                No schools in your network yet. Your platform administrator will add schools to your franchise group.
               </p>
             ) : (
               <div className="overflow-x-auto">

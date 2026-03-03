@@ -37,7 +37,9 @@ import {
   ghlIntegrations,
   ghlCalendarProgrammeMap,
   webhookEventLogs,
+  franchiseGroups,
 } from "@shared/schema";
+import type { FranchiseGroup } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
@@ -4729,6 +4731,36 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/admin/franchise-groups/:id/add-school", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const { schoolUserId, schoolEmail, schoolName } = req.body;
+      if (!schoolUserId || !schoolEmail) {
+        return res.status(400).json({ message: "School user ID and email are required" });
+      }
+      const group = await storage.getFranchiseGroup(req.params.id);
+      if (!group) return res.status(404).json({ message: "Franchise group not found" });
+
+      const existingMembers = await storage.getFranchiseMembers(group.id);
+      const alreadyMember = existingMembers.find(m => m.schoolUserId === schoolUserId && m.status !== 'removed');
+      if (alreadyMember) return res.status(400).json({ message: "This school is already in this franchise group" });
+
+      const inviteCode = `FRN-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
+      const member = await storage.createFranchiseMember({
+        franchiseGroupId: group.id,
+        schoolUserId,
+        status: "active",
+        joinedAt: new Date().toISOString(),
+        inviteEmail: schoolEmail,
+        inviteCode,
+        schoolName: schoolName || null,
+      });
+      res.json(member);
+    } catch (error) {
+      console.error("Failed to add school to franchise group:", error);
+      res.status(500).json({ message: "Failed to add school to franchise group" });
+    }
+  });
+
   // ===== Franchise Owner Routes =====
 
   app.get("/api/franchise/status", protectedRoute, async (req, res) => {
@@ -4738,6 +4770,37 @@ export async function registerRoutes(
       res.json({ enabled });
     } catch (error) {
       res.json({ enabled: false });
+    }
+  });
+
+  app.get("/api/franchise/branding", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      let group: FranchiseGroup | undefined;
+      group = await storage.getFranchiseGroupByOwner(userId);
+      if (!group) {
+        const allGroups = await storage.getFranchiseGroups();
+        for (const g of allGroups) {
+          const members = await storage.getFranchiseMembers(g.id);
+          if (members.some(m => m.schoolUserId === userId && m.status === 'active')) {
+            group = g;
+            break;
+          }
+        }
+      }
+      if (!group || (!group.platformName && !group.logoUrl && !group.primaryColor)) {
+        return res.json({ branded: false });
+      }
+      res.json({
+        branded: true,
+        platformName: group.platformName,
+        logoUrl: group.logoUrl,
+        primaryColor: group.primaryColor || '#7c3aed',
+        supportEmail: group.supportEmail,
+        tagline: group.tagline,
+      });
+    } catch (error) {
+      res.json({ branded: false });
     }
   });
 
@@ -4784,31 +4847,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/franchise/invite", protectedRoute, async (req, res) => {
-    try {
-      const userId = getUserId(req);
-      const enabled = await storage.isFranchiseEnabled(userId);
-      if (!enabled) return res.status(403).json({ message: "Franchise not enabled" });
-      const group = await storage.getFranchiseGroupByOwner(userId);
-      if (!group) return res.status(404).json({ message: "No franchise group found" });
-      const { email, schoolName } = req.body;
-      if (!email) return res.status(400).json({ message: "Email is required" });
-      const inviteCode = `FRN-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-      const member = await storage.createFranchiseMember({
-        franchiseGroupId: group.id,
-        inviteEmail: email,
-        inviteCode,
-        schoolName: schoolName || null,
-        status: 'pending',
-        schoolUserId: null,
-        joinedAt: null,
-      });
-      res.json(member);
-    } catch (error) {
-      console.error("Failed to send franchise invite:", error);
-      res.status(500).json({ message: "Failed to send franchise invite" });
-    }
-  });
+  
 
   app.patch("/api/franchise/members/:id/status", protectedRoute, async (req, res) => {
     try {

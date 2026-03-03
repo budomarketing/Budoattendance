@@ -932,7 +932,7 @@ export interface IStorage {
   getTimesheetEntriesByInstructor(userId: string, timesheetId: string, instructorId: string): Promise<TimesheetEntry[]>;
 
   // Franchise Groups
-  getFranchiseGroups(): Promise<(FranchiseGroup & { memberCount: number; ownerEmail: string; ownerName: string })[]>;
+  getFranchiseGroups(): Promise<(FranchiseGroup & { memberCount: number; ownerEmail: string; ownerName: string; members: FranchiseMember[] })[]>;
   getFranchiseGroup(id: string): Promise<FranchiseGroup | undefined>;
   getFranchiseGroupByOwner(ownerId: string): Promise<FranchiseGroup | undefined>;
   createFranchiseGroup(data: InsertFranchiseGroup): Promise<FranchiseGroup>;
@@ -5233,16 +5233,18 @@ export class DatabaseStorage implements IStorage {
       .orderBy(asc(timesheetEntries.date), asc(timesheetEntries.startTime));
   }
   // Franchise Groups
-  async getFranchiseGroups(): Promise<(FranchiseGroup & { memberCount: number; ownerEmail: string; ownerName: string })[]> {
+  async getFranchiseGroups(): Promise<(FranchiseGroup & { memberCount: number; ownerEmail: string; ownerName: string; members: FranchiseMember[] })[]> {
     const groups = await db.select().from(franchiseGroups).orderBy(desc(franchiseGroups.createdAt));
     const results = [];
     for (const group of groups) {
-      const members = await db.select().from(franchiseMembers)
-        .where(and(eq(franchiseMembers.franchiseGroupId, group.id), eq(franchiseMembers.status, 'active')));
+      const allMembers = await db.select().from(franchiseMembers)
+        .where(eq(franchiseMembers.franchiseGroupId, group.id));
+      const activeMembers = allMembers.filter(m => m.status === 'active');
       const [owner] = await db.select().from(users).where(eq(users.id, group.ownerId));
       results.push({
         ...group,
-        memberCount: members.length,
+        memberCount: activeMembers.length,
+        members: allMembers.filter(m => m.status !== 'removed'),
         ownerEmail: owner?.email || '',
         ownerName: owner ? `${owner.firstName || ''} ${owner.lastName || ''}`.trim() : '',
       });
