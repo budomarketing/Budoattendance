@@ -4039,7 +4039,7 @@ export default function Settings() {
                   Calendar Sync
                 </CardTitle>
                 <CardDescription>
-                  Subscribe to your class schedule in Google Calendar, Apple Calendar, Outlook, or any calendar app. The feed updates automatically as you change your timetable.
+                  Subscribe to your class schedule and school events in Google Calendar, Apple Calendar, Outlook, or any calendar app. The feed includes recurring classes, holidays, seminars, competitions, and closures — and updates automatically as you change your timetable.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
