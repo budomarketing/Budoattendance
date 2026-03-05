@@ -1,22 +1,99 @@
+import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import {
-  Building2,
-  Users,
-  PoundSterling,
-  Loader2,
-  Ban,
-  PlayCircle,
-  XCircle,
-  Network,
-  UserMinus,
+  LineChart, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, Bar, Line, CartesianGrid,
+} from "recharts";
+import {
+  Building2, Users, Loader2, Ban, PlayCircle, XCircle, Network, UserMinus,
+  PoundSterling, AlertTriangle, Shield, Bell, TrendingUp, Search, Download,
+  CheckCircle2, Plus, BarChart3, Target, Eye,
 } from "lucide-react";
+
+interface HQSummary {
+  totalSchools: number;
+  activeStudents: number;
+  prospectsThisMonth: number;
+  trialsBooked: number;
+  trialsAttended: number;
+  trialsConverted: number;
+  trialShowRate: number;
+  trialConversionRate: number;
+  avgAttendancePerStudent: number;
+  atRisk14: number;
+  atRisk30: number;
+  atRisk60: number;
+}
+
+interface LeaderboardEntry {
+  schoolUserId: string;
+  schoolName: string;
+  studentCount: number;
+  netGrowth30d: number;
+  attendanceRate30d: number;
+  trialsBooked: number;
+  showRate: number;
+  conversionRate: number;
+  atRisk30d: number;
+  complianceWarnings: number;
+  healthScore: number;
+}
+
+interface TrendsData {
+  studentGrowth: { month: string; label: string; count: number }[];
+  attendanceTrend: { week: string; label: string; count: number }[];
+  trialsTrend: { week: string; label: string; booked: number; attended: number; converted: number }[];
+}
+
+interface SchoolDetail {
+  schoolUserId: string;
+  schoolName: string;
+  kpis: Record<string, any>;
+  attendanceTrend: { label: string; count: number }[];
+  studentTrend: { label: string; count: number }[];
+  complianceItems: { id: string; title: string; category: string; effectiveDate: string; hasVersion: boolean }[];
+  tasks: HQTask[];
+}
+
+interface ComplianceItem {
+  id: string;
+  schoolUserId: string;
+  schoolName: string;
+  title: string;
+  category: string;
+  effectiveDate: string;
+  hasVersion: boolean;
+}
+
+interface HQAlert {
+  id: string;
+  franchiseGroupId: string;
+  schoolUserId: string;
+  schoolName: string;
+  reason: string;
+  severity: string;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+interface HQTask {
+  id: string;
+  schoolUserId: string;
+  title: string;
+  priority: string;
+  assignedTo: string;
+  dueDate: string;
+  status: string;
+}
 
 interface FranchiseGroup {
   id: string;
@@ -48,35 +125,218 @@ interface FranchiseDashboardData {
   stats: FranchiseStats;
 }
 
-const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; className: string }> = {
-  active: { label: "Active", variant: "default", className: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300 border-green-200" },
-  pending: { label: "Pending", variant: "secondary", className: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200" },
-  suspended: { label: "Suspended", variant: "destructive", className: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300 border-red-200" },
-  removed: { label: "Removed", variant: "outline", className: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300 border-gray-200" },
+const memberStatusConfig: Record<string, { label: string; className: string }> = {
+  active: { label: "Active", className: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300 border-green-200" },
+  pending: { label: "Pending", className: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200" },
+  suspended: { label: "Suspended", className: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300 border-red-200" },
+  removed: { label: "Removed", className: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300 border-gray-200" },
 };
 
 function formatPence(pence: number): string {
   return `£${(pence / 100).toFixed(2)}`;
 }
 
+function healthScoreColor(score: number) {
+  if (score >= 70) return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300";
+  if (score >= 40) return "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300";
+  return "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300";
+}
+
+const severityConfig: Record<string, { className: string }> = {
+  info: { className: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 border-blue-200" },
+  warning: { className: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200" },
+  critical: { className: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300 border-red-200" },
+};
+
 export default function FranchiseDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [selectedSchool, setSelectedSchool] = useState<string | null>(null);
+  const [schoolSearch, setSchoolSearch] = useState("");
+  const [compCategoryFilter, setCompCategoryFilter] = useState("all");
+  const [compSchoolFilter, setCompSchoolFilter] = useState("all");
+  const [alertSeverityFilter, setAlertSeverityFilter] = useState("all");
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [newTaskPriority, setNewTaskPriority] = useState("medium");
+  const [newTaskDueDate, setNewTaskDueDate] = useState("");
 
   const { data: franchiseStatus, isLoading: statusLoading } = useQuery<{ enabled: boolean }>({
     queryKey: ["franchise-status"],
     queryFn: () => fetch("/api/franchise/status").then(r => r.json()),
   });
 
-  const { data, isLoading, isError } = useQuery<FranchiseDashboardData>({
-    queryKey: ["franchise-dashboard"],
+  const { data: summary, isLoading: summaryLoading } = useQuery<HQSummary>({
+    queryKey: ["hq-summary"],
     queryFn: async () => {
-      const res = await apiRequest("GET", "/api/franchise/dashboard");
-      if (!res.ok) throw new Error("Failed to load franchise dashboard");
+      const res = await apiRequest("GET", "/api/hq/summary");
       return res.json();
     },
     enabled: franchiseStatus?.enabled === true,
   });
+
+  const { data: leaderboard = [], isLoading: leaderboardLoading } = useQuery<LeaderboardEntry[]>({
+    queryKey: ["hq-leaderboard"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/hq/leaderboard");
+      return res.json();
+    },
+    enabled: franchiseStatus?.enabled === true,
+  });
+
+  const { data: trends } = useQuery<TrendsData>({
+    queryKey: ["hq-trends"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/hq/trends");
+      return res.json();
+    },
+    enabled: franchiseStatus?.enabled === true,
+  });
+
+  const { data: schoolDetail, isLoading: schoolDetailLoading } = useQuery<SchoolDetail>({
+    queryKey: ["hq-school", selectedSchool],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/hq/schools/${selectedSchool}`);
+      return res.json();
+    },
+    enabled: !!selectedSchool,
+  });
+
+  const { data: compliance = [] } = useQuery<ComplianceItem[]>({
+    queryKey: ["hq-compliance"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/hq/compliance");
+      return res.json();
+    },
+    enabled: franchiseStatus?.enabled === true,
+  });
+
+  const { data: alerts = [], refetch: refetchAlerts } = useQuery<HQAlert[]>({
+    queryKey: ["hq-alerts"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/hq/alerts");
+      return res.json();
+    },
+    enabled: franchiseStatus?.enabled === true,
+  });
+
+  const { data: franchiseData, isLoading: franchiseLoading } = useQuery<FranchiseDashboardData>({
+    queryKey: ["franchise-dashboard"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/franchise/dashboard");
+      return res.json();
+    },
+    enabled: franchiseStatus?.enabled === true,
+  });
+
+  const resolveAlertMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("PATCH", `/api/hq/alerts/${id}/resolve`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["hq-alerts"] });
+      toast({ title: "Alert Resolved", description: "The alert has been marked as resolved." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to resolve alert.", variant: "destructive" });
+    },
+  });
+
+  const createTaskMutation = useMutation({
+    mutationFn: async (data: { schoolUserId: string; title: string; priority: string; assignedTo: string; dueDate: string }) => {
+      const res = await apiRequest("POST", "/api/hq/tasks", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["hq-school", selectedSchool] });
+      setNewTaskTitle("");
+      setNewTaskDueDate("");
+      toast({ title: "Task Created", description: "Network task has been created." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create task.", variant: "destructive" });
+    },
+  });
+
+  const updateTaskMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<HQTask> }) => {
+      const res = await apiRequest("PATCH", `/api/hq/tasks/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["hq-school", selectedSchool] });
+      toast({ title: "Task Updated", description: "Task status has been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update task.", variant: "destructive" });
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const res = await apiRequest("PATCH", `/api/franchise/members/${id}/status`, { status });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["franchise-dashboard"] });
+      toast({ title: "Status Updated", description: "Member status has been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update member status.", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/franchise/members/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["franchise-dashboard"] });
+      toast({ title: "Member Removed", description: "The member has been removed from the network." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to remove member.", variant: "destructive" });
+    },
+  });
+
+  const releaseMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/franchise/members/${id}/release`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["franchise-dashboard"] });
+      toast({ title: "School Released", description: "The school has been released to independent." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to release member.", variant: "destructive" });
+    },
+  });
+
+  const filteredLeaderboard = useMemo(() => {
+    if (!schoolSearch) return leaderboard;
+    return leaderboard.filter(s => s.schoolName.toLowerCase().includes(schoolSearch.toLowerCase()));
+  }, [leaderboard, schoolSearch]);
+
+  const filteredCompliance = useMemo(() => {
+    let items = compliance;
+    if (compCategoryFilter !== "all") items = items.filter(c => c.category === compCategoryFilter);
+    if (compSchoolFilter !== "all") items = items.filter(c => c.schoolUserId === compSchoolFilter);
+    return items;
+  }, [compliance, compCategoryFilter, compSchoolFilter]);
+
+  const filteredAlerts = useMemo(() => {
+    if (alertSeverityFilter === "all") return alerts;
+    return alerts.filter(a => a.severity === alertSeverityFilter);
+  }, [alerts, alertSeverityFilter]);
+
+  const compCategories = useMemo(() => Array.from(new Set(compliance.map(c => c.category))), [compliance]);
+  const compSchools = useMemo(() => {
+    const map = new Map<string, string>();
+    compliance.forEach(c => map.set(c.schoolUserId, c.schoolName));
+    return Array.from(map.entries());
+  }, [compliance]);
 
   if (statusLoading) {
     return (
@@ -93,336 +353,912 @@ export default function FranchiseDashboard() {
       <Layout>
         <div className="min-h-screen flex flex-col items-center justify-center text-center px-4">
           <Network className="w-16 h-16 text-muted-foreground mb-4" />
-          <h2 className="text-xl font-semibold mb-2">Franchise Not Enabled</h2>
+          <h2 className="text-xl font-semibold mb-2" data-testid="text-hq-not-enabled">Network Dashboard Not Available</h2>
           <p className="text-muted-foreground">This feature is not enabled for your account. Please contact your platform administrator.</p>
         </div>
       </Layout>
     );
   }
 
-  const statusMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const res = await apiRequest("PATCH", `/api/franchise/members/${id}/status`, { status });
-      if (!res.ok) throw new Error("Failed to update status");
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["franchise-dashboard"] });
-      toast({ title: "Status Updated", description: "Member status has been updated." });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to update member status.", variant: "destructive" });
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await apiRequest("DELETE", `/api/franchise/members/${id}`);
-      if (!res.ok) throw new Error("Failed to remove member");
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["franchise-dashboard"] });
-      toast({ title: "Member Removed", description: "The member has been removed from the network." });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to remove member.", variant: "destructive" });
-    },
-  });
-
-  const releaseMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await apiRequest("POST", `/api/franchise/members/${id}/release`);
-      if (!res.ok) throw new Error("Failed to release member");
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["franchise-dashboard"] });
-      toast({ title: "School Released", description: "The school has been released to independent. They keep their access and data, and will pay directly." });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to release member.", variant: "destructive" });
-    },
-  });
-
-  if (isLoading) {
-    return (
-      <Layout>
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
-      </Layout>
-    );
-  }
-
-  if (isError || !data) {
-    return (
-      <Layout>
-        <div className="container mx-auto px-4 py-8">
-          <Card>
-            <CardContent className="pt-6">
-              <p className="text-center text-muted-foreground" data-testid="text-franchise-error">
-                Unable to load franchise dashboard. Please ensure franchise mode is enabled for your school.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </Layout>
-    );
-  }
-
-  const { group, members, stats } = data;
-  const activeMembers = members.filter((m) => m.status === "active");
+  const handleExportCompliance = () => {
+    window.open("/api/hq/compliance/export", "_blank");
+  };
 
   return (
     <Layout>
       <div className="space-y-6">
         <div className="flex items-center gap-3 flex-wrap">
-          <Network className="h-8 w-8 text-blue-500" />
+          <BarChart3 className="h-8 w-8 text-purple-500" />
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold" data-testid="heading-franchise-dashboard">
-              Franchise Dashboard
+            <h1 className="text-2xl sm:text-3xl font-bold" data-testid="heading-network-dashboard">
+              Network Dashboard
             </h1>
             <p className="text-muted-foreground">
-              Manage your franchise network — {group.name}
+              Performance overview across your franchise, licence, or association network
             </p>
           </div>
         </div>
 
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Schools in Network</CardTitle>
-              <Building2 className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold" data-testid="stat-total-schools">{stats.totalSchools}</div>
-            </CardContent>
-          </Card>
+        <Tabs defaultValue="command" className="space-y-4">
+          <TabsList className="flex-wrap">
+            <TabsTrigger value="command" data-testid="tab-command">
+              <Target className="h-4 w-4 mr-2" />
+              Command Centre
+            </TabsTrigger>
+            <TabsTrigger value="schools" data-testid="tab-schools">
+              <Building2 className="h-4 w-4 mr-2" />
+              Schools
+            </TabsTrigger>
+            <TabsTrigger value="compliance" data-testid="tab-compliance">
+              <Shield className="h-4 w-4 mr-2" />
+              Compliance
+            </TabsTrigger>
+            <TabsTrigger value="alerts" data-testid="tab-alerts">
+              <Bell className="h-4 w-4 mr-2" />
+              Alerts
+            </TabsTrigger>
+            <TabsTrigger value="network" data-testid="tab-network">
+              <Network className="h-4 w-4 mr-2" />
+              Network
+            </TabsTrigger>
+          </TabsList>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Students</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold" data-testid="stat-total-students">{stats.totalStudents}</div>
-            </CardContent>
-          </Card>
+          <TabsContent value="command" className="space-y-6">
+            {summaryLoading ? (
+              <div className="flex justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              </div>
+            ) : summary ? (
+              <>
+                <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Total Schools</CardTitle>
+                      <Building2 className="h-4 w-4 text-purple-500" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold" data-testid="stat-hq-total-schools">{summary.totalSchools}</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Active Students</CardTitle>
+                      <Users className="h-4 w-4 text-purple-500" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold" data-testid="stat-hq-active-students">{summary.activeStudents}</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Prospects This Month</CardTitle>
+                      <TrendingUp className="h-4 w-4 text-purple-500" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold" data-testid="stat-hq-prospects">{summary.prospectsThisMonth}</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Trials Booked</CardTitle>
+                      <Target className="h-4 w-4 text-purple-500" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold" data-testid="stat-hq-trials-booked">{summary.trialsBooked}</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Show Rate</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold" data-testid="stat-hq-show-rate">{summary.trialShowRate}%</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Conversion Rate</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold" data-testid="stat-hq-conversion-rate">{summary.trialConversionRate}%</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Avg Attendance/Student</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold" data-testid="stat-hq-avg-attendance">{summary.avgAttendancePerStudent}</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">At-Risk (14d)</CardTitle>
+                      <AlertTriangle className="h-4 w-4 text-amber-500" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-amber-600" data-testid="stat-hq-at-risk-14">{summary.atRisk14}</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">At-Risk (30d)</CardTitle>
+                      <AlertTriangle className="h-4 w-4 text-orange-500" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-orange-600" data-testid="stat-hq-at-risk-30">{summary.atRisk30}</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">At-Risk (60d)</CardTitle>
+                      <AlertTriangle className="h-4 w-4 text-red-500" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-red-600" data-testid="stat-hq-at-risk-60">{summary.atRisk60}</div>
+                    </CardContent>
+                  </Card>
+                </div>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Your Monthly Revenue</CardTitle>
-              <PoundSterling className="h-4 w-4 text-green-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600" data-testid="stat-monthly-revenue">
-                {formatPence(stats.estimatedMonthlyRevenue)}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">{formatPence(group.ownerShare)} per school</p>
-            </CardContent>
-          </Card>
-        </div>
+                {trends && (
+                  <div className="grid gap-6 lg:grid-cols-2">
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-base">Student Growth (12 Months)</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <ResponsiveContainer width="100%" height={250}>
+                          <LineChart data={trends.studentGrowth}>
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="label" fontSize={12} />
+                            <YAxis fontSize={12} />
+                            <Tooltip />
+                            <Line type="monotone" dataKey="count" stroke="#7c3aed" strokeWidth={2} name="Students" />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </CardContent>
+                    </Card>
 
-        <Card className="border-dashed border-green-200 dark:border-green-800">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">{group.name} — Your Revenue</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-6 text-sm">
-              <div data-testid="text-owner-share">
-                <span className="text-muted-foreground">Revenue per School:</span>{" "}
-                <span className="font-semibold text-green-600">{formatPence(group.ownerShare)}/mo</span>
-              </div>
-              <div data-testid="text-active-schools">
-                <span className="text-muted-foreground">Active Schools:</span>{" "}
-                <span className="font-semibold">{stats.totalSchools}</span>
-              </div>
-              <div data-testid="text-total-monthly-revenue">
-                <span className="text-muted-foreground">Total Monthly Revenue:</span>{" "}
-                <span className="font-bold text-green-600">{formatPence(stats.estimatedMonthlyRevenue)}</span>
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-base">Attendance (8 Weeks)</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <ResponsiveContainer width="100%" height={250}>
+                          <BarChart data={trends.attendanceTrend}>
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="label" fontSize={12} />
+                            <YAxis fontSize={12} />
+                            <Tooltip />
+                            <Bar dataKey="count" fill="#7c3aed" name="Attendance" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="lg:col-span-2">
+                      <CardHeader>
+                        <CardTitle className="text-base">Trials (8 Weeks)</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <ResponsiveContainer width="100%" height={250}>
+                          <BarChart data={trends.trialsTrend}>
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="label" fontSize={12} />
+                            <YAxis fontSize={12} />
+                            <Tooltip />
+                            <Legend />
+                            <Bar dataKey="booked" fill="#7c3aed" name="Booked" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="attended" fill="#a78bfa" name="Attended" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="converted" fill="#c4b5fd" name="Converted" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>School Health Leaderboard</CardTitle>
+                    <CardDescription>Click a school to view details</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {leaderboardLoading ? (
+                      <div className="flex justify-center py-8">
+                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>School</TableHead>
+                              <TableHead className="text-right">Students</TableHead>
+                              <TableHead className="text-right hidden sm:table-cell">Growth 30d</TableHead>
+                              <TableHead className="text-right hidden md:table-cell">Attendance</TableHead>
+                              <TableHead className="text-right hidden md:table-cell">Trials</TableHead>
+                              <TableHead className="text-right hidden lg:table-cell">Show %</TableHead>
+                              <TableHead className="text-right hidden lg:table-cell">Conv %</TableHead>
+                              <TableHead className="text-right hidden lg:table-cell">At-Risk</TableHead>
+                              <TableHead className="text-right hidden lg:table-cell">Compliance</TableHead>
+                              <TableHead className="text-right">Health</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {leaderboard.map((school) => (
+                              <TableRow
+                                key={school.schoolUserId}
+                                className="cursor-pointer hover:bg-muted/50"
+                                onClick={() => setSelectedSchool(school.schoolUserId)}
+                                data-testid={`row-school-${school.schoolUserId}`}
+                              >
+                                <TableCell className="font-medium">{school.schoolName}</TableCell>
+                                <TableCell className="text-right">{school.studentCount}</TableCell>
+                                <TableCell className="text-right hidden sm:table-cell">
+                                  <span className={school.netGrowth30d >= 0 ? "text-green-600" : "text-red-600"}>
+                                    {school.netGrowth30d >= 0 ? "+" : ""}{school.netGrowth30d}
+                                  </span>
+                                </TableCell>
+                                <TableCell className="text-right hidden md:table-cell">{school.attendanceRate30d}%</TableCell>
+                                <TableCell className="text-right hidden md:table-cell">{school.trialsBooked}</TableCell>
+                                <TableCell className="text-right hidden lg:table-cell">{school.showRate}%</TableCell>
+                                <TableCell className="text-right hidden lg:table-cell">{school.conversionRate}%</TableCell>
+                                <TableCell className="text-right hidden lg:table-cell">{school.atRisk30d}</TableCell>
+                                <TableCell className="text-right hidden lg:table-cell">{school.complianceWarnings}</TableCell>
+                                <TableCell className="text-right">
+                                  <Badge className={healthScoreColor(school.healthScore)} data-testid={`badge-health-${school.schoolUserId}`}>
+                                    {school.healthScore}
+                                  </Badge>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </>
+            ) : null}
+          </TabsContent>
+
+          <TabsContent value="schools" className="space-y-6">
+            <div className="flex items-center gap-4">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search schools..."
+                  value={schoolSearch}
+                  onChange={(e) => setSchoolSearch(e.target.value)}
+                  className="pl-10"
+                  data-testid="input-school-search"
+                />
               </div>
             </div>
-          </CardContent>
-        </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Network Schools</CardTitle>
-            <CardDescription>All schools and pending invites in your franchise network.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {members.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8" data-testid="text-no-members">
-                No schools in your network yet. Your platform administrator will add schools to your franchise group.
-              </p>
+            {selectedSchool ? (
+              <div className="space-y-6">
+                <div className="flex items-center gap-3">
+                  <Button variant="outline" size="sm" onClick={() => setSelectedSchool(null)} data-testid="button-back-schools">
+                    ← Back to Schools
+                  </Button>
+                  <h2 className="text-xl font-semibold" data-testid="text-school-detail-name">
+                    {schoolDetail?.schoolName || "Loading..."}
+                  </h2>
+                </div>
+
+                {schoolDetailLoading ? (
+                  <div className="flex justify-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : schoolDetail ? (
+                  <>
+                    <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+                      {Object.entries(schoolDetail.kpis).map(([key, val]) => (
+                        <Card key={key}>
+                          <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-medium capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="text-2xl font-bold" data-testid={`stat-school-${key}`}>{String(val)}</div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+
+                    <div className="grid gap-6 lg:grid-cols-2">
+                      {schoolDetail.attendanceTrend && schoolDetail.attendanceTrend.length > 0 && (
+                        <Card>
+                          <CardHeader>
+                            <CardTitle className="text-base">Attendance Trend</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <ResponsiveContainer width="100%" height={200}>
+                              <BarChart data={schoolDetail.attendanceTrend}>
+                                <CartesianGrid strokeDasharray="3 3" />
+                                <XAxis dataKey="label" fontSize={12} />
+                                <YAxis fontSize={12} />
+                                <Tooltip />
+                                <Bar dataKey="count" fill="#7c3aed" radius={[4, 4, 0, 0]} />
+                              </BarChart>
+                            </ResponsiveContainer>
+                          </CardContent>
+                        </Card>
+                      )}
+                      {schoolDetail.studentTrend && schoolDetail.studentTrend.length > 0 && (
+                        <Card>
+                          <CardHeader>
+                            <CardTitle className="text-base">Student Trend</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <ResponsiveContainer width="100%" height={200}>
+                              <LineChart data={schoolDetail.studentTrend}>
+                                <CartesianGrid strokeDasharray="3 3" />
+                                <XAxis dataKey="label" fontSize={12} />
+                                <YAxis fontSize={12} />
+                                <Tooltip />
+                                <Line type="monotone" dataKey="count" stroke="#7c3aed" strokeWidth={2} />
+                              </LineChart>
+                            </ResponsiveContainer>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </div>
+
+                    {schoolDetail.complianceItems && schoolDetail.complianceItems.length > 0 && (
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="text-base">Compliance</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-2">
+                            {schoolDetail.complianceItems.map((item) => (
+                              <div key={item.id} className="flex items-center justify-between py-2 border-b last:border-0">
+                                <div>
+                                  <span className="font-medium text-sm">{item.title}</span>
+                                  <span className="text-xs text-muted-foreground ml-2">{item.category}</span>
+                                </div>
+                                <Badge className={item.hasVersion ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
+                                  {item.hasVersion ? "Uploaded" : "Missing"}
+                                </Badge>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-base">Network Tasks</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="flex gap-2 flex-wrap">
+                          <Input
+                            placeholder="Task title..."
+                            value={newTaskTitle}
+                            onChange={(e) => setNewTaskTitle(e.target.value)}
+                            className="flex-1 min-w-[200px]"
+                            data-testid="input-task-title"
+                          />
+                          <Select value={newTaskPriority} onValueChange={setNewTaskPriority}>
+                            <SelectTrigger className="w-[120px]" data-testid="select-task-priority">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="low">Low</SelectItem>
+                              <SelectItem value="medium">Medium</SelectItem>
+                              <SelectItem value="high">High</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <Input
+                            type="date"
+                            value={newTaskDueDate}
+                            onChange={(e) => setNewTaskDueDate(e.target.value)}
+                            className="w-[160px]"
+                            data-testid="input-task-due-date"
+                          />
+                          <Button
+                            onClick={() => {
+                              if (!newTaskTitle || !selectedSchool) return;
+                              createTaskMutation.mutate({
+                                schoolUserId: selectedSchool,
+                                title: newTaskTitle,
+                                priority: newTaskPriority,
+                                assignedTo: "HQ",
+                                dueDate: newTaskDueDate,
+                              });
+                            }}
+                            disabled={!newTaskTitle || createTaskMutation.isPending}
+                            data-testid="button-create-task"
+                          >
+                            <Plus className="h-4 w-4 mr-1" />
+                            Add Task
+                          </Button>
+                        </div>
+
+                        {schoolDetail.tasks && schoolDetail.tasks.length > 0 ? (
+                          <div className="space-y-2">
+                            {schoolDetail.tasks.map((task) => (
+                              <div key={task.id} className="flex items-center justify-between py-2 border-b last:border-0" data-testid={`row-task-${task.id}`}>
+                                <div className="flex-1">
+                                  <span className="font-medium text-sm">{task.title}</span>
+                                  <div className="flex gap-2 mt-1">
+                                    <Badge variant="outline" className="text-xs">{task.priority}</Badge>
+                                    {task.dueDate && <span className="text-xs text-muted-foreground">Due: {task.dueDate}</span>}
+                                  </div>
+                                </div>
+                                <Select
+                                  value={task.status}
+                                  onValueChange={(val) => updateTaskMutation.mutate({ id: task.id, data: { status: val } })}
+                                >
+                                  <SelectTrigger className="w-[130px]" data-testid={`select-task-status-${task.id}`}>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="pending">Pending</SelectItem>
+                                    <SelectItem value="in_progress">In Progress</SelectItem>
+                                    <SelectItem value="done">Done</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-no-tasks">No tasks yet</p>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </>
+                ) : null}
+              </div>
             ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>School Name</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="hidden sm:table-cell">Students</TableHead>
-                      <TableHead className="hidden md:table-cell">Joined</TableHead>
-                      <TableHead className="hidden md:table-cell">Invite Code</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {members.map((member) => {
-                      const config = statusConfig[member.status] || statusConfig.removed;
-                      return (
-                        <TableRow key={member.id} data-testid={`row-member-${member.id}`}>
-                          <TableCell className="font-medium">
-                            {member.status === "pending" && !member.schoolName
-                              ? member.inviteEmail
-                              : member.schoolName || member.inviteEmail}
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredLeaderboard.map((school) => (
+                  <Card
+                    key={school.schoolUserId}
+                    className="cursor-pointer hover:shadow-md transition-shadow"
+                    onClick={() => setSelectedSchool(school.schoolUserId)}
+                    data-testid={`card-school-${school.schoolUserId}`}
+                  >
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center justify-between">
+                        <CardTitle className="text-base">{school.schoolName}</CardTitle>
+                        <Badge className={healthScoreColor(school.healthScore)}>{school.healthScore}</Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">Students:</span> <span className="font-medium">{school.studentCount}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Growth:</span>{" "}
+                          <span className={`font-medium ${school.netGrowth30d >= 0 ? "text-green-600" : "text-red-600"}`}>
+                            {school.netGrowth30d >= 0 ? "+" : ""}{school.netGrowth30d}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Attendance:</span> <span className="font-medium">{school.attendanceRate30d}%</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">At-Risk:</span> <span className="font-medium">{school.atRisk30d}</span>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+                {filteredLeaderboard.length === 0 && (
+                  <p className="text-sm text-muted-foreground col-span-full text-center py-8" data-testid="text-no-schools">
+                    No schools found
+                  </p>
+                )}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="compliance" className="space-y-4">
+            <div className="flex items-center gap-4 flex-wrap">
+              <Select value={compCategoryFilter} onValueChange={setCompCategoryFilter}>
+                <SelectTrigger className="w-[180px]" data-testid="select-comp-category">
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {compCategories.map(cat => (
+                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={compSchoolFilter} onValueChange={setCompSchoolFilter}>
+                <SelectTrigger className="w-[200px]" data-testid="select-comp-school">
+                  <SelectValue placeholder="All Schools" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Schools</SelectItem>
+                  {compSchools.map(([id, name]) => (
+                    <SelectItem key={id} value={id}>{name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button variant="outline" onClick={handleExportCompliance} data-testid="button-export-compliance">
+                <Download className="h-4 w-4 mr-2" />
+                Export CSV
+              </Button>
+            </div>
+
+            <Card>
+              <CardContent className="pt-6">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>School</TableHead>
+                        <TableHead>Document</TableHead>
+                        <TableHead className="hidden sm:table-cell">Category</TableHead>
+                        <TableHead className="hidden md:table-cell">Effective Date</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredCompliance.map((item) => (
+                        <TableRow key={item.id} data-testid={`row-compliance-${item.id}`}>
+                          <TableCell className="font-medium">{item.schoolName}</TableCell>
+                          <TableCell>{item.title}</TableCell>
+                          <TableCell className="hidden sm:table-cell">
+                            <Badge variant="outline">{item.category}</Badge>
+                          </TableCell>
+                          <TableCell className="hidden md:table-cell">
+                            {item.effectiveDate ? new Date(item.effectiveDate).toLocaleDateString("en-GB") : "—"}
                           </TableCell>
                           <TableCell>
-                            <Badge className={config.className} data-testid={`badge-status-${member.id}`}>
-                              {config.label}
+                            <Badge className={item.hasVersion ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300" : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300"} data-testid={`badge-comp-status-${item.id}`}>
+                              {item.hasVersion ? "Uploaded" : "Missing"}
                             </Badge>
                           </TableCell>
-                          <TableCell className="hidden sm:table-cell" data-testid={`text-student-count-${member.id}`}>
-                            {member.studentCount}
-                          </TableCell>
-                          <TableCell className="hidden md:table-cell">
-                            {member.joinedAt
-                              ? new Date(member.joinedAt).toLocaleDateString("en-GB")
-                              : "—"}
-                          </TableCell>
-                          <TableCell className="hidden md:table-cell">
-                            {member.status === "pending" && member.inviteCode ? (
-                              <code className="text-xs bg-muted px-2 py-1 rounded" data-testid={`text-invite-code-${member.id}`}>
-                                {member.inviteCode}
-                              </code>
-                            ) : (
-                              "—"
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-1">
-                              {member.status === "active" && (
-                                <>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => statusMutation.mutate({ id: member.id, status: "suspended" })}
-                                    disabled={statusMutation.isPending}
-                                    data-testid={`button-suspend-${member.id}`}
-                                  >
-                                    <Ban className="h-4 w-4 mr-1" />
-                                    Suspend
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="text-amber-600 hover:text-amber-700"
-                                    onClick={() => {
-                                      if (confirm("Release this school to independent? They will keep all their data and access, but will need to pay us directly. This cannot be undone.")) {
-                                        releaseMutation.mutate(member.id);
-                                      }
-                                    }}
-                                    disabled={releaseMutation.isPending}
-                                    data-testid={`button-release-${member.id}`}
-                                  >
-                                    <UserMinus className="h-4 w-4 mr-1" />
-                                    Release
-                                  </Button>
-                                </>
-                              )}
-                              {member.status === "suspended" && (
-                                <>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => statusMutation.mutate({ id: member.id, status: "active" })}
-                                    disabled={statusMutation.isPending}
-                                    data-testid={`button-reactivate-${member.id}`}
-                                  >
-                                    <PlayCircle className="h-4 w-4 mr-1" />
-                                    Reactivate
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="text-amber-600 hover:text-amber-700"
-                                    onClick={() => {
-                                      if (confirm("Release this school to independent? They will keep all their data and access, but will need to pay us directly. This cannot be undone.")) {
-                                        releaseMutation.mutate(member.id);
-                                      }
-                                    }}
-                                    disabled={releaseMutation.isPending}
-                                    data-testid={`button-release-${member.id}`}
-                                  >
-                                    <UserMinus className="h-4 w-4 mr-1" />
-                                    Release
-                                  </Button>
-                                </>
-                              )}
-                              {member.status === "pending" && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="text-destructive"
-                                  onClick={() => deleteMutation.mutate(member.id)}
-                                  disabled={deleteMutation.isPending}
-                                  data-testid={`button-cancel-${member.id}`}
-                                >
-                                  <XCircle className="h-4 w-4 mr-1" />
-                                  Cancel
-                                </Button>
-                              )}
-                            </div>
+                        </TableRow>
+                      ))}
+                      {filteredCompliance.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center text-muted-foreground py-8" data-testid="text-no-compliance">
+                            No compliance records found
                           </TableCell>
                         </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Revenue Breakdown</CardTitle>
-            <CardDescription>Estimated monthly revenue share per active school.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {activeMembers.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-no-revenue">
-                No active schools yet.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {activeMembers.map((member) => (
-                  <div
-                    key={member.id}
-                    className="flex items-center justify-between py-2 border-b last:border-0"
-                    data-testid={`row-revenue-${member.id}`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <Building2 className="h-4 w-4 text-muted-foreground" />
-                      <span className="font-medium text-sm">{member.schoolName || member.inviteEmail}</span>
-                    </div>
-                    <span className="text-sm font-semibold text-green-600">
-                      {formatPence(group.ownerShare)}
-                    </span>
-                  </div>
-                ))}
-                <div className="flex items-center justify-between pt-3 border-t-2">
-                  <span className="font-bold text-sm">Total Estimated Revenue</span>
-                  <span className="font-bold text-green-600" data-testid="text-total-revenue">
-                    {formatPence(stats.estimatedMonthlyRevenue)}
-                  </span>
+                      )}
+                    </TableBody>
+                  </Table>
                 </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="alerts" className="space-y-4">
+            <div className="flex items-center gap-4">
+              <Select value={alertSeverityFilter} onValueChange={setAlertSeverityFilter}>
+                <SelectTrigger className="w-[180px]" data-testid="select-alert-severity">
+                  <SelectValue placeholder="All Severities" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Severities</SelectItem>
+                  <SelectItem value="info">Info</SelectItem>
+                  <SelectItem value="warning">Warning</SelectItem>
+                  <SelectItem value="critical">Critical</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  await fetch("/api/hq/alerts?refresh=true");
+                  refetchAlerts();
+                  toast({ title: "Alerts Refreshed", description: "Network alerts have been scanned and updated." });
+                }}
+                data-testid="button-refresh-alerts"
+              >
+                <Bell className="h-4 w-4 mr-2" />
+                Scan for Alerts
+              </Button>
+            </div>
+
+            <div className="space-y-3">
+              {filteredAlerts.map((alert) => {
+                const isResolved = !!alert.resolvedAt;
+                const sevConfig = severityConfig[alert.severity] || severityConfig.info;
+                return (
+                  <Card key={alert.id} className={isResolved ? "opacity-50" : ""} data-testid={`card-alert-${alert.id}`}>
+                    <CardContent className="pt-4 pb-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <Badge className={sevConfig.className} data-testid={`badge-severity-${alert.id}`}>
+                              {alert.severity}
+                            </Badge>
+                            <span className="text-sm font-medium">{alert.schoolName}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(alert.createdAt).toLocaleDateString("en-GB")}
+                            </span>
+                          </div>
+                          <p className="text-sm" data-testid={`text-alert-reason-${alert.id}`}>{alert.reason}</p>
+                          {isResolved && (
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Resolved: {new Date(alert.resolvedAt!).toLocaleDateString("en-GB")}
+                            </p>
+                          )}
+                        </div>
+                        {!isResolved && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => resolveAlertMutation.mutate(alert.id)}
+                            disabled={resolveAlertMutation.isPending}
+                            data-testid={`button-resolve-${alert.id}`}
+                          >
+                            <CheckCircle2 className="h-4 w-4 mr-1" />
+                            Mark Resolved
+                          </Button>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+              {filteredAlerts.length === 0 && (
+                <Card>
+                  <CardContent className="py-8">
+                    <p className="text-center text-muted-foreground" data-testid="text-no-alerts">No alerts found</p>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="network" className="space-y-6">
+            {franchiseLoading ? (
+              <div className="flex justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
               </div>
+            ) : franchiseData ? (
+              <>
+                <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Schools in Network</CardTitle>
+                      <Building2 className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold" data-testid="stat-network-schools">{franchiseData.stats.totalSchools}</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Total Students</CardTitle>
+                      <Users className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold" data-testid="stat-network-students">{franchiseData.stats.totalStudents}</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Your Monthly Revenue</CardTitle>
+                      <PoundSterling className="h-4 w-4 text-green-500" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-green-600" data-testid="stat-network-revenue">
+                        {formatPence(franchiseData.stats.estimatedMonthlyRevenue)}
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">{formatPence(franchiseData.group.ownerShare)} per school</p>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                <Card className="border-dashed border-green-200 dark:border-green-800">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base">{franchiseData.group.name} — Your Revenue</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex flex-wrap gap-6 text-sm">
+                      <div data-testid="text-network-owner-share">
+                        <span className="text-muted-foreground">Revenue per School:</span>{" "}
+                        <span className="font-semibold text-green-600">{formatPence(franchiseData.group.ownerShare)}/mo</span>
+                      </div>
+                      <div data-testid="text-network-active-schools">
+                        <span className="text-muted-foreground">Active Schools:</span>{" "}
+                        <span className="font-semibold">{franchiseData.stats.totalSchools}</span>
+                      </div>
+                      <div data-testid="text-network-total-revenue">
+                        <span className="text-muted-foreground">Total Monthly Revenue:</span>{" "}
+                        <span className="font-bold text-green-600">{formatPence(franchiseData.stats.estimatedMonthlyRevenue)}</span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Network Schools</CardTitle>
+                    <CardDescription>All schools and pending invites in your franchise network.</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {franchiseData.members.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-8" data-testid="text-network-no-members">
+                        No schools in your network yet.
+                      </p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>School Name</TableHead>
+                              <TableHead>Status</TableHead>
+                              <TableHead className="hidden sm:table-cell">Students</TableHead>
+                              <TableHead className="hidden md:table-cell">Joined</TableHead>
+                              <TableHead className="hidden md:table-cell">Invite Code</TableHead>
+                              <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {franchiseData.members.map((member) => {
+                              const config = memberStatusConfig[member.status] || memberStatusConfig.removed;
+                              return (
+                                <TableRow key={member.id} data-testid={`row-network-member-${member.id}`}>
+                                  <TableCell className="font-medium">
+                                    {member.status === "pending" && !member.schoolName
+                                      ? member.inviteEmail
+                                      : member.schoolName || member.inviteEmail}
+                                  </TableCell>
+                                  <TableCell>
+                                    <Badge className={config.className} data-testid={`badge-network-status-${member.id}`}>
+                                      {config.label}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell className="hidden sm:table-cell" data-testid={`text-network-students-${member.id}`}>
+                                    {member.studentCount}
+                                  </TableCell>
+                                  <TableCell className="hidden md:table-cell">
+                                    {member.joinedAt ? new Date(member.joinedAt).toLocaleDateString("en-GB") : "—"}
+                                  </TableCell>
+                                  <TableCell className="hidden md:table-cell">
+                                    {member.status === "pending" && member.inviteCode ? (
+                                      <code className="text-xs bg-muted px-2 py-1 rounded" data-testid={`text-network-invite-${member.id}`}>
+                                        {member.inviteCode}
+                                      </code>
+                                    ) : "—"}
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    <div className="flex items-center justify-end gap-1">
+                                      {member.status === "active" && (
+                                        <>
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => statusMutation.mutate({ id: member.id, status: "suspended" })}
+                                            disabled={statusMutation.isPending}
+                                            data-testid={`button-network-suspend-${member.id}`}
+                                          >
+                                            <Ban className="h-4 w-4 mr-1" />
+                                            Suspend
+                                          </Button>
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="text-amber-600 hover:text-amber-700"
+                                            onClick={() => {
+                                              if (confirm("Release this school to independent? This cannot be undone.")) {
+                                                releaseMutation.mutate(member.id);
+                                              }
+                                            }}
+                                            disabled={releaseMutation.isPending}
+                                            data-testid={`button-network-release-${member.id}`}
+                                          >
+                                            <UserMinus className="h-4 w-4 mr-1" />
+                                            Release
+                                          </Button>
+                                        </>
+                                      )}
+                                      {member.status === "suspended" && (
+                                        <>
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => statusMutation.mutate({ id: member.id, status: "active" })}
+                                            disabled={statusMutation.isPending}
+                                            data-testid={`button-network-reactivate-${member.id}`}
+                                          >
+                                            <PlayCircle className="h-4 w-4 mr-1" />
+                                            Reactivate
+                                          </Button>
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="text-amber-600 hover:text-amber-700"
+                                            onClick={() => {
+                                              if (confirm("Release this school to independent? This cannot be undone.")) {
+                                                releaseMutation.mutate(member.id);
+                                              }
+                                            }}
+                                            disabled={releaseMutation.isPending}
+                                            data-testid={`button-network-release-${member.id}`}
+                                          >
+                                            <UserMinus className="h-4 w-4 mr-1" />
+                                            Release
+                                          </Button>
+                                        </>
+                                      )}
+                                      {member.status === "pending" && (
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          className="text-destructive"
+                                          onClick={() => deleteMutation.mutate(member.id)}
+                                          disabled={deleteMutation.isPending}
+                                          data-testid={`button-network-cancel-${member.id}`}
+                                        >
+                                          <XCircle className="h-4 w-4 mr-1" />
+                                          Cancel
+                                        </Button>
+                                      )}
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Revenue Breakdown</CardTitle>
+                    <CardDescription>Estimated monthly revenue share per active school.</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {franchiseData.members.filter(m => m.status === "active").length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-network-no-revenue">
+                        No active schools yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {franchiseData.members.filter(m => m.status === "active").map((member) => (
+                          <div
+                            key={member.id}
+                            className="flex items-center justify-between py-2 border-b last:border-0"
+                            data-testid={`row-network-revenue-${member.id}`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <Building2 className="h-4 w-4 text-muted-foreground" />
+                              <span className="font-medium text-sm">{member.schoolName || member.inviteEmail}</span>
+                            </div>
+                            <span className="text-sm font-semibold text-green-600">
+                              {formatPence(franchiseData.group.ownerShare)}
+                            </span>
+                          </div>
+                        ))}
+                        <div className="flex items-center justify-between pt-3 border-t-2">
+                          <span className="font-bold text-sm">Total Estimated Revenue</span>
+                          <span className="font-bold text-green-600" data-testid="text-network-total-revenue-sum">
+                            {formatPence(franchiseData.stats.estimatedMonthlyRevenue)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </>
+            ) : (
+              <Card>
+                <CardContent className="pt-6">
+                  <p className="text-center text-muted-foreground" data-testid="text-network-error">
+                    Unable to load network data.
+                  </p>
+                </CardContent>
+              </Card>
             )}
-          </CardContent>
-        </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </Layout>
   );

@@ -2103,3 +2103,37 @@ export const franchiseMembers = pgTable("franchise_members", {
 export const insertFranchiseMemberSchema = createInsertSchema(franchiseMembers).omit({ id: true, createdAt: true });
 export type InsertFranchiseMember = z.infer<typeof insertFranchiseMemberSchema>;
 export type FranchiseMember = typeof franchiseMembers.$inferSelect;
+
+// ===== HQ DASHBOARD =====
+
+export const hqAlerts = pgTable("hq_alerts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  franchiseGroupId: varchar("franchise_group_id").notNull(),
+  schoolUserId: varchar("school_user_id").notNull(),
+  schoolName: text("school_name").notNull(),
+  reason: text("reason").notNull(),
+  severity: varchar("severity").notNull().default("info"),
+  resolvedAt: text("resolved_at"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertHqAlertSchema = createInsertSchema(hqAlerts).omit({ id: true, createdAt: true });
+export type InsertHqAlert = z.infer<typeof insertHqAlertSchema>;
+export type HqAlert = typeof hqAlerts.$inferSelect;
+
+export const hqTasks = pgTable("hq_tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  franchiseGroupId: varchar("franchise_group_id").notNull(),
+  schoolUserId: varchar("school_user_id").notNull(),
+  title: text("title").notNull(),
+  priority: varchar("priority").notNull().default("medium"),
+  assignedTo: text("assigned_to"),
+  dueDate: text("due_date"),
+  status: varchar("status").notNull().default("open"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertHqTaskSchema = createInsertSchema(hqTasks).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertHqTask = z.infer<typeof insertHqTaskSchema>;
+export type HqTask = typeof hqTasks.$inferSelect;

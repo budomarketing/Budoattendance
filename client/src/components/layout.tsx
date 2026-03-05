@@ -270,10 +270,10 @@ export default function Layout({ children }: LayoutProps) {
                   ? "bg-purple-500/20 text-purple-400 shadow-sm border-l-4 border-purple-500"
                   : "hover:bg-purple-500/10 hover:text-purple-400 text-sidebar-foreground/80"
               }`}
-              data-testid="nav-franchise"
+              data-testid="nav-network-dashboard"
             >
               <Network className={`w-5 h-5 ${location === "/franchise" ? "text-purple-500" : "group-hover:text-purple-500 transition-colors"}`} />
-              Franchise Network
+              Network Dashboard
             </div>
           </Link>
         )}

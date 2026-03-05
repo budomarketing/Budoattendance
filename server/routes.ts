@@ -38,6 +38,8 @@ import {
   ghlCalendarProgrammeMap,
   webhookEventLogs,
   franchiseGroups,
+  hqAlerts,
+  hqTasks,
 } from "@shared/schema";
 import type { FranchiseGroup } from "@shared/schema";
 import { z } from "zod";
@@ -4923,6 +4925,205 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to release franchise member:", error);
       res.status(500).json({ message: "Failed to release franchise member" });
+    }
+  });
+
+  // ===== HQ Dashboard Routes =====
+
+  const { getHqSummary, getSchoolLeaderboard, getNetworkTrends, getSchoolDetail, getComplianceOverview, generateAlerts } = await import("./hqDashboard");
+
+  async function getHqContext(req: any) {
+    const userId = getUserId(req);
+    const enabled = await storage.isFranchiseEnabled(userId);
+    if (!enabled) return null;
+    const group = await storage.getFranchiseGroupByOwner(userId);
+    if (!group) return null;
+    const members = await storage.getFranchiseMembers(group.id);
+    const activeMembers = members.filter(m => m.status === "active" && m.schoolUserId);
+    const schoolUserIds = activeMembers.map(m => m.schoolUserId!);
+    const schoolNames: Record<string, string> = {};
+    for (const m of activeMembers) {
+      if (m.schoolUserId) schoolNames[m.schoolUserId] = m.schoolName || m.inviteEmail;
+    }
+    return { group, schoolUserIds, schoolNames };
+  }
+
+  app.get("/api/hq/summary", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const summary = await getHqSummary(ctx.schoolUserIds);
+      res.json(summary);
+    } catch (error) {
+      console.error("HQ summary error:", error);
+      res.status(500).json({ message: "Failed to get HQ summary" });
+    }
+  });
+
+  app.get("/api/hq/leaderboard", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const leaderboard = await getSchoolLeaderboard(ctx.schoolUserIds, ctx.schoolNames);
+      res.json(leaderboard);
+    } catch (error) {
+      console.error("HQ leaderboard error:", error);
+      res.status(500).json({ message: "Failed to get HQ leaderboard" });
+    }
+  });
+
+  app.get("/api/hq/trends", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const trends = await getNetworkTrends(ctx.schoolUserIds);
+      res.json(trends);
+    } catch (error) {
+      console.error("HQ trends error:", error);
+      res.status(500).json({ message: "Failed to get HQ trends" });
+    }
+  });
+
+  app.get("/api/hq/schools/:schoolUserId", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const { schoolUserId } = req.params;
+      if (!ctx.schoolUserIds.includes(schoolUserId)) {
+        return res.status(403).json({ message: "School not in your franchise group" });
+      }
+      const detail = await getSchoolDetail(schoolUserId, ctx.schoolNames[schoolUserId] || schoolUserId);
+      res.json(detail);
+    } catch (error) {
+      console.error("HQ school detail error:", error);
+      res.status(500).json({ message: "Failed to get school detail" });
+    }
+  });
+
+  app.get("/api/hq/compliance", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const items = await getComplianceOverview(ctx.schoolUserIds, ctx.schoolNames);
+      res.json(items);
+    } catch (error) {
+      console.error("HQ compliance error:", error);
+      res.status(500).json({ message: "Failed to get compliance overview" });
+    }
+  });
+
+  app.get("/api/hq/compliance/export", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const items = await getComplianceOverview(ctx.schoolUserIds, ctx.schoolNames);
+      const csv = ["School,Document,Category,Effective Date,Has Version"]
+        .concat(items.map(i => `"${i.schoolName}","${i.title}","${i.category}","${i.effectiveDate || "N/A"}","${i.hasVersion ? "Yes" : "No"}"`))
+        .join("\n");
+      res.setHeader("Content-Type", "text/csv");
+      res.setHeader("Content-Disposition", "attachment; filename=hq-compliance.csv");
+      res.send(csv);
+    } catch (error) {
+      console.error("HQ compliance export error:", error);
+      res.status(500).json({ message: "Failed to export compliance" });
+    }
+  });
+
+  app.get("/api/hq/alerts", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const refresh = req.query.refresh === "true";
+      if (refresh) {
+        await generateAlerts(ctx.group.id, ctx.schoolUserIds, ctx.schoolNames);
+      }
+      const allAlerts = await db.select().from(hqAlerts)
+        .where(eq(hqAlerts.franchiseGroupId, ctx.group.id))
+        .orderBy(sql`${hqAlerts.createdAt} DESC`);
+      const severityFilter = req.query.severity as string;
+      const filtered = severityFilter ? allAlerts.filter(a => a.severity === severityFilter) : allAlerts;
+      res.json(filtered);
+    } catch (error) {
+      console.error("HQ alerts error:", error);
+      res.status(500).json({ message: "Failed to get alerts" });
+    }
+  });
+
+  app.patch("/api/hq/alerts/:id/resolve", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const [alert] = await db.select().from(hqAlerts).where(eq(hqAlerts.id, req.params.id));
+      if (!alert || alert.franchiseGroupId !== ctx.group.id) {
+        return res.status(404).json({ message: "Alert not found" });
+      }
+      await db.update(hqAlerts).set({ resolvedAt: new Date().toISOString() }).where(eq(hqAlerts.id, req.params.id));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("HQ resolve alert error:", error);
+      res.status(500).json({ message: "Failed to resolve alert" });
+    }
+  });
+
+  app.post("/api/hq/tasks", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const { schoolUserId, title, priority, assignedTo, dueDate } = req.body;
+      if (!schoolUserId || !title) return res.status(400).json({ message: "schoolUserId and title are required" });
+      if (!ctx.schoolUserIds.includes(schoolUserId)) {
+        return res.status(403).json({ message: "School not in your franchise group" });
+      }
+      const [task] = await db.insert(hqTasks).values({
+        franchiseGroupId: ctx.group.id,
+        schoolUserId,
+        title,
+        priority: priority || "medium",
+        assignedTo: assignedTo || null,
+        dueDate: dueDate || null,
+      }).returning();
+      res.json(task);
+    } catch (error) {
+      console.error("HQ create task error:", error);
+      res.status(500).json({ message: "Failed to create task" });
+    }
+  });
+
+  app.get("/api/hq/tasks", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const allTasks = await db.select().from(hqTasks)
+        .where(eq(hqTasks.franchiseGroupId, ctx.group.id))
+        .orderBy(sql`${hqTasks.createdAt} DESC`);
+      res.json(allTasks);
+    } catch (error) {
+      console.error("HQ tasks error:", error);
+      res.status(500).json({ message: "Failed to get tasks" });
+    }
+  });
+
+  app.patch("/api/hq/tasks/:id", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const [task] = await db.select().from(hqTasks).where(eq(hqTasks.id, req.params.id));
+      if (!task || task.franchiseGroupId !== ctx.group.id) {
+        return res.status(404).json({ message: "Task not found" });
+      }
+      const { title, priority, assignedTo, dueDate, status } = req.body;
+      const [updated] = await db.update(hqTasks).set({
+        ...(title !== undefined && { title }),
+        ...(priority !== undefined && { priority }),
+        ...(assignedTo !== undefined && { assignedTo }),
+        ...(dueDate !== undefined && { dueDate }),
+        ...(status !== undefined && { status }),
+        updatedAt: new Date().toISOString(),
+      }).where(eq(hqTasks.id, req.params.id)).returning();
+      res.json(updated);
+    } catch (error) {
+      console.error("HQ update task error:", error);
+      res.status(500).json({ message: "Failed to update task" });
     }
   });
 
