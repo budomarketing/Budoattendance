@@ -1,0 +1,159 @@
+You are a senior full-stack engineer building a multi-tenant HQ / Franchise Dashboard inside an existing web app called “Budo Attendance Pro” (student management + attendance tracking).
+
+GOAL
+Build a “HQ Dashboard” that allows a franchise owner / licence holder / association HQ to view network-level performance across multiple schools (locations) in one place.
+
+IMPORTANT CONSTRAINTS
+- Multi-tenant: Each “School” is its own tenant and must not see other schools.
+- HQ users can see ONLY schools they are assigned to via “Network” membership.
+- The system already supports: students, attendance logs, classes, prospects/leads, trials, staff users.
+- Build with clean, secure RBAC and scalable data queries.
+- Produce production-ready code with migrations, seed data, and basic tests.
+
+TECH STACK (choose one and implement fully)
+Option A (recommended):
+- Backend: Node.js + Express + Prisma ORM
+- DB: PostgreSQL
+- Frontend: Next.js (App Router) + TypeScript
+- UI: Tailwind + shadcn/ui (or similar)
+- Auth: NextAuth (credentials) OR custom JWT session
+- Charts: Recharts
+
+If an existing stack is already present in the repository, DO NOT replace it. Extend it consistently.
+
+ROLES & PERMISSIONS (RBAC)
+Create role-based access:
+- SUPER_ADMIN: can see everything
+- HQ_ADMIN: sees all schools in their network(s)
+- SCHOOL_OWNER: sees only their school
+- INSTRUCTOR: limited school access (optional)
+- STAFF: limited
+
+Entities:
+1) Network (aka Franchise/Association)
+- id, name, status
+2) School
+- id, networkId (nullable if independent), name, location, timezone, status
+3) User
+- id, name, email, role
+4) NetworkUser (membership mapping)
+- userId, networkId, roleInNetwork (HQ_ADMIN / HQ_STAFF)
+5) SchoolUser (mapping)
+- userId, schoolId, roleInSchool (OWNER/INSTRUCTOR/STAFF)
+6) Student
+- id, schoolId, firstName, lastName, status (active, paused, cancelled), joinDate, membershipType, beltLevel(optional)
+7) Prospect (Lead)
+- id, schoolId, status, source, createdAt
+8) TrialBooking
+- id, schoolId, prospectId (nullable), bookedAt, attendedAt (nullable), convertedAt (nullable)
+9) AttendanceLog
+- id, schoolId, studentId, classId (nullable), attendedAt
+10) ClassSession
+- id, schoolId, className, scheduledAt, status (held/cancelled)
+11) ComplianceItem (optional but include)
+- id, schoolId, type (DBS, Insurance, Safeguarding, FirstAid), expiryDate, status
+
+DATA RULES
+- Every query must filter by schoolId and/or networkId based on user permissions.
+- HQ users must see aggregate data across all schools in their network membership.
+- School users must ONLY see their own data.
+
+HQ DASHBOARD PAGES
+Build these routes and UI screens:
+
+(1) /hq (HQ Command Centre)
+Show at-a-glance cards:
+- totalSchools
+- activeSchools
+- totalStudentsActive
+- totalProspectsThisMonth
+- trialsBookedThisMonth
+- trialShowRate (attended/booked)
+- trialConversionRate (converted/attended)
+- avgAttendancePerStudent (last 30 days)
+- atRiskStudents14Days, 30Days, 60Days (no attendance)
+
+Charts:
+- Network student growth last 12 months (net change)
+- Attendance trend last 8 weeks (network level)
+- Trials: booked vs attended vs converted (last 8 weeks)
+
+Table:
+- “School Health Leaderboard” (top + bottom)
+Columns:
+School | Students | Net Growth 30d | Attendance Rate 30d | Trials Booked 30d | Show Rate | Conversion Rate | At-Risk 30d | Compliance Warnings | Health Score
+
+Health Score formula (configurable):
+HealthScore = (AttendanceRate30d * 0.35) + (RetentionRate30d * 0.25) + (TrialConversionRate30d * 0.20) + (NetGrowth30dNormalized * 0.20)
+Return 0-100.
+
+(2) /hq/schools
+List all schools in HQ network(s)
+- filters: status, region (optional), search
+- click school opens /hq/schools/:schoolId
+
+(3) /hq/schools/:schoolId
+School detail page with:
+- KPIs: students active, prospects 30d, trials booked/attended/converted, attendance rate, at-risk counts
+- charts: attendance trend, student count trend
+- compliance list with expiry warnings
+- ability to assign “HQ tasks” (simple tasks table):
+Task: title, priority, assignedToSchoolUser(optional), dueDate, status
+
+(4) /hq/compliance
+Network-wide compliance overview
+- show items expiring in 30/60/90 days
+- filters by type
+- export CSV
+
+(5) /hq/alerts
+Rules engine that creates alerts:
+- Attendance drop > 15% week over week
+- Net student loss in last 30 days
+- Trials booked < X threshold
+- Compliance expired
+Alerts show: school, reason, severity, createdAt
+Add “mark resolved” feature.
+
+SCHOOL-LEVEL DASHBOARD SHOULD REMAIN UNCHANGED
+Do not break existing school dashboards. Add HQ dashboard separately.
+
+API / SERVICES
+Implement service layer functions:
+- getHqSummary(networkIds, dateRange)
+- getSchoolLeaderboard(networkIds, dateRange)
+- getSchoolDetail(schoolId, dateRange)
+- getComplianceOverview(networkIds)
+- getAlerts(networkIds)
+
+Ensure good indexes:
+- AttendanceLog(schoolId, attendedAt)
+- TrialBooking(schoolId, bookedAt)
+- Student(schoolId, status)
+- Prospect(schoolId, createdAt)
+
+SEED DATA
+Create realistic seed generator:
+- 1 Network with 10 Schools
+- each school has 80-250 students, random attendance logs for last 120 days
+- trial bookings with realistic show and conversion rates
+- compliance items with random expiries
+
+TESTS
+Add basic tests:
+- RBAC: HQ cannot see schools outside network
+- Aggregation queries return correct values for seeded data
+
+DELIVERABLES
+1) Working HQ dashboard routes + UI
+2) Secure RBAC with network/school membership mapping
+3) Seed script and migrations
+4) README instructions for running locally
+
+OUTPUT REQUIREMENTS
+- Write clean TypeScript
+- Add comments for key security checks
+- Do not hardcode networkId/schoolId; use current user membership.
+- Provide step-by-step implementation plan, then implement code.
+
+Start by scanning the repo and determining existing stack. Then implement the above without changing unrelated code.
