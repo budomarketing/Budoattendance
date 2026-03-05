@@ -174,11 +174,14 @@ export async function registerRoutes(
       if (user.status === 'suspended') return res.status(403).send("Account suspended");
       const ownerId = user.ownerId || user.id;
       const allClasses = await storage.getClasses(ownerId);
+      const schoolEvents = await storage.getCalendarEvents(ownerId);
       const dayMap: Record<string, number> = { "Sunday": 0, "Monday": 1, "Tuesday": 2, "Wednesday": 3, "Thursday": 4, "Friday": 5, "Saturday": 6 };
       const now = new Date();
       const weeksAhead = 8;
-      const events: string[] = [];
+      const icalEvents: string[] = [];
       const pad = (n: number) => n.toString().padStart(2, '0');
+      const escapeIcal = (text: string) => text.replace(/[\\;,]/g, (m) => '\\' + m).replace(/\n/g, '\\n');
+
       for (const cls of allClasses) {
         const dayNum = dayMap[cls.day];
         if (dayNum === undefined) continue;
@@ -198,18 +201,85 @@ export async function registerRoutes(
           const dtStart = `${y}${mo}${d}T${pad(h)}${pad(m)}00`;
           const dtEnd = `${y}${mo}${d}T${pad(endH)}${pad(endM)}00`;
           const uid = `${cls.id}-w${w}@budoattendance`;
-          events.push([
+          icalEvents.push([
             "BEGIN:VEVENT",
             `UID:${uid}`,
             `DTSTART:${dtStart}`,
             `DTEND:${dtEnd}`,
-            `SUMMARY:${cls.name}`,
-            `DESCRIPTION:Instructor: ${cls.instructor}\\nLevel: ${cls.level}\\nType: ${cls.classType}`,
-            `LOCATION:${cls.location}`,
+            `SUMMARY:${escapeIcal(cls.name)}`,
+            `DESCRIPTION:Instructor: ${escapeIcal(cls.instructor || '')}\\nLevel: ${escapeIcal(cls.level || '')}\\nType: ${escapeIcal(cls.classType || '')}`,
+            `LOCATION:${escapeIcal(cls.location || '')}`,
             "END:VEVENT"
           ].join("\r\n"));
         }
       }
+
+      const eventTypeLabels: Record<string, string> = {
+        holiday: "Holiday",
+        closure: "School Closure",
+        staff_holiday: "Staff Holiday",
+        seminar: "Seminar",
+        competition: "Competition",
+        custom: "",
+        other: "",
+      };
+
+      for (const evt of schoolEvents) {
+        const evtDate = new Date(evt.date);
+        if (isNaN(evtDate.getTime())) continue;
+        const prefix = eventTypeLabels[evt.eventType] || "";
+        const summary = prefix ? `${prefix}: ${evt.title}` : evt.title;
+        const uid = `evt-${evt.id}@budoattendance`;
+
+        if (evt.allDay === 1) {
+          const startStr = evt.date.replace(/-/g, '');
+          let endStr: string;
+          if (evt.endDate) {
+            const endDt = new Date(evt.endDate);
+            endDt.setDate(endDt.getDate() + 1);
+            endStr = `${endDt.getFullYear()}${pad(endDt.getMonth() + 1)}${pad(endDt.getDate())}`;
+          } else {
+            const nextDay = new Date(evtDate);
+            nextDay.setDate(nextDay.getDate() + 1);
+            endStr = `${nextDay.getFullYear()}${pad(nextDay.getMonth() + 1)}${pad(nextDay.getDate())}`;
+          }
+          const lines = [
+            "BEGIN:VEVENT",
+            `UID:${uid}`,
+            `DTSTART;VALUE=DATE:${startStr}`,
+            `DTEND;VALUE=DATE:${endStr}`,
+            `SUMMARY:${escapeIcal(summary)}`,
+          ];
+          if (evt.description) lines.push(`DESCRIPTION:${escapeIcal(evt.description)}`);
+          lines.push("END:VEVENT");
+          icalEvents.push(lines.join("\r\n"));
+        } else {
+          const [eh, em] = (evt.time || "09:00").split(":").map(Number);
+          const startH = eh || 9;
+          const startM = em || 0;
+          let endH = startH + 1;
+          let endM = startM;
+          if (evt.endTime) {
+            const [eeh, eem] = evt.endTime.split(":").map(Number);
+            endH = eeh || endH;
+            endM = eem || 0;
+          }
+          const dateStr = evt.date.replace(/-/g, '');
+          const dtStart = `${dateStr}T${pad(startH)}${pad(startM)}00`;
+          const dtEnd = `${dateStr}T${pad(endH)}${pad(endM)}00`;
+          const lines = [
+            "BEGIN:VEVENT",
+            `UID:${uid}`,
+            `DTSTART:${dtStart}`,
+            `DTEND:${dtEnd}`,
+            `SUMMARY:${escapeIcal(summary)}`,
+          ];
+          if (evt.description) lines.push(`DESCRIPTION:${escapeIcal(evt.description)}`);
+          lines.push("END:VEVENT");
+          icalEvents.push(lines.join("\r\n"));
+        }
+      }
+
       const ical = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -217,7 +287,7 @@ export async function registerRoutes(
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
         `X-WR-CALNAME:${user.firstName ? user.firstName + "'s " : ""}Class Schedule`,
-        ...events,
+        ...icalEvents,
         "END:VCALENDAR"
       ].join("\r\n");
       res.set("Content-Type", "text/calendar; charset=utf-8");
