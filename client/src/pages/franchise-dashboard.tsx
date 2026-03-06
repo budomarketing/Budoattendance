@@ -322,6 +322,8 @@ export default function FranchiseDashboard() {
   const [uploadTarget, setUploadTarget] = useState<ComplianceItem | null>(null);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [uploadForm, setUploadForm] = useState({ objectPath: "", fileName: "", fileSize: 0, versionLabel: "1.0", effectiveDate: "" });
+  const [showNewDocDialog, setShowNewDocDialog] = useState(false);
+  const [newDocForm, setNewDocForm] = useState({ schoolUserId: "", title: "", description: "", objectPath: "", fileName: "", fileSize: 0, versionLabel: "1.0", effectiveDate: "" });
 
   const handleComplianceUpload = async (file: File) => {
     setUploadingFile(true);
@@ -368,6 +370,50 @@ export default function FranchiseDashboard() {
     }
   };
 
+  const handleNewDocFileUpload = async (file: File) => {
+    setUploadingFile(true);
+    try {
+      const contentType = file.type || "application/octet-stream";
+      const urlRes = await fetch("/api/uploads/request-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: file.name, size: file.size, contentType }),
+      });
+      if (!urlRes.ok) {
+        toast({ title: "Upload failed", description: "Could not get upload URL.", variant: "destructive" });
+        setUploadingFile(false);
+        return;
+      }
+      const { uploadURL, objectPath } = await urlRes.json();
+      const putRes = await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": contentType } });
+      if (!putRes.ok) {
+        toast({ title: "Upload failed", description: "File upload did not complete.", variant: "destructive" });
+        setUploadingFile(false);
+        return;
+      }
+      const normalizedPath = objectPath.startsWith("/objects") ? objectPath : `/objects${objectPath}`;
+      setNewDocForm(prev => ({ ...prev, objectPath: normalizedPath, fileName: file.name, fileSize: file.size }));
+      toast({ title: "File uploaded", description: file.name });
+    } catch {
+      toast({ title: "Upload failed", variant: "destructive" });
+    }
+    setUploadingFile(false);
+  };
+
+  const handleSaveNewDoc = async () => {
+    if (!newDocForm.schoolUserId || !newDocForm.title || !newDocForm.objectPath) return;
+    try {
+      await apiRequest("POST", "/api/hq/compliance/create-document", newDocForm);
+      queryClient.invalidateQueries({ queryKey: ["hq-compliance"] });
+      setShowNewDocDialog(false);
+      setNewDocForm({ schoolUserId: "", title: "", description: "", objectPath: "", fileName: "", fileSize: 0, versionLabel: "1.0", effectiveDate: "" });
+      toast({ title: "Document created", description: "Compliance document has been created and uploaded." });
+    } catch {
+      toast({ title: "Error", description: "Failed to create compliance document.", variant: "destructive" });
+    }
+  };
+
   const filteredLeaderboard = useMemo(() => {
     if (!schoolSearch) return leaderboard;
     return leaderboard.filter(s => s.schoolName.toLowerCase().includes(schoolSearch.toLowerCase()));
@@ -391,6 +437,7 @@ export default function FranchiseDashboard() {
     compliance.forEach(c => map.set(c.schoolUserId, c.schoolName));
     return Array.from(map.entries());
   }, [compliance]);
+  const networkSchools = useMemo(() => leaderboard.map(s => ({ id: s.schoolUserId, name: s.schoolName })), [leaderboard]);
 
   if (statusLoading) {
     return (
@@ -940,6 +987,13 @@ export default function FranchiseDashboard() {
                 <Download className="h-4 w-4 mr-2" />
                 Export CSV
               </Button>
+              <Button onClick={() => {
+                setNewDocForm({ schoolUserId: "", title: "", description: "", objectPath: "", fileName: "", fileSize: 0, versionLabel: "1.0", effectiveDate: "" });
+                setShowNewDocDialog(true);
+              }} data-testid="button-new-compliance-doc">
+                <Upload className="h-4 w-4 mr-2" />
+                Upload Document
+              </Button>
             </div>
 
             <Card>
@@ -991,8 +1045,20 @@ export default function FranchiseDashboard() {
                       ))}
                       {filteredCompliance.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={6} className="text-center text-muted-foreground py-8" data-testid="text-no-compliance">
-                            No compliance records found
+                          <TableCell colSpan={6} className="text-center py-8" data-testid="text-no-compliance">
+                            <div className="space-y-3">
+                              <p className="text-muted-foreground">No compliance documents found</p>
+                              <Button
+                                onClick={() => {
+                                  setNewDocForm({ schoolUserId: "", title: "", description: "", objectPath: "", fileName: "", fileSize: 0, versionLabel: "1.0", effectiveDate: "" });
+                                  setShowNewDocDialog(true);
+                                }}
+                                data-testid="button-empty-upload-doc"
+                              >
+                                <Upload className="h-4 w-4 mr-2" />
+                                Upload Your First Document
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       )}
@@ -1409,6 +1475,114 @@ export default function FranchiseDashboard() {
             >
               <Upload className="h-4 w-4 mr-2" />
               Save Document
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showNewDocDialog} onOpenChange={setShowNewDocDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Upload Compliance Document</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="new-doc-school">School</Label>
+              <Select value={newDocForm.schoolUserId} onValueChange={(v) => setNewDocForm(prev => ({ ...prev, schoolUserId: v }))}>
+                <SelectTrigger data-testid="select-new-doc-school">
+                  <SelectValue placeholder="Select a school" />
+                </SelectTrigger>
+                <SelectContent>
+                  {networkSchools.map(s => (
+                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-doc-title">Document Title</Label>
+              <Input
+                id="new-doc-title"
+                placeholder="e.g. Insurance Certificate 2026"
+                value={newDocForm.title}
+                onChange={(e) => setNewDocForm(prev => ({ ...prev, title: e.target.value }))}
+                data-testid="input-new-doc-title"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-doc-desc">Description (optional)</Label>
+              <Input
+                id="new-doc-desc"
+                placeholder="Brief description"
+                value={newDocForm.description}
+                onChange={(e) => setNewDocForm(prev => ({ ...prev, description: e.target.value }))}
+                data-testid="input-new-doc-desc"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-doc-file">File</Label>
+              {newDocForm.fileName ? (
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="py-1" data-testid="badge-new-doc-filename">
+                    {newDocForm.fileName}
+                  </Badge>
+                  <Button variant="ghost" size="sm" onClick={() => setNewDocForm(prev => ({ ...prev, objectPath: "", fileName: "", fileSize: 0 }))}>
+                    Change
+                  </Button>
+                </div>
+              ) : (
+                <Input
+                  id="new-doc-file"
+                  type="file"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
+                  disabled={uploadingFile}
+                  data-testid="input-new-doc-file"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleNewDocFileUpload(file);
+                  }}
+                />
+              )}
+              {uploadingFile && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Uploading...
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="new-doc-version">Version Label</Label>
+                <Input
+                  id="new-doc-version"
+                  placeholder="e.g. 1.0"
+                  value={newDocForm.versionLabel}
+                  onChange={(e) => setNewDocForm(prev => ({ ...prev, versionLabel: e.target.value }))}
+                  data-testid="input-new-doc-version"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-doc-date">Effective Date</Label>
+                <Input
+                  id="new-doc-date"
+                  type="date"
+                  value={newDocForm.effectiveDate}
+                  onChange={(e) => setNewDocForm(prev => ({ ...prev, effectiveDate: e.target.value }))}
+                  data-testid="input-new-doc-date"
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowNewDocDialog(false)} data-testid="button-cancel-new-doc">
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveNewDoc}
+              disabled={!newDocForm.schoolUserId || !newDocForm.title || !newDocForm.objectPath || !newDocForm.versionLabel || uploadingFile}
+              data-testid="button-save-new-doc"
+            >
+              <Upload className="h-4 w-4 mr-2" />
+              Create Document
             </Button>
           </DialogFooter>
         </DialogContent>

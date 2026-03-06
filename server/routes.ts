@@ -5099,6 +5099,52 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/hq/compliance/create-document", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const { schoolUserId, title, description, objectPath, fileName, fileSize, versionLabel, effectiveDate } = req.body;
+      if (!schoolUserId || !title || !objectPath || !fileName) {
+        return res.status(400).json({ message: "Missing required fields: schoolUserId, title, objectPath, fileName" });
+      }
+      if (!ctx.schoolUserIds.includes(schoolUserId)) {
+        return res.status(403).json({ message: "School not in your network" });
+      }
+      if (!objectPath.startsWith("/objects/")) {
+        return res.status(400).json({ message: "Invalid file path" });
+      }
+      const allowedExtensions = [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg"];
+      const ext = fileName.toLowerCase().slice(fileName.lastIndexOf("."));
+      if (!allowedExtensions.includes(ext)) {
+        return res.status(400).json({ message: "File type not allowed" });
+      }
+      const doc = await storage.createVaultDocument(schoolUserId, {
+        title,
+        description: description || null,
+        isRequired: 1,
+        isPinned: 0,
+        scope: "GLOBAL",
+        isArchived: 0,
+        sharedToPortal: 0,
+        userId: schoolUserId,
+      });
+      const version = await storage.createVaultDocumentVersion(schoolUserId, {
+        documentId: doc.id,
+        objectPath,
+        fileName,
+        fileSize: fileSize || 0,
+        versionLabel: versionLabel || "1.0",
+        effectiveDate: effectiveDate || null,
+        userId: schoolUserId,
+        isCurrent: 1,
+      });
+      res.json({ document: doc, version });
+    } catch (error) {
+      console.error("HQ create compliance doc error:", error);
+      res.status(500).json({ message: "Failed to create compliance document" });
+    }
+  });
+
   app.post("/api/hq/compliance/:docId/upload", protectedRoute, async (req, res) => {
     try {
       const ctx = await getHqContext(req);
