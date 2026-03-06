@@ -12357,7 +12357,7 @@ export async function registerRoutes(
       const userId = req.user?.userId || req.user?.id;
       const { label, fieldType, options, required, sortOrder, imageUrl, description: fieldDesc } = req.body;
       if (!label || typeof label !== 'string') return res.status(400).json({ message: "Label is required" });
-      const validTypes = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date', 'section', 'image'];
+      const validTypes = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date', 'section', 'image', 'table'];
       if (fieldType && !validTypes.includes(fieldType)) return res.status(400).json({ message: "Invalid field type" });
       const field = await storage.createSchoolFormField(userId, { formId: req.params.id, label, fieldType: fieldType || 'text', options: options || null, required: required || 0, sortOrder: sortOrder || 0, imageUrl: imageUrl || null, description: fieldDesc || null });
       res.json(field);
