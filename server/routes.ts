@@ -310,20 +310,30 @@ export async function registerRoutes(
       const activePlans = plans
         .filter(p => p.isActive === 1)
         .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
-        .map(p => ({
-          id: p.id,
-          name: p.name,
-          slug: p.slug,
-          description: p.description,
-          badgeLabel: p.badgeLabel,
-          badgeColor: p.badgeColor,
-          sortOrder: p.sortOrder,
-          paymentLink: p.paymentLink,
-          monthlyPrice: p.monthlyPrice,
-          annualPrice: p.annualPrice,
-          billingPeriod: p.billingPeriod,
-          features: p.features || [],
-        }));
+        .map(p => {
+          let displayBenefits: string[] = [];
+          try {
+            if (p.displayBenefits) {
+              const parsed = JSON.parse(p.displayBenefits);
+              if (Array.isArray(parsed)) displayBenefits = parsed.filter((b: unknown) => typeof b === 'string');
+            }
+          } catch {}
+          return {
+            id: p.id,
+            name: p.name,
+            slug: p.slug,
+            description: p.description,
+            badgeLabel: p.badgeLabel,
+            badgeColor: p.badgeColor,
+            sortOrder: p.sortOrder,
+            paymentLink: p.paymentLink,
+            monthlyPrice: p.monthlyPrice,
+            annualPrice: p.annualPrice,
+            billingPeriod: p.billingPeriod,
+            features: p.features || [],
+            displayBenefits,
+          };
+        });
       res.json(activePlans);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch plans" });
@@ -5387,7 +5397,7 @@ export async function registerRoutes(
   app.post("/api/admin/subscription-plans", protectedRoute, requireSuperadmin, async (req, res) => {
     try {
       const currentUser = req.user as any;
-      const { name, slug, description, badgeLabel, badgeColor, isActive, isDefault, sortOrder, features, paymentLink, monthlyPrice, annualPrice, billingPeriod } = req.body;
+      const { name, slug, description, badgeLabel, badgeColor, isActive, isDefault, sortOrder, features, paymentLink, monthlyPrice, annualPrice, billingPeriod, displayBenefits } = req.body;
       
       if (!name || !slug) {
         return res.status(400).json({ message: "Name and slug are required" });
@@ -5399,6 +5409,7 @@ export async function registerRoutes(
         description,
         badgeLabel,
         badgeColor,
+        displayBenefits: displayBenefits || null,
         paymentLink: paymentLink || null,
         monthlyPrice: monthlyPrice || null,
         annualPrice: annualPrice || null,
@@ -5424,7 +5435,7 @@ export async function registerRoutes(
   // Update subscription plan
   app.patch("/api/admin/subscription-plans/:id", protectedRoute, requireSuperadmin, async (req, res) => {
     try {
-      const { name, slug, description, badgeLabel, badgeColor, isActive, isDefault, sortOrder, features, paymentLink, monthlyPrice, annualPrice, billingPeriod } = req.body;
+      const { name, slug, description, badgeLabel, badgeColor, isActive, isDefault, sortOrder, features, paymentLink, monthlyPrice, annualPrice, billingPeriod, displayBenefits } = req.body;
       
       const updateData: any = {};
       if (name !== undefined) updateData.name = name;
@@ -5439,6 +5450,7 @@ export async function registerRoutes(
       if (monthlyPrice !== undefined) updateData.monthlyPrice = monthlyPrice;
       if (annualPrice !== undefined) updateData.annualPrice = annualPrice;
       if (billingPeriod !== undefined) updateData.billingPeriod = billingPeriod;
+      if (displayBenefits !== undefined) updateData.displayBenefits = displayBenefits;
       
       await storage.updateSubscriptionPlan(req.params.id, updateData);
       

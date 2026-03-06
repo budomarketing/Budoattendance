@@ -24,20 +24,14 @@ interface Plan {
   monthlyPrice: string | null;
   annualPrice: string | null;
   billingPeriod: string | null;
+  displayBenefits: string[];
 }
 
-const planHighlights: Record<string, string[]> = {
-  starter: ["Attendance Tracking", "Student Management", "QR Check-in", "Class Scheduling"],
-  pro: ["Everything in Starter", "Belt Progression", "Grading System", "Reports & Insights"],
-  elite: ["Everything in Pro", "Owner Dashboard (OOS)", "AI Insights", "Staff Management"],
-  network_owner: ["Everything in Elite", "Network Dashboard", "Multi-School Analytics", "£129/school (you earn £50/school)"],
-};
-
-const planColors: Record<string, { border: string; bg: string; text: string; ring: string }> = {
-  starter: { border: "border-zinc-500", bg: "bg-zinc-500/10", text: "text-zinc-300", ring: "ring-zinc-500" },
-  pro: { border: "border-blue-500", bg: "bg-blue-500/10", text: "text-blue-300", ring: "ring-blue-500" },
-  elite: { border: "border-purple-500", bg: "bg-purple-500/10", text: "text-purple-300", ring: "ring-purple-500" },
-  network_owner: { border: "border-amber-500", bg: "bg-amber-500/10", text: "text-amber-300", ring: "ring-amber-500" },
+const planColors: Record<string, { border: string; bg: string; text: string; ring: string; gradient: string; icon: string }> = {
+  starter: { border: "border-zinc-500", bg: "bg-zinc-500/10", text: "text-zinc-300", ring: "ring-zinc-500", gradient: "from-zinc-600 to-zinc-800", icon: "text-zinc-400" },
+  pro: { border: "border-blue-500", bg: "bg-blue-500/10", text: "text-blue-300", ring: "ring-blue-500", gradient: "from-blue-600 to-blue-800", icon: "text-blue-400" },
+  elite: { border: "border-purple-500", bg: "bg-purple-500/10", text: "text-purple-300", ring: "ring-purple-500", gradient: "from-purple-600 to-purple-800", icon: "text-purple-400" },
+  network_owner: { border: "border-amber-500", bg: "bg-amber-500/10", text: "text-amber-300", ring: "ring-amber-500", gradient: "from-amber-600 to-amber-800", icon: "text-amber-400" },
 };
 
 export default function Login() {
@@ -181,7 +175,7 @@ export default function Login() {
       />
       <div className="absolute inset-0 z-10 bg-gradient-to-t from-zinc-900 via-zinc-900/80 to-transparent" />
 
-      <div className="relative z-20 w-full max-w-md px-4 animate-in slide-in-from-bottom-8 duration-700 fade-in">
+      <div className="relative z-20 w-full max-w-2xl px-4 animate-in slide-in-from-bottom-8 duration-700 fade-in">
         <div className="flex justify-center mb-8">
           <div className="p-4 bg-zinc-800 rounded-full shadow-2xl ring-4 ring-primary/20">
             <img src="/assets/logo.png" alt="Budo Attendance Logo" className="w-12 h-12 object-contain" />
@@ -336,69 +330,90 @@ export default function Login() {
                   </div>
 
                   {plans.length > 0 && (
-                    <div className="space-y-2">
-                      <Label className="text-zinc-300">Choose Your Plan</Label>
-                      <div className="grid grid-cols-1 gap-2">
+                    <div className="space-y-3">
+                      <Label className="text-zinc-300 text-base font-semibold">Choose Your Plan</Label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {plans.map((plan) => {
                           const colors = planColors[plan.slug] || planColors.starter;
-                          const highlights = planHighlights[plan.slug] || [];
+                          const benefits = plan.displayBenefits || [];
                           const isSelected = selectedPlan === plan.slug;
                           return (
                             <button
                               key={plan.id}
                               type="button"
                               onClick={() => setSelectedPlan(plan.slug)}
-                              className={`relative text-left p-3 rounded-lg border-2 transition-all ${
+                              className={`relative text-left rounded-xl border-2 transition-all overflow-hidden ${
                                 isSelected 
-                                  ? `${colors.border} ${colors.bg} ring-2 ${colors.ring}` 
-                                  : 'border-zinc-700/50 hover:border-zinc-600 bg-zinc-800/30'
+                                  ? `${colors.border} ring-2 ${colors.ring} shadow-lg` 
+                                  : 'border-zinc-700/50 hover:border-zinc-600'
                               }`}
                               data-testid={`plan-select-${plan.slug}`}
                             >
-                              <div className="flex items-center justify-between mb-1">
-                                <div className="flex items-center gap-2">
-                                  <span className={`font-semibold text-sm ${isSelected ? colors.text : 'text-zinc-300'}`}>
-                                    {plan.name}
-                                  </span>
+                              <div className={`px-4 py-3 bg-gradient-to-r ${colors.gradient}`}>
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-bold text-white text-base">{plan.name}</span>
+                                    {plan.badgeLabel && (
+                                      <Badge variant="outline" className="text-[10px] h-5 px-2 text-white/80 border-white/30 bg-white/10">
+                                        {plan.badgeLabel}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  {isSelected && (
+                                    <div className="w-6 h-6 rounded-full flex items-center justify-center bg-white/20 border border-white/40">
+                                      <Check className="w-4 h-4 text-white" />
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="mt-1">
                                   {plan.monthlyPrice && (
-                                    <span className={`font-bold text-sm ${isSelected ? colors.text : 'text-zinc-400'}`}>
-                                      £{plan.monthlyPrice}<span className="text-[10px] font-normal">/mo</span>
+                                    <span className="text-white font-bold text-xl">
+                                      £{plan.monthlyPrice}<span className="text-sm font-normal opacity-70">/mo</span>
                                     </span>
                                   )}
                                   {!plan.monthlyPrice && plan.annualPrice && (
-                                    <span className={`font-bold text-sm ${isSelected ? colors.text : 'text-zinc-400'}`}>
-                                      £{plan.annualPrice}<span className="text-[10px] font-normal">/yr</span>
+                                    <span className="text-white font-bold text-xl">
+                                      £{plan.annualPrice}<span className="text-sm font-normal opacity-70">/yr</span>
                                     </span>
                                   )}
-                                  {plan.badgeLabel && (
-                                    <Badge variant="outline" className={`text-[10px] h-4 px-1.5 ${isSelected ? colors.text : 'text-zinc-500'} border-current`}>
-                                      {plan.badgeLabel}
-                                    </Badge>
-                                  )}
                                 </div>
-                                {isSelected && (
-                                  <div className={`w-5 h-5 rounded-full flex items-center justify-center ${colors.border.replace('border-', 'bg-')}`}>
-                                    <Check className="w-3 h-3 text-white" />
-                                  </div>
+                                {plan.annualPrice && plan.monthlyPrice && (plan.billingPeriod === "both" || plan.billingPeriod === "annual") && (
+                                  <p className="text-[11px] text-white/60 mt-0.5">
+                                    or £{plan.annualPrice}/yr (save £{(parseFloat(plan.monthlyPrice) * 12 - parseFloat(plan.annualPrice)).toFixed(2)})
+                                  </p>
                                 )}
                               </div>
-                              {plan.annualPrice && plan.monthlyPrice && (plan.billingPeriod === "both" || plan.billingPeriod === "annual") && (
-                                <p className="text-[10px] text-zinc-500 mb-0.5">
-                                  or £{plan.annualPrice}/yr (save £{(parseFloat(plan.monthlyPrice) * 12 - parseFloat(plan.annualPrice)).toFixed(2)})
-                                </p>
-                              )}
-                              {highlights.length > 0 && (
-                                <div className="flex flex-wrap gap-x-3 gap-y-0.5">
-                                  {highlights.map((h, i) => (
-                                    <span key={i} className="text-[11px] text-zinc-500">{h}</span>
-                                  ))}
-                                </div>
-                              )}
+                              <div className={`px-4 py-3 ${isSelected ? colors.bg : 'bg-zinc-800/50'}`}>
+                                {plan.description && (
+                                  <p className="text-xs text-zinc-400 mb-2">{plan.description}</p>
+                                )}
+                                {benefits.length > 0 && (
+                                  <ul className="space-y-1">
+                                    {benefits.map((b, i) => {
+                                      const isHeader = b.endsWith(':') || b.startsWith('Everything in');
+                                      return (
+                                        <li key={i} className={`flex items-start gap-2 ${isHeader ? 'mt-1' : ''}`}>
+                                          {!isHeader && (
+                                            <Check className={`w-3.5 h-3.5 mt-0.5 flex-shrink-0 ${isSelected ? colors.icon : 'text-zinc-500'}`} />
+                                          )}
+                                          <span className={`text-xs leading-relaxed ${
+                                            isHeader 
+                                              ? `font-semibold ${isSelected ? colors.text : 'text-zinc-400'}` 
+                                              : 'text-zinc-400'
+                                          }`}>
+                                            {b}
+                                          </span>
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                                )}
+                              </div>
                             </button>
                           );
                         })}
                       </div>
-                      <div className="flex items-center gap-2 mt-1 p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/5">
+                      <div className="flex items-center gap-2 p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5">
                         <Checkbox
                           id="free-trial"
                           data-testid="checkbox-free-trial"

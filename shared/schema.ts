@@ -1022,6 +1022,7 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   monthlyPrice: text("monthly_price"), // e.g. "29.99"
   annualPrice: text("annual_price"), // e.g. "299.00"
   billingPeriod: text("billing_period").default("monthly"), // "monthly" | "annual" | "both"
+  displayBenefits: text("display_benefits"), // JSON array of benefit strings shown on registration page
   sortOrder: integer("sort_order").default(0),
   createdBy: varchar("created_by"),
   createdAt: text("created_at").default(sql`now()`),

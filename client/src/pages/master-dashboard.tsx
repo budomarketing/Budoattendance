@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -184,6 +185,7 @@ interface SubscriptionPlan {
   monthlyPrice: string | null;
   annualPrice: string | null;
   billingPeriod: string | null;
+  displayBenefits: string | null;
   sortOrder: number | null;
   features: string[];
 }
@@ -702,7 +704,7 @@ export default function MasterDashboard() {
   const [expandedPlan, setExpandedPlan] = useState<string | null>(null);
   const [planDialogOpen, setPlanDialogOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
-  const [planFormData, setPlanFormData] = useState({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [] as string[] });
+  const [planFormData, setPlanFormData] = useState({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [] as string[], displayBenefits: "" });
   const [deletePlanConfirm, setDeletePlanConfirm] = useState<SubscriptionPlan | null>(null);
   const [deleteTenantConfirm, setDeleteTenantConfirm] = useState<TenantInfo | null>(null);
   const [editSchoolDialogOpen, setEditSchoolDialogOpen] = useState(false);
@@ -892,7 +894,7 @@ export default function MasterDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/subscription-plans"] });
       setPlanDialogOpen(false);
-      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [] });
+      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [], displayBenefits: "" });
       toast({ title: "Plan Created", description: "New subscription plan has been created." });
     },
     onError: () => {
@@ -909,7 +911,7 @@ export default function MasterDashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/subscription-plans"] });
       setPlanDialogOpen(false);
       setEditingPlan(null);
-      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [] });
+      setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [], displayBenefits: "" });
       toast({ title: "Plan Updated", description: "Subscription plan has been updated." });
     },
     onError: () => {
@@ -1866,7 +1868,7 @@ export default function MasterDashboard() {
                 ) : (
                   <div className="space-y-4">
                     <div className="flex justify-end">
-                      <Button size="sm" onClick={() => { setEditingPlan(null); setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [] }); setPlanDialogOpen(true); }}>
+                      <Button size="sm" onClick={() => { setEditingPlan(null); setPlanFormData({ name: "", slug: "", description: "", badgeLabel: "", badgeColor: "bg-gray-500", paymentLink: "", monthlyPrice: "", annualPrice: "", billingPeriod: "monthly", features: [], displayBenefits: "" }); setPlanDialogOpen(true); }}>
                         <Plus className="w-4 h-4 mr-2" />
                         Add Plan
                       </Button>
@@ -1930,7 +1932,8 @@ export default function MasterDashboard() {
                                   monthlyPrice: plan.monthlyPrice || "",
                                   annualPrice: plan.annualPrice || "",
                                   billingPeriod: plan.billingPeriod || "monthly",
-                                  features: plan.features 
+                                  features: plan.features,
+                                  displayBenefits: (() => { try { const b = plan.displayBenefits ? JSON.parse(plan.displayBenefits) : []; return Array.isArray(b) ? b.join('\n') : ""; } catch { return plan.displayBenefits || ""; } })()
                                 }); 
                                 setPlanDialogOpen(true); 
                               }}
@@ -2154,15 +2157,35 @@ export default function MasterDashboard() {
                       ))}
                     </div>
                   </div>
+                  <div className="space-y-2">
+                    <Label>Registration Page Benefits</Label>
+                    <p className="text-xs text-muted-foreground">One benefit per line. These are shown on the Create Account page to help new users understand what's included.</p>
+                    <Textarea
+                      value={planFormData.displayBenefits}
+                      onChange={(e) => setPlanFormData(prev => ({ ...prev, displayBenefits: e.target.value }))}
+                      placeholder={"Attendance Tracking & Logging\nStudent Management & Profiles\nQR Code Check-in\nClass Scheduling"}
+                      rows={8}
+                      className="text-sm font-mono"
+                      data-testid="textarea-display-benefits"
+                    />
+                    <p className="text-xs text-muted-foreground">{planFormData.displayBenefits ? planFormData.displayBenefits.split('\n').filter(l => l.trim()).length : 0} benefits listed</p>
+                  </div>
                 </div>
                 <DialogFooter>
                   <Button variant="outline" onClick={() => setPlanDialogOpen(false)}>Cancel</Button>
                   <Button 
                     onClick={() => {
+                      const benefitsArray = planFormData.displayBenefits
+                        ? planFormData.displayBenefits.split('\n').map(l => l.trim()).filter(Boolean)
+                        : [];
+                      const submitData = {
+                        ...planFormData,
+                        displayBenefits: benefitsArray.length > 0 ? JSON.stringify(benefitsArray) : null,
+                      };
                       if (editingPlan) {
-                        updatePlanMutation.mutate({ id: editingPlan.id, data: planFormData });
+                        updatePlanMutation.mutate({ id: editingPlan.id, data: submitData });
                       } else {
-                        createPlanMutation.mutate(planFormData);
+                        createPlanMutation.mutate(submitData as any);
                       }
                     }}
                     disabled={!planFormData.name || !planFormData.slug || createPlanMutation.isPending || updatePlanMutation.isPending}
