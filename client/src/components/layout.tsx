@@ -35,7 +35,8 @@ import {
   CalendarCheck,
   CalendarDays,
   PoundSterling,
-  Network
+  Network,
+  BookOpen
 } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -153,6 +154,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: t('nav.calendar', 'Calendar'), href: "/school-calendar", icon: CalendarDays, permission: "classes.view" },
     { name: t('nav.finance', 'Finance'), href: "/finance", icon: PoundSterling, permission: "finance.view" },
     { name: t('nav.settings'), href: "/settings", icon: Settings, permission: "settings.view" },
+    { name: "Plan Guide", href: "/plan-guide", icon: BookOpen, permission: "dashboard.view" },
   ];
 
   const dashboardItems: NavItem[] = [
