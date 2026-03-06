@@ -5099,6 +5099,49 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/hq/compliance/:docId/upload", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const { docId } = req.params;
+      const { objectPath, fileName, fileSize, versionLabel, effectiveDate } = req.body;
+      if (!objectPath || typeof objectPath !== "string" || !fileName || typeof fileName !== "string" || !versionLabel || typeof versionLabel !== "string") {
+        return res.status(400).json({ message: "Missing required fields: objectPath, fileName, versionLabel" });
+      }
+      if (!objectPath.startsWith("/objects/")) {
+        return res.status(400).json({ message: "Invalid file path" });
+      }
+      const allowedExtensions = [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg"];
+      const ext = fileName.toLowerCase().slice(fileName.lastIndexOf("."));
+      if (!allowedExtensions.includes(ext)) {
+        return res.status(400).json({ message: "File type not allowed" });
+      }
+      if (fileSize && (typeof fileSize !== "number" || fileSize > 50 * 1024 * 1024)) {
+        return res.status(400).json({ message: "File too large (max 50MB)" });
+      }
+      const items = await getComplianceOverview(ctx.schoolUserIds, ctx.schoolNames);
+      const targetDoc = items.find(i => i.id === docId);
+      if (!targetDoc) return res.status(404).json({ message: "Document not found in your network" });
+      if (!ctx.schoolUserIds.includes(targetDoc.schoolUserId)) {
+        return res.status(403).json({ message: "School not in your network" });
+      }
+      const version = await storage.createVaultDocumentVersion(targetDoc.schoolUserId, {
+        documentId: docId,
+        objectPath,
+        fileName,
+        fileSize: fileSize || 0,
+        versionLabel,
+        effectiveDate: effectiveDate || null,
+        userId: targetDoc.schoolUserId,
+        isCurrent: 1,
+      });
+      res.json(version);
+    } catch (error) {
+      console.error("HQ compliance upload error:", error);
+      res.status(500).json({ message: "Failed to upload compliance document" });
+    }
+  });
+
   app.get("/api/hq/alerts", protectedRoute, async (req, res) => {
     try {
       const ctx = await getHqContext(req);

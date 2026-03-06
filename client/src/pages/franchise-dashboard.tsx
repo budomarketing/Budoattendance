@@ -13,10 +13,14 @@ import { apiRequest } from "@/lib/queryClient";
 import {
   LineChart, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, Bar, Line, CartesianGrid,
 } from "recharts";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
 import {
   Building2, Users, Loader2, Ban, PlayCircle, XCircle, Network, UserMinus,
   PoundSterling, AlertTriangle, Shield, Bell, TrendingUp, Search, Download,
-  CheckCircle2, Plus, BarChart3, Target, Eye,
+  CheckCircle2, Plus, BarChart3, Target, Eye, Upload,
 } from "lucide-react";
 
 interface HQSummary {
@@ -313,6 +317,56 @@ export default function FranchiseDashboard() {
       toast({ title: "Error", description: "Failed to release member.", variant: "destructive" });
     },
   });
+
+  const [showUploadDialog, setShowUploadDialog] = useState(false);
+  const [uploadTarget, setUploadTarget] = useState<ComplianceItem | null>(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [uploadForm, setUploadForm] = useState({ objectPath: "", fileName: "", fileSize: 0, versionLabel: "1.0", effectiveDate: "" });
+
+  const handleComplianceUpload = async (file: File) => {
+    setUploadingFile(true);
+    try {
+      const contentType = file.type || "application/octet-stream";
+      const urlRes = await fetch("/api/uploads/request-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: file.name, size: file.size, contentType }),
+      });
+      if (!urlRes.ok) {
+        toast({ title: "Upload failed", description: "Could not get upload URL.", variant: "destructive" });
+        setUploadingFile(false);
+        return;
+      }
+      const { uploadURL, objectPath } = await urlRes.json();
+      const putRes = await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": contentType } });
+      if (!putRes.ok) {
+        toast({ title: "Upload failed", description: "File upload did not complete.", variant: "destructive" });
+        setUploadingFile(false);
+        return;
+      }
+      const normalizedPath = objectPath.startsWith("/objects") ? objectPath : `/objects${objectPath}`;
+      setUploadForm(prev => ({ ...prev, objectPath: normalizedPath, fileName: file.name, fileSize: file.size }));
+      toast({ title: "File uploaded", description: file.name });
+    } catch {
+      toast({ title: "Upload failed", variant: "destructive" });
+    }
+    setUploadingFile(false);
+  };
+
+  const handleSaveComplianceUpload = async () => {
+    if (!uploadTarget || !uploadForm.objectPath) return;
+    try {
+      await apiRequest("POST", `/api/hq/compliance/${uploadTarget.id}/upload`, uploadForm);
+      queryClient.invalidateQueries({ queryKey: ["hq-compliance"] });
+      setShowUploadDialog(false);
+      setUploadTarget(null);
+      setUploadForm({ objectPath: "", fileName: "", fileSize: 0, versionLabel: "1.0", effectiveDate: "" });
+      toast({ title: "Document uploaded", description: `Compliance document uploaded for ${uploadTarget.schoolName}.` });
+    } catch {
+      toast({ title: "Error", description: "Failed to save compliance document.", variant: "destructive" });
+    }
+  };
 
   const filteredLeaderboard = useMemo(() => {
     if (!schoolSearch) return leaderboard;
@@ -899,6 +953,7 @@ export default function FranchiseDashboard() {
                         <TableHead className="hidden sm:table-cell">Category</TableHead>
                         <TableHead className="hidden md:table-cell">Effective Date</TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -917,11 +972,26 @@ export default function FranchiseDashboard() {
                               {item.hasVersion ? "Uploaded" : "Missing"}
                             </Badge>
                           </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant={item.hasVersion ? "ghost" : "default"}
+                              size="sm"
+                              data-testid={`button-upload-compliance-${item.id}`}
+                              onClick={() => {
+                                setUploadTarget(item);
+                                setUploadForm({ objectPath: "", fileName: "", fileSize: 0, versionLabel: item.hasVersion ? "" : "1.0", effectiveDate: "" });
+                                setShowUploadDialog(true);
+                              }}
+                            >
+                              <Upload className="h-3.5 w-3.5 mr-1.5" />
+                              {item.hasVersion ? "Update" : "Upload"}
+                            </Button>
+                          </TableCell>
                         </TableRow>
                       ))}
                       {filteredCompliance.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={5} className="text-center text-muted-foreground py-8" data-testid="text-no-compliance">
+                          <TableCell colSpan={6} className="text-center text-muted-foreground py-8" data-testid="text-no-compliance">
                             No compliance records found
                           </TableCell>
                         </TableRow>
@@ -1260,6 +1330,89 @@ export default function FranchiseDashboard() {
           </TabsContent>
         </Tabs>
       </div>
+
+      <Dialog open={showUploadDialog} onOpenChange={setShowUploadDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {uploadTarget?.hasVersion ? "Update" : "Upload"} Compliance Document
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div>
+              <p className="text-sm text-muted-foreground mb-1">School</p>
+              <p className="font-medium" data-testid="text-upload-school">{uploadTarget?.schoolName}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground mb-1">Document</p>
+              <p className="font-medium" data-testid="text-upload-doc">{uploadTarget?.title}</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="comp-file">File</Label>
+              {uploadForm.fileName ? (
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="py-1" data-testid="badge-upload-filename">
+                    {uploadForm.fileName}
+                  </Badge>
+                  <Button variant="ghost" size="sm" onClick={() => setUploadForm(prev => ({ ...prev, objectPath: "", fileName: "", fileSize: 0 }))}>
+                    Change
+                  </Button>
+                </div>
+              ) : (
+                <Input
+                  id="comp-file"
+                  type="file"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
+                  disabled={uploadingFile}
+                  data-testid="input-compliance-file"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleComplianceUpload(file);
+                  }}
+                />
+              )}
+              {uploadingFile && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Uploading...
+                </div>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="comp-version">Version Label</Label>
+              <Input
+                id="comp-version"
+                placeholder="e.g. 1.0"
+                value={uploadForm.versionLabel}
+                onChange={(e) => setUploadForm(prev => ({ ...prev, versionLabel: e.target.value }))}
+                data-testid="input-compliance-version"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="comp-date">Effective Date</Label>
+              <Input
+                id="comp-date"
+                type="date"
+                value={uploadForm.effectiveDate}
+                onChange={(e) => setUploadForm(prev => ({ ...prev, effectiveDate: e.target.value }))}
+                data-testid="input-compliance-date"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowUploadDialog(false)} data-testid="button-cancel-upload">
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveComplianceUpload}
+              disabled={!uploadForm.objectPath || !uploadForm.versionLabel || uploadingFile}
+              data-testid="button-save-compliance-upload"
+            >
+              <Upload className="h-4 w-4 mr-2" />
+              Save Document
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }
