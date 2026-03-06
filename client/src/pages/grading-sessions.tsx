@@ -842,11 +842,34 @@ function SessionDetail({
                           const hasRowHeaders = rowHeaders.length > 0;
                           return (
                             <tr key={c.id} className="border-b bg-green-50">
-                              <td colSpan={sessionStudents.length + 1} className="px-4 py-2">
-                                <span className="text-sm font-medium text-green-800">{c.name}</span>
+                              <td colSpan={sessionStudents.length + 1} className="px-4 py-3">
+                                <span className="text-sm font-semibold text-green-800">{c.name}</span>
                                 {columns.length > 0 && (
-                                  <div className="mt-1 text-xs text-green-600">
-                                    {columns.length} columns × {rowCount} rows{hasRowHeaders ? ` (${rowHeaders.join(", ")})` : ""}
+                                  <div className="mt-2 overflow-x-auto rounded border border-green-200">
+                                    <table className="w-full text-sm">
+                                      <thead>
+                                        <tr className="bg-green-100/60">
+                                          {hasRowHeaders && <th className="px-3 py-1.5 text-left font-medium text-green-700 border-b border-green-200 whitespace-nowrap"></th>}
+                                          {columns.map((col, ci) => (
+                                            <th key={ci} className="px-3 py-1.5 text-left font-medium text-green-700 border-b border-green-200 whitespace-nowrap">{col}</th>
+                                          ))}
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {Array.from({ length: rowCount }).map((_, ri) => (
+                                          <tr key={ri} className="border-b border-green-100 last:border-b-0">
+                                            {hasRowHeaders && (
+                                              <td className="px-3 py-1.5 font-medium text-green-700 bg-green-50/80 whitespace-nowrap border-r border-green-200">{rowHeaders[ri]}</td>
+                                            )}
+                                            {columns.map((_, ci) => (
+                                              <td key={ci} className="px-3 py-1.5">
+                                                <div className="h-6 rounded border border-green-200 bg-white/60" />
+                                              </td>
+                                            ))}
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
                                   </div>
                                 )}
                               </td>
