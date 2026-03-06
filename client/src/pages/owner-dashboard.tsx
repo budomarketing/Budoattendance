@@ -56,6 +56,7 @@ import {
   CreditCard
 } from "lucide-react";
 import { StaffAssessments } from "@/components/staff-assessments";
+import { SchoolForms } from "@/components/school-forms";
 
 interface StaffMember {
   id: string;
@@ -636,6 +637,10 @@ export default function OwnerDashboard() {
             <TabsTrigger value="assessments" data-testid="tab-assessments">
               <ClipboardCheck className="h-4 w-4 mr-2" />
               Assessments
+            </TabsTrigger>
+            <TabsTrigger value="forms" data-testid="tab-forms">
+              <FileText className="h-4 w-4 mr-2" />
+              Forms
             </TabsTrigger>
             {isFullOos && (
               <TabsTrigger value="playbooks" data-testid="tab-playbooks">
@@ -1509,6 +1514,11 @@ export default function OwnerDashboard() {
           {/* STAFF ASSESSMENTS TAB */}
           <TabsContent value="assessments" className="space-y-4">
             <StaffAssessments />
+          </TabsContent>
+
+          {/* FORMS TAB */}
+          <TabsContent value="forms" className="space-y-4">
+            <SchoolForms />
           </TabsContent>
 
           {/* PLAYBOOKS TAB (from owner-playbooks) */}

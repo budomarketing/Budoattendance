@@ -12275,6 +12275,192 @@ export async function registerRoutes(
     }
   });
 
+  // ===== School Forms (Owner) =====
+  app.get("/api/school-forms", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      const forms = await storage.getSchoolForms(userId);
+      const formsWithCounts = await Promise.all(forms.map(async (form) => {
+        const submissions = await storage.getSchoolFormSubmissions(userId, form.id);
+        const fields = await storage.getSchoolFormFields(userId, form.id);
+        return { ...form, submissionCount: submissions.length, fieldCount: fields.length };
+      }));
+      res.json(formsWithCounts);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch forms" });
+    }
+  });
+
+  app.post("/api/school-forms", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      const { title, description } = req.body;
+      if (!title || typeof title !== 'string' || !title.trim()) return res.status(400).json({ message: "Title is required" });
+      const form = await storage.createSchoolForm(userId, { title: title.trim(), description: description || null });
+      res.json(form);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create form" });
+    }
+  });
+
+  app.get("/api/school-forms/:id", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      const form = await storage.getSchoolForm(userId, req.params.id);
+      if (!form) return res.status(404).json({ message: "Form not found" });
+      const fields = await storage.getSchoolFormFields(userId, form.id);
+      res.json({ ...form, fields });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch form" });
+    }
+  });
+
+  app.patch("/api/school-forms/:id", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      const allowedFields = ['title', 'description', 'status'];
+      const validStatuses = ['draft', 'active', 'archived'];
+      if (req.body.status && !validStatuses.includes(req.body.status)) return res.status(400).json({ message: "Invalid status" });
+      const updateData: any = {};
+      for (const key of allowedFields) {
+        if (req.body[key] !== undefined) updateData[key] = req.body[key];
+      }
+      const form = await storage.updateSchoolForm(userId, req.params.id, updateData);
+      res.json(form);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update form" });
+    }
+  });
+
+  app.delete("/api/school-forms/:id", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      await storage.deleteSchoolForm(userId, req.params.id);
+      res.json({ message: "Deleted" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete form" });
+    }
+  });
+
+  app.get("/api/school-forms/:id/fields", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      const fields = await storage.getSchoolFormFields(userId, req.params.id);
+      res.json(fields);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch fields" });
+    }
+  });
+
+  app.post("/api/school-forms/:id/fields", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      const { label, fieldType, options, required, sortOrder } = req.body;
+      if (!label || typeof label !== 'string') return res.status(400).json({ message: "Label is required" });
+      const validTypes = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date'];
+      if (fieldType && !validTypes.includes(fieldType)) return res.status(400).json({ message: "Invalid field type" });
+      const field = await storage.createSchoolFormField(userId, { formId: req.params.id, label, fieldType: fieldType || 'text', options: options || null, required: required || 0, sortOrder: sortOrder || 0 });
+      res.json(field);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create field" });
+    }
+  });
+
+  app.patch("/api/school-forms/:id/fields/:fieldId", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      const field = await storage.updateSchoolFormField(userId, req.params.fieldId, req.body);
+      res.json(field);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update field" });
+    }
+  });
+
+  app.delete("/api/school-forms/:id/fields/:fieldId", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      await storage.deleteSchoolFormField(userId, req.params.fieldId);
+      res.json({ message: "Deleted" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete field" });
+    }
+  });
+
+  app.get("/api/school-forms/:id/submissions", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      const submissions = await storage.getSchoolFormSubmissions(userId, req.params.id);
+      res.json(submissions);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch submissions" });
+    }
+  });
+
+  app.patch("/api/school-forms/submissions/:id/status", protectedRoute, async (req: any, res) => {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      const validStatuses = ['pending', 'reviewed'];
+      if (!req.body.status || !validStatuses.includes(req.body.status)) return res.status(400).json({ message: "Invalid status" });
+      const sub = await storage.updateSchoolFormSubmissionStatus(userId, req.params.id, req.body.status);
+      res.json(sub);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update submission status" });
+    }
+  });
+
+  // ===== Instructor Portal - Forms =====
+  app.get("/api/instructor-portal/forms", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: instructorId } = req.instructorUser;
+      const allForms = await storage.getSchoolForms(schoolId);
+      const activeForms = allForms.filter(f => f.status === 'active');
+      const formsWithSubmissions = await Promise.all(activeForms.map(async (form) => {
+        const fields = await storage.getSchoolFormFields(form.id);
+        const allSubmissions = await storage.getSchoolFormSubmissions(form.id);
+        const mySubmissions = allSubmissions.filter(s => s.submittedByUserId === instructorId);
+        return { ...form, fieldCount: fields.length, mySubmissionCount: mySubmissions.length };
+      }));
+      res.json(formsWithSubmissions);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch forms" });
+    }
+  });
+
+  app.get("/api/instructor-portal/forms/:id", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const form = await storage.getSchoolForm(schoolId, req.params.id);
+      if (!form || form.status !== 'active') return res.status(404).json({ message: "Form not found" });
+      const fields = await storage.getSchoolFormFields(form.id);
+      res.json({ ...form, fields });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch form" });
+    }
+  });
+
+  app.post("/api/instructor-portal/forms/:id/submit", verifyInstructorToken, async (req: any, res) => {
+    try {
+      const instructor = req.instructorUser;
+      const schoolId = instructor.schoolId;
+      const instructorId = instructor.id;
+      const instructorName = `${instructor.firstName || ''} ${instructor.lastName || ''}`.trim() || instructor.email || 'Instructor';
+      const form = await storage.getSchoolForm(schoolId, req.params.id);
+      if (!form || form.status !== 'active') return res.status(404).json({ message: "Form not found" });
+      if (!req.body.answers || typeof req.body.answers !== 'object') return res.status(400).json({ message: "Answers are required" });
+      const submission = await storage.createSchoolFormSubmission({
+        formId: form.id,
+        userId: schoolId,
+        submittedByUserId: instructorId,
+        submittedByName: instructorName,
+        answersJson: JSON.stringify(req.body.answers),
+        status: 'pending',
+      });
+      res.json(submission);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to submit form" });
+    }
+  });
+
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
 

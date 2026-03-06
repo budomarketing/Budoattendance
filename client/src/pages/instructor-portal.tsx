@@ -521,6 +521,10 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
               <Calendar className="w-4 h-4" />
               <span className="hidden sm:inline">Timesheets</span>
             </TabsTrigger>
+            <TabsTrigger value="forms" className="gap-1 sm:gap-2 flex-1 sm:flex-initial" data-testid="tab-forms">
+              <FileText className="w-4 h-4" />
+              <span className="hidden sm:inline">Forms</span>
+            </TabsTrigger>
             <TabsTrigger value="profile" className="gap-1 sm:gap-2 flex-1 sm:flex-initial" data-testid="tab-profile">
               <User className="w-4 h-4" />
               <span className="hidden sm:inline">Profile</span>
@@ -715,6 +719,10 @@ function InstructorDashboard({ instructor, token, onLogout, onInstall, canInstal
 
           <TabsContent value="timesheets">
             <InstructorTimesheetsTab token={token} />
+          </TabsContent>
+
+          <TabsContent value="forms">
+            <InstructorFormsTab token={token} />
           </TabsContent>
 
           <TabsContent value="profile">
@@ -1854,5 +1862,277 @@ function InstructorTimesheetsTab({ token }: { token: string }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+interface InstructorForm {
+  id: string;
+  title: string;
+  description: string | null;
+  fieldCount: number;
+  mySubmissionCount: number;
+}
+
+interface InstructorFormField {
+  id: string;
+  label: string;
+  fieldType: string;
+  options: string | null;
+  required: number;
+  sortOrder: number;
+}
+
+function InstructorFormsTab({ token }: { token: string }) {
+  const [forms, setForms] = useState<InstructorForm[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedForm, setSelectedForm] = useState<(InstructorForm & { fields: InstructorFormField[] }) | null>(null);
+  const [answers, setAnswers] = useState<Record<string, any>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const { toast } = useToast();
+
+  const authHeaders = {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
+
+  const loadForms = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/instructor-portal/forms', { headers: authHeaders });
+      if (res.ok) setForms(await res.json());
+    } catch {}
+    setLoading(false);
+  };
+
+  const openForm = async (formId: string) => {
+    try {
+      const res = await fetch(`/api/instructor-portal/forms/${formId}`, { headers: authHeaders });
+      if (res.ok) {
+        const data = await res.json();
+        setSelectedForm(data);
+        setAnswers({});
+        setSubmitted(false);
+      }
+    } catch {
+      toast({ title: "Error", description: "Could not load form.", variant: "destructive" });
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!selectedForm) return;
+    const missingRequired = selectedForm.fields.filter(f => f.required === 1 && !answers[f.id] && answers[f.id] !== 0);
+    if (missingRequired.length > 0) {
+      toast({ title: "Required fields missing", description: `Please fill in: ${missingRequired.map(f => f.label).join(", ")}`, variant: "destructive" });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/instructor-portal/forms/${selectedForm.id}/submit`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ answers }),
+      });
+      if (res.ok) {
+        setSubmitted(true);
+        toast({ title: "Form submitted", description: "Your response has been sent to the school owner." });
+        loadForms();
+      } else {
+        toast({ title: "Error", description: "Failed to submit form.", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to submit form.", variant: "destructive" });
+    }
+    setSubmitting(false);
+  };
+
+  useEffect(() => { loadForms(); }, []);
+
+  if (selectedForm) {
+    if (submitted) {
+      return (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <Check className="w-12 h-12 mx-auto mb-4 text-green-500" />
+            <h3 className="text-lg font-semibold mb-2">Form Submitted</h3>
+            <p className="text-muted-foreground mb-4">Your response to "{selectedForm.title}" has been sent.</p>
+            <div className="flex gap-2 justify-center">
+              <Button variant="outline" onClick={() => { setSelectedForm(null); setSubmitted(false); }} data-testid="button-back-to-forms-list">
+                Back to Forms
+              </Button>
+              <Button onClick={() => { setAnswers({}); setSubmitted(false); }} data-testid="button-submit-another">
+                Submit Another Response
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    return (
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setSelectedForm(null)} data-testid="button-back-from-form">
+              <X className="w-4 h-4 mr-1" />
+              Back
+            </Button>
+          </div>
+          <CardTitle>{selectedForm.title}</CardTitle>
+          {selectedForm.description && (
+            <CardDescription>{selectedForm.description}</CardDescription>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {selectedForm.fields.map((field) => (
+            <FormFieldInput
+              key={field.id}
+              field={field}
+              value={answers[field.id]}
+              onChange={(val) => setAnswers(prev => ({ ...prev, [field.id]: val }))}
+            />
+          ))}
+          <Button
+            onClick={handleSubmit}
+            disabled={submitting}
+            className="w-full"
+            data-testid="button-submit-form"
+          >
+            {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Send className="w-4 h-4 mr-2" />}
+            Submit Form
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Forms</CardTitle>
+        <CardDescription>Forms from your school owner for you to fill out</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <div className="flex justify-center py-8">
+            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : forms.length === 0 ? (
+          <div className="py-8 text-center text-muted-foreground">
+            <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
+            <p>No forms available at the moment.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {forms.map((form) => (
+              <div
+                key={form.id}
+                className="flex items-center justify-between p-4 rounded-lg border hover:bg-accent/50 cursor-pointer transition-colors"
+                onClick={() => openForm(form.id)}
+                data-testid={`card-instructor-form-${form.id}`}
+              >
+                <div>
+                  <p className="font-medium">{form.title}</p>
+                  {form.description && (
+                    <p className="text-sm text-muted-foreground line-clamp-1">{form.description}</p>
+                  )}
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {form.fieldCount} field{form.fieldCount !== 1 ? 's' : ''}
+                    {form.mySubmissionCount > 0 && ` · ${form.mySubmissionCount} submission${form.mySubmissionCount !== 1 ? 's' : ''}`}
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function FormFieldInput({ field, value, onChange }: { field: InstructorFormField; value: any; onChange: (val: any) => void }) {
+  const optionsList = field.options ? field.options.split(',').map(o => o.trim()).filter(Boolean) : [];
+
+  return (
+    <div className="space-y-2" data-testid={`form-field-${field.id}`}>
+      <Label className="text-sm font-medium">
+        {field.label}
+        {field.required === 1 && <span className="text-destructive ml-1">*</span>}
+      </Label>
+      {field.fieldType === 'text' && (
+        <Input
+          value={value || ''}
+          onChange={(e) => onChange(e.target.value)}
+          data-testid={`input-form-field-${field.id}`}
+        />
+      )}
+      {field.fieldType === 'textarea' && (
+        <Textarea
+          value={value || ''}
+          onChange={(e) => onChange(e.target.value)}
+          rows={4}
+          data-testid={`input-form-field-${field.id}`}
+        />
+      )}
+      {field.fieldType === 'number' && (
+        <Input
+          type="number"
+          value={value || ''}
+          onChange={(e) => onChange(e.target.value)}
+          data-testid={`input-form-field-${field.id}`}
+        />
+      )}
+      {field.fieldType === 'date' && (
+        <Input
+          type="date"
+          value={value || ''}
+          onChange={(e) => onChange(e.target.value)}
+          data-testid={`input-form-field-${field.id}`}
+        />
+      )}
+      {field.fieldType === 'checkbox' && (
+        <div className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={!!value}
+            onChange={(e) => onChange(e.target.checked)}
+            className="h-4 w-4 rounded border-gray-300"
+            data-testid={`input-form-field-${field.id}`}
+          />
+          <span className="text-sm text-muted-foreground">Yes</span>
+        </div>
+      )}
+      {field.fieldType === 'select' && (
+        <Select value={value || ''} onValueChange={onChange}>
+          <SelectTrigger data-testid={`input-form-field-${field.id}`}>
+            <SelectValue placeholder="Select an option" />
+          </SelectTrigger>
+          <SelectContent>
+            {optionsList.map(opt => (
+              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {field.fieldType === 'radio' && (
+        <div className="space-y-2">
+          {optionsList.map(opt => (
+            <label key={opt} className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name={field.id}
+                value={opt}
+                checked={value === opt}
+                onChange={() => onChange(opt)}
+                className="h-4 w-4"
+                data-testid={`input-form-field-${field.id}-${opt}`}
+              />
+              <span className="text-sm">{opt}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

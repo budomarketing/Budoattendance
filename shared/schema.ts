@@ -2137,3 +2137,53 @@ export const hqTasks = pgTable("hq_tasks", {
 export const insertHqTaskSchema = createInsertSchema(hqTasks).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertHqTask = z.infer<typeof insertHqTaskSchema>;
 export type HqTask = typeof hqTasks.$inferSelect;
+
+// ============================================
+// SCHOOL FORMS (Custom Form Builder)
+// ============================================
+
+export const schoolForms = pgTable("school_forms", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  status: varchar("status", { length: 20 }).notNull().default("draft"),
+  assignTo: varchar("assign_to", { length: 20 }).notNull().default("instructors"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertSchoolFormSchema = createInsertSchema(schoolForms).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertSchoolForm = z.infer<typeof insertSchoolFormSchema>;
+export type SchoolForm = typeof schoolForms.$inferSelect;
+
+export const schoolFormFields = pgTable("school_form_fields", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  formId: varchar("form_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  label: text("label").notNull(),
+  fieldType: varchar("field_type", { length: 30 }).notNull().default("text"),
+  options: text("options"),
+  required: integer("required").notNull().default(0),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const insertSchoolFormFieldSchema = createInsertSchema(schoolFormFields).omit({ id: true });
+export type InsertSchoolFormField = z.infer<typeof insertSchoolFormFieldSchema>;
+export type SchoolFormField = typeof schoolFormFields.$inferSelect;
+
+export const schoolFormSubmissions = pgTable("school_form_submissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  formId: varchar("form_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  submittedByUserId: varchar("submitted_by_user_id").notNull(),
+  submittedByName: text("submitted_by_name").notNull(),
+  answersJson: text("answers_json").notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  submittedAt: text("submitted_at").default(sql`now()`),
+  reviewedAt: text("reviewed_at"),
+});
+
+export const insertSchoolFormSubmissionSchema = createInsertSchema(schoolFormSubmissions).omit({ id: true, submittedAt: true, reviewedAt: true });
+export type InsertSchoolFormSubmission = z.infer<typeof insertSchoolFormSubmissionSchema>;
+export type SchoolFormSubmission = typeof schoolFormSubmissions.$inferSelect;

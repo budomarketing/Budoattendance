@@ -295,6 +295,15 @@ import {
   type InsertFranchiseGroup,
   type FranchiseMember,
   type InsertFranchiseMember,
+  schoolForms,
+  schoolFormFields,
+  schoolFormSubmissions,
+  type SchoolForm,
+  type InsertSchoolForm,
+  type SchoolFormField,
+  type InsertSchoolFormField,
+  type SchoolFormSubmission,
+  type InsertSchoolFormSubmission,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -950,6 +959,20 @@ export interface IStorage {
   // Franchise tenant setting
   setFranchiseEnabled(userId: string, enabled: boolean): Promise<void>;
   isFranchiseEnabled(userId: string): Promise<boolean>;
+
+  // School Forms
+  getSchoolForms(userId: string): Promise<SchoolForm[]>;
+  getSchoolForm(userId: string, id: string): Promise<SchoolForm | undefined>;
+  createSchoolForm(userId: string, data: Omit<InsertSchoolForm, 'userId'>): Promise<SchoolForm>;
+  updateSchoolForm(userId: string, id: string, data: Partial<Omit<InsertSchoolForm, 'userId'>>): Promise<SchoolForm>;
+  deleteSchoolForm(userId: string, id: string): Promise<void>;
+  getSchoolFormFields(userId: string, formId: string): Promise<SchoolFormField[]>;
+  createSchoolFormField(userId: string, data: Omit<InsertSchoolFormField, 'userId'>): Promise<SchoolFormField>;
+  updateSchoolFormField(userId: string, id: string, data: Partial<InsertSchoolFormField>): Promise<SchoolFormField>;
+  deleteSchoolFormField(userId: string, id: string): Promise<void>;
+  getSchoolFormSubmissions(userId: string, formId: string): Promise<SchoolFormSubmission[]>;
+  createSchoolFormSubmission(data: InsertSchoolFormSubmission): Promise<SchoolFormSubmission>;
+  updateSchoolFormSubmissionStatus(userId: string, id: string, status: string): Promise<SchoolFormSubmission>;
 }
 
 // Tenant info for master dashboard
@@ -5385,6 +5408,75 @@ export class DatabaseStorage implements IStorage {
   async isFranchiseEnabled(userId: string): Promise<boolean> {
     const result = await pool.query('SELECT franchise_enabled FROM tenant_settings WHERE user_id = $1', [userId]);
     return result.rows.length > 0 && result.rows[0].franchise_enabled === 1;
+  }
+
+  // School Forms
+  async getSchoolForms(userId: string): Promise<SchoolForm[]> {
+    return db.select().from(schoolForms).where(eq(schoolForms.userId, userId)).orderBy(desc(schoolForms.createdAt));
+  }
+
+  async getSchoolForm(userId: string, id: string): Promise<SchoolForm | undefined> {
+    const [form] = await db.select().from(schoolForms).where(and(eq(schoolForms.id, id), eq(schoolForms.userId, userId)));
+    return form;
+  }
+
+  async createSchoolForm(userId: string, data: Omit<InsertSchoolForm, 'userId'>): Promise<SchoolForm> {
+    const [form] = await db.insert(schoolForms).values({ ...data, userId }).returning();
+    return form;
+  }
+
+  async updateSchoolForm(userId: string, id: string, data: Partial<Omit<InsertSchoolForm, 'userId'>>): Promise<SchoolForm> {
+    const [form] = await db.update(schoolForms).set({ ...data, updatedAt: new Date().toISOString() })
+      .where(and(eq(schoolForms.id, id), eq(schoolForms.userId, userId))).returning();
+    return form;
+  }
+
+  async deleteSchoolForm(userId: string, id: string): Promise<void> {
+    const [form] = await db.select().from(schoolForms).where(and(eq(schoolForms.id, id), eq(schoolForms.userId, userId)));
+    if (!form) return;
+    await db.delete(schoolFormSubmissions).where(eq(schoolFormSubmissions.formId, id));
+    await db.delete(schoolFormFields).where(eq(schoolFormFields.formId, id));
+    await db.delete(schoolForms).where(eq(schoolForms.id, id));
+  }
+
+  async getSchoolFormFields(userId: string, formId: string): Promise<SchoolFormField[]> {
+    const [form] = await db.select().from(schoolForms).where(and(eq(schoolForms.id, formId), eq(schoolForms.userId, userId)));
+    if (!form) return [];
+    return db.select().from(schoolFormFields).where(eq(schoolFormFields.formId, formId)).orderBy(asc(schoolFormFields.sortOrder));
+  }
+
+  async createSchoolFormField(userId: string, data: Omit<InsertSchoolFormField, 'userId'>): Promise<SchoolFormField> {
+    const [field] = await db.insert(schoolFormFields).values({ ...data, userId }).returning();
+    return field;
+  }
+
+  async updateSchoolFormField(userId: string, id: string, data: Partial<InsertSchoolFormField>): Promise<SchoolFormField> {
+    const [field] = await db.update(schoolFormFields).set(data)
+      .where(and(eq(schoolFormFields.id, id), eq(schoolFormFields.userId, userId))).returning();
+    return field;
+  }
+
+  async deleteSchoolFormField(userId: string, id: string): Promise<void> {
+    await db.delete(schoolFormFields).where(and(eq(schoolFormFields.id, id), eq(schoolFormFields.userId, userId)));
+  }
+
+  async getSchoolFormSubmissions(userId: string, formId: string): Promise<SchoolFormSubmission[]> {
+    const [form] = await db.select().from(schoolForms).where(and(eq(schoolForms.id, formId), eq(schoolForms.userId, userId)));
+    if (!form) return [];
+    return db.select().from(schoolFormSubmissions).where(eq(schoolFormSubmissions.formId, formId)).orderBy(desc(schoolFormSubmissions.submittedAt));
+  }
+
+  async createSchoolFormSubmission(data: InsertSchoolFormSubmission): Promise<SchoolFormSubmission> {
+    const [sub] = await db.insert(schoolFormSubmissions).values(data).returning();
+    return sub;
+  }
+
+  async updateSchoolFormSubmissionStatus(userId: string, id: string, status: string): Promise<SchoolFormSubmission> {
+    const [sub] = await db.update(schoolFormSubmissions)
+      .set({ status, reviewedAt: new Date().toISOString() })
+      .where(and(eq(schoolFormSubmissions.id, id), eq(schoolFormSubmissions.userId, userId)))
+      .returning();
+    return sub;
   }
 }
 
