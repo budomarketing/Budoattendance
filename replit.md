@@ -35,6 +35,7 @@ The PostgreSQL database schema supports core entities such as Students (with mul
 - **Student Portal**: Provides students and parents access to attendance, awards, and announcements.
 - **Multi-Style & Instructor Support**: Allows students to be assigned to multiple martial arts styles with independent belt tracking.
 - **Owner Operating System (OOS)**: A unified dashboard offering customizable role labels, AI-generated insights, scorecards, and a custom Form Builder for various administrative forms.
+- **School Forms System**: Custom form builder with field types: text, textarea, number, select, radio, checkbox, date, section headers, images, and fillable tables (column headers + configurable rows). Forms are created by owners, sent to instructors, and submissions reviewed. Table answers stored as JSON arrays of row objects.
 - **Grading/Graduation System**: Features a custom grading sheet builder with belt-dependent criteria and support for grading sessions.
 - **Prospects Management System**: Manages prospective students from lead generation to enrollment, including a Kanban board and trial booking.
 - **Calendar Sync Integration**: Generates iCal feeds for class schedules and school events, supporting integration with popular calendar services.

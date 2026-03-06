@@ -38,7 +38,8 @@ import {
   Square,
   CalendarDays,
   AlignLeft,
-  SeparatorHorizontal
+  SeparatorHorizontal,
+  Table2
 } from "lucide-react";
 
 interface SchoolForm {
@@ -86,6 +87,7 @@ const FIELD_TYPES = [
   { value: "radio", label: "Multiple Choice", icon: CircleDot, category: "input" },
   { value: "checkbox", label: "Checkbox", icon: Square, category: "input" },
   { value: "date", label: "Date", icon: CalendarDays, category: "input" },
+  { value: "table", label: "Table", icon: Table2, category: "input" },
 ];
 
 const STATUS_BADGES: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -536,11 +538,14 @@ function BuilderRow({ field, index, total, isEditing, onEdit, onCancelEdit, onSa
   const typeInfo = FIELD_TYPES.find(t => t.value === field.fieldType);
   const Icon = typeInfo?.icon || Type;
   const isLayout = field.fieldType === 'section' || field.fieldType === 'image';
+  const isTable = field.fieldType === 'table';
 
   const rowClass = field.fieldType === 'section'
     ? "flex items-center gap-3 p-3 rounded-lg border-2 border-blue-200 bg-blue-50/50 dark:bg-blue-950/20 dark:border-blue-800"
     : field.fieldType === 'image'
     ? "flex items-center gap-3 p-3 rounded-lg border-2 border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 dark:border-amber-800"
+    : field.fieldType === 'table'
+    ? "flex items-center gap-3 p-3 rounded-lg border-2 border-green-200 bg-green-50/50 dark:bg-green-950/20 dark:border-green-800"
     : "flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors";
 
   return (
@@ -565,7 +570,12 @@ function BuilderRow({ field, index, total, isEditing, onEdit, onCancelEdit, onSa
             {field.description && isLayout && (
               <span className="text-xs text-muted-foreground truncate max-w-[200px]">— {field.description}</span>
             )}
-            {field.options && (
+            {isTable && field.options && (
+              <span className="text-xs text-muted-foreground truncate max-w-[250px]">
+                ({field.options.split(',').length} cols, {field.description || "3"} rows)
+              </span>
+            )}
+            {field.options && !isTable && (
               <span className="text-xs text-muted-foreground truncate max-w-[200px]">({field.options})</span>
             )}
           </div>
@@ -617,20 +627,24 @@ function AddElementDialog({ open, onOpenChange, onAdd, isPending }: {
   const [required, setRequired] = useState(false);
   const [imageUrl, setImageUrl] = useState("");
   const [fieldDesc, setFieldDesc] = useState("");
+  const [tableRows, setTableRows] = useState("3");
 
   const needsOptions = fieldType === "select" || fieldType === "radio";
   const isImage = fieldType === "image";
   const isSection = fieldType === "section";
+  const isTable = fieldType === "table";
   const isLayout = isImage || isSection;
 
   const handleSubmit = () => {
+    const cleanOptions = (needsOptions || isTable) ? options.split(',').map(o => o.trim()).filter(Boolean).join(', ') : undefined;
+    const cleanRows = isTable ? String(Math.max(1, Math.min(20, parseInt(tableRows) || 3))) : undefined;
     onAdd({
       label,
       fieldType,
-      options: needsOptions ? options : undefined,
+      options: cleanOptions,
       required: (!isLayout && required) ? 1 : 0,
       imageUrl: isImage ? imageUrl : undefined,
-      description: fieldDesc || undefined,
+      description: isTable ? cleanRows : (fieldDesc || undefined),
     });
     setLabel("");
     setFieldType("text");
@@ -638,9 +652,13 @@ function AddElementDialog({ open, onOpenChange, onAdd, isPending }: {
     setRequired(false);
     setImageUrl("");
     setFieldDesc("");
+    setTableRows("3");
   };
 
-  const canSubmit = label.trim() && !(needsOptions && !options.trim()) && !(isImage && !imageUrl.trim());
+  const canSubmit = label.trim()
+    && !(needsOptions && !options.trim())
+    && !(isImage && !imageUrl.trim())
+    && !(isTable && !options.trim());
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -680,11 +698,11 @@ function AddElementDialog({ open, onOpenChange, onAdd, isPending }: {
           <Separator />
 
           <div>
-            <Label>{isSection ? "Section Title" : isImage ? "Image Caption" : "Label / Question"}</Label>
+            <Label>{isSection ? "Section Title" : isImage ? "Image Caption" : isTable ? "Table Title" : "Label / Question"}</Label>
             <Input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder={isSection ? "e.g. Hazard Identification" : isImage ? "e.g. Reference diagram" : "e.g. What hazards were identified?"}
+              placeholder={isSection ? "e.g. Hazard Identification" : isImage ? "e.g. Reference diagram" : isTable ? "e.g. Risk Assessment Table" : "e.g. What hazards were identified?"}
               data-testid="input-field-label"
             />
           </div>
@@ -719,7 +737,35 @@ function AddElementDialog({ open, onOpenChange, onAdd, isPending }: {
             </div>
           )}
 
-          {needsOptions && (
+          {isTable && (
+            <>
+              <div>
+                <Label>Column Headers (comma-separated)</Label>
+                <Input
+                  value={options}
+                  onChange={(e) => setOptions(e.target.value)}
+                  placeholder="e.g. Hazard, Who Might Be Harmed, Risk Level, Control Measures, Further Action, Responsible Person, Review Date"
+                  data-testid="input-table-columns"
+                />
+                <p className="text-xs text-muted-foreground mt-1">Enter each column header separated by a comma</p>
+              </div>
+              <div>
+                <Label>Number of Rows</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={tableRows}
+                  onChange={(e) => setTableRows(e.target.value)}
+                  className="w-24"
+                  data-testid="input-table-rows"
+                />
+                <p className="text-xs text-muted-foreground mt-1">Instructors can fill in each row (1–20 rows)</p>
+              </div>
+            </>
+          )}
+
+          {needsOptions && !isTable && (
             <div>
               <Label>Options (comma-separated)</Label>
               <Input
@@ -743,7 +789,7 @@ function AddElementDialog({ open, onOpenChange, onAdd, isPending }: {
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={handleSubmit} disabled={!canSubmit || isPending} data-testid="button-confirm-add-field">
             {isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-            Add {isLayout ? (isSection ? "Section" : "Image") : "Field"}
+            Add {isLayout ? (isSection ? "Section" : "Image") : isTable ? "Table" : "Field"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -758,17 +804,19 @@ function FieldEditor({ field, onSave, onCancel }: { field: FormField; onSave: (d
   const [required, setRequired] = useState(field.required === 1);
   const [imageUrl, setImageUrl] = useState(field.imageUrl || "");
   const [fieldDesc, setFieldDesc] = useState(field.description || "");
+  const [tableRows, setTableRows] = useState(field.fieldType === "table" ? (field.description || "3") : "3");
 
   const needsOptions = fieldType === "select" || fieldType === "radio";
   const isImage = fieldType === "image";
   const isSection = fieldType === "section";
+  const isTable = fieldType === "table";
   const isLayout = isImage || isSection;
 
   return (
     <div className="space-y-3 py-1">
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <Label className="text-xs">{isSection ? "Section Title" : isImage ? "Caption" : "Label"}</Label>
+          <Label className="text-xs">{isSection ? "Section Title" : isImage ? "Caption" : isTable ? "Table Title" : "Label"}</Label>
           <Input value={label} onChange={(e) => setLabel(e.target.value)} className="h-8 text-sm" data-testid="input-edit-field-label" />
         </div>
         <div>
@@ -797,7 +845,19 @@ function FieldEditor({ field, onSave, onCancel }: { field: FormField; onSave: (d
           <Input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="h-8 text-sm" placeholder="https://..." />
         </div>
       )}
-      {needsOptions && (
+      {isTable && (
+        <>
+          <div>
+            <Label className="text-xs">Column Headers (comma-separated)</Label>
+            <Input value={options} onChange={(e) => setOptions(e.target.value)} className="h-8 text-sm" placeholder="e.g. Hazard, Risk Level, Control Measures" />
+          </div>
+          <div>
+            <Label className="text-xs">Number of Rows</Label>
+            <Input type="number" min="1" max="20" value={tableRows} onChange={(e) => setTableRows(e.target.value)} className="h-8 text-sm w-20" />
+          </div>
+        </>
+      )}
+      {needsOptions && !isTable && (
         <div>
           <Label className="text-xs">Options (comma-separated)</Label>
           <Input value={options} onChange={(e) => setOptions(e.target.value)} className="h-8 text-sm" />
@@ -814,14 +874,18 @@ function FieldEditor({ field, onSave, onCancel }: { field: FormField; onSave: (d
           <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
           <Button
             size="sm"
-            onClick={() => onSave({
-              label, fieldType,
-              options: needsOptions ? options : null,
-              required: (!isLayout && required) ? 1 : 0,
-              imageUrl: isImage ? imageUrl : null,
-              description: fieldDesc || null,
-            })}
-            disabled={!label.trim()}
+            onClick={() => {
+              const cleanRows = isTable ? String(Math.max(1, Math.min(20, parseInt(tableRows) || 3))) : null;
+              const cleanOptions = (needsOptions || isTable) ? options.split(',').map(o => o.trim()).filter(Boolean).join(', ') : null;
+              onSave({
+                label, fieldType,
+                options: cleanOptions,
+                required: (!isLayout && required) ? 1 : 0,
+                imageUrl: isImage ? imageUrl : null,
+                description: isTable ? cleanRows : (fieldDesc || null),
+              });
+            }}
+            disabled={!label.trim() || (isTable && !options.split(',').some(o => o.trim())) || (needsOptions && !isTable && !options.trim())}
             data-testid="button-save-field-edit"
           >
             Save
@@ -864,6 +928,40 @@ function FormPreview({ fields }: { fields: FormField[] }) {
         }
 
         const optionsList = field.options ? field.options.split(',').map(o => o.trim()).filter(Boolean) : [];
+
+        if (field.fieldType === 'table') {
+          const rowCount = Math.min(parseInt(field.description || "3") || 3, 20);
+          return (
+            <div key={field.id} className="space-y-1.5">
+              <Label className="text-sm">
+                {field.label}
+                {field.required === 1 && <span className="text-destructive ml-1">*</span>}
+              </Label>
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-muted/60">
+                      {optionsList.map((col, ci) => (
+                        <th key={ci} className="px-3 py-2 text-left font-medium text-foreground border-b whitespace-nowrap">{col}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({ length: rowCount }).map((_, ri) => (
+                      <tr key={ri} className="border-b last:border-b-0">
+                        {optionsList.map((_, ci) => (
+                          <td key={ci} className="px-3 py-2">
+                            <div className="h-7 rounded border bg-muted/20" />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        }
 
         return (
           <div key={field.id} className="space-y-1.5">
@@ -1025,6 +1123,41 @@ function SubmissionDetail({ submission, fields, onMarkReviewed }: { submission: 
         if (field.fieldType === 'image') return null;
 
         const value = answers[field.id];
+
+        if (field.fieldType === 'table') {
+          const columns = field.options ? field.options.split(',').map(o => o.trim()).filter(Boolean) : [];
+          const tableData = Array.isArray(value) ? value : [];
+          return (
+            <div key={field.id} className="space-y-1" data-testid={`text-answer-${field.id}`}>
+              <Label className="text-sm font-medium">{field.label}</Label>
+              {tableData.length > 0 && columns.length > 0 ? (
+                <div className="overflow-x-auto rounded-lg border">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-muted/60">
+                        {columns.map((col, ci) => (
+                          <th key={ci} className="px-3 py-2 text-left font-medium border-b whitespace-nowrap">{col}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {tableData.map((row: Record<string, string>, ri: number) => (
+                        <tr key={ri} className="border-b last:border-b-0">
+                          {columns.map((col, ci) => (
+                            <td key={ci} className="px-3 py-2">{row[col] || <span className="text-muted-foreground italic">—</span>}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-2 rounded bg-muted text-sm text-muted-foreground italic">No table data</div>
+              )}
+            </div>
+          );
+        }
+
         return (
           <div key={field.id} className="space-y-1">
             <Label className="text-sm font-medium">{field.label}</Label>

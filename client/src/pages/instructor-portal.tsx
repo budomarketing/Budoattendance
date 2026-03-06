@@ -1924,7 +1924,16 @@ function InstructorFormsTab({ token }: { token: string }) {
   const handleSubmit = async () => {
     if (!selectedForm) return;
     const inputFields = selectedForm.fields.filter(f => f.fieldType !== 'section' && f.fieldType !== 'image');
-    const missingRequired = inputFields.filter(f => f.required === 1 && !answers[f.id] && answers[f.id] !== 0);
+    const missingRequired = inputFields.filter(f => {
+      if (f.required !== 1) return false;
+      const val = answers[f.id];
+      if (val === 0) return false;
+      if (f.fieldType === 'table') {
+        if (!Array.isArray(val) || val.length === 0) return true;
+        return !val.some((row: Record<string, string>) => Object.values(row).some(v => v && v.trim()));
+      }
+      return !val;
+    });
     if (missingRequired.length > 0) {
       toast({ title: "Required fields missing", description: `Please fill in: ${missingRequired.map(f => f.label).join(", ")}`, variant: "destructive" });
       return;
@@ -2080,6 +2089,57 @@ function InstructorFormsTab({ token }: { token: string }) {
 
 function FormFieldInput({ field, value, onChange }: { field: InstructorFormField; value: any; onChange: (val: any) => void }) {
   const optionsList = field.options ? field.options.split(',').map(o => o.trim()).filter(Boolean) : [];
+
+  if (field.fieldType === 'table') {
+    const rowCount = Math.min(parseInt(field.description || "3") || 3, 20);
+    const tableData: Record<string, string>[] = Array.isArray(value)
+      ? value
+      : Array.from({ length: rowCount }, () => ({}));
+    while (tableData.length < rowCount) tableData.push({});
+
+    const handleCellChange = (rowIdx: number, col: string, cellVal: string) => {
+      const updated = tableData.map((row, i) =>
+        i === rowIdx ? { ...row, [col]: cellVal } : row
+      );
+      onChange(updated);
+    };
+
+    return (
+      <div className="space-y-2" data-testid={`form-field-${field.id}`}>
+        <Label className="text-sm font-medium">
+          {field.label}
+          {field.required === 1 && <span className="text-destructive ml-1">*</span>}
+        </Label>
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-muted/60">
+                {optionsList.map((col, ci) => (
+                  <th key={ci} className="px-2 py-2 text-left font-medium border-b whitespace-nowrap text-xs">{col}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {tableData.slice(0, rowCount).map((row, ri) => (
+                <tr key={ri} className="border-b last:border-b-0">
+                  {optionsList.map((col, ci) => (
+                    <td key={ci} className="px-1 py-1">
+                      <Input
+                        value={row[col] || ''}
+                        onChange={(e) => handleCellChange(ri, col, e.target.value)}
+                        className="h-8 text-sm border-0 bg-transparent focus:bg-background focus:border"
+                        data-testid={`input-table-${field.id}-${ri}-${ci}`}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2" data-testid={`form-field-${field.id}`}>
