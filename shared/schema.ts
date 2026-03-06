@@ -2166,6 +2166,8 @@ export const schoolFormFields = pgTable("school_form_fields", {
   options: text("options"),
   required: integer("required").notNull().default(0),
   sortOrder: integer("sort_order").notNull().default(0),
+  imageUrl: text("image_url"),
+  description: text("description"),
 });
 
 export const insertSchoolFormFieldSchema = createInsertSchema(schoolFormFields).omit({ id: true });

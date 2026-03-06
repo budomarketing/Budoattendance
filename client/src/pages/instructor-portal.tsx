@@ -1880,6 +1880,8 @@ interface InstructorFormField {
   options: string | null;
   required: number;
   sortOrder: number;
+  imageUrl: string | null;
+  description: string | null;
 }
 
 function InstructorFormsTab({ token }: { token: string }) {
@@ -1921,7 +1923,8 @@ function InstructorFormsTab({ token }: { token: string }) {
 
   const handleSubmit = async () => {
     if (!selectedForm) return;
-    const missingRequired = selectedForm.fields.filter(f => f.required === 1 && !answers[f.id] && answers[f.id] !== 0);
+    const inputFields = selectedForm.fields.filter(f => f.fieldType !== 'section' && f.fieldType !== 'image');
+    const missingRequired = inputFields.filter(f => f.required === 1 && !answers[f.id] && answers[f.id] !== 0);
     if (missingRequired.length > 0) {
       toast({ title: "Required fields missing", description: `Please fill in: ${missingRequired.map(f => f.label).join(", ")}`, variant: "destructive" });
       return;
@@ -1984,14 +1987,38 @@ function InstructorFormsTab({ token }: { token: string }) {
           )}
         </CardHeader>
         <CardContent className="space-y-6">
-          {selectedForm.fields.map((field) => (
-            <FormFieldInput
-              key={field.id}
-              field={field}
-              value={answers[field.id]}
-              onChange={(val) => setAnswers(prev => ({ ...prev, [field.id]: val }))}
-            />
-          ))}
+          {selectedForm.fields.map((field) => {
+            if (field.fieldType === 'section') {
+              return (
+                <div key={field.id} className="pt-2">
+                  <h4 className="font-semibold text-blue-700 dark:text-blue-300">{field.label}</h4>
+                  {field.description && <p className="text-sm text-muted-foreground">{field.description}</p>}
+                  <hr className="mt-2 border-border" />
+                </div>
+              );
+            }
+            if (field.fieldType === 'image') {
+              return (
+                <div key={field.id} className="space-y-1">
+                  {field.label && <p className="text-sm font-medium text-muted-foreground">{field.label}</p>}
+                  {field.imageUrl && (
+                    <div className="rounded-lg border overflow-hidden">
+                      <img src={field.imageUrl} alt={field.label} className="w-full h-auto max-h-64 object-contain bg-muted" />
+                    </div>
+                  )}
+                  {field.description && <p className="text-xs text-muted-foreground">{field.description}</p>}
+                </div>
+              );
+            }
+            return (
+              <FormFieldInput
+                key={field.id}
+                field={field}
+                value={answers[field.id]}
+                onChange={(val) => setAnswers(prev => ({ ...prev, [field.id]: val }))}
+              />
+            );
+          })}
           <Button
             onClick={handleSubmit}
             disabled={submitting}

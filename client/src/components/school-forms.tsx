@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import {
@@ -27,7 +28,17 @@ import {
   ChevronLeft,
   Loader2,
   ClipboardList,
-  X
+  X,
+  LayoutList,
+  Image as ImageIcon,
+  Type,
+  Hash,
+  List,
+  CircleDot,
+  Square,
+  CalendarDays,
+  AlignLeft,
+  SeparatorHorizontal
 } from "lucide-react";
 
 interface SchoolForm {
@@ -50,6 +61,8 @@ interface FormField {
   options: string | null;
   required: number;
   sortOrder: number;
+  imageUrl: string | null;
+  description: string | null;
 }
 
 interface FormSubmission {
@@ -64,13 +77,15 @@ interface FormSubmission {
 }
 
 const FIELD_TYPES = [
-  { value: "text", label: "Short Text" },
-  { value: "textarea", label: "Long Text" },
-  { value: "number", label: "Number" },
-  { value: "select", label: "Dropdown" },
-  { value: "radio", label: "Multiple Choice" },
-  { value: "checkbox", label: "Checkbox" },
-  { value: "date", label: "Date" },
+  { value: "section", label: "Section Header", icon: LayoutList, category: "layout" },
+  { value: "image", label: "Image", icon: ImageIcon, category: "layout" },
+  { value: "text", label: "Short Text", icon: Type, category: "input" },
+  { value: "textarea", label: "Long Text", icon: AlignLeft, category: "input" },
+  { value: "number", label: "Number", icon: Hash, category: "input" },
+  { value: "select", label: "Dropdown", icon: List, category: "input" },
+  { value: "radio", label: "Multiple Choice", icon: CircleDot, category: "input" },
+  { value: "checkbox", label: "Checkbox", icon: Square, category: "input" },
+  { value: "date", label: "Date", icon: CalendarDays, category: "input" },
 ];
 
 const STATUS_BADGES: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -79,12 +94,15 @@ const STATUS_BADGES: Record<string, { label: string; variant: "default" | "secon
   archived: { label: "Archived", variant: "outline" },
 };
 
+function isInputField(fieldType: string) {
+  return !['section', 'image'].includes(fieldType);
+}
+
 export function SchoolForms() {
   const [view, setView] = useState<"list" | "builder" | "submissions">("list");
   const [selectedFormId, setSelectedFormId] = useState<string | null>(null);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState<string | null>(null);
-  const [viewingSubmission, setViewingSubmission] = useState<FormSubmission | null>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -215,7 +233,7 @@ function CreateFormDialog({ open, onOpenChange, onCreated }: { open: boolean; on
     },
     onSuccess: (form: SchoolForm) => {
       queryClient.invalidateQueries({ queryKey: ["/api/school-forms"] });
-      toast({ title: "Form created", description: "Now add fields to your form." });
+      toast({ title: "Form created", description: "Now add sections and fields to your form." });
       setTitle("");
       setDescription("");
       onOpenChange(false);
@@ -301,7 +319,7 @@ function DeleteFormDialog({ formId, onOpenChange }: { formId: string | null; onO
 
 function FormBuilder({ formId, onBack }: { formId: string; onBack: () => void }) {
   const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
-  const [showAddField, setShowAddField] = useState(false);
+  const [showAddElement, setShowAddElement] = useState(false);
   const [editTitle, setEditTitle] = useState(false);
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -323,17 +341,17 @@ function FormBuilder({ formId, onBack }: { formId: string; onBack: () => void })
   });
 
   const addFieldMutation = useMutation({
-    mutationFn: async (data: { label: string; fieldType: string; options?: string; required: number }) => {
+    mutationFn: async (data: { label: string; fieldType: string; options?: string; required: number; imageUrl?: string; description?: string }) => {
       const sortOrder = (form?.fields?.length || 0);
       const res = await apiRequest("POST", `/api/school-forms/${formId}/fields`, { ...data, sortOrder });
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/school-forms/${formId}`] });
-      setShowAddField(false);
-      toast({ title: "Field added" });
+      setShowAddElement(false);
+      toast({ title: "Element added" });
     },
-    onError: () => toast({ title: "Error", description: "Failed to add field.", variant: "destructive" }),
+    onError: () => toast({ title: "Error", description: "Failed to add element.", variant: "destructive" }),
   });
 
   const updateFieldMutation = useMutation({
@@ -345,7 +363,7 @@ function FormBuilder({ formId, onBack }: { formId: string; onBack: () => void })
       queryClient.invalidateQueries({ queryKey: [`/api/school-forms/${formId}`] });
       setEditingFieldId(null);
     },
-    onError: () => toast({ title: "Error", description: "Failed to update field.", variant: "destructive" }),
+    onError: () => toast({ title: "Error", description: "Failed to update element.", variant: "destructive" }),
   });
 
   const deleteFieldMutation = useMutation({
@@ -354,7 +372,7 @@ function FormBuilder({ formId, onBack }: { formId: string; onBack: () => void })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/school-forms/${formId}`] });
-      toast({ title: "Field removed" });
+      toast({ title: "Element removed" });
     },
   });
 
@@ -384,6 +402,8 @@ function FormBuilder({ formId, onBack }: { formId: string; onBack: () => void })
       </div>
     );
   }
+
+  const inputFieldCount = form.fields?.filter(f => isInputField(f.fieldType)).length || 0;
 
   return (
     <div className="space-y-4">
@@ -447,86 +467,126 @@ function FormBuilder({ formId, onBack }: { formId: string; onBack: () => void })
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-base">Form Fields</CardTitle>
-            <Button size="sm" onClick={() => setShowAddField(true)} data-testid="button-add-field">
+            <div>
+              <CardTitle className="text-base">Form Elements</CardTitle>
+              <CardDescription>Add sections, images, and input fields to build your form</CardDescription>
+            </div>
+            <Button size="sm" onClick={() => setShowAddElement(true)} data-testid="button-add-field">
               <Plus className="h-4 w-4 mr-1" />
-              Add Field
+              Add Element
             </Button>
           </div>
-          <CardDescription>Define the questions and fields for your form</CardDescription>
         </CardHeader>
         <CardContent>
           {(!form.fields || form.fields.length === 0) ? (
             <div className="text-center py-8 text-muted-foreground">
               <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
-              <p>No fields yet. Add your first field to get started.</p>
+              <p className="mb-1">No elements yet.</p>
+              <p className="text-xs">Add sections to organise your form, images for context, and input fields for questions.</p>
             </div>
           ) : (
             <div className="space-y-2">
               {form.fields.map((field, idx) => (
-                <div
+                <BuilderRow
                   key={field.id}
-                  className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
-                  data-testid={`field-row-${field.id}`}
-                >
-                  <GripVertical className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    {editingFieldId === field.id ? (
-                      <FieldEditor
-                        field={field}
-                        onSave={(data) => updateFieldMutation.mutate({ id: field.id, data })}
-                        onCancel={() => setEditingFieldId(null)}
-                      />
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium truncate">{field.label}</span>
-                        {field.required === 1 && <span className="text-destructive text-xs">*</span>}
-                        <Badge variant="outline" className="text-xs ml-1">
-                          {FIELD_TYPES.find(t => t.value === field.fieldType)?.label || field.fieldType}
-                        </Badge>
-                        {field.options && (
-                          <span className="text-xs text-muted-foreground truncate max-w-[200px]">
-                            ({field.options})
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  {editingFieldId !== field.id && (
-                    <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveField(field.id, "up")} disabled={idx === 0}>
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveField(field.id, "down")} disabled={idx === form.fields.length - 1}>
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditingFieldId(field.id)} data-testid={`button-edit-field-${field.id}`}>
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-destructive hover:text-destructive"
-                        onClick={() => deleteFieldMutation.mutate(field.id)}
-                        data-testid={`button-delete-field-${field.id}`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  )}
-                </div>
+                  field={field}
+                  index={idx}
+                  total={form.fields.length}
+                  isEditing={editingFieldId === field.id}
+                  onEdit={() => setEditingFieldId(field.id)}
+                  onCancelEdit={() => setEditingFieldId(null)}
+                  onSave={(data) => updateFieldMutation.mutate({ id: field.id, data })}
+                  onDelete={() => deleteFieldMutation.mutate(field.id)}
+                  onMove={(dir) => moveField(field.id, dir)}
+                />
               ))}
             </div>
           )}
         </CardContent>
       </Card>
 
-      <AddFieldDialog
-        open={showAddField}
-        onOpenChange={setShowAddField}
+      {form.fields && form.fields.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Form Preview</CardTitle>
+            <CardDescription>How your form will appear to instructors</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FormPreview fields={form.fields} />
+          </CardContent>
+        </Card>
+      )}
+
+      <AddElementDialog
+        open={showAddElement}
+        onOpenChange={setShowAddElement}
         onAdd={(data) => addFieldMutation.mutate(data)}
         isPending={addFieldMutation.isPending}
       />
+    </div>
+  );
+}
+
+function BuilderRow({ field, index, total, isEditing, onEdit, onCancelEdit, onSave, onDelete, onMove }: {
+  field: FormField; index: number; total: number; isEditing: boolean;
+  onEdit: () => void; onCancelEdit: () => void;
+  onSave: (data: Partial<FormField>) => void; onDelete: () => void;
+  onMove: (dir: "up" | "down") => void;
+}) {
+  const typeInfo = FIELD_TYPES.find(t => t.value === field.fieldType);
+  const Icon = typeInfo?.icon || Type;
+  const isLayout = field.fieldType === 'section' || field.fieldType === 'image';
+
+  const rowClass = field.fieldType === 'section'
+    ? "flex items-center gap-3 p-3 rounded-lg border-2 border-blue-200 bg-blue-50/50 dark:bg-blue-950/20 dark:border-blue-800"
+    : field.fieldType === 'image'
+    ? "flex items-center gap-3 p-3 rounded-lg border-2 border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 dark:border-amber-800"
+    : "flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors";
+
+  return (
+    <div className={rowClass} data-testid={`field-row-${field.id}`}>
+      <GripVertical className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+      <div className="flex-1 min-w-0">
+        {isEditing ? (
+          <FieldEditor field={field} onSave={onSave} onCancel={onCancelEdit} />
+        ) : (
+          <div className="flex items-center gap-2">
+            <Icon className={`h-4 w-4 flex-shrink-0 ${isLayout ? 'text-primary' : 'text-muted-foreground'}`} />
+            <span className={`font-medium truncate ${field.fieldType === 'section' ? 'text-blue-700 dark:text-blue-300' : ''}`}>
+              {field.label}
+            </span>
+            {field.required === 1 && isInputField(field.fieldType) && <span className="text-destructive text-xs">*</span>}
+            <Badge variant="outline" className="text-xs ml-1 flex-shrink-0">
+              {typeInfo?.label || field.fieldType}
+            </Badge>
+            {field.fieldType === 'image' && field.imageUrl && (
+              <span className="text-xs text-muted-foreground truncate max-w-[150px]">(image attached)</span>
+            )}
+            {field.description && isLayout && (
+              <span className="text-xs text-muted-foreground truncate max-w-[200px]">— {field.description}</span>
+            )}
+            {field.options && (
+              <span className="text-xs text-muted-foreground truncate max-w-[200px]">({field.options})</span>
+            )}
+          </div>
+        )}
+      </div>
+      {!isEditing && (
+        <div className="flex items-center gap-1 flex-shrink-0">
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onMove("up")} disabled={index === 0}>
+            <ArrowUp className="h-3.5 w-3.5" />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onMove("down")} disabled={index === total - 1}>
+            <ArrowDown className="h-3.5 w-3.5" />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onEdit} data-testid={`button-edit-field-${field.id}`}>
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={onDelete} data-testid={`button-delete-field-${field.id}`}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -546,47 +606,119 @@ function EditableTitle({ title, description, onSave, onCancel }: { title: string
   );
 }
 
-function AddFieldDialog({ open, onOpenChange, onAdd, isPending }: { open: boolean; onOpenChange: (o: boolean) => void; onAdd: (d: { label: string; fieldType: string; options?: string; required: number }) => void; isPending: boolean }) {
+function AddElementDialog({ open, onOpenChange, onAdd, isPending }: {
+  open: boolean; onOpenChange: (o: boolean) => void;
+  onAdd: (d: { label: string; fieldType: string; options?: string; required: number; imageUrl?: string; description?: string }) => void;
+  isPending: boolean;
+}) {
   const [label, setLabel] = useState("");
   const [fieldType, setFieldType] = useState("text");
   const [options, setOptions] = useState("");
   const [required, setRequired] = useState(false);
+  const [imageUrl, setImageUrl] = useState("");
+  const [fieldDesc, setFieldDesc] = useState("");
 
   const needsOptions = fieldType === "select" || fieldType === "radio";
+  const isImage = fieldType === "image";
+  const isSection = fieldType === "section";
+  const isLayout = isImage || isSection;
 
   const handleSubmit = () => {
-    onAdd({ label, fieldType, options: needsOptions ? options : undefined, required: required ? 1 : 0 });
+    onAdd({
+      label,
+      fieldType,
+      options: needsOptions ? options : undefined,
+      required: (!isLayout && required) ? 1 : 0,
+      imageUrl: isImage ? imageUrl : undefined,
+      description: fieldDesc || undefined,
+    });
     setLabel("");
     setFieldType("text");
     setOptions("");
     setRequired(false);
+    setImageUrl("");
+    setFieldDesc("");
   };
+
+  const canSubmit = label.trim() && !(needsOptions && !options.trim()) && !(isImage && !imageUrl.trim());
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Add Field</DialogTitle>
-          <DialogDescription>Add a new question or field to your form.</DialogDescription>
+          <DialogTitle>Add Element</DialogTitle>
+          <DialogDescription>Add a section, image, or input field to your form.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div>
-            <Label>Label / Question</Label>
-            <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. What hazards were identified?" data-testid="input-field-label" />
+            <Label className="text-sm font-medium mb-2 block">Element Type</Label>
+            <div className="grid grid-cols-3 gap-2">
+              {FIELD_TYPES.map(t => {
+                const Icon = t.icon;
+                const isActive = fieldType === t.value;
+                return (
+                  <button
+                    key={t.value}
+                    onClick={() => setFieldType(t.value)}
+                    className={`flex flex-col items-center gap-1 p-2.5 rounded-lg border text-xs transition-colors
+                      ${isActive
+                        ? t.category === 'layout'
+                          ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
+                          : 'border-primary bg-primary/5 text-primary'
+                        : 'border-border hover:bg-accent/50'
+                      }`}
+                    data-testid={`button-type-${t.value}`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span className="font-medium">{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          <Separator />
+
           <div>
-            <Label>Field Type</Label>
-            <Select value={fieldType} onValueChange={setFieldType}>
-              <SelectTrigger data-testid="select-field-type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {FIELD_TYPES.map(t => (
-                  <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>{isSection ? "Section Title" : isImage ? "Image Caption" : "Label / Question"}</Label>
+            <Input
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder={isSection ? "e.g. Hazard Identification" : isImage ? "e.g. Reference diagram" : "e.g. What hazards were identified?"}
+              data-testid="input-field-label"
+            />
           </div>
+
+          {(isSection || isImage) && (
+            <div>
+              <Label>Description (optional)</Label>
+              <Input
+                value={fieldDesc}
+                onChange={(e) => setFieldDesc(e.target.value)}
+                placeholder={isSection ? "Brief description for this section" : "Alt text or description for this image"}
+                data-testid="input-field-description"
+              />
+            </div>
+          )}
+
+          {isImage && (
+            <div>
+              <Label>Image URL</Label>
+              <Input
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="https://example.com/image.jpg"
+                data-testid="input-field-image-url"
+              />
+              <p className="text-xs text-muted-foreground mt-1">Paste the URL of an image to embed in your form</p>
+              {imageUrl && (
+                <div className="mt-2 rounded border overflow-hidden max-h-32">
+                  <img src={imageUrl} alt="Preview" className="w-full h-auto object-contain max-h-32" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                </div>
+              )}
+            </div>
+          )}
+
           {needsOptions && (
             <div>
               <Label>Options (comma-separated)</Label>
@@ -599,16 +731,19 @@ function AddFieldDialog({ open, onOpenChange, onAdd, isPending }: { open: boolea
               <p className="text-xs text-muted-foreground mt-1">Enter each option separated by a comma</p>
             </div>
           )}
-          <div className="flex items-center gap-2">
-            <Switch checked={required} onCheckedChange={setRequired} data-testid="switch-field-required" />
-            <Label>Required field</Label>
-          </div>
+
+          {!isLayout && (
+            <div className="flex items-center gap-2">
+              <Switch checked={required} onCheckedChange={setRequired} data-testid="switch-field-required" />
+              <Label>Required field</Label>
+            </div>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={!label.trim() || (needsOptions && !options.trim()) || isPending} data-testid="button-confirm-add-field">
+          <Button onClick={handleSubmit} disabled={!canSubmit || isPending} data-testid="button-confirm-add-field">
             {isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-            Add Field
+            Add {isLayout ? (isSection ? "Section" : "Image") : "Field"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -621,14 +756,19 @@ function FieldEditor({ field, onSave, onCancel }: { field: FormField; onSave: (d
   const [fieldType, setFieldType] = useState(field.fieldType);
   const [options, setOptions] = useState(field.options || "");
   const [required, setRequired] = useState(field.required === 1);
+  const [imageUrl, setImageUrl] = useState(field.imageUrl || "");
+  const [fieldDesc, setFieldDesc] = useState(field.description || "");
 
   const needsOptions = fieldType === "select" || fieldType === "radio";
+  const isImage = fieldType === "image";
+  const isSection = fieldType === "section";
+  const isLayout = isImage || isSection;
 
   return (
     <div className="space-y-3 py-1">
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <Label className="text-xs">Label</Label>
+          <Label className="text-xs">{isSection ? "Section Title" : isImage ? "Caption" : "Label"}</Label>
           <Input value={label} onChange={(e) => setLabel(e.target.value)} className="h-8 text-sm" data-testid="input-edit-field-label" />
         </div>
         <div>
@@ -645,6 +785,18 @@ function FieldEditor({ field, onSave, onCancel }: { field: FormField; onSave: (d
           </Select>
         </div>
       </div>
+      {(isSection || isImage) && (
+        <div>
+          <Label className="text-xs">Description</Label>
+          <Input value={fieldDesc} onChange={(e) => setFieldDesc(e.target.value)} className="h-8 text-sm" placeholder="Optional description" />
+        </div>
+      )}
+      {isImage && (
+        <div>
+          <Label className="text-xs">Image URL</Label>
+          <Input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="h-8 text-sm" placeholder="https://..." />
+        </div>
+      )}
       {needsOptions && (
         <div>
           <Label className="text-xs">Options (comma-separated)</Label>
@@ -652,15 +804,23 @@ function FieldEditor({ field, onSave, onCancel }: { field: FormField; onSave: (d
         </div>
       )}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Switch checked={required} onCheckedChange={setRequired} />
-          <span className="text-xs">Required</span>
-        </div>
+        {!isLayout ? (
+          <div className="flex items-center gap-2">
+            <Switch checked={required} onCheckedChange={setRequired} />
+            <span className="text-xs">Required</span>
+          </div>
+        ) : <div />}
         <div className="flex gap-2">
           <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
           <Button
             size="sm"
-            onClick={() => onSave({ label, fieldType, options: needsOptions ? options : null, required: required ? 1 : 0 })}
+            onClick={() => onSave({
+              label, fieldType,
+              options: needsOptions ? options : null,
+              required: (!isLayout && required) ? 1 : 0,
+              imageUrl: isImage ? imageUrl : null,
+              description: fieldDesc || null,
+            })}
             disabled={!label.trim()}
             data-testid="button-save-field-edit"
           >
@@ -668,6 +828,77 @@ function FieldEditor({ field, onSave, onCancel }: { field: FormField; onSave: (d
           </Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function FormPreview({ fields }: { fields: FormField[] }) {
+  return (
+    <div className="space-y-4 max-w-lg">
+      {fields.map((field) => {
+        if (field.fieldType === 'section') {
+          return (
+            <div key={field.id} className="pt-2">
+              <div className="flex items-center gap-2 mb-1">
+                <SeparatorHorizontal className="h-4 w-4 text-blue-500" />
+                <h4 className="font-semibold text-blue-700 dark:text-blue-300">{field.label}</h4>
+              </div>
+              {field.description && <p className="text-sm text-muted-foreground ml-6">{field.description}</p>}
+              <Separator className="mt-2" />
+            </div>
+          );
+        }
+
+        if (field.fieldType === 'image') {
+          return (
+            <div key={field.id} className="space-y-1">
+              {field.label && <p className="text-sm font-medium text-muted-foreground">{field.label}</p>}
+              {field.imageUrl && (
+                <div className="rounded-lg border overflow-hidden">
+                  <img src={field.imageUrl} alt={field.label} className="w-full h-auto max-h-64 object-contain bg-muted" />
+                </div>
+              )}
+              {field.description && <p className="text-xs text-muted-foreground">{field.description}</p>}
+            </div>
+          );
+        }
+
+        const optionsList = field.options ? field.options.split(',').map(o => o.trim()).filter(Boolean) : [];
+
+        return (
+          <div key={field.id} className="space-y-1.5">
+            <Label className="text-sm">
+              {field.label}
+              {field.required === 1 && <span className="text-destructive ml-1">*</span>}
+            </Label>
+            {field.fieldType === 'text' && <div className="h-9 rounded-md border bg-muted/30" />}
+            {field.fieldType === 'textarea' && <div className="h-20 rounded-md border bg-muted/30" />}
+            {field.fieldType === 'number' && <div className="h-9 rounded-md border bg-muted/30 w-32" />}
+            {field.fieldType === 'date' && <div className="h-9 rounded-md border bg-muted/30 w-40" />}
+            {field.fieldType === 'checkbox' && (
+              <div className="flex items-center gap-2">
+                <div className="h-4 w-4 rounded border bg-muted/30" />
+                <span className="text-sm text-muted-foreground">Yes</span>
+              </div>
+            )}
+            {field.fieldType === 'select' && (
+              <div className="h-9 rounded-md border bg-muted/30 flex items-center px-3 text-sm text-muted-foreground">
+                {optionsList[0] || "Select..."}
+              </div>
+            )}
+            {field.fieldType === 'radio' && (
+              <div className="space-y-1.5">
+                {optionsList.map(opt => (
+                  <div key={opt} className="flex items-center gap-2">
+                    <div className="h-4 w-4 rounded-full border bg-muted/30" />
+                    <span className="text-sm">{opt}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -782,6 +1013,17 @@ function SubmissionDetail({ submission, fields, onMarkReviewed }: { submission: 
   return (
     <div className="space-y-4">
       {fields.map((field) => {
+        if (field.fieldType === 'section') {
+          return (
+            <div key={field.id} className="pt-1">
+              <h4 className="font-semibold text-blue-700 dark:text-blue-300 text-sm">{field.label}</h4>
+              {field.description && <p className="text-xs text-muted-foreground">{field.description}</p>}
+              <Separator className="mt-1" />
+            </div>
+          );
+        }
+        if (field.fieldType === 'image') return null;
+
         const value = answers[field.id];
         return (
           <div key={field.id} className="space-y-1">

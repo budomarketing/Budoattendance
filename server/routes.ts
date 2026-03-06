@@ -12355,11 +12355,11 @@ export async function registerRoutes(
   app.post("/api/school-forms/:id/fields", protectedRoute, async (req: any, res) => {
     try {
       const userId = req.user?.userId || req.user?.id;
-      const { label, fieldType, options, required, sortOrder } = req.body;
+      const { label, fieldType, options, required, sortOrder, imageUrl, description: fieldDesc } = req.body;
       if (!label || typeof label !== 'string') return res.status(400).json({ message: "Label is required" });
-      const validTypes = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date'];
+      const validTypes = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date', 'section', 'image'];
       if (fieldType && !validTypes.includes(fieldType)) return res.status(400).json({ message: "Invalid field type" });
-      const field = await storage.createSchoolFormField(userId, { formId: req.params.id, label, fieldType: fieldType || 'text', options: options || null, required: required || 0, sortOrder: sortOrder || 0 });
+      const field = await storage.createSchoolFormField(userId, { formId: req.params.id, label, fieldType: fieldType || 'text', options: options || null, required: required || 0, sortOrder: sortOrder || 0, imageUrl: imageUrl || null, description: fieldDesc || null });
       res.json(field);
     } catch (error) {
       res.status(500).json({ message: "Failed to create field" });
@@ -12369,7 +12369,12 @@ export async function registerRoutes(
   app.patch("/api/school-forms/:id/fields/:fieldId", protectedRoute, async (req: any, res) => {
     try {
       const userId = req.user?.userId || req.user?.id;
-      const field = await storage.updateSchoolFormField(userId, req.params.fieldId, req.body);
+      const allowedKeys = ['label', 'fieldType', 'options', 'required', 'sortOrder', 'imageUrl', 'description'];
+      const safeData: Record<string, any> = {};
+      for (const key of allowedKeys) {
+        if (req.body[key] !== undefined) safeData[key] = req.body[key];
+      }
+      const field = await storage.updateSchoolFormField(userId, req.params.fieldId, safeData);
       res.json(field);
     } catch (error) {
       res.status(500).json({ message: "Failed to update field" });
@@ -12415,8 +12420,8 @@ export async function registerRoutes(
       const allForms = await storage.getSchoolForms(schoolId);
       const activeForms = allForms.filter(f => f.status === 'active');
       const formsWithSubmissions = await Promise.all(activeForms.map(async (form) => {
-        const fields = await storage.getSchoolFormFields(form.id);
-        const allSubmissions = await storage.getSchoolFormSubmissions(form.id);
+        const fields = await storage.getSchoolFormFields(schoolId, form.id);
+        const allSubmissions = await storage.getSchoolFormSubmissions(schoolId, form.id);
         const mySubmissions = allSubmissions.filter(s => s.submittedByUserId === instructorId);
         return { ...form, fieldCount: fields.length, mySubmissionCount: mySubmissions.length };
       }));
@@ -12431,7 +12436,7 @@ export async function registerRoutes(
       const { schoolId } = req.instructorUser;
       const form = await storage.getSchoolForm(schoolId, req.params.id);
       if (!form || form.status !== 'active') return res.status(404).json({ message: "Form not found" });
-      const fields = await storage.getSchoolFormFields(form.id);
+      const fields = await storage.getSchoolFormFields(schoolId, form.id);
       res.json({ ...form, fields });
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch form" });
