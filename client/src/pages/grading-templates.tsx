@@ -584,8 +584,14 @@ export default function GradingTemplates() {
                 }
 
                 if (c.scoringType === "table") {
-                  const columns = c.options ? c.options.split(",").map((col) => col.trim()) : [];
-                  const rowCount = c.maxScore || 3;
+                  const optionsRaw = c.options || "";
+                  const pipeIdx = optionsRaw.indexOf("|");
+                  const colPart = pipeIdx >= 0 ? optionsRaw.substring(0, pipeIdx) : optionsRaw;
+                  const rowPart = pipeIdx >= 0 ? optionsRaw.substring(pipeIdx + 1) : "";
+                  const columns = colPart ? colPart.split(",").map((col) => col.trim()).filter(Boolean) : [];
+                  const rowHeaders = rowPart ? rowPart.split(",").map((r) => r.trim()).filter(Boolean) : [];
+                  const rowCount = rowHeaders.length > 0 ? rowHeaders.length : (c.maxScore || 3);
+                  const hasRowHeaders = rowHeaders.length > 0;
                   return (
                     <div key={c.id} className="border-2 border-green-200 bg-green-50/50 dark:bg-green-950/20 dark:border-green-800 rounded-lg p-4" data-testid={`card-criteria-${c.id}`}>
                       <div className="flex items-start justify-between gap-4">
@@ -602,6 +608,9 @@ export default function GradingTemplates() {
                                 <table className="text-xs border-collapse border border-green-200 dark:border-green-700 rounded">
                                   <thead>
                                     <tr>
+                                      {hasRowHeaders && (
+                                        <th className="border border-green-200 dark:border-green-700 px-3 py-1.5 bg-green-100 dark:bg-green-900/40 text-left font-medium"></th>
+                                      )}
                                       {columns.map((col, i) => (
                                         <th key={i} className="border border-green-200 dark:border-green-700 px-3 py-1.5 bg-green-100 dark:bg-green-900/40 text-left font-medium">{col}</th>
                                       ))}
@@ -610,6 +619,9 @@ export default function GradingTemplates() {
                                   <tbody>
                                     {Array.from({ length: Math.min(rowCount, 3) }).map((_, rIdx) => (
                                       <tr key={rIdx}>
+                                        {hasRowHeaders && (
+                                          <td className="border border-green-200 dark:border-green-700 px-3 py-1.5 bg-green-50 dark:bg-green-900/20 font-medium text-green-700 dark:text-green-300">{rowHeaders[rIdx]}</td>
+                                        )}
                                         {columns.map((_, cIdx) => (
                                           <td key={cIdx} className="border border-green-200 dark:border-green-700 px-3 py-1.5 text-muted-foreground">—</td>
                                         ))}
@@ -617,7 +629,7 @@ export default function GradingTemplates() {
                                     ))}
                                     {rowCount > 3 && (
                                       <tr>
-                                        <td colSpan={columns.length} className="border border-green-200 dark:border-green-700 px-3 py-1 text-center text-muted-foreground italic">
+                                        <td colSpan={columns.length + (hasRowHeaders ? 1 : 0)} className="border border-green-200 dark:border-green-700 px-3 py-1 text-center text-muted-foreground italic">
                                           ...{rowCount - 3} more rows
                                         </td>
                                       </tr>
@@ -797,31 +809,54 @@ export default function GradingTemplates() {
           </div>
         )}
 
-        {isTable && (
-          <>
-            <div className="space-y-2">
-              <Label>Column Headers (comma-separated)</Label>
-              <Input
-                value={newCriteria.options}
-                onChange={(e) => setNewCriteria({ ...newCriteria, options: e.target.value })}
-                placeholder="e.g. Technique, Score, Notes"
-                data-testid="input-criteria-table-columns"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Row Count</Label>
-              <Input
-                type="number"
-                value={newCriteria.maxScore}
-                onChange={(e) => setNewCriteria({ ...newCriteria, maxScore: e.target.value })}
-                placeholder="3"
-                min="1"
-                data-testid="input-criteria-table-rows"
-              />
-              <p className="text-xs text-muted-foreground">Number of rows in the table.</p>
-            </div>
-          </>
-        )}
+        {isTable && (() => {
+          const pipeIdx = newCriteria.options.indexOf("|");
+          const colPart = pipeIdx >= 0 ? newCriteria.options.substring(0, pipeIdx) : newCriteria.options;
+          const rowPart = pipeIdx >= 0 ? newCriteria.options.substring(pipeIdx + 1) : "";
+          return (
+            <>
+              <div className="space-y-2">
+                <Label>Column Headers (comma-separated)</Label>
+                <Input
+                  value={colPart}
+                  onChange={(e) => {
+                    const newCol = e.target.value;
+                    setNewCriteria({ ...newCriteria, options: rowPart ? `${newCol}|${rowPart}` : newCol });
+                  }}
+                  placeholder="e.g. Technique, Score, Notes"
+                  data-testid="input-criteria-table-columns"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Row Headers (optional, comma-separated)</Label>
+                <Input
+                  value={rowPart}
+                  onChange={(e) => {
+                    const newRow = e.target.value;
+                    setNewCriteria({ ...newCriteria, options: newRow ? `${colPart}|${newRow}` : colPart });
+                  }}
+                  placeholder="e.g. Round 1, Round 2, Round 3"
+                  data-testid="input-criteria-table-row-headers"
+                />
+                <p className="text-xs text-muted-foreground">Optional labels for each row. If provided, these replace the row count.</p>
+              </div>
+              {!rowPart && (
+                <div className="space-y-2">
+                  <Label>Row Count</Label>
+                  <Input
+                    type="number"
+                    value={newCriteria.maxScore}
+                    onChange={(e) => setNewCriteria({ ...newCriteria, maxScore: e.target.value })}
+                    placeholder="3"
+                    min="1"
+                    data-testid="input-criteria-table-rows"
+                  />
+                  <p className="text-xs text-muted-foreground">Number of rows in the table (used when no row headers are specified).</p>
+                </div>
+              )}
+            </>
+          );
+        })()}
 
         {newCriteria.scoringType === "multiple_choice" && (
           <div className="space-y-2">

@@ -121,6 +121,7 @@ export function StaffAssessments() {
   const [isFillingDialogOpen, setIsFillingDialogOpen] = useState(false);
   const [assessmentResponses, setAssessmentResponses] = useState<Record<string, number | string>>({});
   const [assessmentNotes, setAssessmentNotes] = useState("");
+  const [tableRowHeaders, setTableRowHeaders] = useState("");
 
   const { data: templates = [], isLoading: templatesLoading } = useQuery<AssessmentTemplate[]>({
     queryKey: ["/api/assessment-templates"],
@@ -373,20 +374,24 @@ export function StaffAssessments() {
 
   const handleSaveQuestion = () => {
     if (!newQuestion.question || !newQuestion.categoryId) return;
+    let finalOptions = newQuestion.options || "";
+    if (newQuestion.questionType === "table" && tableRowHeaders.trim()) {
+      finalOptions = finalOptions + "|" + tableRowHeaders.trim();
+    }
     if (editingQuestion) {
       updateQuestionMutation.mutate({ 
         id: editingQuestion.id, 
         data: { 
           question: newQuestion.question, 
           questionType: newQuestion.questionType,
-          options: newQuestion.options || null,
+          options: finalOptions || null,
           minRating: newQuestion.minRating,
           maxRating: newQuestion.maxRating,
           weight: newQuestion.weight,
         } 
       });
     } else {
-      createQuestionMutation.mutate(newQuestion);
+      createQuestionMutation.mutate({ ...newQuestion, options: finalOptions });
     }
   };
 
@@ -404,15 +409,23 @@ export function StaffAssessments() {
   const openQuestionDialog = (question?: AssessmentQuestion, defaultCategoryId?: string) => {
     if (question) {
       setEditingQuestion(question);
+      let opts = question.options || "";
+      let rowHdrs = "";
+      if (question.questionType === "table" && opts.includes("|")) {
+        const parts = opts.split("|");
+        opts = parts[0];
+        rowHdrs = parts[1] || "";
+      }
       setNewQuestion({ 
         question: question.question, 
         categoryId: question.categoryId, 
         questionType: question.questionType,
-        options: question.options || "",
+        options: opts,
         minRating: question.minRating,
         maxRating: question.maxRating,
         weight: question.weight,
       });
+      setTableRowHeaders(rowHdrs);
     } else {
       setEditingQuestion(null);
       setNewQuestion({ 
@@ -424,6 +437,7 @@ export function StaffAssessments() {
         maxRating: 5, 
         weight: 100 
       });
+      setTableRowHeaders("");
     }
     setIsQuestionDialogOpen(true);
   };
@@ -808,9 +822,20 @@ export function StaffAssessments() {
                                         </div>
                                       ) : q.questionType === "table" ? (
                                         <div>
-                                          <p className="text-xs text-muted-foreground">
-                                            Table (non-scoring) • {q.minRating} rows • Columns: {q.options || "No columns"}
-                                          </p>
+                                          {(() => {
+                                            const opts = q.options || "";
+                                            const hasPipe = opts.includes("|");
+                                            const colPart = hasPipe ? opts.split("|")[0] : opts;
+                                            const rowPart = hasPipe ? opts.split("|")[1] : "";
+                                            const rowHeaders = rowPart ? rowPart.split(",").map(r => r.trim()).filter(Boolean) : [];
+                                            const rowCount = rowHeaders.length > 0 ? rowHeaders.length : q.minRating;
+                                            return (
+                                              <p className="text-xs text-muted-foreground">
+                                                Table (non-scoring) • {rowCount} rows • Columns: {colPart || "No columns"}
+                                                {rowHeaders.length > 0 && ` • Row Headers: ${rowHeaders.join(", ")}`}
+                                              </p>
+                                            );
+                                          })()}
                                         </div>
                                       ) : (
                                         <p className="text-xs text-muted-foreground">
@@ -985,6 +1010,17 @@ export function StaffAssessments() {
                   <p className="text-xs text-muted-foreground">Comma-separated column headers for the table.</p>
                 </div>
                 <div className="space-y-2">
+                  <Label htmlFor="table-row-headers">Row Headers (optional)</Label>
+                  <Input
+                    id="table-row-headers"
+                    value={tableRowHeaders}
+                    onChange={e => setTableRowHeaders(e.target.value)}
+                    placeholder="Row 1, Row 2, Row 3"
+                    data-testid="input-table-row-headers"
+                  />
+                  <p className="text-xs text-muted-foreground">Comma-separated row headers. When set, these replace the row count below.</p>
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="table-rows">Number of Rows</Label>
                   <Input
                     id="table-rows"
@@ -993,9 +1029,14 @@ export function StaffAssessments() {
                     max="50"
                     value={newQuestion.minRating}
                     onChange={e => setNewQuestion({ ...newQuestion, minRating: parseInt(e.target.value) || 1 })}
+                    disabled={tableRowHeaders.trim().length > 0}
                     data-testid="input-table-rows"
                   />
-                  <p className="text-xs text-muted-foreground">This table will be fillable during assessments and does not affect scoring.</p>
+                  <p className="text-xs text-muted-foreground">
+                    {tableRowHeaders.trim().length > 0 
+                      ? `Row count is determined by row headers (${tableRowHeaders.split(",").filter(r => r.trim()).length} rows).`
+                      : "This table will be fillable during assessments and does not affect scoring."}
+                  </p>
                 </div>
               </>
             )}
@@ -1093,36 +1134,49 @@ export function StaffAssessments() {
                         ) : q.questionType === "table" ? (
                           <div className="space-y-2">
                             <Label className="text-sm font-medium">{q.question}</Label>
-                            <div className="border rounded overflow-x-auto">
-                              <table className="w-full text-sm">
-                                <thead>
-                                  <tr className="bg-muted/50">
-                                    <th className="p-2 text-left border-b font-medium">#</th>
-                                    {(q.options || "").split(",").map((col, ci) => (
-                                      <th key={ci} className="p-2 text-left border-b font-medium">{col.trim()}</th>
-                                    ))}
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {Array.from({ length: q.minRating || 3 }, (_, ri) => (
-                                    <tr key={ri} className="border-b last:border-0">
-                                      <td className="p-2 text-muted-foreground">{ri + 1}</td>
-                                      {(q.options || "").split(",").map((_, ci) => (
-                                        <td key={ci} className="p-1">
-                                          <Input
-                                            className="h-8 text-sm"
-                                            value={String((assessmentResponses[`${q.id}_r${ri}_c${ci}`]) || "")}
-                                            onChange={e => setAssessmentResponses(prev => ({ ...prev, [`${q.id}_r${ri}_c${ci}`]: e.target.value }))}
-                                            disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
-                                            data-testid={`input-table-${q.id}-r${ri}-c${ci}`}
-                                          />
-                                        </td>
+                            {(() => {
+                              const opts = q.options || "";
+                              const hasPipe = opts.includes("|");
+                              const colPart = hasPipe ? opts.split("|")[0] : opts;
+                              const rowPart = hasPipe ? opts.split("|")[1] : "";
+                              const columns = colPart.split(",").map(c => c.trim()).filter(Boolean);
+                              const rowHeaders = rowPart ? rowPart.split(",").map(r => r.trim()).filter(Boolean) : [];
+                              const rowCount = rowHeaders.length > 0 ? rowHeaders.length : (q.minRating || 3);
+                              return (
+                                <div className="border rounded overflow-x-auto">
+                                  <table className="w-full text-sm">
+                                    <thead>
+                                      <tr className="bg-muted/50">
+                                        <th className="p-2 text-left border-b font-medium">{rowHeaders.length > 0 ? "" : "#"}</th>
+                                        {columns.map((col, ci) => (
+                                          <th key={ci} className="p-2 text-left border-b font-medium">{col}</th>
+                                        ))}
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {Array.from({ length: rowCount }, (_, ri) => (
+                                        <tr key={ri} className="border-b last:border-0">
+                                          <td className="p-2 text-muted-foreground font-medium whitespace-nowrap">
+                                            {rowHeaders.length > 0 ? rowHeaders[ri] : ri + 1}
+                                          </td>
+                                          {columns.map((_, ci) => (
+                                            <td key={ci} className="p-1">
+                                              <Input
+                                                className="h-8 text-sm"
+                                                value={String((assessmentResponses[`${q.id}_r${ri}_c${ci}`]) || "")}
+                                                onChange={e => setAssessmentResponses(prev => ({ ...prev, [`${q.id}_r${ri}_c${ci}`]: e.target.value }))}
+                                                disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
+                                                data-testid={`input-table-${q.id}-r${ri}-c${ci}`}
+                                              />
+                                            </td>
+                                          ))}
+                                        </tr>
                                       ))}
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
+                                    </tbody>
+                                  </table>
+                                </div>
+                              );
+                            })()}
                           </div>
                         ) : (
                           <>

@@ -90,6 +90,14 @@ const FIELD_TYPES = [
   { value: "table", label: "Table", icon: Table2, category: "input" },
 ];
 
+function parseTableOptions(options: string | null): { columns: string[]; rowHeaders: string[] } {
+  if (!options) return { columns: [], rowHeaders: [] };
+  const parts = options.split('|');
+  const columns = parts[0].split(',').map(o => o.trim()).filter(Boolean);
+  const rowHeaders = parts[1] ? parts[1].split(',').map(o => o.trim()).filter(Boolean) : [];
+  return { columns, rowHeaders };
+}
+
 const STATUS_BADGES: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   draft: { label: "Draft", variant: "secondary" },
   active: { label: "Active", variant: "default" },
@@ -570,11 +578,15 @@ function BuilderRow({ field, index, total, isEditing, onEdit, onCancelEdit, onSa
             {field.description && isLayout && (
               <span className="text-xs text-muted-foreground truncate max-w-[200px]">— {field.description}</span>
             )}
-            {isTable && field.options && (
-              <span className="text-xs text-muted-foreground truncate max-w-[250px]">
-                ({field.options.split(',').length} cols, {field.description || "3"} rows)
-              </span>
-            )}
+            {isTable && field.options && (() => {
+              const { columns, rowHeaders } = parseTableOptions(field.options);
+              const rowCount = rowHeaders.length > 0 ? rowHeaders.length : parseInt(field.description || "3") || 3;
+              return (
+                <span className="text-xs text-muted-foreground truncate max-w-[250px]">
+                  ({columns.length} cols, {rowCount} rows{rowHeaders.length > 0 ? ", row headers" : ""})
+                </span>
+              );
+            })()}
             {field.options && !isTable && (
               <span className="text-xs text-muted-foreground truncate max-w-[200px]">({field.options})</span>
             )}
@@ -628,6 +640,7 @@ function AddElementDialog({ open, onOpenChange, onAdd, isPending }: {
   const [imageUrl, setImageUrl] = useState("");
   const [fieldDesc, setFieldDesc] = useState("");
   const [tableRows, setTableRows] = useState("3");
+  const [tableRowHeaders, setTableRowHeaders] = useState("");
 
   const needsOptions = fieldType === "select" || fieldType === "radio";
   const isImage = fieldType === "image";
@@ -636,7 +649,16 @@ function AddElementDialog({ open, onOpenChange, onAdd, isPending }: {
   const isLayout = isImage || isSection;
 
   const handleSubmit = () => {
-    const cleanOptions = (needsOptions || isTable) ? options.split(',').map(o => o.trim()).filter(Boolean).join(', ') : undefined;
+    let cleanOptions: string | undefined;
+    if (needsOptions || isTable) {
+      const cols = options.split(',').map(o => o.trim()).filter(Boolean).join(', ');
+      if (isTable && tableRowHeaders.trim()) {
+        const rows = tableRowHeaders.split(',').map(o => o.trim()).filter(Boolean).join(', ');
+        cleanOptions = `${cols}|${rows}`;
+      } else {
+        cleanOptions = cols;
+      }
+    }
     const cleanRows = isTable ? String(Math.max(1, Math.min(20, parseInt(tableRows) || 3))) : undefined;
     onAdd({
       label,
@@ -653,6 +675,7 @@ function AddElementDialog({ open, onOpenChange, onAdd, isPending }: {
     setImageUrl("");
     setFieldDesc("");
     setTableRows("3");
+    setTableRowHeaders("");
   };
 
   const canSubmit = label.trim()
@@ -750,7 +773,17 @@ function AddElementDialog({ open, onOpenChange, onAdd, isPending }: {
                 <p className="text-xs text-muted-foreground mt-1">Enter each column header separated by a comma</p>
               </div>
               <div>
-                <Label>Number of Rows</Label>
+                <Label>Row Headers (optional, comma-separated)</Label>
+                <Input
+                  value={tableRowHeaders}
+                  onChange={(e) => setTableRowHeaders(e.target.value)}
+                  placeholder="e.g. Slips and Trips, Fire, Equipment, Manual Handling"
+                  data-testid="input-table-row-headers"
+                />
+                <p className="text-xs text-muted-foreground mt-1">Optional labels for each row. If provided, these replace the row count below.</p>
+              </div>
+              <div>
+                <Label>Number of Rows {tableRowHeaders.trim() ? "(ignored — using row headers)" : ""}</Label>
                 <Input
                   type="number"
                   min="1"
@@ -758,6 +791,7 @@ function AddElementDialog({ open, onOpenChange, onAdd, isPending }: {
                   value={tableRows}
                   onChange={(e) => setTableRows(e.target.value)}
                   className="w-24"
+                  disabled={!!tableRowHeaders.trim()}
                   data-testid="input-table-rows"
                 />
                 <p className="text-xs text-muted-foreground mt-1">Instructors can fill in each row (1–20 rows)</p>
@@ -798,13 +832,15 @@ function AddElementDialog({ open, onOpenChange, onAdd, isPending }: {
 }
 
 function FieldEditor({ field, onSave, onCancel }: { field: FormField; onSave: (data: Partial<FormField>) => void; onCancel: () => void }) {
+  const parsedTable = field.fieldType === "table" ? parseTableOptions(field.options) : { columns: [], rowHeaders: [] };
   const [label, setLabel] = useState(field.label);
   const [fieldType, setFieldType] = useState(field.fieldType);
-  const [options, setOptions] = useState(field.options || "");
+  const [options, setOptions] = useState(field.fieldType === "table" ? parsedTable.columns.join(', ') : (field.options || ""));
   const [required, setRequired] = useState(field.required === 1);
   const [imageUrl, setImageUrl] = useState(field.imageUrl || "");
   const [fieldDesc, setFieldDesc] = useState(field.description || "");
   const [tableRows, setTableRows] = useState(field.fieldType === "table" ? (field.description || "3") : "3");
+  const [tableRowHeaders, setTableRowHeaders] = useState(parsedTable.rowHeaders.join(', '));
 
   const needsOptions = fieldType === "select" || fieldType === "radio";
   const isImage = fieldType === "image";
@@ -852,8 +888,12 @@ function FieldEditor({ field, onSave, onCancel }: { field: FormField; onSave: (d
             <Input value={options} onChange={(e) => setOptions(e.target.value)} className="h-8 text-sm" placeholder="e.g. Hazard, Risk Level, Control Measures" />
           </div>
           <div>
-            <Label className="text-xs">Number of Rows</Label>
-            <Input type="number" min="1" max="20" value={tableRows} onChange={(e) => setTableRows(e.target.value)} className="h-8 text-sm w-20" />
+            <Label className="text-xs">Row Headers (optional, comma-separated)</Label>
+            <Input value={tableRowHeaders} onChange={(e) => setTableRowHeaders(e.target.value)} className="h-8 text-sm" placeholder="e.g. Slips and Trips, Fire, Equipment" data-testid="input-edit-table-row-headers" />
+          </div>
+          <div>
+            <Label className="text-xs">Number of Rows {tableRowHeaders.trim() ? "(ignored — using row headers)" : ""}</Label>
+            <Input type="number" min="1" max="20" value={tableRows} onChange={(e) => setTableRows(e.target.value)} className="h-8 text-sm w-20" disabled={!!tableRowHeaders.trim()} />
           </div>
         </>
       )}
@@ -876,7 +916,16 @@ function FieldEditor({ field, onSave, onCancel }: { field: FormField; onSave: (d
             size="sm"
             onClick={() => {
               const cleanRows = isTable ? String(Math.max(1, Math.min(20, parseInt(tableRows) || 3))) : null;
-              const cleanOptions = (needsOptions || isTable) ? options.split(',').map(o => o.trim()).filter(Boolean).join(', ') : null;
+              let cleanOptions: string | null = null;
+              if (needsOptions || isTable) {
+                const cols = options.split(',').map(o => o.trim()).filter(Boolean).join(', ');
+                if (isTable && tableRowHeaders.trim()) {
+                  const rows = tableRowHeaders.split(',').map(o => o.trim()).filter(Boolean).join(', ');
+                  cleanOptions = `${cols}|${rows}`;
+                } else {
+                  cleanOptions = cols;
+                }
+              }
               onSave({
                 label, fieldType,
                 options: cleanOptions,
@@ -930,7 +979,9 @@ function FormPreview({ fields }: { fields: FormField[] }) {
         const optionsList = field.options ? field.options.split(',').map(o => o.trim()).filter(Boolean) : [];
 
         if (field.fieldType === 'table') {
-          const rowCount = Math.min(parseInt(field.description || "3") || 3, 20);
+          const { columns, rowHeaders } = parseTableOptions(field.options);
+          const rowCount = rowHeaders.length > 0 ? rowHeaders.length : Math.min(parseInt(field.description || "3") || 3, 20);
+          const hasRowHeaders = rowHeaders.length > 0;
           return (
             <div key={field.id} className="space-y-1.5">
               <Label className="text-sm">
@@ -941,7 +992,8 @@ function FormPreview({ fields }: { fields: FormField[] }) {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-muted/60">
-                      {optionsList.map((col, ci) => (
+                      {hasRowHeaders && <th className="px-3 py-2 text-left font-medium text-foreground border-b whitespace-nowrap" />}
+                      {columns.map((col, ci) => (
                         <th key={ci} className="px-3 py-2 text-left font-medium text-foreground border-b whitespace-nowrap">{col}</th>
                       ))}
                     </tr>
@@ -949,7 +1001,10 @@ function FormPreview({ fields }: { fields: FormField[] }) {
                   <tbody>
                     {Array.from({ length: rowCount }).map((_, ri) => (
                       <tr key={ri} className="border-b last:border-b-0">
-                        {optionsList.map((_, ci) => (
+                        {hasRowHeaders && (
+                          <td className="px-3 py-2 font-medium text-foreground bg-muted/30 whitespace-nowrap">{rowHeaders[ri]}</td>
+                        )}
+                        {columns.map((_, ci) => (
                           <td key={ci} className="px-3 py-2">
                             <div className="h-7 rounded border bg-muted/20" />
                           </td>
@@ -1125,7 +1180,8 @@ function SubmissionDetail({ submission, fields, onMarkReviewed }: { submission: 
         const value = answers[field.id];
 
         if (field.fieldType === 'table') {
-          const columns = field.options ? field.options.split(',').map(o => o.trim()).filter(Boolean) : [];
+          const { columns, rowHeaders } = parseTableOptions(field.options);
+          const hasRowHeaders = rowHeaders.length > 0;
           const tableData = Array.isArray(value) ? value : [];
           return (
             <div key={field.id} className="space-y-1" data-testid={`text-answer-${field.id}`}>
@@ -1135,6 +1191,7 @@ function SubmissionDetail({ submission, fields, onMarkReviewed }: { submission: 
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-muted/60">
+                        {hasRowHeaders && <th className="px-3 py-2 text-left font-medium border-b whitespace-nowrap" />}
                         {columns.map((col, ci) => (
                           <th key={ci} className="px-3 py-2 text-left font-medium border-b whitespace-nowrap">{col}</th>
                         ))}
@@ -1143,6 +1200,9 @@ function SubmissionDetail({ submission, fields, onMarkReviewed }: { submission: 
                     <tbody>
                       {tableData.map((row: Record<string, string>, ri: number) => (
                         <tr key={ri} className="border-b last:border-b-0">
+                          {hasRowHeaders && (
+                            <td className="px-3 py-2 font-medium text-foreground bg-muted/30 whitespace-nowrap">{rowHeaders[ri] || ""}</td>
+                          )}
                           {columns.map((col, ci) => (
                             <td key={ci} className="px-3 py-2">{row[col] || <span className="text-muted-foreground italic">—</span>}</td>
                           ))}

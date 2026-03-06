@@ -832,15 +832,21 @@ function SessionDetail({
                           );
                         }
                         if (c.scoringType === "table") {
-                          const columns = c.options ? c.options.split(",").map((h: string) => h.trim()).filter(Boolean) : [];
-                          const rowCount = c.maxScore || 3;
+                          const optionsRaw = c.options || "";
+                          const pipeIdx = optionsRaw.indexOf("|");
+                          const colPart = pipeIdx >= 0 ? optionsRaw.substring(0, pipeIdx) : optionsRaw;
+                          const rowPart = pipeIdx >= 0 ? optionsRaw.substring(pipeIdx + 1) : "";
+                          const columns = colPart ? colPart.split(",").map((h: string) => h.trim()).filter(Boolean) : [];
+                          const rowHeaders = rowPart ? rowPart.split(",").map((r: string) => r.trim()).filter(Boolean) : [];
+                          const rowCount = rowHeaders.length > 0 ? rowHeaders.length : (c.maxScore || 3);
+                          const hasRowHeaders = rowHeaders.length > 0;
                           return (
                             <tr key={c.id} className="border-b bg-green-50">
                               <td colSpan={sessionStudents.length + 1} className="px-4 py-2">
                                 <span className="text-sm font-medium text-green-800">{c.name}</span>
                                 {columns.length > 0 && (
                                   <div className="mt-1 text-xs text-green-600">
-                                    {columns.length} columns × {rowCount} rows
+                                    {columns.length} columns × {rowCount} rows{hasRowHeaders ? ` (${rowHeaders.join(", ")})` : ""}
                                   </div>
                                 )}
                               </td>

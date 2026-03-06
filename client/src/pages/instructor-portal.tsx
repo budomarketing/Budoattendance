@@ -98,6 +98,14 @@ interface SchoolInfo {
   logoUrl?: string | null;
 }
 
+function parseTableOptions(options: string | null): { columns: string[]; rowHeaders: string[] } {
+  if (!options) return { columns: [], rowHeaders: [] };
+  const parts = options.split('|');
+  const columns = parts[0].split(',').map(o => o.trim()).filter(Boolean);
+  const rowHeaders = parts[1] ? parts[1].split(',').map(o => o.trim()).filter(Boolean) : [];
+  return { columns, rowHeaders };
+}
+
 const PRIORITY_CONFIG = {
   low: { label: 'Low', icon: Info, color: 'text-muted-foreground' },
   normal: { label: 'Normal', icon: Bell, color: 'text-foreground' },
@@ -2091,7 +2099,11 @@ function FormFieldInput({ field, value, onChange }: { field: InstructorFormField
   const optionsList = field.options ? field.options.split(',').map(o => o.trim()).filter(Boolean) : [];
 
   if (field.fieldType === 'table') {
-    const rowCount = Math.min(parseInt(field.description || "3") || 3, 20);
+    const parsedOptions = parseTableOptions(field.options);
+    const columns = parsedOptions.columns;
+    const rowHeaders = parsedOptions.rowHeaders;
+    const hasRowHeaders = rowHeaders.length > 0;
+    const rowCount = hasRowHeaders ? rowHeaders.length : Math.min(parseInt(field.description || "3") || 3, 20);
     const tableData: Record<string, string>[] = Array.isArray(value)
       ? value
       : Array.from({ length: rowCount }, () => ({}));
@@ -2114,7 +2126,8 @@ function FormFieldInput({ field, value, onChange }: { field: InstructorFormField
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted/60">
-                {optionsList.map((col, ci) => (
+                {hasRowHeaders && <th className="px-2 py-2 text-left font-medium border-b whitespace-nowrap text-xs" />}
+                {columns.map((col, ci) => (
                   <th key={ci} className="px-2 py-2 text-left font-medium border-b whitespace-nowrap text-xs">{col}</th>
                 ))}
               </tr>
@@ -2122,7 +2135,10 @@ function FormFieldInput({ field, value, onChange }: { field: InstructorFormField
             <tbody>
               {tableData.slice(0, rowCount).map((row, ri) => (
                 <tr key={ri} className="border-b last:border-b-0">
-                  {optionsList.map((col, ci) => (
+                  {hasRowHeaders && (
+                    <td className="px-2 py-1 font-medium text-sm bg-muted/30 whitespace-nowrap">{rowHeaders[ri]}</td>
+                  )}
+                  {columns.map((col, ci) => (
                     <td key={ci} className="px-1 py-1">
                       <Input
                         value={row[col] || ''}
