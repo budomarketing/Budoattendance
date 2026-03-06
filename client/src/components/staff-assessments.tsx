@@ -55,6 +55,7 @@ interface AssessmentQuestion {
   categoryId: string;
   question: string;
   questionType: string;
+  options: string | null;
   minRating: number;
   maxRating: number;
   weight: number;
@@ -110,7 +111,7 @@ export function StaffAssessments() {
   const [editingTemplate, setEditingTemplate] = useState<Partial<AssessmentTemplate>>({});
   const [newCategory, setNewCategory] = useState({ name: "", description: "", weight: 100 });
   const [editingCategory, setEditingCategory] = useState<AssessmentCategory | null>(null);
-  const [newQuestion, setNewQuestion] = useState({ question: "", categoryId: "", questionType: "rating", minRating: 1, maxRating: 5, weight: 100 });
+  const [newQuestion, setNewQuestion] = useState({ question: "", categoryId: "", questionType: "rating", options: "", minRating: 1, maxRating: 5, weight: 100 });
   const [editingQuestion, setEditingQuestion] = useState<AssessmentQuestion | null>(null);
   const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
   const [isQuestionDialogOpen, setIsQuestionDialogOpen] = useState(false);
@@ -268,10 +269,11 @@ export function StaffAssessments() {
   });
 
   const createQuestionMutation = useMutation({
-    mutationFn: async (data: { question: string; categoryId: string; questionType: string; minRating: number; maxRating: number; weight: number }) => {
+    mutationFn: async (data: { question: string; categoryId: string; questionType: string; options: string; minRating: number; maxRating: number; weight: number }) => {
       const res = await apiRequest("POST", `/api/assessment-categories/${data.categoryId}/questions`, {
         question: data.question,
         questionType: data.questionType,
+        options: data.options || null,
         minRating: data.minRating,
         maxRating: data.maxRating,
         weight: data.weight,
@@ -280,7 +282,7 @@ export function StaffAssessments() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/assessment-templates", selectedTemplate?.id, "questions"] });
-      setNewQuestion({ question: "", categoryId: "", questionType: "rating", minRating: 1, maxRating: 5, weight: 100 });
+      setNewQuestion({ question: "", categoryId: "", questionType: "rating", options: "", minRating: 1, maxRating: 5, weight: 100 });
       setIsQuestionDialogOpen(false);
       toast({ title: "Question Added" });
     },
@@ -377,6 +379,7 @@ export function StaffAssessments() {
         data: { 
           question: newQuestion.question, 
           questionType: newQuestion.questionType,
+          options: newQuestion.options || null,
           minRating: newQuestion.minRating,
           maxRating: newQuestion.maxRating,
           weight: newQuestion.weight,
@@ -405,6 +408,7 @@ export function StaffAssessments() {
         question: question.question, 
         categoryId: question.categoryId, 
         questionType: question.questionType,
+        options: question.options || "",
         minRating: question.minRating,
         maxRating: question.maxRating,
         weight: question.weight,
@@ -415,6 +419,7 @@ export function StaffAssessments() {
         question: "", 
         categoryId: defaultCategoryId || categories[0]?.id || "", 
         questionType: "rating", 
+        options: "",
         minRating: 1, 
         maxRating: 5, 
         weight: 100 
@@ -442,11 +447,17 @@ export function StaffAssessments() {
     if (!selectedInstance) return;
     
     const responses = fillingQuestions
-      .filter(q => q.questionType === "rating" && assessmentResponses[q.id] !== undefined)
-      .map(q => ({
-        questionId: q.id,
-        rating: Number(assessmentResponses[q.id]),
-      }));
+      .filter(q => !["image", "table"].includes(q.questionType) && assessmentResponses[q.id] !== undefined)
+      .map(q => {
+        const val = assessmentResponses[q.id];
+        if (q.questionType === "yes_no") {
+          return { questionId: q.id, booleanValue: val === "yes" || val === "1" ? 1 : 0 };
+        }
+        if (q.questionType === "text" || q.questionType === "scale") {
+          return { questionId: q.id, textValue: String(val) };
+        }
+        return { questionId: q.id, ratingValue: Number(val) };
+      });
     
     if (responses.length > 0) {
       await saveResponsesMutation.mutateAsync({ instanceId: selectedInstance.id, responses });
@@ -785,12 +796,27 @@ export function StaffAssessments() {
                               </div>
                               <div className="pl-3 border-l-2 border-muted space-y-1">
                                 {questions.filter(q => q.categoryId === cat.id).map(q => (
-                                  <div key={q.id} className="flex items-center justify-between py-1 text-sm" data-testid={`question-${q.id}`}>
+                                  <div key={q.id} className={`flex items-center justify-between py-1 text-sm ${q.questionType === "image" ? "bg-amber-50/50 rounded px-2" : q.questionType === "table" ? "bg-green-50/50 rounded px-2" : ""}`} data-testid={`question-${q.id}`}>
                                     <div className="flex-1">
                                       <p>{q.question}</p>
-                                      <p className="text-xs text-muted-foreground">
-                                        {q.questionType === "rating" ? `Score: ${q.minRating}-${q.maxRating}` : q.questionType} • Weight: {q.weight}%
-                                      </p>
+                                      {q.questionType === "image" ? (
+                                        <div>
+                                          <p className="text-xs text-muted-foreground">Image (non-scoring)</p>
+                                          {q.options && (
+                                            <img src={q.options} alt={q.question} className="mt-1 max-h-24 rounded border object-cover" />
+                                          )}
+                                        </div>
+                                      ) : q.questionType === "table" ? (
+                                        <div>
+                                          <p className="text-xs text-muted-foreground">
+                                            Table (non-scoring) • {q.minRating} rows • Columns: {q.options || "No columns"}
+                                          </p>
+                                        </div>
+                                      ) : (
+                                        <p className="text-xs text-muted-foreground">
+                                          {q.questionType === "rating" ? `Score: ${q.minRating}-${q.maxRating}` : q.questionType} • Weight: {q.weight}%
+                                        </p>
+                                      )}
                                     </div>
                                     <div className="flex gap-1">
                                       <Button variant="ghost" size="sm" onClick={() => openQuestionDialog(q)} data-testid={`btn-edit-question-${q.id}`}>
@@ -878,12 +904,20 @@ export function StaffAssessments() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="question-text">Question</Label>
+              <Label htmlFor="question-text">
+                {newQuestion.questionType === "image" ? "Caption" : newQuestion.questionType === "table" ? "Table Title" : "Question"}
+              </Label>
               <Textarea
                 id="question-text"
                 value={newQuestion.question}
                 onChange={e => setNewQuestion({ ...newQuestion, question: e.target.value })}
-                placeholder="e.g., How well does the instructor demonstrate techniques?"
+                placeholder={
+                  newQuestion.questionType === "image" 
+                    ? "e.g., Reference image for uniform standard" 
+                    : newQuestion.questionType === "table"
+                    ? "e.g., Weekly Schedule"
+                    : "e.g., How well does the instructor demonstrate techniques?"
+                }
                 data-testid="input-question-text"
               />
             </div>
@@ -916,9 +950,55 @@ export function StaffAssessments() {
                   <SelectItem value="rating">Rating Scale</SelectItem>
                   <SelectItem value="text">Text Response</SelectItem>
                   <SelectItem value="yes_no">Yes/No</SelectItem>
+                  <SelectItem value="image">Image</SelectItem>
+                  <SelectItem value="table">Table</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+            {newQuestion.questionType === "image" && (
+              <div className="space-y-2">
+                <Label htmlFor="image-url">Image URL</Label>
+                <Input
+                  id="image-url"
+                  value={newQuestion.options}
+                  onChange={e => setNewQuestion({ ...newQuestion, options: e.target.value })}
+                  placeholder="https://example.com/image.jpg"
+                  data-testid="input-image-url"
+                />
+                {newQuestion.options && (
+                  <img src={newQuestion.options} alt="Preview" className="mt-2 max-h-40 rounded border object-cover" />
+                )}
+                <p className="text-xs text-muted-foreground">This image will display inline and does not affect scoring.</p>
+              </div>
+            )}
+            {newQuestion.questionType === "table" && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="table-columns">Column Headers</Label>
+                  <Input
+                    id="table-columns"
+                    value={newQuestion.options}
+                    onChange={e => setNewQuestion({ ...newQuestion, options: e.target.value })}
+                    placeholder="Column 1, Column 2, Column 3"
+                    data-testid="input-table-columns"
+                  />
+                  <p className="text-xs text-muted-foreground">Comma-separated column headers for the table.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="table-rows">Number of Rows</Label>
+                  <Input
+                    id="table-rows"
+                    type="number"
+                    min="1"
+                    max="50"
+                    value={newQuestion.minRating}
+                    onChange={e => setNewQuestion({ ...newQuestion, minRating: parseInt(e.target.value) || 1 })}
+                    data-testid="input-table-rows"
+                  />
+                  <p className="text-xs text-muted-foreground">This table will be fillable during assessments and does not affect scoring.</p>
+                </div>
+              </>
+            )}
             {newQuestion.questionType === "rating" && (
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -947,19 +1027,21 @@ export function StaffAssessments() {
                 </div>
               </div>
             )}
-            <div className="space-y-2">
-              <Label htmlFor="question-weight">Weight (%)</Label>
-              <p className="text-xs text-muted-foreground">How much this question contributes to the section score</p>
-              <Input
-                id="question-weight"
-                type="number"
-                min="0"
-                max="100"
-                value={newQuestion.weight}
-                onChange={e => setNewQuestion({ ...newQuestion, weight: parseInt(e.target.value) || 0 })}
-                data-testid="input-question-weight"
-              />
-            </div>
+            {!["image", "table"].includes(newQuestion.questionType) && (
+              <div className="space-y-2">
+                <Label htmlFor="question-weight">Weight (%)</Label>
+                <p className="text-xs text-muted-foreground">How much this question contributes to the section score</p>
+                <Input
+                  id="question-weight"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={newQuestion.weight}
+                  onChange={e => setNewQuestion({ ...newQuestion, weight: parseInt(e.target.value) || 0 })}
+                  data-testid="input-question-weight"
+                />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsQuestionDialogOpen(false)}>Cancel</Button>
@@ -1001,44 +1083,89 @@ export function StaffAssessments() {
                   <div className="space-y-4 pl-2">
                     {fillingQuestions.filter(q => q.categoryId === cat.id).map(q => (
                       <div key={q.id} className="space-y-2" data-testid={`fill-question-${q.id}`}>
-                        <Label className="text-sm">{q.question}</Label>
-                        {q.questionType === "rating" ? (
-                          <div className="flex items-center gap-2">
-                            <Input
-                              type="number"
-                              min={q.minRating}
-                              max={q.maxRating}
-                              value={assessmentResponses[q.id] || ""}
-                              onChange={e => setAssessmentResponses(prev => ({ ...prev, [q.id]: parseInt(e.target.value) || 0 }))}
-                              className="w-20"
-                              disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
-                              data-testid={`input-score-${q.id}`}
-                            />
-                            <span className="text-sm text-muted-foreground">
-                              (Score: {q.minRating} - {q.maxRating})
-                            </span>
+                        {q.questionType === "image" ? (
+                          <div className="space-y-1">
+                            <Label className="text-sm text-muted-foreground">{q.question}</Label>
+                            {q.options && (
+                              <img src={q.options} alt={q.question} className="max-h-48 rounded border object-cover" />
+                            )}
                           </div>
-                        ) : q.questionType === "yes_no" ? (
-                          <Select
-                            value={String(assessmentResponses[q.id] || "")}
-                            onValueChange={value => setAssessmentResponses(prev => ({ ...prev, [q.id]: value }))}
-                            disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
-                          >
-                            <SelectTrigger className="w-32">
-                              <SelectValue placeholder="Select..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="yes">Yes</SelectItem>
-                              <SelectItem value="no">No</SelectItem>
-                            </SelectContent>
-                          </Select>
+                        ) : q.questionType === "table" ? (
+                          <div className="space-y-2">
+                            <Label className="text-sm font-medium">{q.question}</Label>
+                            <div className="border rounded overflow-x-auto">
+                              <table className="w-full text-sm">
+                                <thead>
+                                  <tr className="bg-muted/50">
+                                    <th className="p-2 text-left border-b font-medium">#</th>
+                                    {(q.options || "").split(",").map((col, ci) => (
+                                      <th key={ci} className="p-2 text-left border-b font-medium">{col.trim()}</th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {Array.from({ length: q.minRating || 3 }, (_, ri) => (
+                                    <tr key={ri} className="border-b last:border-0">
+                                      <td className="p-2 text-muted-foreground">{ri + 1}</td>
+                                      {(q.options || "").split(",").map((_, ci) => (
+                                        <td key={ci} className="p-1">
+                                          <Input
+                                            className="h-8 text-sm"
+                                            value={String((assessmentResponses[`${q.id}_r${ri}_c${ci}`]) || "")}
+                                            onChange={e => setAssessmentResponses(prev => ({ ...prev, [`${q.id}_r${ri}_c${ci}`]: e.target.value }))}
+                                            disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
+                                            data-testid={`input-table-${q.id}-r${ri}-c${ci}`}
+                                          />
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
                         ) : (
-                          <Textarea
-                            value={String(assessmentResponses[q.id] || "")}
-                            onChange={e => setAssessmentResponses(prev => ({ ...prev, [q.id]: e.target.value }))}
-                            placeholder="Enter response..."
-                            disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
-                          />
+                          <>
+                            <Label className="text-sm">{q.question}</Label>
+                            {q.questionType === "rating" ? (
+                              <div className="flex items-center gap-2">
+                                <Input
+                                  type="number"
+                                  min={q.minRating}
+                                  max={q.maxRating}
+                                  value={assessmentResponses[q.id] || ""}
+                                  onChange={e => setAssessmentResponses(prev => ({ ...prev, [q.id]: parseInt(e.target.value) || 0 }))}
+                                  className="w-20"
+                                  disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
+                                  data-testid={`input-score-${q.id}`}
+                                />
+                                <span className="text-sm text-muted-foreground">
+                                  (Score: {q.minRating} - {q.maxRating})
+                                </span>
+                              </div>
+                            ) : q.questionType === "yes_no" ? (
+                              <Select
+                                value={String(assessmentResponses[q.id] || "")}
+                                onValueChange={value => setAssessmentResponses(prev => ({ ...prev, [q.id]: value }))}
+                                disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
+                              >
+                                <SelectTrigger className="w-32">
+                                  <SelectValue placeholder="Select..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="yes">Yes</SelectItem>
+                                  <SelectItem value="no">No</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <Textarea
+                                value={String(assessmentResponses[q.id] || "")}
+                                onChange={e => setAssessmentResponses(prev => ({ ...prev, [q.id]: e.target.value }))}
+                                placeholder="Enter response..."
+                                disabled={selectedInstance?.status === "completed" || selectedInstance?.status === "acknowledged"}
+                              />
+                            )}
+                          </>
                         )}
                       </div>
                     ))}

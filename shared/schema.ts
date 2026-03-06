@@ -1087,7 +1087,8 @@ export const assessmentQuestions = pgTable("assessment_questions", {
   userId: varchar("user_id").notNull(), // Owner (school_id)
   categoryId: varchar("category_id").notNull().references(() => assessmentCategories.id, { onDelete: "cascade" }),
   question: text("question").notNull(),
-  questionType: varchar("question_type", { length: 50 }).default("rating"), // "rating", "text", "yes_no", "scale"
+  questionType: varchar("question_type", { length: 50 }).default("rating"), // "rating", "text", "yes_no", "scale", "image", "table"
+  options: text("options"), // image: URL; table: comma-separated column headers
   minRating: integer("min_rating").default(1),
   maxRating: integer("max_rating").default(5),
   weight: integer("weight").default(100), // Percentage weight within category

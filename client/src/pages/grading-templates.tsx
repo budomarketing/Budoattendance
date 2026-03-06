@@ -41,6 +41,9 @@ import {
   Loader2,
   FileText,
   ListChecks,
+  SeparatorHorizontal,
+  Image as ImageIcon,
+  Table2,
 } from "lucide-react";
 
 interface GradingTemplate {
@@ -85,7 +88,16 @@ const SCORING_TYPES = [
   { value: "score_1_to_5", label: "Score 1–5" },
   { value: "score_1_to_10", label: "Score 1–10" },
   { value: "multiple_choice", label: "Multiple Choice" },
+  { value: "section_header", label: "Section Header" },
+  { value: "image", label: "Image" },
+  { value: "table", label: "Table" },
 ];
+
+const LAYOUT_TYPES = ["section_header", "image", "table"];
+
+function isLayoutType(scoringType: string) {
+  return LAYOUT_TYPES.includes(scoringType);
+}
 
 export default function GradingTemplates() {
   const { toast } = useToast();
@@ -197,17 +209,22 @@ export default function GradingTemplates() {
 
   const createCriteriaMutation = useMutation({
     mutationFn: async (data: typeof newCriteria) => {
+      const isLayout = isLayoutType(data.scoringType);
       const payload: Record<string, unknown> = {
         templateId: selectedTemplateId,
         name: data.name,
         description: data.description || null,
         scoringType: data.scoringType,
-        options: data.scoringType === "multiple_choice" && data.options ? JSON.stringify(data.options.split(",").map((o) => o.trim())) : null,
-        maxScore: data.scoringType !== "pass_fail" && data.scoringType !== "multiple_choice" && data.maxScore ? parseInt(data.maxScore) : null,
-        passingScore: data.scoringType !== "pass_fail" && data.scoringType !== "multiple_choice" && data.passingScore ? parseInt(data.passingScore) : null,
-        beltRankIds: data.beltRankIds.length > 0 ? JSON.stringify(data.beltRankIds) : null,
-        points: parseInt(data.points) || 0,
-        isRequired: data.isRequired ? 1 : 0,
+        options: data.scoringType === "multiple_choice" && data.options ? JSON.stringify(data.options.split(",").map((o) => o.trim()))
+          : data.scoringType === "image" && data.options ? data.options
+          : data.scoringType === "table" && data.options ? data.options
+          : null,
+        maxScore: data.scoringType === "table" && data.maxScore ? parseInt(data.maxScore)
+          : !isLayout && data.scoringType !== "pass_fail" && data.scoringType !== "multiple_choice" && data.maxScore ? parseInt(data.maxScore) : null,
+        passingScore: !isLayout && data.scoringType !== "pass_fail" && data.scoringType !== "multiple_choice" && data.passingScore ? parseInt(data.passingScore) : null,
+        beltRankIds: !isLayout && data.beltRankIds.length > 0 ? JSON.stringify(data.beltRankIds) : null,
+        points: isLayout ? 0 : (parseInt(data.points) || 0),
+        isRequired: isLayout ? 0 : (data.isRequired ? 1 : 0),
         sortOrder: parseInt(data.sortOrder) || 0,
       };
       const res = await apiRequest("POST", `/api/grading-templates/${selectedTemplateId}/criteria`, payload);
@@ -227,16 +244,21 @@ export default function GradingTemplates() {
 
   const updateCriteriaMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: typeof newCriteria }) => {
+      const isLayout = isLayoutType(data.scoringType);
       const payload: Record<string, unknown> = {
         name: data.name,
         description: data.description || null,
         scoringType: data.scoringType,
-        options: data.scoringType === "multiple_choice" && data.options ? JSON.stringify(data.options.split(",").map((o) => o.trim())) : null,
-        maxScore: data.scoringType !== "pass_fail" && data.scoringType !== "multiple_choice" && data.maxScore ? parseInt(data.maxScore) : null,
-        passingScore: data.scoringType !== "pass_fail" && data.scoringType !== "multiple_choice" && data.passingScore ? parseInt(data.passingScore) : null,
-        beltRankIds: data.beltRankIds.length > 0 ? JSON.stringify(data.beltRankIds) : null,
-        points: parseInt(data.points) || 0,
-        isRequired: data.isRequired ? 1 : 0,
+        options: data.scoringType === "multiple_choice" && data.options ? JSON.stringify(data.options.split(",").map((o) => o.trim()))
+          : data.scoringType === "image" && data.options ? data.options
+          : data.scoringType === "table" && data.options ? data.options
+          : null,
+        maxScore: data.scoringType === "table" && data.maxScore ? parseInt(data.maxScore)
+          : !isLayout && data.scoringType !== "pass_fail" && data.scoringType !== "multiple_choice" && data.maxScore ? parseInt(data.maxScore) : null,
+        passingScore: !isLayout && data.scoringType !== "pass_fail" && data.scoringType !== "multiple_choice" && data.passingScore ? parseInt(data.passingScore) : null,
+        beltRankIds: !isLayout && data.beltRankIds.length > 0 ? JSON.stringify(data.beltRankIds) : null,
+        points: isLayout ? 0 : (parseInt(data.points) || 0),
+        isRequired: isLayout ? 0 : (data.isRequired ? 1 : 0),
         sortOrder: parseInt(data.sortOrder) || 0,
       };
       const res = await apiRequest("PATCH", `/api/grading-criteria/${id}`, payload);
@@ -478,6 +500,7 @@ export default function GradingTemplates() {
             <div className="space-y-3">
               {sortedCriteria.map((c) => {
                 const isEditing = editingCriteriaId === c.id;
+                const isLayout = isLayoutType(c.scoringType);
                 let parsedBeltIds: string[] = [];
                 if (c.beltRankIds) {
                   try { parsedBeltIds = JSON.parse(c.beltRankIds); } catch { /* ignore */ }
@@ -500,6 +523,121 @@ export default function GradingTemplates() {
                         </div>
                       </CardContent>
                     </Card>
+                  );
+                }
+
+                if (c.scoringType === "section_header") {
+                  return (
+                    <div key={c.id} className="border-2 border-blue-200 bg-blue-50/50 dark:bg-blue-950/20 dark:border-blue-800 rounded-lg p-4" data-testid={`card-criteria-${c.id}`}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3 flex-1">
+                          <SeparatorHorizontal className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+                          <div>
+                            <h3 className="font-bold text-blue-700 dark:text-blue-300 text-lg" data-testid={`text-criteria-name-${c.id}`}>{c.name}</h3>
+                            {c.description && <p className="text-sm text-blue-600/70 dark:text-blue-400/70">{c.description}</p>}
+                          </div>
+                          <Badge variant="outline" className="text-xs border-blue-300 text-blue-600" data-testid={`badge-scoring-type-${c.id}`}>Section Header</Badge>
+                        </div>
+                        <div className="flex gap-2 flex-shrink-0">
+                          <Button variant="outline" size="sm" onClick={() => loadCriteriaForEdit(c)} data-testid={`button-edit-criterion-${c.id}`}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={() => deleteCriteriaMutation.mutate(c.id)} disabled={deleteCriteriaMutation.isPending} data-testid={`button-delete-criterion-${c.id}`}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (c.scoringType === "image") {
+                  return (
+                    <div key={c.id} className="border-2 border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 dark:border-amber-800 rounded-lg p-4" data-testid={`card-criteria-${c.id}`}>
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-start gap-3 flex-1">
+                          <ImageIcon className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                          <div className="space-y-2 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="font-semibold" data-testid={`text-criteria-name-${c.id}`}>{c.name}</h3>
+                              <Badge variant="outline" className="text-xs border-amber-300 text-amber-600" data-testid={`badge-scoring-type-${c.id}`}>Image</Badge>
+                            </div>
+                            {c.description && <p className="text-xs text-muted-foreground">{c.description}</p>}
+                            {c.options && (
+                              <div className="mt-2">
+                                <img src={c.options} alt={c.description || c.name} className="max-h-32 rounded-md border object-contain" />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex gap-2 flex-shrink-0">
+                          <Button variant="outline" size="sm" onClick={() => loadCriteriaForEdit(c)} data-testid={`button-edit-criterion-${c.id}`}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={() => deleteCriteriaMutation.mutate(c.id)} disabled={deleteCriteriaMutation.isPending} data-testid={`button-delete-criterion-${c.id}`}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (c.scoringType === "table") {
+                  const columns = c.options ? c.options.split(",").map((col) => col.trim()) : [];
+                  const rowCount = c.maxScore || 3;
+                  return (
+                    <div key={c.id} className="border-2 border-green-200 bg-green-50/50 dark:bg-green-950/20 dark:border-green-800 rounded-lg p-4" data-testid={`card-criteria-${c.id}`}>
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-start gap-3 flex-1">
+                          <Table2 className="h-5 w-5 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" />
+                          <div className="space-y-2 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="font-semibold" data-testid={`text-criteria-name-${c.id}`}>{c.name}</h3>
+                              <Badge variant="outline" className="text-xs border-green-300 text-green-600" data-testid={`badge-scoring-type-${c.id}`}>Table</Badge>
+                              <span className="text-xs text-muted-foreground">{rowCount} rows × {columns.length || 1} columns</span>
+                            </div>
+                            {columns.length > 0 && (
+                              <div className="overflow-x-auto">
+                                <table className="text-xs border-collapse border border-green-200 dark:border-green-700 rounded">
+                                  <thead>
+                                    <tr>
+                                      {columns.map((col, i) => (
+                                        <th key={i} className="border border-green-200 dark:border-green-700 px-3 py-1.5 bg-green-100 dark:bg-green-900/40 text-left font-medium">{col}</th>
+                                      ))}
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {Array.from({ length: Math.min(rowCount, 3) }).map((_, rIdx) => (
+                                      <tr key={rIdx}>
+                                        {columns.map((_, cIdx) => (
+                                          <td key={cIdx} className="border border-green-200 dark:border-green-700 px-3 py-1.5 text-muted-foreground">—</td>
+                                        ))}
+                                      </tr>
+                                    ))}
+                                    {rowCount > 3 && (
+                                      <tr>
+                                        <td colSpan={columns.length} className="border border-green-200 dark:border-green-700 px-3 py-1 text-center text-muted-foreground italic">
+                                          ...{rowCount - 3} more rows
+                                        </td>
+                                      </tr>
+                                    )}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex gap-2 flex-shrink-0">
+                          <Button variant="outline" size="sm" onClick={() => loadCriteriaForEdit(c)} data-testid={`button-edit-criterion-${c.id}`}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={() => deleteCriteriaMutation.mutate(c.id)} disabled={deleteCriteriaMutation.isPending} data-testid={`button-delete-criterion-${c.id}`}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
                   );
                 }
 
@@ -598,26 +736,13 @@ export default function GradingTemplates() {
   }
 
   function renderCriteriaForm() {
+    const isLayout = isLayoutType(newCriteria.scoringType);
+    const isSectionHeader = newCriteria.scoringType === "section_header";
+    const isImage = newCriteria.scoringType === "image";
+    const isTable = newCriteria.scoringType === "table";
+
     return (
       <>
-        <div className="space-y-2">
-          <Label>Question Name</Label>
-          <Input
-            value={newCriteria.name}
-            onChange={(e) => setNewCriteria({ ...newCriteria, name: e.target.value })}
-            placeholder="e.g. Jab, Front Kick, Kata Performance"
-            data-testid="input-criteria-name"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label>Description</Label>
-          <Textarea
-            value={newCriteria.description}
-            onChange={(e) => setNewCriteria({ ...newCriteria, description: e.target.value })}
-            placeholder="Describe what is being assessed..."
-            data-testid="input-criteria-description"
-          />
-        </div>
         <div className="space-y-2">
           <Label>Scoring Type</Label>
           <Select
@@ -634,6 +759,69 @@ export default function GradingTemplates() {
             </SelectContent>
           </Select>
         </div>
+
+        <div className="space-y-2">
+          <Label>{isSectionHeader ? "Title" : isImage ? "Caption" : isTable ? "Table Title" : "Question Name"}</Label>
+          <Input
+            value={newCriteria.name}
+            onChange={(e) => setNewCriteria({ ...newCriteria, name: e.target.value })}
+            placeholder={isSectionHeader ? "e.g. Striking Techniques" : isImage ? "e.g. Reference diagram" : isTable ? "e.g. Skill Assessment Grid" : "e.g. Jab, Front Kick, Kata Performance"}
+            data-testid="input-criteria-name"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label>{isSectionHeader ? "Subtitle" : isImage ? "Alt Text" : "Description"}</Label>
+          <Textarea
+            value={newCriteria.description}
+            onChange={(e) => setNewCriteria({ ...newCriteria, description: e.target.value })}
+            placeholder={isSectionHeader ? "Optional subtitle for this section" : isImage ? "Describe the image for accessibility" : "Describe what is being assessed..."}
+            data-testid="input-criteria-description"
+          />
+        </div>
+
+        {isImage && (
+          <div className="space-y-2">
+            <Label>Image URL</Label>
+            <Input
+              value={newCriteria.options}
+              onChange={(e) => setNewCriteria({ ...newCriteria, options: e.target.value })}
+              placeholder="https://example.com/image.jpg"
+              data-testid="input-criteria-image-url"
+            />
+            {newCriteria.options && (
+              <div className="mt-2">
+                <img src={newCriteria.options} alt={newCriteria.description || "Preview"} className="max-h-40 rounded-md border object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+              </div>
+            )}
+          </div>
+        )}
+
+        {isTable && (
+          <>
+            <div className="space-y-2">
+              <Label>Column Headers (comma-separated)</Label>
+              <Input
+                value={newCriteria.options}
+                onChange={(e) => setNewCriteria({ ...newCriteria, options: e.target.value })}
+                placeholder="e.g. Technique, Score, Notes"
+                data-testid="input-criteria-table-columns"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Row Count</Label>
+              <Input
+                type="number"
+                value={newCriteria.maxScore}
+                onChange={(e) => setNewCriteria({ ...newCriteria, maxScore: e.target.value })}
+                placeholder="3"
+                min="1"
+                data-testid="input-criteria-table-rows"
+              />
+              <p className="text-xs text-muted-foreground">Number of rows in the table.</p>
+            </div>
+          </>
+        )}
 
         {newCriteria.scoringType === "multiple_choice" && (
           <div className="space-y-2">
@@ -672,20 +860,22 @@ export default function GradingTemplates() {
           </div>
         )}
 
-        <div className="space-y-2">
-          <Label>Points</Label>
-          <Input
-            type="number"
-            value={newCriteria.points}
-            onChange={(e) => setNewCriteria({ ...newCriteria, points: e.target.value })}
-            placeholder="10"
-            min="0"
-            data-testid="input-criteria-points"
-          />
-          <p className="text-xs text-muted-foreground">How many points this criterion is worth.</p>
-        </div>
+        {!isLayout && (
+          <div className="space-y-2">
+            <Label>Points</Label>
+            <Input
+              type="number"
+              value={newCriteria.points}
+              onChange={(e) => setNewCriteria({ ...newCriteria, points: e.target.value })}
+              placeholder="10"
+              min="0"
+              data-testid="input-criteria-points"
+            />
+            <p className="text-xs text-muted-foreground">How many points this criterion is worth.</p>
+          </div>
+        )}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className={`grid ${isLayout ? '' : 'grid-cols-2'} gap-4`}>
           <div className="space-y-2">
             <Label>Sort Order</Label>
             <Input
@@ -695,40 +885,44 @@ export default function GradingTemplates() {
               data-testid="input-criteria-sort-order"
             />
           </div>
-          <div className="flex items-center gap-2 pt-6">
-            <Checkbox
-              id="is-required"
-              checked={newCriteria.isRequired}
-              onCheckedChange={(checked) => setNewCriteria({ ...newCriteria, isRequired: !!checked })}
-              data-testid="checkbox-criteria-required"
-            />
-            <Label htmlFor="is-required" className="cursor-pointer">Required</Label>
-          </div>
+          {!isLayout && (
+            <div className="flex items-center gap-2 pt-6">
+              <Checkbox
+                id="is-required"
+                checked={newCriteria.isRequired}
+                onCheckedChange={(checked) => setNewCriteria({ ...newCriteria, isRequired: !!checked })}
+                data-testid="checkbox-criteria-required"
+              />
+              <Label htmlFor="is-required" className="cursor-pointer">Required</Label>
+            </div>
+          )}
         </div>
 
-        <div className="space-y-2">
-          <Label>Belt Rank Filter</Label>
-          <p className="text-xs text-muted-foreground">Select which belt ranks this criterion applies to. Leave empty for all belts.</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto border rounded-md p-3">
-            {beltRanks.map((belt) => (
-              <div key={belt.id} className="flex items-center gap-2">
-                <Checkbox
-                  id={`belt-${belt.id}`}
-                  checked={newCriteria.beltRankIds.includes(belt.id)}
-                  onCheckedChange={() => toggleBeltRank(belt.id)}
-                  data-testid={`checkbox-belt-${belt.id}`}
-                />
-                <Label htmlFor={`belt-${belt.id}`} className="cursor-pointer text-sm flex items-center gap-1">
-                  <span className="inline-block w-3 h-3 rounded-full border" style={{ backgroundColor: belt.color }} />
-                  {belt.name}
-                </Label>
-              </div>
-            ))}
-            {beltRanks.length === 0 && (
-              <p className="text-xs text-muted-foreground col-span-full">No belt ranks configured.</p>
-            )}
+        {!isLayout && (
+          <div className="space-y-2">
+            <Label>Belt Rank Filter</Label>
+            <p className="text-xs text-muted-foreground">Select which belt ranks this criterion applies to. Leave empty for all belts.</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto border rounded-md p-3">
+              {beltRanks.map((belt) => (
+                <div key={belt.id} className="flex items-center gap-2">
+                  <Checkbox
+                    id={`belt-${belt.id}`}
+                    checked={newCriteria.beltRankIds.includes(belt.id)}
+                    onCheckedChange={() => toggleBeltRank(belt.id)}
+                    data-testid={`checkbox-belt-${belt.id}`}
+                  />
+                  <Label htmlFor={`belt-${belt.id}`} className="cursor-pointer text-sm flex items-center gap-1">
+                    <span className="inline-block w-3 h-3 rounded-full border" style={{ backgroundColor: belt.color }} />
+                    {belt.name}
+                  </Label>
+                </div>
+              ))}
+              {beltRanks.length === 0 && (
+                <p className="text-xs text-muted-foreground col-span-full">No belt ranks configured.</p>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </>
     );
   }

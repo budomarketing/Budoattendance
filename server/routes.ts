@@ -3033,9 +3033,11 @@ export async function registerRoutes(
         const criteria = template ? await storage.getGradingTemplateCriteria(userId, template.id) : [];
         const scores = await storage.getGradingScoresBySessionStudent(userId, ss.id);
 
+        const layoutTypes = ['section_header', 'image', 'table'];
         let totalPoints = 0;
         let earnedPoints = 0;
         for (const c of criteria) {
+          if (layoutTypes.includes(c.scoringType)) continue;
           const maxPts = (c.points && c.points > 0) ? c.points
             : c.scoringType === "pass_fail" ? 1
             : c.scoringType === "score_1_to_5" ? 5
@@ -3106,9 +3108,11 @@ export async function registerRoutes(
           const student = students.find(s => s.id === ss.studentId);
           const studentName = student ? `${student.firstName} ${student.lastName}` : 'Unknown';
 
+          const layoutTypes2 = ['section_header', 'image', 'table'];
           let totalPoints = 0;
           let earnedPoints = 0;
           for (const c of criteria) {
+            if (layoutTypes2.includes(c.scoringType)) continue;
             const maxPts = (c.points && c.points > 0) ? c.points
               : c.scoringType === "pass_fail" ? 1
               : c.scoringType === "score_1_to_5" ? 5

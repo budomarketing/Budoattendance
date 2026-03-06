@@ -36,7 +36,7 @@ The PostgreSQL database schema supports core entities such as Students (with mul
 - **Multi-Style & Instructor Support**: Allows students to be assigned to multiple martial arts styles with independent belt tracking.
 - **Owner Operating System (OOS)**: A unified dashboard offering customizable role labels, AI-generated insights, scorecards, and a custom Form Builder for various administrative forms.
 - **School Forms System**: Custom form builder with field types: text, textarea, number, select, radio, checkbox, date, section headers, images, and fillable tables (column headers + configurable rows). Forms are created by owners, sent to instructors, and submissions reviewed. Table answers stored as JSON arrays of row objects.
-- **Grading/Graduation System**: Features a custom grading sheet builder with belt-dependent criteria and support for grading sessions.
+- **Grading/Graduation System**: Features a custom grading sheet builder with belt-dependent criteria, section headers, images, and fillable tables as layout elements. Grading sessions skip layout types from scoring calculations. Supports grading sessions with per-student scoring.
 - **Prospects Management System**: Manages prospective students from lead generation to enrollment, including a Kanban board and trial booking.
 - **Calendar Sync Integration**: Generates iCal feeds for class schedules and school events, supporting integration with popular calendar services.
 - **School Calendar**: Interactive calendar view for managing and displaying school events and classes, supporting recurring events and drag-and-drop rescheduling.
@@ -47,6 +47,7 @@ The PostgreSQL database schema supports core entities such as Students (with mul
 - **Elite Business Intelligence**: Provides advanced financial analytics and metrics for Elite plan subscribers.
 - **Budo Pulse Automation**: Automates communication for failed payments via webhooks to GoHighLevel CRM and generates follow-up tasks.
 - **Payment Health Card**: Displays a student's payment and attendance health status on their profile.
+- **Staff Assessments**: Template-based assessment system for evaluating staff/instructors with rating, text, yes/no, scale question types plus image and table layout elements. Images display inline (non-scoring); tables show column headers with fillable rows. Assessment responses use `ratingValue`, `textValue`, `booleanValue` fields matching the schema.
 - **Franchise/Licensing System**: A hidden superadmin-managed system for creating franchise groups, managing sub-schools, and enabling white-label branding and network-level dashboards with KPIs, compliance tracking, and alerts.
 
 ## External Dependencies

@@ -116,7 +116,14 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
   completed: { label: "Completed", variant: "outline" },
 };
 
+const LAYOUT_SCORING_TYPES = ['section_header', 'image', 'table'];
+
+function isLayoutType(scoringType: string) {
+  return LAYOUT_SCORING_TYPES.includes(scoringType);
+}
+
 function getEffectivePoints(c: GradingCriteria): number {
+  if (isLayoutType(c.scoringType)) return 0;
   if (c.points && c.points > 0) return c.points;
   if (c.scoringType === "pass_fail") return 1;
   if (c.scoringType === "score_1_to_5") return 5;
@@ -423,6 +430,7 @@ function SessionDetail({
     let totalPoints = 0;
     let earnedPoints = 0;
     for (const c of applicableCriteria) {
+      if (isLayoutType(c.scoringType)) continue;
       const pts = getEffectivePoints(c);
       const maxScore = c.scoringType === "score_1_to_5" ? 5 : c.scoringType === "score_1_to_10" ? 10 : 1;
       totalPoints += pts;
@@ -798,7 +806,48 @@ function SessionDetail({
                     {criteria
                       .slice()
                       .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
-                      .map((c, idx) => (
+                      .map((c, idx) => {
+                        if (c.scoringType === "section_header") {
+                          return (
+                            <tr key={c.id} className="border-b bg-blue-50">
+                              <td colSpan={sessionStudents.length + 1} className="px-4 py-2">
+                                <span className="text-sm font-bold text-blue-800">{c.name}</span>
+                                {c.description && <span className="text-xs text-blue-600 ml-2">{c.description}</span>}
+                              </td>
+                            </tr>
+                          );
+                        }
+                        if (c.scoringType === "image") {
+                          return (
+                            <tr key={c.id} className="border-b bg-amber-50">
+                              <td colSpan={sessionStudents.length + 1} className="px-4 py-2">
+                                <span className="text-sm font-medium text-amber-800">{c.name}</span>
+                                {c.options && (
+                                  <div className="mt-1">
+                                    <img src={c.options} alt={c.description || c.name} className="max-h-32 rounded border" />
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        }
+                        if (c.scoringType === "table") {
+                          const columns = c.options ? c.options.split(",").map((h: string) => h.trim()).filter(Boolean) : [];
+                          const rowCount = c.maxScore || 3;
+                          return (
+                            <tr key={c.id} className="border-b bg-green-50">
+                              <td colSpan={sessionStudents.length + 1} className="px-4 py-2">
+                                <span className="text-sm font-medium text-green-800">{c.name}</span>
+                                {columns.length > 0 && (
+                                  <div className="mt-1 text-xs text-green-600">
+                                    {columns.length} columns × {rowCount} rows
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        }
+                        return (
                         <tr key={c.id} className={`border-b ${idx % 2 === 0 ? "bg-muted/30" : ""}`}>
                           <td className="px-4 py-2.5 sticky left-0 bg-inherit border-r" style={{ zIndex: 1 }}>
                             <span className="text-sm font-medium">{c.name}</span>
@@ -846,7 +895,8 @@ function SessionDetail({
                             );
                           })}
                         </tr>
-                      ))}
+                        );
+                      })}
 
                     <tr className="border-t-2 bg-muted/50 font-semibold">
                       <td className="px-4 py-3 sticky left-0 bg-muted/50 border-r text-sm" style={{ zIndex: 1 }}>
