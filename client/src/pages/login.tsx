@@ -30,12 +30,14 @@ const planHighlights: Record<string, string[]> = {
   starter: ["Attendance Tracking", "Student Management", "QR Check-in", "Class Scheduling"],
   pro: ["Everything in Starter", "Belt Progression", "Grading System", "Reports & Insights"],
   elite: ["Everything in Pro", "Owner Dashboard (OOS)", "AI Insights", "Staff Management"],
+  network_owner: ["Everything in Elite", "Network Dashboard", "Multi-School Analytics", "£129/school (you earn £50/school)"],
 };
 
 const planColors: Record<string, { border: string; bg: string; text: string; ring: string }> = {
   starter: { border: "border-zinc-500", bg: "bg-zinc-500/10", text: "text-zinc-300", ring: "ring-zinc-500" },
   pro: { border: "border-blue-500", bg: "bg-blue-500/10", text: "text-blue-300", ring: "ring-blue-500" },
   elite: { border: "border-purple-500", bg: "bg-purple-500/10", text: "text-purple-300", ring: "ring-purple-500" },
+  network_owner: { border: "border-amber-500", bg: "bg-amber-500/10", text: "text-amber-300", ring: "ring-amber-500" },
 };
 
 export default function Login() {

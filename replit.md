@@ -34,7 +34,7 @@ The PostgreSQL database stores entities such as Students (multi-style and belt p
 
 ### Key Features and Design Patterns
 - **Role-Based Access Control (RBAC)**: Comprehensive system with various roles (`owner`, `manager`, `admin`, etc.) and enforced permissions.
-- **Plan Control System**: Manages feature access based on subscription tiers (Starter, Pro, Elite) with global and per-tenant settings.
+- **Plan Control System**: Manages feature access based on subscription tiers (Starter, Pro, Elite, Network Owner) with global and per-tenant settings. Network Owner plan (£299/mo) includes all Elite features plus network_dashboard, franchise_management, network_compliance, network_alerts. Pricing: HQ owner pays £299/mo, charges sub-schools £129/mo each, platform takes £79/mo per school, owner keeps £50/mo per school.
 - **Student Portal**: Provides students/parents access to attendance, awards, announcements, and training assignments.
 - **Multi-Style & Instructor Support**: Students can be assigned to multiple martial arts styles with independent belt tracking and multiple instructors.
 - **Owner Operating System (OOS)**: Unified dashboard for school owners with customisable role labels, AI-generated insights, and scorecards.

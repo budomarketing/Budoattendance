@@ -88,6 +88,13 @@ app.use((req, res, next) => {
   } catch (error) {
     console.log("Note: Could not ensure elite plan features");
   }
+
+  // Ensure Network Owner plan exists
+  try {
+    await (storage as any).ensureNetworkOwnerPlan();
+  } catch (error) {
+    console.log("Note: Could not ensure Network Owner plan");
+  }
   
   await registerRoutes(httpServer, app);
 

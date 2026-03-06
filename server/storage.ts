@@ -3657,6 +3657,12 @@ export class DatabaseStorage implements IStorage {
       "document_sharing": { label: "Document Sharing", category: "admin", sortOrder: 108 },
       "announcements": { label: "Announcements", category: "admin", sortOrder: 109 },
       "elite_bi": { label: "Elite Business Intelligence", category: "insights", sortOrder: 45 },
+
+      // Network / Franchise
+      "network_dashboard": { label: "Network Dashboard", category: "network", sortOrder: 110 },
+      "franchise_management": { label: "Franchise Management", category: "network", sortOrder: 111 },
+      "network_compliance": { label: "Network Compliance", category: "network", sortOrder: 112 },
+      "network_alerts": { label: "Network Alerts", category: "network", sortOrder: 113 },
     };
   }
 
@@ -3705,10 +3711,16 @@ export class DatabaseStorage implements IStorage {
       "elite_bi"
     ];
 
+    const NETWORK_OWNER_FEATURES = [
+      ...ELITE_FEATURES,
+      "network_dashboard", "franchise_management", "network_compliance", "network_alerts",
+    ];
+
     const PLAN_CONFIGS = [
-      { name: "Starter", slug: "starter", description: "Attendance Only", badgeLabel: "Attendance Only", badgeColor: "bg-gray-500", isDefault: 1, sortOrder: 1, features: STARTER_FEATURES },
-      { name: "Pro", slug: "pro", description: "Progress & Grading", badgeLabel: "Progress & Grading", badgeColor: "bg-blue-500", isDefault: 0, sortOrder: 2, features: PRO_FEATURES },
-      { name: "Elite", slug: "elite", description: "Full Business Intelligence", badgeLabel: "Full Business Intelligence", badgeColor: "bg-purple-500", isDefault: 0, sortOrder: 3, features: ELITE_FEATURES },
+      { name: "Starter", slug: "starter", description: "Attendance Only", badgeLabel: "Attendance Only", badgeColor: "bg-gray-500", isDefault: 1, sortOrder: 1, monthlyPrice: "29.99", annualPrice: "299.00", billingPeriod: "both", features: STARTER_FEATURES },
+      { name: "Pro", slug: "pro", description: "Progress & Grading", badgeLabel: "Progress & Grading", badgeColor: "bg-blue-500", isDefault: 0, sortOrder: 2, monthlyPrice: "59.99", annualPrice: "599.00", billingPeriod: "both", features: PRO_FEATURES },
+      { name: "Elite", slug: "elite", description: "Full Business Intelligence", badgeLabel: "Full Business Intelligence", badgeColor: "bg-purple-500", isDefault: 0, sortOrder: 3, monthlyPrice: "99.99", annualPrice: "999.00", billingPeriod: "both", features: ELITE_FEATURES },
+      { name: "Network Owner", slug: "network_owner", description: "Multi-School Network Management", badgeLabel: "Network Owner", badgeColor: "bg-amber-600", isDefault: 0, sortOrder: 4, monthlyPrice: "299.00", annualPrice: "2990.00", billingPeriod: "both", features: NETWORK_OWNER_FEATURES },
     ];
 
     for (const config of PLAN_CONFIGS) {
@@ -3718,6 +3730,50 @@ export class DatabaseStorage implements IStorage {
         await db.insert(planFeatures).values({ planId: plan.id, featureKey, isEnabled: 1 });
       }
     }
+  }
+
+  async ensureNetworkOwnerPlan(): Promise<void> {
+    const [existing] = await db.select().from(subscriptionPlans).where(eq(subscriptionPlans.slug, "network_owner"));
+    if (existing) return;
+
+    const ELITE_FEATURES = [
+      "attendance.log", "belt_history.view", "belt_history.edit", "dashboard.basic",
+      "students.manage", "students.add", "classes.manage", "classes.schedule",
+      "students.bulk_import", "students.photos", "classes.walk_ins", "classes.qr_checkin",
+      "belt_requirements", "workshops.tracking", "grading_ready.flag", "instructor_override",
+      "eligibility_report", "progress_bars", "bulk_promotions",
+      "star_rankings", "leaderboard", "badges", "pending_rewards", "award_types",
+      "staff.manage", "multi_location", "settings.styles", "settings.belt_systems",
+      "students.cross_training",
+      "missed_class_alerts", "attendance_trend_warnings", "monthly_readiness_report",
+      "coaching_flags", "multi_programme_tracking",
+      "leadership.programme", "leadership.levels", "leadership.tasks",
+      "staff.assessments", "staff.leave",
+      "training_library", "training_assignments",
+      "student_portal", "parent_portal", "instructor_portal",
+      "exports.advanced", "oos.full",
+      "settings.programmes", "integrations", "backups", "document_sharing", "announcements",
+      "elite_bi",
+      "network_dashboard", "franchise_management", "network_compliance", "network_alerts",
+    ];
+
+    const [plan] = await db.insert(subscriptionPlans).values({
+      name: "Network Owner",
+      slug: "network_owner",
+      description: "Multi-School Network Management",
+      badgeLabel: "Network Owner",
+      badgeColor: "bg-amber-600",
+      isDefault: 0,
+      sortOrder: 4,
+      monthlyPrice: "299.00",
+      annualPrice: "2990.00",
+      billingPeriod: "both",
+    }).returning();
+
+    for (const featureKey of ELITE_FEATURES) {
+      await db.insert(planFeatures).values({ planId: plan.id, featureKey, isEnabled: 1 }).onConflictDoNothing();
+    }
+    console.log("Network Owner plan created with all features");
   }
 
   // Ensure a feature is added to the elite plan (for migrations)
