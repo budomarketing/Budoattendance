@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { ClassSession, AttendanceRecord, Student } from "@/lib/mock-data";
 import { Textarea } from "@/components/ui/textarea";
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Search, ClipboardList, ChevronDown, ChevronUp, BarChart3, TrendingUp, X } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, MapPin, Users, Plus, CheckCircle2, XCircle, MoreVertical, UserPlus, Trash2, Pencil, Trash, User, Star, QrCode, Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Search, ClipboardList, ChevronDown, ChevronUp, BarChart3, TrendingUp, X } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { awardTypesApi, studentAwardsApi, attendanceApi, attendanceSessionsApi, trialBookingsApi, AwardType, AttendanceSessionData, TrialBookingWithProspect } from "@/lib/api";
@@ -895,7 +895,12 @@ export default function Classes() {
     <Layout>
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Class Schedule</h1>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back">
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Class Schedule</h1>
+          </div>
           <p className="text-muted-foreground">Manage weekly sessions and track attendance</p>
         </div>
         

@@ -46,6 +46,7 @@ import {
   Eye,
   ChevronRight,
   Palette,
+  ArrowLeft,
 } from "lucide-react";
 import {
   Select,
@@ -1268,13 +1269,16 @@ export default function MasterDashboard() {
   return (
     <Layout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">
-            Master Dashboard
-          </h1>
-          <p className="text-muted-foreground">
-            Platform-wide administration and tenant management
-          </p>
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">
+              Master Dashboard
+            </h1>
+            <p className="text-muted-foreground">
+              Platform-wide administration and tenant management
+            </p>
+          </div>
         </div>
 
         <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-5">

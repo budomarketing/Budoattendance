@@ -40,7 +40,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Student, MOCK_BELTS } from "@/lib/mock-data";
-import { Search, Plus, Filter, MoreHorizontal, UserPlus, X, Upload, FileSpreadsheet, Loader2, Download, Trash2, Award, UserCheck, GraduationCap, Shield, FileText, Video, Image, File, ChevronRight, Swords, Settings, Users } from "lucide-react";
+import { ArrowLeft, Search, Plus, Filter, MoreHorizontal, UserPlus, X, Upload, FileSpreadsheet, Loader2, Download, Trash2, Award, UserCheck, GraduationCap, Shield, FileText, Video, Image, File, ChevronRight, Swords, Settings, Users } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { studentAwardsApi, leadershipApi, staffApi, apiRequest, leadershipDocumentsApi, studentsApi, type LeadershipSummary, type LeadershipDocument, type Student as ApiStudent, type StaffMember as ApiStaffMember } from "@/lib/api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -939,7 +939,12 @@ export default function Students() {
     <Layout>
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Students</h1>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back">
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Students</h1>
+          </div>
           <p className="text-muted-foreground">Manage profiles, ranks, and attendance</p>
         </div>
         

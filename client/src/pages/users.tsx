@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, Shield, Check, X, RotateCcw, Key, Copy, CheckCircle } from "lucide-react";
+import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, Shield, Check, X, RotateCcw, Key, Copy, CheckCircle, ArrowLeft } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { useStore } from "@/lib/store";
@@ -385,7 +385,10 @@ export default function UsersPage() {
     <Layout>
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Staff Users</h1>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Staff Users</h1>
+          </div>
           <p className="text-muted-foreground">Manage staff and administrators for each location</p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>

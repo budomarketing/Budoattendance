@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CheckCircle2, XCircle, Loader2, QrCode } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, QrCode, ArrowLeft } from "lucide-react";
 
 interface SessionInfo {
   className: string;
@@ -151,8 +151,11 @@ export default function CheckIn() {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
-            <QrCode className="h-6 w-6 text-primary" />
+          <div className="flex items-center gap-3 justify-center">
+            <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+            <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
+              <QrCode className="h-6 w-6 text-primary" />
+            </div>
           </div>
           <CardTitle>Class Check-In</CardTitle>
           <CardDescription>

@@ -15,7 +15,7 @@ import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -2639,7 +2639,10 @@ export default function Settings() {
   return (
     <Layout>
       <div className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Settings</h1>
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Settings</h1>
+        </div>
         <p className="text-muted-foreground">Configure your application preferences</p>
       </div>
 

@@ -53,7 +53,8 @@ import {
   CircleDot,
   ListCheck,
   MessageSquare,
-  CreditCard
+  CreditCard,
+  ArrowLeft
 } from "lucide-react";
 import { StaffAssessments } from "@/components/staff-assessments";
 import { SchoolForms } from "@/components/school-forms";
@@ -597,6 +598,7 @@ export default function OwnerDashboard() {
     <Layout>
       <div className="space-y-6">
         <div className="flex items-center gap-3 flex-wrap">
+          <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
           <Crown className="h-8 w-8 text-yellow-500" />
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold" data-testid="heading-owner-dashboard">

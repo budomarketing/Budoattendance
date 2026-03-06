@@ -27,7 +27,7 @@ import {
   type FinanceDashboard,
   type TaxSummary,
 } from "@/lib/api";
-import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Loader2, FileSpreadsheet, Calculator, CheckCircle2, AlertCircle, XCircle, CreditCard, Zap, Users, Target, Info, Lock } from "lucide-react";
+import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Loader2, FileSpreadsheet, Calculator, CheckCircle2, AlertCircle, XCircle, CreditCard, Zap, Users, Target, Info, Lock, ArrowLeft } from "lucide-react";
 
 import { usePlanFeatures } from "@/hooks/use-plan-features";
 import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -590,7 +590,10 @@ export default function Finance() {
     <Layout>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight" data-testid="text-finance-title">Finance</h1>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight" data-testid="text-finance-title">Finance</h1>
+          </div>
           <p className="text-muted-foreground">Manage income, expenses, and financial reporting</p>
         </div>
         <Button

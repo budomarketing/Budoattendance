@@ -3,7 +3,7 @@ import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Globe, MapPin, Phone, Mail, Users, Plus, Upload, X, MoreVertical, Pencil, Trash, Loader2 } from "lucide-react";
+import { Globe, MapPin, Phone, Mail, Users, Plus, Upload, X, MoreVertical, Pencil, Trash, Loader2, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useRef } from "react";
 import { uploadImageToObjectStorage } from "@/lib/api";
@@ -145,7 +145,10 @@ export default function Schools() {
     <Layout>
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Global Locations</h1>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Global Locations</h1>
+          </div>
           <p className="text-muted-foreground">Manage your schools across different countries</p>
         </div>
         <Button 

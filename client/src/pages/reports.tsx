@@ -2,7 +2,7 @@ import Layout from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Download, FileSpreadsheet, Users, Calendar, Star, UserX, Loader2, CalendarIcon, ClipboardCheck, TrendingUp } from "lucide-react";
+import { Download, FileSpreadsheet, Users, Calendar, Star, UserX, Loader2, CalendarIcon, ClipboardCheck, TrendingUp, ArrowLeft } from "lucide-react";
 import { useState, useMemo } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
@@ -155,9 +155,12 @@ export default function Reports() {
   return (
     <Layout>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Reports</h1>
-          <p className="text-muted-foreground">Download data exports for your school</p>
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Reports</h1>
+            <p className="text-muted-foreground">Download data exports for your school</p>
+          </div>
         </div>
       </div>
 

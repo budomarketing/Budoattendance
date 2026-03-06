@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useStore } from "@/lib/store";
-import { Plus, FileText, Upload, Trash2, Edit, Download, FolderOpen, ShieldCheck, CheckCircle2, XCircle, Pin, AlertCircle, BarChart3, Share2, UserPlus } from "lucide-react";
+import { Plus, FileText, Upload, Trash2, Edit, Download, FolderOpen, ShieldCheck, CheckCircle2, XCircle, Pin, AlertCircle, BarChart3, Share2, UserPlus, ArrowLeft } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
 interface VaultCategory {
@@ -311,7 +311,10 @@ export default function VaultAdmin() {
     <Layout>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Vault Admin</h1>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Vault Admin</h1>
+          </div>
           <p className="text-muted-foreground">Manage documents, categories, and compliance</p>
         </div>
       </div>

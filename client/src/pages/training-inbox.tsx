@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Inbox, CheckCircle2, Eye, ExternalLink, Calendar, Clock } from "lucide-react";
+import { Loader2, Inbox, CheckCircle2, Eye, ExternalLink, Calendar, Clock, ArrowLeft } from "lucide-react";
 import { myTrainingApi, type TrainingAssignmentWithItem } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 
@@ -129,10 +129,13 @@ export default function TrainingInbox() {
   return (
     <div className="p-6 max-w-3xl mx-auto">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-page-title">
-          <Inbox className="w-6 h-6" />
-          Training Inbox
-        </h1>
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+          <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-page-title">
+            <Inbox className="w-6 h-6" />
+            Training Inbox
+          </h1>
+        </div>
         <p className="text-muted-foreground mt-1">Your assigned training materials</p>
       </div>
 

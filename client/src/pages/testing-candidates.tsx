@@ -10,7 +10,7 @@ import { eligibilityApi, stylesApi, type TestingCandidate, type Style } from "@/
 import { useStore } from "@/lib/store";
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "wouter";
-import { Loader2, CheckCircle2, Clock, XCircle, Shield, ChevronRight, Swords } from "lucide-react";
+import { Loader2, CheckCircle2, Clock, XCircle, Shield, ChevronRight, Swords, ArrowLeft } from "lucide-react";
 
 function EligibilityBadge({ status }: { status: string }) {
   switch (status) {
@@ -123,7 +123,10 @@ export default function TestingCandidates() {
       <Layout>
         <div className="space-y-6">
           <div>
-            <h1 className="text-3xl font-bold font-oswald" data-testid="page-title">Testing Candidates</h1>
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+              <h1 className="text-3xl font-bold font-oswald" data-testid="page-title">Testing Candidates</h1>
+            </div>
             <p className="text-muted-foreground">Students and their belt eligibility status</p>
           </div>
           <Card>
@@ -144,7 +147,10 @@ export default function TestingCandidates() {
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold font-oswald" data-testid="page-title">Testing Candidates</h1>
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+              <h1 className="text-3xl font-bold font-oswald" data-testid="page-title">Testing Candidates</h1>
+            </div>
             <p className="text-muted-foreground">Students and their belt eligibility status</p>
           </div>
           <div className="w-full md:w-[240px]">

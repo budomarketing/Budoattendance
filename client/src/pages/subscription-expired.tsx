@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Clock, Mail, LogOut, AlertTriangle, Check, ExternalLink, Loader2, Crown } from "lucide-react";
+import { Clock, Mail, LogOut, AlertTriangle, Check, ExternalLink, Loader2, Crown, ArrowLeft } from "lucide-react";
 
 interface PublicPlan {
   id: string;
@@ -80,6 +80,9 @@ export default function SubscriptionExpiredPage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted">
       <div className="max-w-5xl mx-auto px-4 py-8 sm:py-12">
+        <div className="flex items-center gap-3 mb-4">
+          <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+        </div>
         <div className="text-center mb-8">
           <div className="mx-auto w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mb-4">
             <Clock className="w-8 h-8 text-orange-600" />

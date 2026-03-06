@@ -30,7 +30,8 @@ import {
   CheckCircle,
   Loader2,
   Users,
-  Gift
+  Gift,
+  ArrowLeft
 } from "lucide-react";
 
 interface BadgeType {
@@ -317,7 +318,10 @@ export default function Badges() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold font-oswald">Badges</h1>
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+              <h1 className="text-3xl font-bold font-oswald">Badges</h1>
+            </div>
             <p className="text-muted-foreground">Create and manage achievement badges for students</p>
           </div>
           <Button onClick={openCreateDialog} data-testid="button-create-badge">

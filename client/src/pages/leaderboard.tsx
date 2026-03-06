@@ -4,7 +4,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { leaderboardApi, type LeaderboardEntry } from "@/lib/api";
 import { useState, useEffect } from "react";
-import { Star, Trophy, Medal, Award, Loader2 } from "lucide-react";
+import { Star, Trophy, Medal, Award, Loader2, ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 
 export default function Leaderboard() {
@@ -45,7 +46,10 @@ export default function Leaderboard() {
     <Layout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-oswald font-bold tracking-tight">Star Rankings</h1>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+            <h1 className="text-3xl font-oswald font-bold tracking-tight">Star Rankings</h1>
+          </div>
           <p className="text-muted-foreground">See who's earning the most points and climbing the ranks</p>
         </div>
 

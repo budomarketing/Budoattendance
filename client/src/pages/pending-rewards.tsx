@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { pendingRewardsApi, type PendingReward } from "@/lib/api";
-import { Award, Star, Loader2, CheckCircle2, Gift } from "lucide-react";
+import { Award, Star, Loader2, CheckCircle2, Gift, ArrowLeft } from "lucide-react";
 
 export default function PendingRewards() {
   const { toast } = useToast();
@@ -80,14 +80,17 @@ export default function PendingRewards() {
     <Layout>
       <div className="p-8 space-y-6">
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-              <Gift className="w-8 h-8" />
-              Pending Rewards
-            </h1>
-            <p className="text-muted-foreground mt-1">
-              Students who have earned physical rewards based on their star level progress.
-            </p>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+                <Gift className="w-8 h-8" />
+                Pending Rewards
+              </h1>
+              <p className="text-muted-foreground mt-1">
+                Students who have earned physical rewards based on their star level progress.
+              </p>
+            </div>
           </div>
           <Badge variant="outline" className="text-lg px-4 py-2">
             {pendingRewards.length} Pending

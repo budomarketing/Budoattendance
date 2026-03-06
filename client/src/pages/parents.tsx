@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, UserPlus, Link2, Unlink, Search, Eye, Copy, ExternalLink, Info } from "lucide-react";
+import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, UserPlus, Link2, Unlink, Search, Eye, Copy, ExternalLink, Info, ArrowLeft } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useStore } from "@/lib/store";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -301,9 +301,12 @@ export default function ParentsPage() {
     <Layout>
       <div className="p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Student Portal Access</h1>
-            <p className="text-muted-foreground mt-1">Manage parent accounts for viewing student progress</p>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Student Portal Access</h1>
+              <p className="text-muted-foreground mt-1">Manage parent accounts for viewing student progress</p>
+            </div>
           </div>
           {can("students.manage") && (
             <Button onClick={() => handleOpenDialog()} data-testid="button-add-parent">

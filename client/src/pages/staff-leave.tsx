@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/use-permissions";
 import { apiRequest } from "@/lib/queryClient";
 import {
+  ArrowLeft,
   Calendar,
   Plus,
   Check,
@@ -200,9 +201,14 @@ export default function StaffLeave() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row justify-between gap-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight" data-testid="heading-staff-leave">
-              Staff Leave
-            </h1>
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back">
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+              <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight" data-testid="heading-staff-leave">
+                Staff Leave
+              </h1>
+            </div>
             <p className="text-muted-foreground">
               Manage holidays, sick leave, and time off requests
             </p>

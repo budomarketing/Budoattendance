@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Search, Users, ArrowUp, Undo2, CheckCircle, AlertCircle, Filter } from "lucide-react";
+import { Loader2, Search, Users, ArrowUp, Undo2, CheckCircle, AlertCircle, Filter, ArrowLeft } from "lucide-react";
 import { studentsApi, stylesApi, beltSystemsApi, beltRanksApi, promotionsApi, type Style, type BeltSystem, type BeltRank, type StudentPromotion } from "@/lib/api";
 import { BeltBadge, findBeltRankDisplay } from "@/components/belt-badge";
 
@@ -393,7 +393,10 @@ export default function BulkPromotions() {
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold">{t("nav.bulkPromotions", "Bulk Promotions")}</h1>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+            <h1 className="text-3xl font-bold">{t("nav.bulkPromotions", "Bulk Promotions")}</h1>
+          </div>
           <p className="text-muted-foreground mt-1">Promote multiple students at once</p>
         </div>
       </div>

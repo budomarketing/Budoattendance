@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { Plus, MoreVertical, Pencil, Trash, Megaphone, Calendar, Loader2, Eye, EyeOff, AlertTriangle, AlertCircle, Info, Bell, Link, ExternalLink, Clock } from "lucide-react";
+import { Plus, MoreVertical, Pencil, Trash, Megaphone, Calendar, Loader2, Eye, EyeOff, AlertTriangle, AlertCircle, Info, Bell, Link, ExternalLink, Clock, ArrowLeft } from "lucide-react";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -461,7 +461,10 @@ export default function AnnouncementsPage() {
       <div className="p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-2">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Student Portal Content</h1>
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
+              <h1 className="text-2xl sm:text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Student Portal Content</h1>
+            </div>
             <p className="text-muted-foreground mt-1 text-sm sm:text-base">Manage announcements and external links for the student portal</p>
           </div>
         </div>
