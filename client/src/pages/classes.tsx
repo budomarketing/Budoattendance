@@ -1922,7 +1922,7 @@ export default function Classes() {
             setClassLogSubmitted(false);
           }
         }}>
-          <DialogContent className="sm:max-w-[600px] max-h-[85vh] w-[95vw] flex flex-col">
+          <DialogContent className="sm:max-w-[600px] max-h-[90vh] w-[95vw] overflow-y-auto">
             <DialogHeader className="pb-4 border-b">
               <DialogTitle className="flex items-center gap-2">
                 Mark Attendance
@@ -2146,7 +2146,7 @@ export default function Classes() {
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto py-4 space-y-1 pr-2 relative">
+            <div className="py-4 space-y-1 relative">
               {loadingAttendance && (
                 <div className="absolute inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-10">
                   <Loader2 className="w-6 h-6 animate-spin text-primary" />
