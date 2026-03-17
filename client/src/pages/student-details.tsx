@@ -1483,7 +1483,20 @@ export default function StudentDetails() {
           notes: `Converted from student. Previous rank: ${student.rank || "N/A"}.`,
         }),
       });
-      if (!res.ok) throw new Error("Failed to convert");
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        if (res.status === 404) {
+          toast({
+            title: "Student Not Found",
+            description: "This student may have already been converted or removed.",
+            variant: "destructive",
+          });
+          setIsConvertToProspectOpen(false);
+          setLocation("/students");
+          return;
+        }
+        throw new Error(errData.message || "Failed to convert");
+      }
       toast({
         title: "Converted to Prospect",
         description: `${student.firstName} ${student.lastName} has been moved to the prospects pipeline.`,
