@@ -163,6 +163,9 @@ export default function FranchiseDashboard() {
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskPriority, setNewTaskPriority] = useState("medium");
   const [newTaskDueDate, setNewTaskDueDate] = useState("");
+  const [showStudents, setShowStudents] = useState(false);
+  const [studentSearch, setStudentSearch] = useState("");
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
 
   const { data: franchiseStatus, isLoading: statusLoading } = useQuery<{ enabled: boolean }>({
     queryKey: ["franchise-status"],
@@ -203,6 +206,24 @@ export default function FranchiseDashboard() {
       return res.json();
     },
     enabled: !!selectedSchool,
+  });
+
+  const { data: schoolStudents = [], isLoading: studentsLoading } = useQuery<any[]>({
+    queryKey: ["hq-school-students", selectedSchool],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/hq/schools/${selectedSchool}/students`);
+      return res.json();
+    },
+    enabled: !!selectedSchool && showStudents,
+  });
+
+  const { data: selectedStudentDetail, isLoading: studentDetailLoading } = useQuery<any>({
+    queryKey: ["hq-school-student", selectedSchool, selectedStudentId],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/hq/schools/${selectedSchool}/students/${selectedStudentId}`);
+      return res.json();
+    },
+    enabled: !!selectedSchool && !!selectedStudentId,
   });
 
   const { data: compliance = [] } = useQuery<ComplianceItem[]>({
@@ -741,7 +762,7 @@ export default function FranchiseDashboard() {
             {selectedSchool ? (
               <div className="space-y-6">
                 <div className="flex items-center gap-3">
-                  <Button variant="outline" size="sm" onClick={() => setSelectedSchool(null)} data-testid="button-back-schools">
+                  <Button variant="outline" size="sm" onClick={() => { setSelectedSchool(null); setShowStudents(false); setSelectedStudentId(null); setStudentSearch(""); }} data-testid="button-back-schools">
                     ← Back to Schools
                   </Button>
                   <h2 className="text-xl font-semibold" data-testid="text-school-detail-name">
@@ -910,6 +931,214 @@ export default function FranchiseDashboard() {
                           <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-no-tasks">No tasks yet</p>
                         )}
                       </CardContent>
+                    </Card>
+
+                    <Card>
+                      <CardHeader>
+                        <div className="flex items-center justify-between">
+                          <CardTitle className="text-base flex items-center gap-2">
+                            <Users className="w-4 h-4" />
+                            Students
+                          </CardTitle>
+                          <Button
+                            size="sm"
+                            variant={showStudents ? "secondary" : "outline"}
+                            onClick={() => { setShowStudents(!showStudents); setSelectedStudentId(null); setStudentSearch(""); }}
+                            data-testid="button-toggle-students"
+                          >
+                            <Eye className="w-4 h-4 mr-1" />
+                            {showStudents ? "Hide Students" : "View Students"}
+                          </Button>
+                        </div>
+                      </CardHeader>
+                      {showStudents && (
+                        <CardContent className="space-y-4">
+                          {selectedStudentId ? (
+                            <div className="space-y-4">
+                              <Button variant="outline" size="sm" onClick={() => setSelectedStudentId(null)} data-testid="button-back-student-list">
+                                ← Back to Student List
+                              </Button>
+                              {studentDetailLoading ? (
+                                <div className="flex justify-center py-8">
+                                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                </div>
+                              ) : selectedStudentDetail ? (
+                                <div className="space-y-4">
+                                  <div className="flex items-center gap-4 p-4 bg-muted/30 rounded-lg">
+                                    <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg">
+                                      {selectedStudentDetail.firstName?.[0]}{selectedStudentDetail.lastName?.[0]}
+                                    </div>
+                                    <div>
+                                      <h3 className="text-lg font-semibold" data-testid="text-student-name">
+                                        {selectedStudentDetail.firstName} {selectedStudentDetail.lastName}
+                                      </h3>
+                                      <div className="flex flex-wrap gap-2 mt-1">
+                                        <Badge variant="outline">{selectedStudentDetail.rank || "Unranked"}</Badge>
+                                        <Badge className={selectedStudentDetail.status === "active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
+                                          {selectedStudentDetail.status || "Active"}
+                                        </Badge>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="grid gap-3 grid-cols-2 sm:grid-cols-3">
+                                    <div className="p-3 border rounded-lg">
+                                      <p className="text-xs text-muted-foreground">Attendance Rate</p>
+                                      <p className="text-xl font-bold" data-testid="text-student-attendance-rate">{selectedStudentDetail.attendanceRate ?? 0}%</p>
+                                    </div>
+                                    <div className="p-3 border rounded-lg">
+                                      <p className="text-xs text-muted-foreground">Last Attendance</p>
+                                      <p className="text-sm font-medium" data-testid="text-student-last-attendance">
+                                        {selectedStudentDetail.lastAttendance
+                                          ? new Date(selectedStudentDetail.lastAttendance + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+                                          : "Never"}
+                                      </p>
+                                    </div>
+                                    <div className="p-3 border rounded-lg">
+                                      <p className="text-xs text-muted-foreground">Enrolment No.</p>
+                                      <p className="text-sm font-medium" data-testid="text-student-enrolment">{selectedStudentDetail.enrollmentNumber || "N/A"}</p>
+                                    </div>
+                                    <div className="p-3 border rounded-lg">
+                                      <p className="text-xs text-muted-foreground">Join Date</p>
+                                      <p className="text-sm font-medium" data-testid="text-student-join-date">
+                                        {selectedStudentDetail.joinDate
+                                          ? new Date(selectedStudentDetail.joinDate + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+                                          : "N/A"}
+                                      </p>
+                                    </div>
+                                    <div className="p-3 border rounded-lg">
+                                      <p className="text-xs text-muted-foreground">Email</p>
+                                      <p className="text-sm font-medium truncate" data-testid="text-student-email">{selectedStudentDetail.email || "N/A"}</p>
+                                    </div>
+                                    <div className="p-3 border rounded-lg">
+                                      <p className="text-xs text-muted-foreground">Phone</p>
+                                      <p className="text-sm font-medium" data-testid="text-student-phone">{selectedStudentDetail.phone || "N/A"}</p>
+                                    </div>
+                                  </div>
+
+                                  {selectedStudentDetail.emergencyContactName && (
+                                    <div className="p-3 border rounded-lg">
+                                      <p className="text-xs text-muted-foreground mb-1">Emergency Contact</p>
+                                      <p className="text-sm font-medium">{selectedStudentDetail.emergencyContactName} ({selectedStudentDetail.emergencyContactRelation || "N/A"})</p>
+                                      <p className="text-sm text-muted-foreground">{selectedStudentDetail.emergencyContactPhone || ""}</p>
+                                    </div>
+                                  )}
+
+                                  {selectedStudentDetail.medicalConditions && (
+                                    <div className="p-3 border rounded-lg border-amber-200 bg-amber-50/50">
+                                      <p className="text-xs text-muted-foreground mb-1">Medical Notes</p>
+                                      <p className="text-sm">{selectedStudentDetail.medicalConditions}</p>
+                                      {selectedStudentDetail.allergies && <p className="text-sm mt-1"><strong>Allergies:</strong> {selectedStudentDetail.allergies}</p>}
+                                      {selectedStudentDetail.medications && <p className="text-sm mt-1"><strong>Medications:</strong> {selectedStudentDetail.medications}</p>}
+                                    </div>
+                                  )}
+
+                                  {selectedStudentDetail.beltHistory && selectedStudentDetail.beltHistory.length > 0 && (
+                                    <div className="p-3 border rounded-lg">
+                                      <p className="text-xs text-muted-foreground mb-2">Belt History</p>
+                                      <div className="space-y-1.5">
+                                        {selectedStudentDetail.beltHistory.map((entry: any, i: number) => (
+                                          <div key={i} className="flex items-center justify-between text-sm">
+                                            <div className="flex items-center gap-2">
+                                              <div className="w-3 h-3 rounded-full border" style={{ backgroundColor: entry.beltColor || "#ccc" }} />
+                                              <span>{entry.beltRank}</span>
+                                            </div>
+                                            <span className="text-xs text-muted-foreground">
+                                              {entry.promotionDate
+                                                ? new Date(entry.promotionDate + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+                                                : "N/A"}
+                                            </span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <p className="text-sm text-muted-foreground text-center py-4">Student not found</p>
+                              )}
+                            </div>
+                          ) : (
+                            <>
+                              <div className="relative">
+                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                  placeholder="Search students..."
+                                  value={studentSearch}
+                                  onChange={(e) => setStudentSearch(e.target.value)}
+                                  className="pl-9"
+                                  data-testid="input-search-school-students"
+                                />
+                              </div>
+                              {studentsLoading ? (
+                                <div className="flex justify-center py-8">
+                                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                </div>
+                              ) : schoolStudents.length > 0 ? (
+                                <div className="border rounded-lg overflow-hidden">
+                                  <Table>
+                                    <TableHeader>
+                                      <TableRow>
+                                        <TableHead>Name</TableHead>
+                                        <TableHead className="hidden sm:table-cell">Belt/Rank</TableHead>
+                                        <TableHead className="hidden sm:table-cell">Attendance</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead className="w-[60px]"></TableHead>
+                                      </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                      {schoolStudents
+                                        .filter(s => {
+                                          if (!studentSearch.trim()) return true;
+                                          const name = `${s.firstName} ${s.lastName}`.toLowerCase();
+                                          return name.includes(studentSearch.toLowerCase());
+                                        })
+                                        .map((student: any) => (
+                                          <TableRow key={student.id} data-testid={`row-hq-student-${student.id}`}>
+                                            <TableCell>
+                                              <div>
+                                                <p className="font-medium text-sm">{student.firstName} {student.lastName}</p>
+                                                <p className="text-xs text-muted-foreground sm:hidden">{student.rank || "Unranked"}</p>
+                                              </div>
+                                            </TableCell>
+                                            <TableCell className="hidden sm:table-cell">
+                                              <div className="flex items-center gap-1.5">
+                                                <div className="w-3 h-3 rounded-full border" style={{ backgroundColor: student.beltColor || "#ccc" }} />
+                                                <span className="text-sm">{student.rank || "Unranked"}</span>
+                                              </div>
+                                            </TableCell>
+                                            <TableCell className="hidden sm:table-cell">
+                                              <span className={`text-sm font-medium ${(student.attendanceRate ?? 0) >= 75 ? "text-green-600" : (student.attendanceRate ?? 0) >= 50 ? "text-amber-600" : "text-red-600"}`}>
+                                                {student.attendanceRate ?? 0}%
+                                              </span>
+                                            </TableCell>
+                                            <TableCell>
+                                              <Badge className={student.status === "active" ? "bg-green-100 text-green-800 text-xs" : "bg-red-100 text-red-800 text-xs"}>
+                                                {student.status || "Active"}
+                                              </Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                              <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() => setSelectedStudentId(student.id)}
+                                                data-testid={`button-view-student-${student.id}`}
+                                              >
+                                                <Eye className="w-4 h-4" />
+                                              </Button>
+                                            </TableCell>
+                                          </TableRow>
+                                        ))}
+                                    </TableBody>
+                                  </Table>
+                                </div>
+                              ) : (
+                                <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-no-students">No students found</p>
+                              )}
+                            </>
+                          )}
+                        </CardContent>
+                      )}
                     </Card>
                   </>
                 ) : null}

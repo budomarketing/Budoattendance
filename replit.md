@@ -48,7 +48,8 @@ The PostgreSQL database schema supports core entities such as Students (with mul
 - **Budo Pulse Automation**: Automates communication for failed payments via webhooks to GoHighLevel CRM and generates follow-up tasks.
 - **Payment Health Card**: Displays a student's payment and attendance health status on their profile.
 - **Staff Assessments**: Template-based assessment system for evaluating staff/instructors with rating, text, yes/no, scale question types plus image and table layout elements. Images display inline (non-scoring); tables show column headers with fillable rows. Assessment responses use `ratingValue`, `textValue`, `booleanValue` fields matching the schema.
-- **Franchise/Licensing System**: A hidden superadmin-managed system for creating franchise groups, managing sub-schools, and enabling white-label branding and network-level dashboards with KPIs, compliance tracking, and alerts.
+- **Franchise/Licensing System**: A hidden superadmin-managed system for creating franchise groups, managing sub-schools, and enabling white-label branding and network-level dashboards with KPIs, compliance tracking, and alerts. Network owners can view student profiles for any sub-school via `/api/hq/schools/:schoolUserId/students` and `/api/hq/schools/:schoolUserId/students/:studentId` endpoints.
+- **Plan Guide**: In-app guide page (`/plan-guide`) showing step-by-step instructions for each subscription plan, accessible from the sidebar.
 
 ## External Dependencies
 

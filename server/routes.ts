@@ -5084,6 +5084,57 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/hq/schools/:schoolUserId/students", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const { schoolUserId } = req.params;
+      if (!ctx.schoolUserIds.includes(schoolUserId)) {
+        return res.status(403).json({ message: "School not in your franchise group" });
+      }
+      const [studentList, allAttendance] = await Promise.all([
+        storage.getStudents(schoolUserId),
+        storage.getAttendanceRecords(schoolUserId),
+      ]);
+      const studentsWithRate = studentList.map(s => {
+        const records = allAttendance.filter(a => a.studentId === s.id);
+        const total = records.length;
+        const present = records.filter(a => a.status === "present").length;
+        const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+        const lastRecord = records.sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
+        return { ...s, attendanceRate: rate, lastAttendance: lastRecord?.date || null };
+      });
+      res.json(studentsWithRate);
+    } catch (error) {
+      console.error("HQ school students error:", error);
+      res.status(500).json({ message: "Failed to get school students" });
+    }
+  });
+
+  app.get("/api/hq/schools/:schoolUserId/students/:studentId", protectedRoute, async (req, res) => {
+    try {
+      const ctx = await getHqContext(req);
+      if (!ctx) return res.status(403).json({ message: "Franchise not enabled" });
+      const { schoolUserId, studentId } = req.params;
+      if (!ctx.schoolUserIds.includes(schoolUserId)) {
+        return res.status(403).json({ message: "School not in your franchise group" });
+      }
+      const student = await storage.getStudent(schoolUserId, studentId);
+      if (!student) return res.status(404).json({ message: "Student not found" });
+      const attendance = await storage.getAttendanceRecords(schoolUserId);
+      const records = attendance.filter(a => a.studentId === studentId);
+      const total = records.length;
+      const present = records.filter(a => a.status === "present").length;
+      const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+      const lastRecord = records.sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
+      const beltHistory = await storage.getBeltHistory(schoolUserId, studentId);
+      res.json({ ...student, attendanceRate: rate, lastAttendance: lastRecord?.date || null, beltHistory });
+    } catch (error) {
+      console.error("HQ school student detail error:", error);
+      res.status(500).json({ message: "Failed to get student detail" });
+    }
+  });
+
   app.get("/api/hq/compliance", protectedRoute, async (req, res) => {
     try {
       const ctx = await getHqContext(req);
