@@ -1,0 +1,56 @@
+Before adding any new franchise/network owner functionality, audit the current codebase first.
+
+Important:
+Do NOT implement new network/franchise features blindly.
+This system may already contain some of the needed franchise/network owner tools, views, models, permissions, or workflows.
+
+Your task is to inspect and summarise what already exists for:
+- franchise logic
+- network owner logic
+- HQ/group owner relationships
+- school assignment to a network/franchise
+- franchise-managed billing
+- network dashboards
+- school comparison/reporting
+- onboarding tracking
+- at-risk school alerts
+- network/default templates
+- network-level permissions
+- bulk actions involving network/franchise assignment
+
+I want an audit first, not an immediate build.
+
+Please provide:
+
+1. Existing architecture summary
+- which files/pages/components currently support franchise/network operations
+- which backend routes/endpoints already support these operations
+- which database models/tables/fields already support these operations
+
+2. Existing functionality already present
+- what a network/franchise owner can currently do
+- what bulk/network-related actions already exist
+- what dashboards/reports already exist
+- what billing/network assignment logic already exists
+
+3. Gaps
+- what is genuinely missing
+- what is partially implemented but not exposed cleanly
+- what is duplicated or confusing
+
+4. Recommendation
+- what should be reused
+- what should be exposed better in the cleaned-up UI
+- what new bulk/network features are actually worth adding
+- what should not be added because it already exists
+
+5. Safe implementation plan
+Only after the audit, propose the safest next steps.
+
+Important rules:
+- do not create duplicate franchise/network systems
+- do not create duplicate dashboards if equivalent ones already exist
+- do not create duplicate billing/network assignment logic
+- prefer reusing and exposing existing functionality over building parallel features
+- preserve compatibility with the refactored master dashboard
+- keep the Schools page and School Detail dialog consistent with the new structure
