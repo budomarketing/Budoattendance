@@ -3,7 +3,7 @@ import { type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
 import { trackEvent, EVENT_TYPES } from "./trackEvent";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, ne, sql } from "drizzle-orm";
 import { users } from "@shared/models/auth";
 import {
   insertStudentSchema,
@@ -40,6 +40,12 @@ import {
   franchiseGroups,
   hqAlerts,
   hqTasks,
+  schoolFeatureOverrides,
+  tenantSettings,
+  subscriptionPlans,
+  planFeatures,
+  locations,
+  featuresCatalog,
 } from "@shared/schema";
 import type { FranchiseGroup } from "@shared/schema";
 import { z } from "zod";
@@ -4745,6 +4751,207 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to reinstate access:", error);
       res.status(500).json({ message: "Failed to reinstate access" });
+    }
+  });
+
+  // ===== School Feature Overrides (Superadmin) =====
+
+  app.get("/api/admin/tenants/:id/feature-overrides", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const overrides = await db.select().from(schoolFeatureOverrides)
+        .where(eq(schoolFeatureOverrides.schoolUserId, req.params.id));
+      res.json(overrides);
+    } catch (error) {
+      console.error("Failed to get feature overrides:", error);
+      res.status(500).json({ message: "Failed to get feature overrides" });
+    }
+  });
+
+  app.put("/api/admin/tenants/:id/feature-overrides", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const { featureKey, overrideMode, overrideLimit, reason } = req.body;
+      if (!featureKey || !overrideMode) {
+        return res.status(400).json({ message: "featureKey and overrideMode required" });
+      }
+      const existing = await db.select().from(schoolFeatureOverrides)
+        .where(and(
+          eq(schoolFeatureOverrides.schoolUserId, req.params.id),
+          eq(schoolFeatureOverrides.featureKey, featureKey)
+        ));
+      if (existing.length > 0) {
+        const [updated] = await db.update(schoolFeatureOverrides)
+          .set({ overrideMode, overrideLimit: overrideLimit ?? null, reason: reason ?? null, createdBy: (req as any).user?.id })
+          .where(eq(schoolFeatureOverrides.id, existing[0].id))
+          .returning();
+        return res.json(updated);
+      }
+      const [created] = await db.insert(schoolFeatureOverrides)
+        .values({
+          schoolUserId: req.params.id,
+          featureKey,
+          overrideMode,
+          overrideLimit: overrideLimit ?? null,
+          reason: reason ?? null,
+          createdBy: (req as any).user?.id,
+        })
+        .returning();
+      res.json(created);
+    } catch (error) {
+      console.error("Failed to set feature override:", error);
+      res.status(500).json({ message: "Failed to set feature override" });
+    }
+  });
+
+  app.delete("/api/admin/tenants/:id/feature-overrides/:featureKey", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      await db.delete(schoolFeatureOverrides)
+        .where(and(
+          eq(schoolFeatureOverrides.schoolUserId, req.params.id),
+          eq(schoolFeatureOverrides.featureKey, req.params.featureKey)
+        ));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to delete feature override:", error);
+      res.status(500).json({ message: "Failed to delete feature override" });
+    }
+  });
+
+  // ===== Free Account Management (Superadmin) =====
+
+  app.post("/api/admin/tenants/:id/set-free", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const { reason } = req.body;
+      const [updated] = await db.update(tenantSettings)
+        .set({
+          isFree: 1,
+          freeReason: reason || "Admin override",
+          freeSetBy: (req as any).user?.id,
+          freeSetAt: new Date().toISOString(),
+          billingStatus: "free",
+          accessMode: "unlimited",
+          accessStatus: "active",
+          accessExpiresAt: null,
+        })
+        .where(eq(tenantSettings.userId, req.params.id))
+        .returning();
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to set free account:", error);
+      res.status(500).json({ message: "Failed to set free account" });
+    }
+  });
+
+  app.post("/api/admin/tenants/:id/remove-free", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const [updated] = await db.update(tenantSettings)
+        .set({
+          isFree: 0,
+          freeReason: null,
+          freeSetBy: null,
+          freeSetAt: null,
+          billingStatus: "none",
+        })
+        .where(eq(tenantSettings.userId, req.params.id))
+        .returning();
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to remove free status:", error);
+      res.status(500).json({ message: "Failed to remove free status" });
+    }
+  });
+
+  // ===== Admin Dashboard Summary (Superadmin) =====
+
+  app.get("/api/admin/dashboard-summary", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const allTenants = await db.select({
+        userId: tenantSettings.userId,
+        plan: tenantSettings.plan,
+        accessMode: tenantSettings.accessMode,
+        accessStatus: tenantSettings.accessStatus,
+        isFree: tenantSettings.isFree,
+        billingStatus: tenantSettings.billingStatus,
+        accessExpiresAt: tenantSettings.accessExpiresAt,
+      }).from(tenantSettings);
+
+      const franchiseGroups = await storage.getFranchiseGroups();
+
+      const now = new Date().toISOString();
+      const totalSchools = allTenants.length;
+      const activeSchools = allTenants.filter(t => t.accessStatus === "active").length;
+      const freeSchools = allTenants.filter(t => t.isFree === 1 || t.accessMode === "unlimited").length;
+      const trialSchools = allTenants.filter(t => t.accessMode === "trial" && t.accessStatus === "active").length;
+      const suspendedSchools = allTenants.filter(t => t.accessStatus === "suspended").length;
+      const expiredSchools = allTenants.filter(t => t.accessStatus === "expired").length;
+      const pastDueSchools = allTenants.filter(t => t.billingStatus === "failed" || t.billingStatus === "pending").length;
+
+      const planBreakdown: Record<string, number> = {};
+      allTenants.forEach(t => {
+        planBreakdown[t.plan] = (planBreakdown[t.plan] || 0) + 1;
+      });
+
+      res.json({
+        totalSchools,
+        activeSchools,
+        freeSchools,
+        trialSchools,
+        suspendedSchools,
+        expiredSchools,
+        pastDueSchools,
+        franchiseGroups: franchiseGroups.length,
+        planBreakdown,
+      });
+    } catch (error) {
+      console.error("Failed to get dashboard summary:", error);
+      res.status(500).json({ message: "Failed to get dashboard summary" });
+    }
+  });
+
+  // ===== Enhanced School Detail (Superadmin) =====
+
+  app.get("/api/admin/tenants/:id/full-profile", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const targetUserId = req.params.id;
+      
+      const [owner] = await db.select().from(users).where(eq(users.id, targetUserId));
+      if (!owner) return res.status(404).json({ message: "School not found" });
+
+      const [settings] = await db.select().from(tenantSettings).where(eq(tenantSettings.userId, targetUserId));
+      
+      const plan = settings ? await db.select().from(subscriptionPlans).where(eq(subscriptionPlans.slug, settings.plan)) : [];
+      const planData = plan[0] || null;
+
+      let planFeaturesData: any[] = [];
+      if (planData) {
+        planFeaturesData = await db.select().from(planFeatures)
+          .where(and(eq(planFeatures.planId, planData.id), eq(planFeatures.isEnabled, 1)));
+      }
+
+      const overrides = await db.select().from(schoolFeatureOverrides)
+        .where(eq(schoolFeatureOverrides.schoolUserId, targetUserId));
+
+      const studentCount = await db.select({ count: sql<number>`count(*)` }).from(students)
+        .where(eq(students.userId, targetUserId));
+      const staffCount = await db.select({ count: sql<number>`count(*)` }).from(users)
+        .where(and(eq(users.ownerId, targetUserId), ne(users.id, targetUserId)));
+      const locationCount = await db.select({ count: sql<number>`count(*)` }).from(locations)
+        .where(eq(locations.userId, targetUserId));
+
+      res.json({
+        owner: { id: owner.id, username: owner.username, email: owner.email, schoolName: owner.schoolName, role: owner.role, firstName: owner.firstName, lastName: owner.lastName, status: owner.status },
+        settings: settings || null,
+        plan: planData,
+        planFeatures: Object.fromEntries(planFeaturesData.map(f => [f.featureKey, true])),
+        overrides: overrides,
+        usage: {
+          students: Number(studentCount[0]?.count || 0),
+          staff: Number(staffCount[0]?.count || 0),
+          locations: Number(locationCount[0]?.count || 0),
+        },
+      });
+    } catch (error) {
+      console.error("Failed to get full profile:", error);
+      res.status(500).json({ message: "Failed to get full profile" });
     }
   });
 

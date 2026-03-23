@@ -701,6 +701,12 @@ export const tenantSettings = pgTable("tenant_settings", {
   leadershipRequireMentorForStudents: integer("leadership_require_mentor_for_students").notNull().default(0), // 1=true, 0=false
   leadershipRequireOwnerApproval: integer("leadership_require_owner_approval").notNull().default(1), // 1=true, 0=false
   leadershipManagePermission: text("leadership_manage_permission").notNull().default("owner_manager"), // "owner" | "owner_manager" | "senior_staff"
+  // Billing fields (additive - legacy access fields preserved above)
+  billingStatus: text("billing_status").default("none"), // "active" | "pending" | "failed" | "free" | "manual" | "none"
+  isFree: integer("is_free").default(0), // 1=free account (admin override), 0=normal
+  freeReason: text("free_reason"), // Reason for free access (admin note)
+  freeSetBy: varchar("free_set_by"), // Superadmin user id who set it free
+  freeSetAt: text("free_set_at"), // ISO timestamp when set free
 });
 
 export const insertTenantSettingsSchema = createInsertSchema(tenantSettings).omit({ id: true });
@@ -1023,6 +1029,12 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   annualPrice: text("annual_price"), // e.g. "299.00"
   billingPeriod: text("billing_period").default("monthly"), // "monthly" | "annual" | "both"
   displayBenefits: text("display_benefits"), // JSON array of benefit strings shown on registration page
+  trialEligible: integer("trial_eligible").default(1), // 1=can start a trial, 0=no trial
+  isFree: integer("is_free").default(0), // 1=this is a free plan, 0=paid plan
+  studentLimit: integer("student_limit"), // null=unlimited
+  staffLimit: integer("staff_limit"), // null=unlimited
+  locationLimit: integer("location_limit"), // null=unlimited
+  oosLevel: text("oos_level"), // null=no OOS, "lite", "full"
   sortOrder: integer("sort_order").default(0),
   createdBy: varchar("created_by"),
   createdAt: text("created_at").default(sql`now()`),
@@ -1046,6 +1058,25 @@ export const planFeatures = pgTable("plan_features", {
 export const insertPlanFeatureSchema = createInsertSchema(planFeatures).omit({ id: true });
 export type InsertPlanFeature = z.infer<typeof insertPlanFeatureSchema>;
 export type PlanFeature = typeof planFeatures.$inferSelect;
+
+// School Feature Overrides - per-school admin overrides on top of plan entitlements
+// Legacy school_features table is preserved for backward compatibility
+export const schoolFeatureOverrides = pgTable("school_feature_overrides", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolUserId: varchar("school_user_id").notNull(), // Owner (tenant) user id
+  featureKey: varchar("feature_key", { length: 100 }).notNull(),
+  overrideMode: text("override_mode").notNull().default("inherit"), // "inherit" | "force_on" | "force_off"
+  overrideLimit: integer("override_limit"), // Optional limit override
+  reason: text("reason"), // Admin note
+  createdBy: varchar("created_by"), // Superadmin who created
+  createdAt: text("created_at").default(sql`now()`),
+}, (table) => [
+  unique("school_feature_override_unique").on(table.schoolUserId, table.featureKey),
+]);
+
+export const insertSchoolFeatureOverrideSchema = createInsertSchema(schoolFeatureOverrides).omit({ id: true, createdAt: true });
+export type InsertSchoolFeatureOverride = z.infer<typeof insertSchoolFeatureOverrideSchema>;
+export type SchoolFeatureOverride = typeof schoolFeatureOverrides.$inferSelect;
 
 // ============================================
 // STAFF ASSESSMENT SYSTEM

@@ -1,0 +1,420 @@
+You are working on an existing admin/backend SaaS application for a martial arts attendance and management platform.
+
+IMPORTANT:
+This is NOT a customer-facing redesign.
+This is an INTERNAL ADMIN / MASTER DASHBOARD cleanup and refactor.
+
+Your job is to CLEAN UP and IMPROVE the existing backend control system WITHOUT breaking or deleting the current system, existing data, existing schools, existing plans, or previously built features.
+
+CORE RULES:
+1. Do NOT destroy or replace working functionality unless you first map it and safely migrate it.
+2. Do NOT remove existing database fields or tables unless they are confirmed unused and safely deprecated.
+3. Do NOT perform destructive migrations.
+4. Do NOT wipe seed data.
+5. Do NOT break current plan assignments, school records, franchise records, access records, or payment-related records.
+6. Prefer additive refactoring and soft migration.
+7. If an old structure is being replaced, keep backward compatibility until the new structure is confirmed working.
+8. Add comments in code where legacy compatibility is being preserved.
+9. Keep the current visual style where possible, but improve layout, hierarchy, and usability.
+10. Before changing anything major, inspect and summarise the current architecture and show a safe implementation plan.
+
+PROJECT GOAL:
+We need to clean up the MASTER ADMIN DASHBOARD so it is easier and faster to use, while giving full control over:
+- plans
+- what each plan includes
+- school access
+- free accounts
+- billing/payment status
+- franchise control
+- admin overrides
+
+MAIN BUSINESS REQUIREMENT:
+We need ONE clear source of truth for entitlements.
+
+NEW CONTROL HIERARCHY:
+1. Plans are the primary source of truth
+2. Schools inherit from plans
+3. Schools may have admin overrides when needed
+4. Franchise may optionally influence school setup if already supported
+
+DO NOT leave entitlements scattered across multiple unrelated screens if they can be centralised safely.
+
+==================================================
+TARGET REFACTOR
+==================================================
+
+We want to clean up the backend so the top-level master dashboard is simpler and feature control is more organised.
+
+CURRENT PROBLEM TO SOLVE:
+The system currently has too many separate control areas such as:
+- Schools
+- Features
+- OOS
+- Plans
+- Access
+- Superadmins
+- Engagement
+- Franchise
+
+This creates admin friction because feature access and plan logic are spread across too many places.
+
+WE WANT TO MOVE TO THIS STRUCTURE:
+
+TOP-LEVEL MASTER NAVIGATION:
+- Dashboard
+- Schools
+- Plans
+- Billing
+- Franchise
+- Admin
+
+REFRACTOR GOALS:
+1. Plans must control what is included in a plan
+2. Features should be centrally managed and assigned to plans
+3. OOS should no longer feel like a separate disconnected control layer if it is really part of entitlements
+4. Access should be status-driven, not messy/manual where avoidable
+5. Schools page should become the main operating screen
+6. School detail page should become the deep management screen
+7. Billing visibility should be clearer
+8. Free accounts must be supported properly
+9. Legacy data and behaviour must remain intact during rollout
+
+==================================================
+FEATURE / ENTITLEMENT MODEL
+==================================================
+
+Implement or refactor toward this model safely:
+
+A. FEATURE CATALOGUE
+Create or reuse a central feature catalogue table/model for all available system features/modules.
+Examples:
+- attendance_tracking
+- grading_readiness
+- staff_management
+- reporting
+- engagement_tools
+- franchise_reporting
+- OOS_lite
+- OOS_full
+- etc.
+
+Each feature should support:
+- id
+- key
+- display_name
+- description
+- category
+- active / deprecated flag
+- sort_order
+
+B. PLANS
+Each plan should define:
+- name
+- display_name
+- monthly_price
+- annual_price if supported
+- active/inactive
+- billing type / mode
+- trial eligibility
+- free eligibility if needed
+- included features
+- limits (students, staff, locations, etc if the app already supports these)
+- OOS entitlement level if relevant
+- visible/internal flag if needed
+
+C. PLAN ENTITLEMENTS
+Create or refactor a join structure so plans control included features cleanly.
+Example:
+plan_features
+- id
+- plan_id
+- feature_id
+- enabled
+- limit_value optional
+- notes optional
+
+D. SCHOOL ENTITLEMENTS
+Schools should inherit from plan by default.
+Allow optional admin overrides without changing the plan itself.
+
+Example structure:
+school_feature_overrides
+- id
+- school_id
+- feature_id
+- override_mode (inherit / force_on / force_off)
+- override_limit optional
+- reason optional
+- created_by
+- created_at
+
+E. ACCESS / BILLING STATUS
+Keep access separate from plan where needed, but simplify the logic.
+
+Recommended fields:
+- access_status: trial / active / suspended / cancelled / free / franchise_managed / past_due
+- billing_status: active / pending / failed / free / manual / none
+- plan_id
+- is_admin_override boolean
+- override_reason optional
+
+F. FREE ACCOUNTS
+Support free accounts properly.
+
+Two valid methods:
+1. A real Free plan
+2. Admin free override
+
+Implement whichever best fits the current architecture, but do not hack it in loosely.
+
+Minimum requirement:
+An admin must be able to assign a school to free access safely without breaking billing logic.
+
+==================================================
+UI / ADMIN EXPERIENCE CHANGES
+==================================================
+
+1. DASHBOARD
+Clean up the master dashboard so it feels more like an operator control centre.
+
+Prioritise cards/summary widgets such as:
+- total schools
+- active schools
+- free schools
+- trial schools
+- past due schools
+- franchise groups
+- monthly recurring revenue if already supported
+- at-risk or low-engagement schools if already supported
+
+Do not overload with unnecessary widgets.
+
+2. SCHOOLS PAGE
+This should become the main daily control screen.
+
+Include:
+- search
+- filters
+- school name
+- owner/admin
+- plan
+- access status
+- billing status
+- engagement/health if available
+- quick actions
+
+Useful quick actions:
+- change plan
+- set free
+- suspend
+- reactivate
+- open school profile
+
+Use cleaner row actions:
+- keep 1 or 2 primary quick actions
+- move dangerous or less common actions into a dropdown menu
+
+3. SCHOOL PROFILE PAGE
+Create or improve a dedicated school detail page with sections such as:
+- school profile
+- subscription / billing
+- plan + entitlements
+- feature overrides
+- engagement / usage
+- admin actions
+- audit / history if possible
+
+This page is where complexity should live, not in the top-level nav.
+
+4. PLANS PAGE
+This is critical.
+
+Create a cleaner Plans management area that allows:
+- create/edit/deactivate plans
+- define included features per plan
+- define limits per plan
+- define OOS level within the plan if still needed
+- define whether plan is paid/free/trial supported
+- show how many schools use each plan
+
+Important:
+Do NOT scatter feature inclusion across a separate messy screen unless needed for internal catalogue management.
+
+5. FEATURES MANAGEMENT
+Keep a Feature Catalogue page only if necessary for internal admin use.
+
+Its job should be:
+- manage feature definitions
+- activate/deprecate features
+- categorise features
+- not directly assign features to schools as the normal workflow
+
+Feature assignment should primarily happen at the PLAN level.
+
+6. BILLING PAGE
+If the app already has billing/payment logic, create or improve a dedicated Billing area showing:
+- paid schools
+- free schools
+- trial schools
+- failed/past due
+- manual payment links if currently used
+- next billing status where available
+
+Do not remove current payment functionality. Improve organisation only.
+
+7. FRANCHISE PAGE
+Retain franchise functionality.
+Clean up layout if needed, but do not remove or break:
+- franchise groups
+- linked schools
+- pricing relationships
+- HQ fee logic
+- school-level fee logic
+
+8. ADMIN PAGE
+Move superadmin/user admin controls here.
+
+==================================================
+CLEANUP REQUIREMENT: DELETE OR HIDE DUPLICATE FEATURE CONTROL
+==================================================
+
+We need to clean up duplication.
+
+Audit the existing system and identify:
+- duplicated feature controls
+- duplicated OOS controls
+- duplicated access controls
+- redundant top-level pages that can be folded into a better structure
+
+IMPORTANT:
+Do NOT hard delete code immediately.
+Instead:
+1. Identify duplicate or redundant feature-management UI
+2. Replace with a cleaner primary flow
+3. Soft-deprecate old screens/components if needed
+4. Keep legacy support until the new system is confirmed working
+
+If a page is no longer needed at top level, either:
+- move it into admin/tools
+- hide it behind advanced settings
+- deprecate it safely
+
+==================================================
+SAFETY / MIGRATION RULES
+==================================================
+
+Before implementing, inspect the current codebase and do the following:
+
+STEP 1
+Summarise the current relevant structure:
+- routes/pages
+- models/tables
+- how plans work currently
+- how features are currently assigned
+- how access is currently controlled
+- how billing/payment links are currently handled
+- how franchise logic currently works
+
+STEP 2
+Identify what should be:
+- kept
+- merged
+- deprecated
+- moved
+- wrapped for backwards compatibility
+
+STEP 3
+Then implement in safe phases.
+
+SAFE IMPLEMENTATION PHASES:
+Phase 1:
+- audit current architecture
+- create missing feature catalogue / plan entitlement structures if needed
+- preserve existing data
+
+Phase 2:
+- refactor Plans so included features are managed there
+- keep old feature logic compatible if needed
+
+Phase 3:
+- clean Schools page and School Profile page
+- add free account handling
+- improve access/billing status display
+
+Phase 4:
+- simplify top nav
+- soft-hide redundant pages
+- add admin-only advanced overrides
+
+Phase 5:
+- add migration helpers, fallback logic, and comments
+- verify old schools still work
+
+==================================================
+TECHNICAL REQUIREMENTS
+==================================================
+
+Please:
+- inspect current stack and follow existing project conventions
+- reuse existing components where practical
+- preserve styling system already used
+- keep routes and imports clean
+- avoid introducing unnecessary complexity
+- add defensive checks around legacy data
+- do not assume all current records are clean or complete
+- handle null/undefined legacy fields safely
+
+If there is an ORM or schema system:
+- use non-destructive migrations
+- prefer adding new fields/tables rather than renaming/removing old ones immediately
+- if replacing an old field, keep it readable until migration is complete
+
+If there is existing plan logic:
+- write adapter logic so existing plan assignments still resolve correctly
+
+If there is existing feature logic:
+- map old feature flags to new plan entitlements where possible
+
+If there is existing OOS logic:
+- preserve it, but refactor UI so it can be controlled from the plan if appropriate
+
+If there is an existing payment-link system:
+- keep it working
+- do not remove manual payment support unless fully replaced
+
+==================================================
+DELIVERABLES I WANT FROM YOU
+==================================================
+
+I want you to output and implement in this order:
+
+1. A short audit summary of the current relevant architecture
+2. A safe refactor plan
+3. The actual code changes
+4. Any migration or compatibility notes
+5. A final summary of:
+   - what changed
+   - what stayed compatible
+   - what was deprecated
+   - what still needs manual review
+
+==================================================
+ACCEPTANCE CRITERIA
+==================================================
+
+The refactor is successful if:
+
+- I can control what each plan includes from the Plans area
+- free accounts can be assigned safely
+- schools inherit plan entitlements cleanly
+- admin overrides are still possible
+- the master dashboard is cleaner and easier to operate
+- duplicate feature control is removed or safely deprecated
+- existing data and working functionality are preserved
+- old records still load correctly
+- franchise functionality still works
+- nothing important is accidentally destroyed
+
+IMPORTANT FINAL INSTRUCTION:
+Do not rush into a blind rewrite.
+Audit first, refactor second, preserve compatibility throughout.

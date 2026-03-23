@@ -48,6 +48,12 @@ import {
   ChevronRight,
   Palette,
   ArrowLeft,
+  LayoutDashboard,
+  CreditCard,
+  MoreHorizontal,
+  Gift,
+  FileText,
+  Shield,
 } from "lucide-react";
 import {
   Select,
@@ -728,6 +734,14 @@ export default function MasterDashboard() {
   const [engagementSearch, setEngagementSearch] = useState("");
   const [selectedEngagementSchool, setSelectedEngagementSchool] = useState<string | null>(null);
   const [engagementDetailOpen, setEngagementDetailOpen] = useState(false);
+  const [schoolDetailOpen, setSchoolDetailOpen] = useState(false);
+  const [schoolDetailId, setSchoolDetailId] = useState<string | null>(null);
+  const [schoolDetailTab, setSchoolDetailTab] = useState("profile");
+  const [freeReasonInput, setFreeReasonInput] = useState("");
+  const [freeDialogOpen, setFreeDialogOpen] = useState(false);
+  const [freeDialogTenant, setFreeDialogTenant] = useState<TenantWithAccess | null>(null);
+  const [accessStatusFilter, setAccessStatusFilter] = useState("all");
+  const [accessModeFilter, setAccessModeFilter] = useState("all");
 
   const { data: tenants = [], isLoading, error } = useQuery<TenantInfo[]>({
     queryKey: ["/api/admin/tenants"],
@@ -799,7 +813,37 @@ export default function MasterDashboard() {
       const res = await apiRequest("GET", `/api/admin/engagement/${selectedEngagementSchool}`);
       return res.json();
     },
-    enabled: !!selectedEngagementSchool && engagementDetailOpen,
+    enabled: !!selectedEngagementSchool && (engagementDetailOpen || schoolDetailOpen),
+  });
+
+  const { data: dashboardSummary } = useQuery<{
+    totalSchools: number; activeSchools: number; freeSchools: number;
+    trialSchools: number; suspendedSchools: number; expiredSchools: number;
+    pastDueSchools: number; franchiseGroups: number; planBreakdown: Record<string, number>;
+  }>({
+    queryKey: ["/api/admin/dashboard-summary"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/admin/dashboard-summary");
+      return res.json();
+    },
+  });
+
+  const { data: schoolDetailProfile, isLoading: isLoadingSchoolDetail } = useQuery<any>({
+    queryKey: ["/api/admin/tenants", schoolDetailId, "full-profile"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/admin/tenants/${schoolDetailId}/full-profile`);
+      return res.json();
+    },
+    enabled: !!schoolDetailId && schoolDetailOpen,
+  });
+
+  const { data: schoolDetailEngagement, isLoading: isLoadingSchoolDetailEngagement } = useQuery<EngagementDetail>({
+    queryKey: ["/api/admin/engagement", schoolDetailId, "school-detail"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/admin/engagement/${schoolDetailId}`);
+      return res.json();
+    },
+    enabled: !!schoolDetailId && schoolDetailOpen && schoolDetailTab === "engagement",
   });
 
   const setTrialMutation = useMutation({
@@ -859,6 +903,60 @@ export default function MasterDashboard() {
       toast({ title: "Failed", description: "Could not reinstate access.", variant: "destructive" });
     },
   });
+
+  const setFreeMutation = useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      const res = await apiRequest("POST", `/api/admin/tenants/${id}/set-free`, { reason });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants-access"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/dashboard-summary"] });
+      setFreeDialogOpen(false);
+      setFreeDialogTenant(null);
+      setFreeReasonInput("");
+      toast({ title: "Free Account Set", description: "School now has free access with no expiry." });
+    },
+    onError: () => {
+      toast({ title: "Failed", description: "Could not set free access.", variant: "destructive" });
+    },
+  });
+
+  const removeFreeMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/admin/tenants/${id}/remove-free`, {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants-access"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/dashboard-summary"] });
+      toast({ title: "Free Status Removed", description: "School's free access has been removed. You may need to set a trial or subscription." });
+    },
+    onError: () => {
+      toast({ title: "Failed", description: "Could not remove free status.", variant: "destructive" });
+    },
+  });
+
+  const setFeatureOverrideMutation = useMutation({
+    mutationFn: async ({ schoolId, featureKey, overrideMode, reason }: { schoolId: string; featureKey: string; overrideMode: string; reason?: string }) => {
+      const res = await apiRequest("PUT", `/api/admin/tenants/${schoolId}/feature-overrides`, { featureKey, overrideMode, reason });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants", schoolDetailId, "full-profile"] });
+      toast({ title: "Feature Override Saved" });
+    },
+    onError: () => {
+      toast({ title: "Failed", description: "Could not save feature override.", variant: "destructive" });
+    },
+  });
+
+  const openSchoolDetail = (tenantId: string) => {
+    setSchoolDetailId(tenantId);
+    setSchoolDetailTab("profile");
+    setSchoolDetailOpen(true);
+    setSelectedSchoolId(tenantId);
+  };
 
   const seedPlansMutation = useMutation({
     mutationFn: async () => {
@@ -1283,104 +1381,208 @@ export default function MasterDashboard() {
           </div>
         </div>
 
-        <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-5">
-          <Card data-testid="card-total-schools">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Schools</CardTitle>
-              <Building2 className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{tenants.length}</div>
-              <p className="text-xs text-muted-foreground">
-                {activeTenants} active, {suspendedTenants} suspended
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card data-testid="card-total-students">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Students</CardTitle>
-              <GraduationCap className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{totalStudents}</div>
-              <p className="text-xs text-muted-foreground">Across all schools</p>
-            </CardContent>
-          </Card>
-
-          <Card data-testid="card-total-staff">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Staff</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{totalStaff}</div>
-              <p className="text-xs text-muted-foreground">Across all schools</p>
-            </CardContent>
-          </Card>
-
-          <Card data-testid="card-active-rate">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Active Rate</CardTitle>
-              <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {tenants.length > 0 
-                  ? Math.round((activeTenants / tenants.length) * 100) 
-                  : 0}%
-              </div>
-              <p className="text-xs text-muted-foreground">Of all registered schools</p>
-            </CardContent>
-          </Card>
-
-          <Card data-testid="card-superadmins">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Superadmins</CardTitle>
-              <Crown className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{totalSuperadmins}</div>
-              <p className="text-xs text-muted-foreground">Platform administrators</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Tabs defaultValue="schools" className="w-full">
-          <TabsList className="flex flex-wrap gap-1 w-full max-w-4xl">
+        <Tabs defaultValue="dashboard" className="w-full">
+          <TabsList className="flex flex-wrap gap-1 w-full max-w-3xl">
+            <TabsTrigger value="dashboard" data-testid="tab-dashboard">
+              <LayoutDashboard className="h-4 w-4 mr-2" />
+              Dashboard
+            </TabsTrigger>
             <TabsTrigger value="schools" data-testid="tab-schools">
               <Building2 className="h-4 w-4 mr-2" />
               Schools
-            </TabsTrigger>
-            <TabsTrigger value="features" data-testid="tab-features">
-              <Settings2 className="h-4 w-4 mr-2" />
-              Features
-            </TabsTrigger>
-            <TabsTrigger value="oos" data-testid="tab-oos">
-              <Brain className="h-4 w-4 mr-2" />
-              OOS
             </TabsTrigger>
             <TabsTrigger value="plans" data-testid="tab-plans">
               <Gauge className="h-4 w-4 mr-2" />
               Plans
             </TabsTrigger>
-            <TabsTrigger value="access" data-testid="tab-access">
-              <Clock className="h-4 w-4 mr-2" />
-              Access
-            </TabsTrigger>
-            <TabsTrigger value="superadmins" data-testid="tab-superadmins">
-              <Crown className="h-4 w-4 mr-2" />
-              Superadmins
-            </TabsTrigger>
-            <TabsTrigger value="engagement" data-testid="tab-engagement">
-              <Gauge className="h-4 w-4 mr-2" />
-              Engagement
+            <TabsTrigger value="billing" data-testid="tab-billing">
+              <CreditCard className="h-4 w-4 mr-2" />
+              Billing
             </TabsTrigger>
             <TabsTrigger value="franchise" data-testid="tab-franchise">
               <Building2 className="h-4 w-4 mr-2" />
               Franchise
             </TabsTrigger>
+            <TabsTrigger value="admin" data-testid="tab-admin">
+              <Shield className="h-4 w-4 mr-2" />
+              Admin
+            </TabsTrigger>
           </TabsList>
+
+          {/* ===== DASHBOARD TAB ===== */}
+          <TabsContent value="dashboard" className="mt-6">
+            <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+              <Card data-testid="card-total-schools">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Total Schools</CardTitle>
+                  <Building2 className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{dashboardSummary?.totalSchools ?? tenants.length}</div>
+                  <p className="text-xs text-muted-foreground">
+                    {dashboardSummary?.activeSchools ?? activeTenants} active
+                  </p>
+                </CardContent>
+              </Card>
+              <Card data-testid="card-active-schools">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Active Schools</CardTitle>
+                  <ShieldCheck className="h-4 w-4 text-green-500" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-green-600">{dashboardSummary?.activeSchools ?? activeTenants}</div>
+                  <p className="text-xs text-muted-foreground">Currently operating</p>
+                </CardContent>
+              </Card>
+              <Card data-testid="card-free-schools">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Free / Unlimited</CardTitle>
+                  <Gift className="h-4 w-4 text-blue-500" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-blue-600">{dashboardSummary?.freeSchools ?? 0}</div>
+                  <p className="text-xs text-muted-foreground">Free or unlimited access</p>
+                </CardContent>
+              </Card>
+              <Card data-testid="card-trial-schools">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">On Trial</CardTitle>
+                  <Timer className="h-4 w-4 text-amber-500" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-amber-600">{dashboardSummary?.trialSchools ?? 0}</div>
+                  <p className="text-xs text-muted-foreground">Active trial periods</p>
+                </CardContent>
+              </Card>
+              <Card data-testid="card-suspended-schools">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Suspended</CardTitle>
+                  <Ban className="h-4 w-4 text-red-500" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-red-600">{dashboardSummary?.suspendedSchools ?? suspendedTenants}</div>
+                  <p className="text-xs text-muted-foreground">Currently blocked</p>
+                </CardContent>
+              </Card>
+              <Card data-testid="card-past-due-schools">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Past Due</CardTitle>
+                  <AlertTriangle className="h-4 w-4 text-orange-500" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-orange-600">{dashboardSummary?.pastDueSchools ?? 0}</div>
+                  <p className="text-xs text-muted-foreground">Payment issues</p>
+                </CardContent>
+              </Card>
+              <Card data-testid="card-total-students-dash">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Total Students</CardTitle>
+                  <GraduationCap className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{totalStudents}</div>
+                  <p className="text-xs text-muted-foreground">Across all schools</p>
+                </CardContent>
+              </Card>
+              <Card data-testid="card-franchise-groups">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Franchise Groups</CardTitle>
+                  <Building2 className="h-4 w-4 text-purple-500" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-purple-600">{dashboardSummary?.franchiseGroups ?? 0}</div>
+                  <p className="text-xs text-muted-foreground">Active networks</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {dashboardSummary?.planBreakdown && Object.keys(dashboardSummary.planBreakdown).length > 0 && (
+              <Card className="mt-6">
+                <CardHeader>
+                  <CardTitle className="text-base">Plan Distribution</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    {Object.entries(dashboardSummary.planBreakdown).map(([plan, count]) => {
+                      const matchedPlan = subscriptionPlans.find(p => p.slug === plan);
+                      return (
+                        <div key={plan} className="flex items-center justify-between p-3 border rounded-lg">
+                          <div>
+                            <p className="text-sm font-medium capitalize">{matchedPlan?.name || plan}</p>
+                            <p className="text-xs text-muted-foreground">{count} schools</p>
+                          </div>
+                          {matchedPlan?.badgeColor && (
+                            <Badge className={`${matchedPlan.badgeColor} text-white border-0 text-xs`}>
+                              {matchedPlan.badgeLabel || matchedPlan.name}
+                            </Badge>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle className="text-base">Quick Stats</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  <div className="p-3 border rounded-lg text-center">
+                    <div className="text-2xl font-bold">{totalStaff}</div>
+                    <div className="text-xs text-muted-foreground">Total Staff</div>
+                  </div>
+                  <div className="p-3 border rounded-lg text-center">
+                    <div className="text-2xl font-bold">{totalSuperadmins}</div>
+                    <div className="text-xs text-muted-foreground">Superadmins</div>
+                  </div>
+                  <div className="p-3 border rounded-lg text-center">
+                    <div className="text-2xl font-bold">{oosEnabledCount}</div>
+                    <div className="text-xs text-muted-foreground">OOS Enabled</div>
+                  </div>
+                  <div className="p-3 border rounded-lg text-center">
+                    <div className="text-2xl font-bold">
+                      {tenants.length > 0 ? Math.round((activeTenants / tenants.length) * 100) : 0}%
+                    </div>
+                    <div className="text-xs text-muted-foreground">Active Rate</div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {engagementScores.length > 0 && (
+              <Card className="mt-6">
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Activity className="h-4 w-4" />
+                    Engagement Overview
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="p-3 border rounded-lg text-center">
+                      <div className="text-2xl font-bold text-green-600">{engagementSummary.activated}</div>
+                      <div className="text-xs text-muted-foreground">Activated</div>
+                    </div>
+                    <div className="p-3 border rounded-lg text-center">
+                      <div className="text-2xl font-bold text-amber-600">{engagementSummary.passive}</div>
+                      <div className="text-xs text-muted-foreground">Passive</div>
+                    </div>
+                    <div className="p-3 border rounded-lg text-center">
+                      <div className="text-2xl font-bold text-red-600">{engagementSummary.atRisk}</div>
+                      <div className="text-xs text-muted-foreground">At Risk</div>
+                    </div>
+                    <div className="p-3 border rounded-lg text-center">
+                      <div className="text-2xl font-bold text-gray-500">{engagementSummary.neverLoggedIn}</div>
+                      <div className="text-xs text-muted-foreground">Never Logged In</div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
 
           <TabsContent value="schools" className="mt-6">
             <Card>
@@ -1484,7 +1686,16 @@ export default function MasterDashboard() {
                             </span>
                           </div>
                         </div>
-                        <div className="flex items-center gap-3 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Button
+                            variant="default"
+                            size="sm"
+                            data-testid={`button-view-profile-${tenant.id}`}
+                            onClick={() => openSchoolDetail(tenant.id)}
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            View
+                          </Button>
                           <Select
                             value={oosTenantsData.find(t => t.id === tenant.id)?.oosSettings?.plan || 'elite'}
                             onValueChange={(value) => {
@@ -1492,7 +1703,7 @@ export default function MasterDashboard() {
                             }}
                           >
                             <SelectTrigger 
-                              className="w-full sm:w-[140px]" 
+                              className="w-full sm:w-[130px]" 
                               data-testid={`select-plan-${tenant.id}`}
                             >
                               <SelectValue />
@@ -1518,15 +1729,6 @@ export default function MasterDashboard() {
                               </SelectItem>
                             </SelectContent>
                           </Select>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            data-testid={`button-edit-${tenant.id}`}
-                            onClick={() => openEditSchoolDialog(tenant)}
-                          >
-                            <Pencil className="h-4 w-4 mr-1" />
-                            Edit
-                          </Button>
                           {tenant.status === 'active' ? (
                             <Button
                               variant="outline"
@@ -1551,14 +1753,21 @@ export default function MasterDashboard() {
                             </Button>
                           )}
                           <Button
-                            variant="outline"
+                            variant="ghost"
+                            size="sm"
+                            data-testid={`button-edit-${tenant.id}`}
+                            onClick={() => openEditSchoolDialog(tenant)}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
                             size="sm"
                             data-testid={`button-remove-${tenant.id}`}
                             onClick={() => setDeleteTenantConfirm(tenant)}
                             className="text-destructive hover:text-destructive hover:bg-destructive/10"
                           >
-                            <Trash2 className="h-4 w-4 mr-1" />
-                            Remove
+                            <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
                       </div>
@@ -2218,19 +2427,19 @@ export default function MasterDashboard() {
             </AlertDialog>
           </TabsContent>
 
-          <TabsContent value="access" className="mt-6">
+          <TabsContent value="billing" className="mt-6">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Clock className="h-5 w-5" />
-                  Access Control
+                  <CreditCard className="h-5 w-5" />
+                  Billing & Access Control
                 </CardTitle>
                 <CardDescription>
-                  Manage trial periods, subscriptions, and access for school owners
+                  Manage trial periods, subscriptions, free accounts, and access for school owners
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="flex items-center gap-4 mb-6">
+                <div className="flex items-center gap-4 mb-6 flex-wrap">
                   <div className="relative flex-1 max-w-sm">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
@@ -2241,6 +2450,28 @@ export default function MasterDashboard() {
                       className="pl-9"
                     />
                   </div>
+                  <Select value={accessStatusFilter} onValueChange={setAccessStatusFilter}>
+                    <SelectTrigger className="w-[130px]" data-testid="select-billing-status-filter">
+                      <SelectValue placeholder="Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="expired">Expired</SelectItem>
+                      <SelectItem value="suspended">Suspended</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={accessModeFilter} onValueChange={setAccessModeFilter}>
+                    <SelectTrigger className="w-[130px]" data-testid="select-billing-mode-filter">
+                      <SelectValue placeholder="Mode" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Modes</SelectItem>
+                      <SelectItem value="trial">Trial</SelectItem>
+                      <SelectItem value="subscription">Subscription</SelectItem>
+                      <SelectItem value="unlimited">Unlimited</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 {isLoadingAccess ? (
@@ -2256,14 +2487,25 @@ export default function MasterDashboard() {
                   <div className="space-y-4">
                     {tenantsWithAccess
                       .filter(tenant => {
-                        if (!accessSearchTerm) return true;
-                        const searchLower = accessSearchTerm.toLowerCase();
-                        return (
-                          tenant.email.toLowerCase().includes(searchLower) ||
-                          tenant.schoolName?.toLowerCase().includes(searchLower) ||
-                          tenant.firstName?.toLowerCase().includes(searchLower) ||
-                          tenant.lastName?.toLowerCase().includes(searchLower)
-                        );
+                        if (accessSearchTerm) {
+                          const searchLower = accessSearchTerm.toLowerCase();
+                          const matches = (
+                            tenant.email.toLowerCase().includes(searchLower) ||
+                            tenant.schoolName?.toLowerCase().includes(searchLower) ||
+                            tenant.firstName?.toLowerCase().includes(searchLower) ||
+                            tenant.lastName?.toLowerCase().includes(searchLower)
+                          );
+                          if (!matches) return false;
+                        }
+                        if (accessStatusFilter !== "all") {
+                          const status = (tenant.accessStatus || 'active') as string;
+                          if (status !== accessStatusFilter) return false;
+                        }
+                        if (accessModeFilter !== "all") {
+                          const mode = (tenant.accessMode || 'trial') as string;
+                          if (mode !== accessModeFilter) return false;
+                        }
+                        return true;
                       })
                       .map((tenant) => {
                         const accessMode = (tenant.accessMode || 'trial') as AccessMode;
@@ -2354,6 +2596,20 @@ export default function MasterDashboard() {
                                 <Infinity className="h-4 w-4 mr-1" />
                                 Unlimited
                               </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                data-testid={`button-set-free-${tenant.id}`}
+                                onClick={() => {
+                                  setFreeDialogTenant(tenant);
+                                  setFreeReasonInput("");
+                                  setFreeDialogOpen(true);
+                                }}
+                                className="text-blue-600 hover:text-blue-600"
+                              >
+                                <Gift className="h-4 w-4 mr-1" />
+                                Free
+                              </Button>
                               {accessStatus === 'active' ? (
                                 <Button
                                   variant="outline"
@@ -2440,7 +2696,7 @@ export default function MasterDashboard() {
             </Dialog>
           </TabsContent>
 
-          <TabsContent value="superadmins" className="mt-6">
+          <TabsContent value="admin" className="mt-6">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -3163,6 +3419,389 @@ export default function MasterDashboard() {
               Save Changes
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={freeDialogOpen} onOpenChange={(open) => {
+        setFreeDialogOpen(open);
+        if (!open) { setFreeDialogTenant(null); setFreeReasonInput(""); }
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Set Free Account</DialogTitle>
+            <DialogDescription>
+              Grant free access to {freeDialogTenant?.schoolName || freeDialogTenant?.email}. This will set unlimited access with no expiry and mark the account as free.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Reason for Free Access</Label>
+              <Input
+                data-testid="input-free-reason"
+                placeholder="e.g. Beta tester, Partner school, Demo account..."
+                value={freeReasonInput}
+                onChange={(e) => setFreeReasonInput(e.target.value)}
+              />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              The school will have full access to their current plan features without any time limit. You can remove free status later if needed.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFreeDialogOpen(false)}>Cancel</Button>
+            <Button
+              data-testid="button-confirm-free"
+              onClick={() => {
+                if (freeDialogTenant) {
+                  setFreeMutation.mutate({ id: freeDialogTenant.id, reason: freeReasonInput || "No reason provided" });
+                }
+              }}
+              disabled={setFreeMutation.isPending}
+            >
+              {setFreeMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Set Free
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={schoolDetailOpen} onOpenChange={(open) => {
+        setSchoolDetailOpen(open);
+        if (!open) { setSchoolDetailId(null); setSchoolDetailTab("profile"); }
+      }}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Building2 className="h-5 w-5" />
+              School Profile
+              {schoolDetailProfile?.owner?.schoolName && (
+                <span className="text-muted-foreground font-normal">— {schoolDetailProfile.owner.schoolName}</span>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          
+          {isLoadingSchoolDetail ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : schoolDetailProfile ? (
+            <Tabs value={schoolDetailTab} onValueChange={setSchoolDetailTab}>
+              <TabsList className="flex flex-wrap gap-1">
+                <TabsTrigger value="profile">Profile</TabsTrigger>
+                <TabsTrigger value="entitlements">Entitlements</TabsTrigger>
+                <TabsTrigger value="features">Features</TabsTrigger>
+                <TabsTrigger value="oos">OOS</TabsTrigger>
+                <TabsTrigger value="engagement">Engagement</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="profile" className="mt-4 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground text-xs">School Name</Label>
+                    <p className="font-medium">{schoolDetailProfile.owner?.schoolName || 'Not set'}</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground text-xs">Owner</Label>
+                    <p className="font-medium">{schoolDetailProfile.owner?.firstName} {schoolDetailProfile.owner?.lastName}</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground text-xs">Email</Label>
+                    <p className="font-medium">{schoolDetailProfile.owner?.email}</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground text-xs">Plan</Label>
+                    <p className="font-medium capitalize">{schoolDetailProfile.settings?.plan || 'Starter'}</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground text-xs">Status</Label>
+                    <Badge variant={schoolDetailProfile.owner?.status === 'active' ? 'default' : 'destructive'}>
+                      {schoolDetailProfile.owner?.status || 'Unknown'}
+                    </Badge>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground text-xs">Free Account</Label>
+                    <p className="font-medium">{schoolDetailProfile.settings?.isFree ? `Yes — ${schoolDetailProfile.settings.freeReason || 'No reason'}` : 'No'}</p>
+                  </div>
+                </div>
+                {schoolDetailProfile.usage && (
+                  <div className="mt-4 p-4 border rounded-lg">
+                    <h4 className="font-medium text-sm mb-3">Usage</h4>
+                    <div className="grid grid-cols-3 gap-4 text-center">
+                      <div>
+                        <div className="text-xl font-bold">{schoolDetailProfile.usage.students ?? 0}</div>
+                        <div className="text-xs text-muted-foreground">Students</div>
+                      </div>
+                      <div>
+                        <div className="text-xl font-bold">{schoolDetailProfile.usage.staff ?? 0}</div>
+                        <div className="text-xs text-muted-foreground">Staff</div>
+                      </div>
+                      <div>
+                        <div className="text-xl font-bold">{schoolDetailProfile.usage.locations ?? 0}</div>
+                        <div className="text-xs text-muted-foreground">Locations</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="entitlements" className="mt-4 space-y-4">
+                <div className="p-4 border rounded-lg">
+                  <h4 className="font-medium text-sm mb-3">Plan Features (inherited from {schoolDetailProfile.settings?.plan || 'Starter'} plan)</h4>
+                  {schoolDetailProfile.planFeatures && Object.keys(schoolDetailProfile.planFeatures).length > 0 ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      {Object.entries(schoolDetailProfile.planFeatures).map(([key, val]: [string, any]) => (
+                        <div key={key} className="flex items-center justify-between p-2 border rounded text-sm">
+                          <span className="capitalize">{key.replace(/_/g, ' ')}</span>
+                          <Badge variant={val ? 'default' : 'secondary'} className="text-xs">
+                            {val ? 'Enabled' : 'Disabled'}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No specific plan features configured. School uses plan defaults.</p>
+                  )}
+                </div>
+                {schoolDetailProfile.overrides && schoolDetailProfile.overrides.length > 0 && (
+                  <div className="p-4 border rounded-lg border-amber-200 bg-amber-50/50">
+                    <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4 text-amber-500" />
+                      School-Level Overrides
+                    </h4>
+                    <div className="space-y-2">
+                      {schoolDetailProfile.overrides.map((ov: any) => (
+                        <div key={ov.id} className="flex items-center justify-between p-2 border rounded text-sm">
+                          <div>
+                            <span className="capitalize">{ov.featureKey.replace(/_/g, ' ')}</span>
+                            {ov.reason && <span className="text-xs text-muted-foreground ml-2">({ov.reason})</span>}
+                          </div>
+                          <Badge variant={ov.overrideMode === 'enable' ? 'default' : 'destructive'} className="text-xs">
+                            {ov.overrideMode === 'enable' ? 'Force Enabled' : 'Force Disabled'}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="features" className="mt-4">
+                {(() => {
+                  const tenantPlan = schoolDetailProfile?.settings?.plan || 'starter';
+                  const planSettings = subscriptionPlans.find((p: any) => p.slug === tenantPlan);
+                  const allFeatureKeys = [
+                    'class_log', 'testing_candidates', 'timesheet', 'finance_module',
+                    'elite_bi', 'budo_pulse', 'payment_health', 'ghl_integration',
+                    'prospects', 'calendar_sync', 'class_booking', 'school_forms',
+                    'staff_assessments', 'grading_system'
+                  ];
+                  return (
+                    <div className="space-y-4">
+                      <p className="text-sm text-muted-foreground">Features inherited from plan: <strong className="capitalize">{tenantPlan}</strong>. Add overrides to change individual features for this school.</p>
+                      <div className="space-y-2">
+                        {allFeatureKeys.map((featureKey) => {
+                          const planEnabled = schoolDetailProfile?.planFeatures?.[featureKey] === true || (planSettings ? (planSettings as any)[featureKey] === 1 || (planSettings as any)[featureKey] === true : false);
+                          const override = schoolDetailProfile?.overrides?.find((ov: any) => ov.featureKey === featureKey);
+                          const effectiveEnabled = override
+                            ? override.overrideMode === 'enable'
+                            : planEnabled;
+                          return (
+                            <div key={featureKey} className="flex items-center justify-between p-3 border rounded-lg">
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm capitalize">{featureKey.replace(/_/g, ' ')}</span>
+                                {override && (
+                                  <Badge variant="outline" className="text-xs text-amber-600 border-amber-300">Override</Badge>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Badge variant={planEnabled ? 'default' : 'secondary'} className="text-xs">
+                                  Plan: {planEnabled ? 'On' : 'Off'}
+                                </Badge>
+                                <Select
+                                  value={override ? override.overrideMode : 'inherit'}
+                                  onValueChange={(value) => {
+                                    if (value === 'inherit' && override) {
+                                      setFeatureOverrideMutation.mutate({
+                                        schoolId: schoolDetailId!,
+                                        featureKey,
+                                        overrideMode: 'inherit',
+                                      });
+                                    } else if (value !== 'inherit') {
+                                      setFeatureOverrideMutation.mutate({
+                                        schoolId: schoolDetailId!,
+                                        featureKey,
+                                        overrideMode: value,
+                                      });
+                                    }
+                                  }}
+                                >
+                                  <SelectTrigger className="w-[120px]" data-testid={`select-override-${featureKey}`}>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="inherit">Inherit Plan</SelectItem>
+                                    <SelectItem value="enable">Force On</SelectItem>
+                                    <SelectItem value="disable">Force Off</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </TabsContent>
+
+              <TabsContent value="oos" className="mt-4">
+                {(() => {
+                  const detailOos = oosTenantsData.find(t => t.id === schoolDetailId);
+                  if (!detailOos) return <p className="text-muted-foreground">OOS data not available for this school.</p>;
+                  const oos = detailOos.oosSettings;
+                  return (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between p-4 border rounded-lg">
+                        <div>
+                          <h4 className="font-medium">OOS Enabled</h4>
+                          <p className="text-sm text-muted-foreground">Owner Operating System for this school</p>
+                        </div>
+                        <Switch
+                          checked={oos?.oosEnabled === 1}
+                          onCheckedChange={(checked) => {
+                            updateOosSettingsMutation.mutate({
+                              id: schoolDetailId!,
+                              settings: { oosEnabled: checked ? 1 : 0 },
+                            });
+                          }}
+                          data-testid={`switch-oos-detail-${schoolDetailId}`}
+                        />
+                      </div>
+                      {oos?.oosEnabled === 1 && (
+                        <>
+                          <div className="flex items-center justify-between p-4 border rounded-lg">
+                            <div>
+                              <h4 className="font-medium">OOS Level</h4>
+                              <p className="text-sm text-muted-foreground">Controls feature depth</p>
+                            </div>
+                            <Select
+                              value={String(oos?.oosLevel || 1)}
+                              onValueChange={(value) => {
+                                updateOosSettingsMutation.mutate({
+                                  id: schoolDetailId!,
+                                  settings: { oosLevel: parseInt(value) },
+                                });
+                              }}
+                            >
+                              <SelectTrigger className="w-[100px]" data-testid={`select-oos-level-detail-${schoolDetailId}`}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="1">Level 1</SelectItem>
+                                <SelectItem value="2">Level 2</SelectItem>
+                                <SelectItem value="3">Level 3</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="p-4 border rounded-lg">
+                            <h4 className="font-medium mb-2">Retention Threshold</h4>
+                            <p className="text-sm text-muted-foreground mb-2">Current: {oos?.retentionThreshold ?? 80}%</p>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              defaultValue={oos?.retentionThreshold ?? 80}
+                              onBlur={(e) => {
+                                const value = parseInt(e.target.value);
+                                if (!isNaN(value) && value >= 0 && value <= 100) {
+                                  updateOosSettingsMutation.mutate({
+                                    id: schoolDetailId!,
+                                    settings: { retentionThreshold: value },
+                                  });
+                                }
+                              }}
+                              className="max-w-[120px]"
+                              data-testid={`input-threshold-detail-${schoolDetailId}`}
+                            />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
+              </TabsContent>
+
+              <TabsContent value="engagement" className="mt-4">
+                {isLoadingSchoolDetailEngagement ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : schoolDetailEngagement ? (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="p-4 border rounded-lg text-center">
+                        <div className={`text-3xl font-bold ${
+                          schoolDetailEngagement.score >= 70 ? 'text-green-600' :
+                          schoolDetailEngagement.score >= 40 ? 'text-amber-600' : 'text-red-600'
+                        }`}>
+                          {schoolDetailEngagement.score}
+                        </div>
+                        <div className="text-xs text-muted-foreground mt-1">Engagement Score</div>
+                      </div>
+                      <div className="p-4 border rounded-lg text-center">
+                        <div className="text-3xl font-bold capitalize">
+                          {schoolDetailEngagement.status}
+                        </div>
+                        <div className="text-xs text-muted-foreground mt-1">Status</div>
+                      </div>
+                    </div>
+                    {schoolDetailEngagement.factors && (
+                      <div className="p-4 border rounded-lg">
+                        <h4 className="font-medium text-sm mb-3">Engagement Factors</h4>
+                        <div className="space-y-2 text-sm">
+                          {Object.entries(schoolDetailEngagement.factors).map(([key, val]: [string, any]) => (
+                            <div key={key} className="flex justify-between">
+                              <span className="text-muted-foreground capitalize">{key.replace(/_/g, ' ')}</span>
+                              <span className="font-medium">{val}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {schoolDetailEngagement.activitySummary && (
+                      <div className="p-4 border rounded-lg">
+                        <h4 className="font-medium text-sm mb-3">Activity Summary</h4>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                          {Object.entries(schoolDetailEngagement.activitySummary).map(([key, val]: [string, any]) => (
+                            <div key={key} className="text-center p-2 border rounded">
+                              <div className="font-bold">{val}</div>
+                              <div className="text-xs text-muted-foreground capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {schoolDetailEngagement.suggestedActions && schoolDetailEngagement.suggestedActions.length > 0 && (
+                      <div className="p-4 border rounded-lg">
+                        <h4 className="font-medium text-sm mb-3">Suggested Actions</h4>
+                        <ul className="space-y-1 text-sm text-muted-foreground">
+                          {schoolDetailEngagement.suggestedActions.map((rec: string, i: number) => (
+                            <li key={i} className="flex items-start gap-2">
+                              <span className="text-amber-500 mt-0.5">•</span>
+                              {rec}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-center py-8">No engagement data available for this school.</p>
+                )}
+              </TabsContent>
+            </Tabs>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">School profile not found.</p>
+          )}
         </DialogContent>
       </Dialog>
     </Layout>
