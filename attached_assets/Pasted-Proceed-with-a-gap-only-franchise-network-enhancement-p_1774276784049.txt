@@ -1,0 +1,63 @@
+Proceed with a gap-only franchise/network enhancement plan.
+
+Important:
+Do NOT build duplicate franchise/network systems.
+Use the audit findings and only implement features that are genuinely missing.
+
+Priority order:
+
+1. Bulk network actions in the Master Dashboard Schools workflow
+Add:
+- Assign to Network Owner
+- Remove from Network Owner
+- Transfer to another Network Owner
+
+Requirements:
+- reuse existing franchise group/member relationships
+- preserve school data, plan assignments, billing history, and current status
+- optional billing handling:
+  - keep current billing mode
+  - set billing mode to franchise_managed
+- do not break School Detail dialog or existing Franchise tab workflows
+
+2. Scheduled alert generation
+Implement automatic alert generation on a daily schedule using the existing alert logic.
+Requirements:
+- reuse current generateAlerts logic if present
+- do not create a second alert system
+- ensure alerts are generated without requiring manual refresh
+- keep manual refresh support if already present
+
+3. Franchise onboarding checklist
+Add lightweight onboarding tracking for franchise member schools.
+Preferred approach:
+- additive checklist field on franchise_members or equivalent safe structure
+- per-school onboarding steps and completion tracking
+- surface progress in the existing franchise dashboard Network tab
+Suggested initial steps:
+  - owner activated
+  - staff added
+  - students imported
+  - attendance configured
+  - compliance docs uploaded
+  - first activity logged
+
+4. Side-by-side school comparison
+Add a comparison mode to the existing franchise dashboard Schools tab.
+Requirements:
+- select 2–3 schools
+- compare key KPIs in columns
+- reuse existing school KPI/leaderboard/detail data where possible
+- do not build a separate dashboard
+
+Before implementing each item:
+- identify which existing files/routes/components will be reused
+- avoid duplication
+- preserve compatibility
+- keep changes additive and non-destructive
+
+At the end, provide:
+- files changed
+- existing logic reused
+- new routes/components added
+- manual testing checklist

@@ -2,7 +2,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
-import { ensureUserOwnerIdColumn } from "./db";
+import { db, ensureUserOwnerIdColumn } from "./db";
 import { seedSystemPlaybooks } from "./oos/playbooks-seed";
 import { startBackupScheduler } from "./backup-scheduler";
 import { storage } from "./storage";
@@ -294,6 +294,56 @@ app.use((req, res, next) => {
         } catch (e) { console.error("Escalation startup error:", e); }
       }, 15000);
       log("Escalation job scheduled (runs daily + on startup)", "scheduler");
+
+      const hqAlertInterval = setInterval(async () => {
+        try {
+          const { generateAlerts } = await import("./hqDashboard");
+          const { franchiseGroups, franchiseMembers } = await import("@shared/schema");
+          const { eq } = await import("drizzle-orm");
+          const allGroups = await db.select().from(franchiseGroups).where(eq(franchiseGroups.isActive, 1));
+          let totalAlerts = 0;
+          for (const group of allGroups) {
+            const members = await db.select().from(franchiseMembers).where(eq(franchiseMembers.franchiseGroupId, group.id));
+            const activeMembers = members.filter(m => m.status === "active" && m.schoolUserId);
+            if (activeMembers.length === 0) continue;
+            const schoolUserIds = activeMembers.map(m => m.schoolUserId!);
+            const schoolNames: Record<string, string> = {};
+            for (const m of activeMembers) {
+              if (m.schoolUserId) schoolNames[m.schoolUserId] = m.schoolName || m.inviteEmail;
+            }
+            const count = await generateAlerts(group.id, schoolUserIds, schoolNames);
+            totalAlerts += count;
+          }
+          if (totalAlerts > 0) {
+            log(`HQ alert generation: ${totalAlerts} new alerts across ${allGroups.length} group(s)`, "scheduler");
+          }
+        } catch (e) { console.error("HQ alert scheduler error:", e); }
+      }, 24 * 60 * 60 * 1000);
+      setTimeout(async () => {
+        try {
+          const { generateAlerts } = await import("./hqDashboard");
+          const { franchiseGroups, franchiseMembers } = await import("@shared/schema");
+          const { eq } = await import("drizzle-orm");
+          const allGroups = await db.select().from(franchiseGroups).where(eq(franchiseGroups.isActive, 1));
+          let totalAlerts = 0;
+          for (const group of allGroups) {
+            const members = await db.select().from(franchiseMembers).where(eq(franchiseMembers.franchiseGroupId, group.id));
+            const activeMembers = members.filter(m => m.status === "active" && m.schoolUserId);
+            if (activeMembers.length === 0) continue;
+            const schoolUserIds = activeMembers.map(m => m.schoolUserId!);
+            const schoolNames: Record<string, string> = {};
+            for (const m of activeMembers) {
+              if (m.schoolUserId) schoolNames[m.schoolUserId] = m.schoolName || m.inviteEmail;
+            }
+            const count = await generateAlerts(group.id, schoolUserIds, schoolNames);
+            totalAlerts += count;
+          }
+          if (totalAlerts > 0) {
+            log(`HQ alert startup: ${totalAlerts} new alerts generated`, "scheduler");
+          }
+        } catch (e) { console.error("HQ alert startup error:", e); }
+      }, 20000);
+      log("HQ alert generation scheduled (runs daily + on startup)", "scheduler");
     },
   );
 

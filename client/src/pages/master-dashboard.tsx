@@ -76,8 +76,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { format } from "date-fns";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Progress } from "@/components/ui/progress";
-import { Activity, TrendingUp, TrendingDown, BarChart3, Target, Zap, ArrowUpDown } from "lucide-react";
-// Note: Gauge already imported above with other lucide icons
+import { Activity, TrendingUp, TrendingDown, BarChart3, Target, Zap, ArrowUpDown, Network, ArrowRightLeft } from "lucide-react";
 
 interface TenantInfo {
   id: string;
@@ -743,6 +742,11 @@ export default function MasterDashboard() {
   const [budoPulseDialogTenant, setBudoPulseDialogTenant] = useState<TenantWithAccess | null>(null);
   const [accessStatusFilter, setAccessStatusFilter] = useState("all");
   const [accessModeFilter, setAccessModeFilter] = useState("all");
+  const [selectedSchoolIds, setSelectedSchoolIds] = useState<Set<string>>(new Set());
+  const [bulkNetworkAction, setBulkNetworkAction] = useState<"assign" | "remove" | "transfer" | null>(null);
+  const [bulkNetworkGroupId, setBulkNetworkGroupId] = useState("");
+  const [bulkNetworkTransferToId, setBulkNetworkTransferToId] = useState("");
+  const [bulkNetworkBillingMode, setBulkNetworkBillingMode] = useState("keep");
 
   const { data: tenants = [], isLoading, error } = useQuery<TenantInfo[]>({
     queryKey: ["/api/admin/tenants"],
@@ -827,6 +831,11 @@ export default function MasterDashboard() {
       const res = await apiRequest("GET", "/api/admin/dashboard-summary");
       return res.json();
     },
+  });
+
+  const { data: franchiseGroupsList = [] } = useQuery<any[]>({
+    queryKey: ["admin-franchise-groups"],
+    queryFn: () => fetch("/api/admin/franchise-groups", { credentials: "include" }).then(r => r.json()),
   });
 
   const { data: schoolDetailProfile, isLoading: isLoadingSchoolDetail } = useQuery<any>({
@@ -1185,6 +1194,59 @@ export default function MasterDashboard() {
         variant: "destructive",
       });
     },
+  });
+
+  const bulkNetworkAssignMutation = useMutation({
+    mutationFn: async (data: { schoolUserIds: string[]; franchiseGroupId: string; billingMode?: string }) => {
+      const res = await apiRequest("POST", "/api/admin/franchise/bulk-assign", data);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-franchise-groups"] });
+      const assigned = data.results?.filter((r: any) => r.status === "assigned").length || 0;
+      toast({ title: "Schools Assigned", description: `${assigned} school(s) assigned to network.` });
+      setSelectedSchoolIds(new Set());
+      setBulkNetworkAction(null);
+      setBulkNetworkGroupId("");
+      setBulkNetworkBillingMode("keep");
+    },
+    onError: () => { toast({ title: "Failed", description: "Could not assign schools to network.", variant: "destructive" }); },
+  });
+
+  const bulkNetworkRemoveMutation = useMutation({
+    mutationFn: async (data: { schoolUserIds: string[]; franchiseGroupId: string }) => {
+      const res = await apiRequest("POST", "/api/admin/franchise/bulk-remove", data);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-franchise-groups"] });
+      const removed = data.results?.filter((r: any) => r.status === "removed").length || 0;
+      toast({ title: "Schools Removed", description: `${removed} school(s) removed from network.` });
+      setSelectedSchoolIds(new Set());
+      setBulkNetworkAction(null);
+      setBulkNetworkGroupId("");
+    },
+    onError: () => { toast({ title: "Failed", description: "Could not remove schools from network.", variant: "destructive" }); },
+  });
+
+  const bulkNetworkTransferMutation = useMutation({
+    mutationFn: async (data: { schoolUserIds: string[]; fromGroupId: string; toGroupId: string }) => {
+      const res = await apiRequest("POST", "/api/admin/franchise/bulk-transfer", data);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-franchise-groups"] });
+      const transferred = data.results?.filter((r: any) => r.status === "transferred").length || 0;
+      toast({ title: "Schools Transferred", description: `${transferred} school(s) transferred to new network.` });
+      setSelectedSchoolIds(new Set());
+      setBulkNetworkAction(null);
+      setBulkNetworkGroupId("");
+      setBulkNetworkTransferToId("");
+    },
+    onError: () => { toast({ title: "Failed", description: "Could not transfer schools.", variant: "destructive" }); },
   });
 
   const updateTenantPlanMutation = useMutation({
@@ -1619,6 +1681,24 @@ export default function MasterDashboard() {
                   </Select>
                 </div>
 
+                {selectedSchoolIds.size > 0 && (
+                  <div className="flex items-center gap-3 mb-4 p-3 bg-muted/50 rounded-lg border" data-testid="bulk-network-toolbar">
+                    <span className="text-sm font-medium">{selectedSchoolIds.size} selected</span>
+                    <Button size="sm" variant="outline" onClick={() => setBulkNetworkAction("assign")} data-testid="button-bulk-assign-network">
+                      <Network className="h-3.5 w-3.5 mr-1" /> Assign to Network
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setBulkNetworkAction("remove")} data-testid="button-bulk-remove-network">
+                      <X className="h-3.5 w-3.5 mr-1" /> Remove from Network
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setBulkNetworkAction("transfer")} data-testid="button-bulk-transfer-network">
+                      <ArrowRightLeft className="h-3.5 w-3.5 mr-1" /> Transfer Network
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setSelectedSchoolIds(new Set())} className="ml-auto" data-testid="button-clear-selection">
+                      Clear
+                    </Button>
+                  </div>
+                )}
+
                 {isLoading ? (
                   <div className="flex items-center justify-center py-12">
                     <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
@@ -1630,13 +1710,38 @@ export default function MasterDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Checkbox
+                        checked={filteredTenants.length > 0 && filteredTenants.every(t => selectedSchoolIds.has(t.id))}
+                        onCheckedChange={(checked) => {
+                          if (checked) {
+                            setSelectedSchoolIds(new Set(filteredTenants.map(t => t.id)));
+                          } else {
+                            setSelectedSchoolIds(new Set());
+                          }
+                        }}
+                        data-testid="checkbox-select-all-schools"
+                      />
+                      <span className="text-sm text-muted-foreground">Select all</span>
+                    </div>
                     {filteredTenants.map((tenant) => (
                       <div
                         key={tenant.id}
                         data-testid={`row-tenant-${tenant.id}`}
                         className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg gap-4"
                       >
-                        <div className="space-y-1">
+                        <div className="flex items-start gap-3">
+                          <Checkbox
+                            checked={selectedSchoolIds.has(tenant.id)}
+                            onCheckedChange={(checked) => {
+                              const next = new Set(selectedSchoolIds);
+                              if (checked) next.add(tenant.id); else next.delete(tenant.id);
+                              setSelectedSchoolIds(next);
+                            }}
+                            className="mt-1"
+                            data-testid={`checkbox-school-${tenant.id}`}
+                          />
+                          <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <h3 className="font-semibold">
                               {tenant.schoolName || tenant.name || 'Unnamed School'}
@@ -1686,6 +1791,7 @@ export default function MasterDashboard() {
                                 : 'Never logged in'}
                             </span>
                           </div>
+                        </div>
                         </div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <Button
@@ -3447,6 +3553,118 @@ export default function MasterDashboard() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <Dialog open={!!bulkNetworkAction} onOpenChange={(open) => { if (!open) { setBulkNetworkAction(null); setBulkNetworkGroupId(""); setBulkNetworkTransferToId(""); setBulkNetworkBillingMode("keep"); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Network className="h-5 w-5 text-purple-500" />
+              {bulkNetworkAction === "assign" && "Assign Schools to Network"}
+              {bulkNetworkAction === "remove" && "Remove Schools from Network"}
+              {bulkNetworkAction === "transfer" && "Transfer Schools Between Networks"}
+            </DialogTitle>
+            <DialogDescription>
+              {bulkNetworkAction === "assign" && `Assign ${selectedSchoolIds.size} selected school(s) to a franchise network.`}
+              {bulkNetworkAction === "remove" && `Remove ${selectedSchoolIds.size} selected school(s) from a franchise network.`}
+              {bulkNetworkAction === "transfer" && `Transfer ${selectedSchoolIds.size} selected school(s) from one network to another.`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {(bulkNetworkAction === "assign" || bulkNetworkAction === "remove") && (
+              <div className="space-y-2">
+                <Label>{bulkNetworkAction === "assign" ? "Target Network" : "Network to Remove From"}</Label>
+                <Select value={bulkNetworkGroupId} onValueChange={setBulkNetworkGroupId}>
+                  <SelectTrigger data-testid="select-bulk-network-group">
+                    <SelectValue placeholder="Select a network..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {franchiseGroupsList.map((g: any) => (
+                      <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {bulkNetworkAction === "transfer" && (
+              <>
+                <div className="space-y-2">
+                  <Label>Source Network</Label>
+                  <Select value={bulkNetworkGroupId} onValueChange={setBulkNetworkGroupId}>
+                    <SelectTrigger data-testid="select-bulk-transfer-from">
+                      <SelectValue placeholder="Transfer from..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {franchiseGroupsList.map((g: any) => (
+                        <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Target Network</Label>
+                  <Select value={bulkNetworkTransferToId} onValueChange={setBulkNetworkTransferToId}>
+                    <SelectTrigger data-testid="select-bulk-transfer-to">
+                      <SelectValue placeholder="Transfer to..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {franchiseGroupsList.filter((g: any) => g.id !== bulkNetworkGroupId).map((g: any) => (
+                        <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
+            {bulkNetworkAction === "assign" && (
+              <div className="space-y-2">
+                <Label>Billing Mode</Label>
+                <Select value={bulkNetworkBillingMode} onValueChange={setBulkNetworkBillingMode}>
+                  <SelectTrigger data-testid="select-bulk-billing-mode">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="keep">Keep Current Billing</SelectItem>
+                    <SelectItem value="franchise_managed">Set to Franchise Managed</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBulkNetworkAction(null)} data-testid="button-cancel-bulk-network">Cancel</Button>
+            <Button
+              data-testid="button-confirm-bulk-network"
+              disabled={
+                (bulkNetworkAction === "assign" && !bulkNetworkGroupId) ||
+                (bulkNetworkAction === "remove" && !bulkNetworkGroupId) ||
+                (bulkNetworkAction === "transfer" && (!bulkNetworkGroupId || !bulkNetworkTransferToId)) ||
+                bulkNetworkAssignMutation.isPending || bulkNetworkRemoveMutation.isPending || bulkNetworkTransferMutation.isPending
+              }
+              onClick={() => {
+                const ids = Array.from(selectedSchoolIds);
+                if (bulkNetworkAction === "assign") {
+                  bulkNetworkAssignMutation.mutate({
+                    schoolUserIds: ids,
+                    franchiseGroupId: bulkNetworkGroupId,
+                    billingMode: bulkNetworkBillingMode === "franchise_managed" ? "franchise_managed" : undefined,
+                  });
+                } else if (bulkNetworkAction === "remove") {
+                  bulkNetworkRemoveMutation.mutate({ schoolUserIds: ids, franchiseGroupId: bulkNetworkGroupId });
+                } else if (bulkNetworkAction === "transfer") {
+                  bulkNetworkTransferMutation.mutate({ schoolUserIds: ids, fromGroupId: bulkNetworkGroupId, toGroupId: bulkNetworkTransferToId });
+                }
+              }}
+            >
+              {(bulkNetworkAssignMutation.isPending || bulkNetworkRemoveMutation.isPending || bulkNetworkTransferMutation.isPending) && (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              )}
+              {bulkNetworkAction === "assign" && "Assign Schools"}
+              {bulkNetworkAction === "remove" && "Remove Schools"}
+              {bulkNetworkAction === "transfer" && "Transfer Schools"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={budoPulseDialogOpen} onOpenChange={(open) => {
         setBudoPulseDialogOpen(open);
         if (!open) { setBudoPulseDialogTenant(null); setBudoPulseReasonInput(""); }

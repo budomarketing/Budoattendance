@@ -2131,6 +2131,7 @@ export const franchiseMembers = pgTable("franchise_members", {
   inviteEmail: text("invite_email").notNull(),
   inviteCode: varchar("invite_code").notNull(),
   schoolName: text("school_name"),
+  onboardingChecklist: text("onboarding_checklist"), // JSON: { steps: [{key,label,completed,completedAt}] }
   createdAt: text("created_at").default(sql`now()`),
 });
 

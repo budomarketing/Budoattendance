@@ -17,10 +17,13 @@ import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
+import { Progress } from "@/components/ui/progress";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Building2, Users, Loader2, Ban, PlayCircle, XCircle, Network, UserMinus,
   PoundSterling, AlertTriangle, Shield, Bell, TrendingUp, Search, Download,
-  CheckCircle2, Plus, BarChart3, Target, Eye, Upload,
+  CheckCircle2, Plus, BarChart3, Target, Eye, Upload, ClipboardList, GitCompareArrows,
+  Check, Circle,
 } from "lucide-react";
 
 interface HQSummary {
@@ -253,6 +256,15 @@ export default function FranchiseDashboard() {
     enabled: franchiseStatus?.enabled === true,
   });
 
+  const { data: onboardingData = [] } = useQuery<any[]>({
+    queryKey: ["hq-onboarding"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/hq/onboarding-all");
+      return res.json();
+    },
+    enabled: franchiseStatus?.enabled === true,
+  });
+
   const resolveAlertMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await apiRequest("PATCH", `/api/hq/alerts/${id}/resolve`);
@@ -345,6 +357,8 @@ export default function FranchiseDashboard() {
   const [uploadForm, setUploadForm] = useState({ objectPath: "", fileName: "", fileSize: 0, versionLabel: "1.0", effectiveDate: "" });
   const [showNewDocDialog, setShowNewDocDialog] = useState(false);
   const [newDocForm, setNewDocForm] = useState({ schoolUserId: "", title: "", description: "", objectPath: "", fileName: "", fileSize: 0, versionLabel: "1.0", effectiveDate: "" });
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareSchoolIds, setCompareSchoolIds] = useState<Set<string>>(new Set());
 
   const handleComplianceUpload = async (file: File) => {
     setUploadingFile(true);
@@ -757,7 +771,81 @@ export default function FranchiseDashboard() {
                   data-testid="input-school-search"
                 />
               </div>
+              <Button
+                variant={compareMode ? "default" : "outline"}
+                size="sm"
+                onClick={() => { setCompareMode(!compareMode); setCompareSchoolIds(new Set()); }}
+                data-testid="button-toggle-compare"
+              >
+                <GitCompareArrows className="h-4 w-4 mr-1" />
+                {compareMode ? "Exit Compare" : "Compare Schools"}
+              </Button>
             </div>
+
+            {compareMode && compareSchoolIds.size >= 2 && (
+              <Card className="border-purple-200 dark:border-purple-800">
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <GitCompareArrows className="h-4 w-4 text-purple-500" />
+                    School Comparison
+                  </CardTitle>
+                  <CardDescription>Side-by-side KPI comparison of selected schools</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="min-w-[140px]">Metric</TableHead>
+                          {Array.from(compareSchoolIds).map(id => {
+                            const school = leaderboard.find(s => s.schoolUserId === id);
+                            return <TableHead key={id} className="text-center min-w-[120px]">{school?.schoolName || id}</TableHead>;
+                          })}
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {[
+                          { key: "healthScore", label: "Health Score" },
+                          { key: "studentCount", label: "Students" },
+                          { key: "netGrowth30d", label: "Net Growth (30d)" },
+                          { key: "attendanceRate30d", label: "Attendance Rate" },
+                          { key: "trialsBooked", label: "Trials Booked" },
+                          { key: "showRate", label: "Show Rate" },
+                          { key: "conversionRate", label: "Conversion Rate" },
+                          { key: "atRisk30d", label: "At Risk (30d)" },
+                          { key: "complianceWarnings", label: "Compliance Issues" },
+                        ].map(metric => (
+                          <TableRow key={metric.key}>
+                            <TableCell className="font-medium text-sm">{metric.label}</TableCell>
+                            {Array.from(compareSchoolIds).map(id => {
+                              const school = leaderboard.find(s => s.schoolUserId === id);
+                              const val = school ? (school as any)[metric.key] : "—";
+                              const suffix = ["attendanceRate30d", "showRate", "conversionRate"].includes(metric.key) ? "%" : "";
+                              return (
+                                <TableCell key={id} className="text-center font-semibold" data-testid={`compare-${metric.key}-${id}`}>
+                                  {val}{suffix}
+                                </TableCell>
+                              );
+                            })}
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <div className="flex justify-end mt-3">
+                    <Button variant="outline" size="sm" onClick={() => { setCompareSchoolIds(new Set()); setCompareMode(false); }} data-testid="button-clear-compare">
+                      Clear Comparison
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {compareMode && compareSchoolIds.size < 2 && (
+              <div className="text-center py-4 text-sm text-muted-foreground border rounded-lg border-dashed">
+                Select 2–3 schools below to compare their KPIs side by side ({compareSchoolIds.size}/3 selected)
+              </div>
+            )}
 
             {selectedSchool ? (
               <div className="space-y-6">
@@ -1148,13 +1236,32 @@ export default function FranchiseDashboard() {
                 {filteredLeaderboard.map((school) => (
                   <Card
                     key={school.schoolUserId}
-                    className="cursor-pointer hover:shadow-md transition-shadow"
-                    onClick={() => setSelectedSchool(school.schoolUserId)}
+                    className={`cursor-pointer hover:shadow-md transition-shadow ${compareMode && compareSchoolIds.has(school.schoolUserId) ? "ring-2 ring-purple-500" : ""}`}
+                    onClick={() => {
+                      if (compareMode) {
+                        const next = new Set(compareSchoolIds);
+                        if (next.has(school.schoolUserId)) {
+                          next.delete(school.schoolUserId);
+                        } else if (next.size < 3) {
+                          next.add(school.schoolUserId);
+                        }
+                        setCompareSchoolIds(next);
+                      } else {
+                        setSelectedSchool(school.schoolUserId);
+                      }
+                    }}
                     data-testid={`card-school-${school.schoolUserId}`}
                   >
                     <CardHeader className="pb-2">
                       <div className="flex items-center justify-between">
-                        <CardTitle className="text-base">{school.schoolName}</CardTitle>
+                        <div className="flex items-center gap-2">
+                          {compareMode && (
+                            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${compareSchoolIds.has(school.schoolUserId) ? "bg-purple-500 border-purple-500" : "border-gray-300"}`}>
+                              {compareSchoolIds.has(school.schoolUserId) && <Check className="h-3 w-3 text-white" />}
+                            </div>
+                          )}
+                          <CardTitle className="text-base">{school.schoolName}</CardTitle>
+                        </div>
                         <Badge className={healthScoreColor(school.healthScore)}>{school.healthScore}</Badge>
                       </div>
                     </CardHeader>
@@ -1612,6 +1719,45 @@ export default function FranchiseDashboard() {
                     )}
                   </CardContent>
                 </Card>
+
+                {onboardingData.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <ClipboardList className="h-4 w-4 text-purple-500" />
+                        Onboarding Progress
+                      </CardTitle>
+                      <CardDescription>Track setup completion for each school in your network.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        {onboardingData.map((school: any) => (
+                          <div key={school.memberId} className="border rounded-lg p-4" data-testid={`onboarding-${school.memberId}`}>
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="font-medium text-sm">{school.schoolName}</span>
+                              <Badge className={school.progress === 100 ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}>
+                                {school.progress}%
+                              </Badge>
+                            </div>
+                            <Progress value={school.progress} className="h-2 mb-3" />
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                              {school.steps?.map((step: any) => (
+                                <div key={step.key} className="flex items-center gap-2 text-xs" data-testid={`onboarding-step-${school.memberId}-${step.key}`}>
+                                  {step.completed ? (
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-green-500 flex-shrink-0" />
+                                  ) : (
+                                    <Circle className="h-3.5 w-3.5 text-gray-300 flex-shrink-0" />
+                                  )}
+                                  <span className={step.completed ? "text-muted-foreground line-through" : ""}>{step.label}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
               </>
             ) : (
               <Card>

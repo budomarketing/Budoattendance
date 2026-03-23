@@ -3,7 +3,7 @@ import { type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
 import { trackEvent, EVENT_TYPES } from "./trackEvent";
-import { eq, and, ne, sql } from "drizzle-orm";
+import { eq, and, ne, sql, count } from "drizzle-orm";
 import { users } from "@shared/models/auth";
 import {
   insertStudentSchema,
@@ -38,6 +38,7 @@ import {
   ghlCalendarProgrammeMap,
   webhookEventLogs,
   franchiseGroups,
+  franchiseMembers,
   hqAlerts,
   hqTasks,
   schoolFeatureOverrides,
@@ -46,6 +47,10 @@ import {
   planFeatures,
   locations,
   featuresCatalog,
+  staffMembers,
+  classes,
+  attendanceRecords,
+  vaultDocuments,
 } from "@shared/schema";
 import type { FranchiseGroup } from "@shared/schema";
 import { z } from "zod";
@@ -5057,6 +5062,219 @@ export async function registerRoutes(
       res.status(500).json({ message: "Failed to add school to franchise group" });
     }
   });
+
+  // ===== Bulk Network Assignment Routes =====
+
+  app.post("/api/admin/franchise/bulk-assign", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const { schoolUserIds, franchiseGroupId, billingMode } = req.body;
+      if (!schoolUserIds?.length || !franchiseGroupId) {
+        return res.status(400).json({ message: "schoolUserIds and franchiseGroupId are required" });
+      }
+      const group = await storage.getFranchiseGroup(franchiseGroupId);
+      if (!group) return res.status(404).json({ message: "Franchise group not found" });
+
+      const existingMembers = await storage.getFranchiseMembers(group.id);
+      const results: any[] = [];
+
+      for (const schoolUserId of schoolUserIds) {
+        const already = existingMembers.find(m => m.schoolUserId === schoolUserId && m.status !== 'removed');
+        if (already) {
+          results.push({ schoolUserId, status: "skipped", reason: "Already in this network" });
+          continue;
+        }
+        const tenant = (await db.select().from(users).where(eq(users.id, schoolUserId)))[0];
+        const inviteCode = `FRN-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
+        const defaultChecklist = JSON.stringify({
+          steps: [
+            { key: "owner_activated", label: "Owner Activated", completed: false, completedAt: null },
+            { key: "staff_added", label: "Staff Added", completed: false, completedAt: null },
+            { key: "students_imported", label: "Students Imported", completed: false, completedAt: null },
+            { key: "attendance_configured", label: "Attendance Configured", completed: false, completedAt: null },
+            { key: "compliance_uploaded", label: "Compliance Docs Uploaded", completed: false, completedAt: null },
+            { key: "first_activity", label: "First Activity Logged", completed: false, completedAt: null },
+          ]
+        });
+        await storage.createFranchiseMember({
+          franchiseGroupId: group.id,
+          schoolUserId,
+          status: "active",
+          joinedAt: new Date().toISOString(),
+          inviteEmail: tenant?.email || "",
+          inviteCode,
+          schoolName: tenant?.schoolName || null,
+          onboardingChecklist: defaultChecklist,
+        });
+        if (billingMode === "franchise_managed") {
+          await db.update(tenantSettings).set({ billingMode: "franchise_managed" }).where(eq(tenantSettings.userId, schoolUserId));
+        }
+        results.push({ schoolUserId, status: "assigned" });
+      }
+      res.json({ results });
+    } catch (error) {
+      console.error("Bulk franchise assign error:", error);
+      res.status(500).json({ message: "Failed to assign schools to network" });
+    }
+  });
+
+  app.post("/api/admin/franchise/bulk-remove", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const { schoolUserIds, franchiseGroupId } = req.body;
+      if (!schoolUserIds?.length || !franchiseGroupId) {
+        return res.status(400).json({ message: "schoolUserIds and franchiseGroupId are required" });
+      }
+      const members = await storage.getFranchiseMembers(franchiseGroupId);
+      const results: any[] = [];
+
+      for (const schoolUserId of schoolUserIds) {
+        const member = members.find(m => m.schoolUserId === schoolUserId && m.status !== 'removed');
+        if (!member) {
+          results.push({ schoolUserId, status: "skipped", reason: "Not in this network" });
+          continue;
+        }
+        await storage.updateFranchiseMember(member.id, { status: "removed" });
+        const settings = await db.select().from(tenantSettings).where(eq(tenantSettings.userId, schoolUserId));
+        if (settings[0]?.billingMode === "franchise_managed") {
+          await db.update(tenantSettings).set({ billingMode: "standard" }).where(eq(tenantSettings.userId, schoolUserId));
+        }
+        results.push({ schoolUserId, status: "removed" });
+      }
+      res.json({ results });
+    } catch (error) {
+      console.error("Bulk franchise remove error:", error);
+      res.status(500).json({ message: "Failed to remove schools from network" });
+    }
+  });
+
+  app.post("/api/admin/franchise/bulk-transfer", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const { schoolUserIds, fromGroupId, toGroupId } = req.body;
+      if (!schoolUserIds?.length || !fromGroupId || !toGroupId) {
+        return res.status(400).json({ message: "schoolUserIds, fromGroupId, and toGroupId are required" });
+      }
+      const toGroup = await storage.getFranchiseGroup(toGroupId);
+      if (!toGroup) return res.status(404).json({ message: "Target franchise group not found" });
+
+      const fromMembers = await storage.getFranchiseMembers(fromGroupId);
+      const toMembers = await storage.getFranchiseMembers(toGroupId);
+      const results: any[] = [];
+
+      for (const schoolUserId of schoolUserIds) {
+        const member = fromMembers.find(m => m.schoolUserId === schoolUserId && m.status !== 'removed');
+        if (!member) {
+          results.push({ schoolUserId, status: "skipped", reason: "Not in source network" });
+          continue;
+        }
+        const alreadyInTarget = toMembers.find(m => m.schoolUserId === schoolUserId && m.status !== 'removed');
+        if (alreadyInTarget) {
+          results.push({ schoolUserId, status: "skipped", reason: "Already in target network" });
+          continue;
+        }
+        await storage.updateFranchiseMember(member.id, { status: "removed" });
+        const inviteCode = `FRN-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
+        await storage.createFranchiseMember({
+          franchiseGroupId: toGroupId,
+          schoolUserId,
+          status: "active",
+          joinedAt: new Date().toISOString(),
+          inviteEmail: member.inviteEmail,
+          inviteCode,
+          schoolName: member.schoolName,
+          onboardingChecklist: member.onboardingChecklist,
+        });
+        results.push({ schoolUserId, status: "transferred" });
+      }
+      res.json({ results });
+    } catch (error) {
+      console.error("Bulk franchise transfer error:", error);
+      res.status(500).json({ message: "Failed to transfer schools" });
+    }
+  });
+
+  // ===== Franchise Onboarding Routes =====
+
+  app.get("/api/hq/onboarding/:memberId", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const member = await storage.getFranchiseMember(req.params.memberId);
+      if (!member) return res.status(404).json({ message: "Member not found" });
+      const group = await storage.getFranchiseGroupByOwner(userId);
+      if (!group || member.franchiseGroupId !== group.id) {
+        return res.status(403).json({ message: "Not authorised" });
+      }
+      let checklist = null;
+      if (member.schoolUserId) {
+        checklist = await computeOnboardingChecklist(member.schoolUserId);
+        await storage.updateFranchiseMember(member.id, { onboardingChecklist: JSON.stringify(checklist) });
+      }
+      res.json({ memberId: member.id, schoolUserId: member.schoolUserId, checklist });
+    } catch (error) {
+      console.error("Onboarding fetch error:", error);
+      res.status(500).json({ message: "Failed to fetch onboarding" });
+    }
+  });
+
+  app.get("/api/hq/onboarding-all", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const enabled = await storage.isFranchiseEnabled(userId);
+      if (!enabled) return res.status(403).json({ message: "Franchise not enabled" });
+      const group = await storage.getFranchiseGroupByOwner(userId);
+      if (!group) return res.status(403).json({ message: "No franchise group found" });
+      const members = await storage.getFranchiseMembers(group.id);
+      const activeMembers = members.filter(m => m.status === "active" && m.schoolUserId);
+
+      const results = [];
+      for (const m of activeMembers) {
+        let checklist = null;
+        if (m.schoolUserId) {
+          checklist = await computeOnboardingChecklist(m.schoolUserId);
+          await storage.updateFranchiseMember(m.id, { onboardingChecklist: JSON.stringify(checklist) });
+        }
+        const steps = checklist?.steps || [];
+        const completed = steps.filter((s: any) => s.completed).length;
+        results.push({
+          memberId: m.id,
+          schoolUserId: m.schoolUserId,
+          schoolName: m.schoolName || m.inviteEmail,
+          totalSteps: steps.length,
+          completedSteps: completed,
+          progress: steps.length > 0 ? Math.round((completed / steps.length) * 100) : 0,
+          steps,
+        });
+      }
+      res.json(results);
+    } catch (error) {
+      console.error("Onboarding all error:", error);
+      res.status(500).json({ message: "Failed to fetch onboarding data" });
+    }
+  });
+
+  async function computeOnboardingChecklist(schoolUserId: string) {
+    const now = new Date().toISOString();
+    const staffRows = await db.select({ cnt: count() }).from(staffMembers).where(eq(staffMembers.userId, schoolUserId));
+    const studentRows = await db.select({ cnt: count() }).from(students).where(eq(students.userId, schoolUserId));
+    const attendanceRows = await db.select({ cnt: count() }).from(attendanceRecords).where(eq(attendanceRecords.userId, schoolUserId));
+    const classRows = await db.select({ cnt: count() }).from(classes).where(eq(classes.userId, schoolUserId));
+    const compDocs = await db.select({ cnt: count() }).from(vaultDocuments).where(and(eq(vaultDocuments.userId, schoolUserId), eq(vaultDocuments.isRequired, 1)));
+
+    const hasStaff = (staffRows[0]?.cnt || 0) > 0;
+    const hasStudents = (studentRows[0]?.cnt || 0) > 0;
+    const hasAttendance = (attendanceRows[0]?.cnt || 0) > 0;
+    const hasClasses = (classRows[0]?.cnt || 0) > 0;
+    const hasCompliance = (compDocs[0]?.cnt || 0) > 0;
+
+    return {
+      steps: [
+        { key: "owner_activated", label: "Owner Activated", completed: true, completedAt: now },
+        { key: "staff_added", label: "Staff Added", completed: hasStaff, completedAt: hasStaff ? now : null },
+        { key: "students_imported", label: "Students Imported", completed: hasStudents, completedAt: hasStudents ? now : null },
+        { key: "attendance_configured", label: "Attendance Configured", completed: hasClasses, completedAt: hasClasses ? now : null },
+        { key: "compliance_uploaded", label: "Compliance Docs Uploaded", completed: hasCompliance, completedAt: hasCompliance ? now : null },
+        { key: "first_activity", label: "First Activity Logged", completed: hasAttendance, completedAt: hasAttendance ? now : null },
+      ]
+    };
+  }
 
   // ===== Franchise Owner Routes =====
 
