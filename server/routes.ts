@@ -4635,6 +4635,7 @@ export async function registerRoutes(
           accessExpiresAt: settings?.accessExpiresAt || null,
           accessMode: settings?.accessMode || 'trial',
           accessStatus: settings?.accessStatus || 'active',
+          billingMode: (settings?.billingMode === 'budo_pulse' || settings?.isFree === 1) ? 'budo_pulse' : 'standard',
         };
       });
       
@@ -4816,7 +4817,7 @@ export async function registerRoutes(
     }
   });
 
-  // ===== Free Account Management (Superadmin) =====
+  // ===== Budo Pulse Access Management (Superadmin) =====
 
   app.post("/api/admin/tenants/:id/set-free", protectedRoute, requireSuperadmin, async (req, res) => {
     try {
@@ -4824,10 +4825,11 @@ export async function registerRoutes(
       const [updated] = await db.update(tenantSettings)
         .set({
           isFree: 1,
-          freeReason: reason || "Admin override",
+          billingMode: "budo_pulse",
+          freeReason: reason || "Budo Pulse access",
           freeSetBy: (req as any).user?.id,
           freeSetAt: new Date().toISOString(),
-          billingStatus: "free",
+          billingStatus: "budo_pulse",
           accessMode: "unlimited",
           accessStatus: "active",
           accessExpiresAt: null,
@@ -4836,8 +4838,8 @@ export async function registerRoutes(
         .returning();
       res.json(updated);
     } catch (error) {
-      console.error("Failed to set free account:", error);
-      res.status(500).json({ message: "Failed to set free account" });
+      console.error("Failed to set Budo Pulse access:", error);
+      res.status(500).json({ message: "Failed to set Budo Pulse access" });
     }
   });
 
@@ -4846,6 +4848,7 @@ export async function registerRoutes(
       const [updated] = await db.update(tenantSettings)
         .set({
           isFree: 0,
+          billingMode: "standard",
           freeReason: null,
           freeSetBy: null,
           freeSetAt: null,
@@ -4855,8 +4858,8 @@ export async function registerRoutes(
         .returning();
       res.json(updated);
     } catch (error) {
-      console.error("Failed to remove free status:", error);
-      res.status(500).json({ message: "Failed to remove free status" });
+      console.error("Failed to remove Budo Pulse access:", error);
+      res.status(500).json({ message: "Failed to remove Budo Pulse access" });
     }
   });
 
@@ -4870,6 +4873,7 @@ export async function registerRoutes(
         accessMode: tenantSettings.accessMode,
         accessStatus: tenantSettings.accessStatus,
         isFree: tenantSettings.isFree,
+        billingMode: tenantSettings.billingMode,
         billingStatus: tenantSettings.billingStatus,
         accessExpiresAt: tenantSettings.accessExpiresAt,
       }).from(tenantSettings);
@@ -4879,7 +4883,7 @@ export async function registerRoutes(
       const now = new Date().toISOString();
       const totalSchools = allTenants.length;
       const activeSchools = allTenants.filter(t => t.accessStatus === "active").length;
-      const freeSchools = allTenants.filter(t => t.isFree === 1 || t.accessMode === "unlimited").length;
+      const budoPulseSchools = allTenants.filter(t => t.billingMode === "budo_pulse" || t.isFree === 1).length;
       const trialSchools = allTenants.filter(t => t.accessMode === "trial" && t.accessStatus === "active").length;
       const suspendedSchools = allTenants.filter(t => t.accessStatus === "suspended").length;
       const expiredSchools = allTenants.filter(t => t.accessStatus === "expired").length;
@@ -4893,7 +4897,7 @@ export async function registerRoutes(
       res.json({
         totalSchools,
         activeSchools,
-        freeSchools,
+        budoPulseSchools,
         trialSchools,
         suspendedSchools,
         expiredSchools,

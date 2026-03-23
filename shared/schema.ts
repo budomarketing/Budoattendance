@@ -702,11 +702,12 @@ export const tenantSettings = pgTable("tenant_settings", {
   leadershipRequireOwnerApproval: integer("leadership_require_owner_approval").notNull().default(1), // 1=true, 0=false
   leadershipManagePermission: text("leadership_manage_permission").notNull().default("owner_manager"), // "owner" | "owner_manager" | "senior_staff"
   // Billing fields (additive - legacy access fields preserved above)
-  billingStatus: text("billing_status").default("none"), // "active" | "pending" | "failed" | "free" | "manual" | "none"
-  isFree: integer("is_free").default(0), // 1=free account (admin override), 0=normal
-  freeReason: text("free_reason"), // Reason for free access (admin note)
-  freeSetBy: varchar("free_set_by"), // Superadmin user id who set it free
-  freeSetAt: text("free_set_at"), // ISO timestamp when set free
+  billingStatus: text("billing_status").default("none"), // "active" | "pending" | "failed" | "budo_pulse" | "manual" | "none"
+  billingMode: text("billing_mode").default("standard"), // "standard" | "budo_pulse" — controls billing source
+  isFree: integer("is_free").default(0), // Legacy: 1=budo_pulse account, 0=normal (use billingMode instead)
+  freeReason: text("free_reason"), // Reason for Budo Pulse access (admin note)
+  freeSetBy: varchar("free_set_by"), // Superadmin user id who set Budo Pulse
+  freeSetAt: text("free_set_at"), // ISO timestamp when Budo Pulse was set
 });
 
 export const insertTenantSettingsSchema = createInsertSchema(tenantSettings).omit({ id: true });

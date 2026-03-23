@@ -156,6 +156,7 @@ interface TenantWithAccess {
   accessExpiresAt: string | null;
   accessMode: string;
   accessStatus: string;
+  billingMode: string;
 }
 
 type AccessMode = 'trial' | 'subscription' | 'unlimited';
@@ -737,9 +738,9 @@ export default function MasterDashboard() {
   const [schoolDetailOpen, setSchoolDetailOpen] = useState(false);
   const [schoolDetailId, setSchoolDetailId] = useState<string | null>(null);
   const [schoolDetailTab, setSchoolDetailTab] = useState("profile");
-  const [freeReasonInput, setFreeReasonInput] = useState("");
-  const [freeDialogOpen, setFreeDialogOpen] = useState(false);
-  const [freeDialogTenant, setFreeDialogTenant] = useState<TenantWithAccess | null>(null);
+  const [budoPulseReasonInput, setBudoPulseReasonInput] = useState("");
+  const [budoPulseDialogOpen, setBudoPulseDialogOpen] = useState(false);
+  const [budoPulseDialogTenant, setBudoPulseDialogTenant] = useState<TenantWithAccess | null>(null);
   const [accessStatusFilter, setAccessStatusFilter] = useState("all");
   const [accessModeFilter, setAccessModeFilter] = useState("all");
 
@@ -817,7 +818,7 @@ export default function MasterDashboard() {
   });
 
   const { data: dashboardSummary } = useQuery<{
-    totalSchools: number; activeSchools: number; freeSchools: number;
+    totalSchools: number; activeSchools: number; budoPulseSchools: number;
     trialSchools: number; suspendedSchools: number; expiredSchools: number;
     pastDueSchools: number; franchiseGroups: number; planBreakdown: Record<string, number>;
   }>({
@@ -904,7 +905,7 @@ export default function MasterDashboard() {
     },
   });
 
-  const setFreeMutation = useMutation({
+  const setBudoPulseMutation = useMutation({
     mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
       const res = await apiRequest("POST", `/api/admin/tenants/${id}/set-free`, { reason });
       return res.json();
@@ -912,17 +913,17 @@ export default function MasterDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants-access"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/dashboard-summary"] });
-      setFreeDialogOpen(false);
-      setFreeDialogTenant(null);
-      setFreeReasonInput("");
-      toast({ title: "Free Account Set", description: "School now has free access with no expiry." });
+      setBudoPulseDialogOpen(false);
+      setBudoPulseDialogTenant(null);
+      setBudoPulseReasonInput("");
+      toast({ title: "Budo Pulse Access Set", description: "School now has Budo Pulse access with full features and no billing." });
     },
     onError: () => {
-      toast({ title: "Failed", description: "Could not set free access.", variant: "destructive" });
+      toast({ title: "Failed", description: "Could not set Budo Pulse access.", variant: "destructive" });
     },
   });
 
-  const removeFreeMutation = useMutation({
+  const removeBudoPulseMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await apiRequest("POST", `/api/admin/tenants/${id}/remove-free`, {});
       return res.json();
@@ -930,10 +931,10 @@ export default function MasterDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/tenants-access"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/dashboard-summary"] });
-      toast({ title: "Free Status Removed", description: "School's free access has been removed. You may need to set a trial or subscription." });
+      toast({ title: "Budo Pulse Removed", description: "School's Budo Pulse access has been removed. You may need to set a trial or subscription." });
     },
     onError: () => {
-      toast({ title: "Failed", description: "Could not remove free status.", variant: "destructive" });
+      toast({ title: "Failed", description: "Could not remove Budo Pulse access.", variant: "destructive" });
     },
   });
 
@@ -1434,14 +1435,14 @@ export default function MasterDashboard() {
                   <p className="text-xs text-muted-foreground">Currently operating</p>
                 </CardContent>
               </Card>
-              <Card data-testid="card-free-schools">
+              <Card data-testid="card-budo-pulse-schools">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Free / Unlimited</CardTitle>
-                  <Gift className="h-4 w-4 text-blue-500" />
+                  <CardTitle className="text-sm font-medium">Budo Pulse</CardTitle>
+                  <Zap className="h-4 w-4 text-blue-500" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-blue-600">{dashboardSummary?.freeSchools ?? 0}</div>
-                  <p className="text-xs text-muted-foreground">Free or unlimited access</p>
+                  <div className="text-2xl font-bold text-blue-600">{dashboardSummary?.budoPulseSchools ?? 0}</div>
+                  <p className="text-xs text-muted-foreground">Budo Pulse access (£0 billed)</p>
                 </CardContent>
               </Card>
               <Card data-testid="card-trial-schools">
@@ -2435,7 +2436,7 @@ export default function MasterDashboard() {
                   Billing & Access Control
                 </CardTitle>
                 <CardDescription>
-                  Manage trial periods, subscriptions, free accounts, and access for school owners
+                  Manage trial periods, subscriptions, Budo Pulse access, and billing for school owners
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -2470,6 +2471,7 @@ export default function MasterDashboard() {
                       <SelectItem value="trial">Trial</SelectItem>
                       <SelectItem value="subscription">Subscription</SelectItem>
                       <SelectItem value="unlimited">Unlimited</SelectItem>
+                      <SelectItem value="budo_pulse">Budo Pulse</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -2502,8 +2504,12 @@ export default function MasterDashboard() {
                           if (status !== accessStatusFilter) return false;
                         }
                         if (accessModeFilter !== "all") {
-                          const mode = (tenant.accessMode || 'trial') as string;
-                          if (mode !== accessModeFilter) return false;
+                          if (accessModeFilter === "budo_pulse") {
+                            if (tenant.billingMode !== "budo_pulse") return false;
+                          } else {
+                            const mode = (tenant.accessMode || 'trial') as string;
+                            if (mode !== accessModeFilter) return false;
+                          }
                         }
                         return true;
                       })
@@ -2539,6 +2545,12 @@ export default function MasterDashboard() {
                                   <ModeIcon className="h-3 w-3" />
                                   {modeInfo.label}
                                 </Badge>
+                                {tenant.billingMode === 'budo_pulse' && (
+                                  <Badge className="bg-blue-500 text-white border-0 flex items-center gap-1">
+                                    <Zap className="h-3 w-3" />
+                                    Budo Pulse
+                                  </Badge>
+                                )}
                                 {isExpiringSoon && (
                                   <Badge variant="outline" className="text-orange-600 border-orange-300">
                                     <AlertTriangle className="h-3 w-3 mr-1" />
@@ -2596,20 +2608,34 @@ export default function MasterDashboard() {
                                 <Infinity className="h-4 w-4 mr-1" />
                                 Unlimited
                               </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                data-testid={`button-set-free-${tenant.id}`}
-                                onClick={() => {
-                                  setFreeDialogTenant(tenant);
-                                  setFreeReasonInput("");
-                                  setFreeDialogOpen(true);
-                                }}
-                                className="text-blue-600 hover:text-blue-600"
-                              >
-                                <Gift className="h-4 w-4 mr-1" />
-                                Free
-                              </Button>
+                              {tenant.billingMode === 'budo_pulse' ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  data-testid={`button-remove-budo-pulse-${tenant.id}`}
+                                  onClick={() => removeBudoPulseMutation.mutate(tenant.id)}
+                                  disabled={removeBudoPulseMutation.isPending}
+                                  className="text-orange-600 hover:text-orange-600"
+                                >
+                                  <Zap className="h-4 w-4 mr-1" />
+                                  Remove Pulse
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  data-testid={`button-set-budo-pulse-${tenant.id}`}
+                                  onClick={() => {
+                                    setBudoPulseDialogTenant(tenant);
+                                    setBudoPulseReasonInput("");
+                                    setBudoPulseDialogOpen(true);
+                                  }}
+                                  className="text-blue-600 hover:text-blue-600"
+                                >
+                                  <Zap className="h-4 w-4 mr-1" />
+                                  Budo Pulse
+                                </Button>
+                              )}
                               {accessStatus === 'active' ? (
                                 <Button
                                   variant="outline"
@@ -3421,44 +3447,47 @@ export default function MasterDashboard() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={freeDialogOpen} onOpenChange={(open) => {
-        setFreeDialogOpen(open);
-        if (!open) { setFreeDialogTenant(null); setFreeReasonInput(""); }
+      <Dialog open={budoPulseDialogOpen} onOpenChange={(open) => {
+        setBudoPulseDialogOpen(open);
+        if (!open) { setBudoPulseDialogTenant(null); setBudoPulseReasonInput(""); }
       }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Set Free Account</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5 text-blue-500" />
+              Set Budo Pulse Access
+            </DialogTitle>
             <DialogDescription>
-              Grant free access to {freeDialogTenant?.schoolName || freeDialogTenant?.email}. This will set unlimited access with no expiry and mark the account as free.
+              Grant Budo Pulse access to {budoPulseDialogTenant?.schoolName || budoPulseDialogTenant?.email}. This provides full access to their assigned plan features with £0 billing.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>Reason for Free Access</Label>
+              <Label>Reason for Budo Pulse Access</Label>
               <Input
-                data-testid="input-free-reason"
+                data-testid="input-budo-pulse-reason"
                 placeholder="e.g. Beta tester, Partner school, Demo account..."
-                value={freeReasonInput}
-                onChange={(e) => setFreeReasonInput(e.target.value)}
+                value={budoPulseReasonInput}
+                onChange={(e) => setBudoPulseReasonInput(e.target.value)}
               />
             </div>
             <p className="text-sm text-muted-foreground">
-              The school will have full access to their current plan features without any time limit. You can remove free status later if needed.
+              The school will retain full access to all features in their current plan with no billing. Their plan will not change. You can remove Budo Pulse access later if needed.
             </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setFreeDialogOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setBudoPulseDialogOpen(false)}>Cancel</Button>
             <Button
-              data-testid="button-confirm-free"
+              data-testid="button-confirm-budo-pulse"
               onClick={() => {
-                if (freeDialogTenant) {
-                  setFreeMutation.mutate({ id: freeDialogTenant.id, reason: freeReasonInput || "No reason provided" });
+                if (budoPulseDialogTenant) {
+                  setBudoPulseMutation.mutate({ id: budoPulseDialogTenant.id, reason: budoPulseReasonInput || "Budo Pulse access" });
                 }
               }}
-              disabled={setFreeMutation.isPending}
+              disabled={setBudoPulseMutation.isPending}
             >
-              {setFreeMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Set Free
+              {setBudoPulseMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Set Budo Pulse Access
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -3518,8 +3547,13 @@ export default function MasterDashboard() {
                     </Badge>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-muted-foreground text-xs">Free Account</Label>
-                    <p className="font-medium">{schoolDetailProfile.settings?.isFree ? `Yes — ${schoolDetailProfile.settings.freeReason || 'No reason'}` : 'No'}</p>
+                    <Label className="text-muted-foreground text-xs">Budo Pulse</Label>
+                    <p className="font-medium">{(schoolDetailProfile.settings?.billingMode === 'budo_pulse' || schoolDetailProfile.settings?.isFree) ? (
+                      <span className="flex items-center gap-1">
+                        <Zap className="h-3.5 w-3.5 text-blue-500" />
+                        Yes — {schoolDetailProfile.settings.freeReason || 'Budo Pulse access'}
+                      </span>
+                    ) : 'No'}</p>
                   </div>
                 </div>
                 {schoolDetailProfile.usage && (
