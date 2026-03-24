@@ -548,6 +548,46 @@ function GhlAppointmentSyncCard() {
             </div>
           </div>
 
+          {form.ghlLocationId && form.inboundWebhookSecret && (
+            <div className="p-4 rounded-lg border-2 border-green-200 bg-green-50 dark:bg-green-950/30 dark:border-green-800 space-y-3">
+              <h4 className="text-sm font-semibold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-green-600" />
+                Copy These Into Your GHL Workflow
+              </h4>
+              <div>
+                <Label className="text-xs text-muted-foreground">Webhook URL</Label>
+                <div className="flex gap-2 mt-1">
+                  <Input readOnly value={webhookUrl} className="font-mono text-xs bg-background" data-testid="input-ghl-webhook-url" />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-shrink-0"
+                    onClick={() => { navigator.clipboard.writeText(webhookUrl); toast({ title: "Copied!", description: "Webhook URL copied to clipboard" }); }}
+                    data-testid="button-copy-webhook-url"
+                  >
+                    <Copy className="w-3.5 h-3.5 mr-1" /> Copy
+                  </Button>
+                </div>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Header (add as Custom Header in GHL)</Label>
+                <div className="flex gap-2 mt-1">
+                  <Input readOnly value={`X-AP-SECRET: ${form.inboundWebhookSecret}`} className="font-mono text-xs bg-background" data-testid="input-ghl-header-value" />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-shrink-0"
+                    onClick={() => { navigator.clipboard.writeText(form.inboundWebhookSecret); toast({ title: "Copied!", description: "Webhook secret copied to clipboard" }); }}
+                    data-testid="button-copy-webhook-secret"
+                  >
+                    <Copy className="w-3.5 h-3.5 mr-1" /> Copy
+                  </Button>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">Paste the URL and header into each GHL workflow action (Appointment Booked, Cancelled, No Show).</p>
+            </div>
+          )}
+
           <div className="pt-2 border-t space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-medium">Calendar → Programme Mapping</h4>
