@@ -3977,6 +3977,7 @@ export async function registerRoutes(
   // GoHighLevel API Proxy Routes
   const GHL_BASE = "https://services.leadconnectorhq.com";
   const GHL_VERSION = "2021-07-28";
+  const GHL_V2_VERSION = "2021-04-15";
 
   app.get("/api/ghl/tags", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
     try {
@@ -4098,43 +4099,85 @@ export async function registerRoutes(
       const filterByTags = selectedTags.length > 0;
 
       let allContacts: any[] = [];
-      let startAfterId: string | undefined;
+      const ghlHeaders = {
+        Authorization: `Bearer ${integration.apiKey}`,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      };
+
+      // Try V2 search endpoint first (works with newer tokens)
+      let useSearch = true;
+      let page = 1;
       let hasMore = true;
 
       while (hasMore) {
-        const params = new URLSearchParams({
-          locationId,
-          limit: "100",
-        });
-        if (startAfterId) params.set("startAfterId", startAfterId);
+        let contacts: any[] = [];
+        let total = 0;
 
-        const response = await fetch(`${GHL_BASE}/contacts/?${params.toString()}`, {
-          headers: {
-            Authorization: `Bearer ${integration.apiKey}`,
-            Version: GHL_VERSION,
-            Accept: "application/json",
-          },
-        });
+        if (useSearch) {
+          const searchBody: any = { locationId, page, pageLimit: 100 };
+          const searchResp = await fetch(`${GHL_BASE}/contacts/search`, {
+            method: "POST",
+            headers: { ...ghlHeaders, Version: GHL_V2_VERSION },
+            body: JSON.stringify(searchBody),
+          });
 
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error("GHL contacts error:", response.status, errorText);
-          return res.status(response.status).json({ message: `GoHighLevel API error: ${response.statusText}` });
+          if (searchResp.ok) {
+            const searchData = await searchResp.json();
+            contacts = searchData.contacts || [];
+            total = searchData.total || 0;
+          } else {
+            const errText = await searchResp.text();
+            console.log("[GHL sync] Search endpoint failed:", searchResp.status, errText);
+
+            // Try with the older version header
+            const retryResp = await fetch(`${GHL_BASE}/contacts/search`, {
+              method: "POST",
+              headers: { ...ghlHeaders, Version: GHL_VERSION },
+              body: JSON.stringify(searchBody),
+            });
+
+            if (retryResp.ok) {
+              const retryData = await retryResp.json();
+              contacts = retryData.contacts || [];
+              total = retryData.total || 0;
+            } else {
+              console.log("[GHL sync] Search with old version also failed, trying legacy GET...");
+              useSearch = false;
+            }
+          }
         }
 
-        const data = await response.json();
-        const contacts = data.contacts || [];
+        if (!useSearch) {
+          // Fallback to legacy GET contacts endpoint
+          const params = new URLSearchParams({ locationId, limit: "100" });
+          if (page > 1) params.set("startAfterId", allContacts[allContacts.length - 1]?.id || "");
+          const legacyResp = await fetch(`${GHL_BASE}/contacts/?${params.toString()}`, {
+            headers: { ...ghlHeaders, Version: GHL_VERSION },
+          });
+
+          if (!legacyResp.ok) {
+            const errorText = await legacyResp.text();
+            console.error("[GHL sync] All endpoints failed:", legacyResp.status, errorText);
+            return res.status(legacyResp.status).json({
+              message: `GoHighLevel API error (${legacyResp.status}). Please check that your API key is valid and has contacts permissions. You may need to regenerate it in GoHighLevel Settings.`,
+            });
+          }
+          const legacyData = await legacyResp.json();
+          contacts = legacyData.contacts || [];
+        }
+
         allContacts = allContacts.concat(contacts);
 
-        if (contacts.length < 100 || !data.meta?.nextPageUrl) {
-          hasMore = false;
+        if (useSearch) {
+          if (page * 100 >= total || contacts.length < 100) hasMore = false;
+          else page++;
         } else {
-          startAfterId = contacts[contacts.length - 1]?.id;
+          if (contacts.length < 100) hasMore = false;
+          else page++;
         }
 
-        if (allContacts.length > 5000) {
-          hasMore = false;
-        }
+        if (allContacts.length > 5000) hasMore = false;
       }
 
       let filteredContacts = allContacts;
