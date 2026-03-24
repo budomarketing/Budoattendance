@@ -4337,6 +4337,25 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/ghl/update-key", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { apiKey } = req.body;
+      if (!apiKey || typeof apiKey !== "string" || apiKey.trim().length < 10) {
+        return res.status(400).json({ message: "Please provide a valid API key" });
+      }
+      const existing = await storage.getIntegration(userId, "gohighlevel");
+      if (!existing) {
+        return res.status(404).json({ message: "GoHighLevel integration not found. Please set it up in Settings first." });
+      }
+      await db.update(integrations).set({ apiKey: apiKey.trim() }).where(eq(integrations.id, existing.id));
+      res.json({ message: "API key updated successfully" });
+    } catch (error) {
+      console.error("Error updating GHL API key:", error);
+      res.status(500).json({ message: "Failed to update API key" });
+    }
+  });
+
   // Notification Settings Routes (uses integrations table with provider="notifications")
   app.get("/api/integration-settings/notifications", protectedRoute, async (req, res) => {
     try {

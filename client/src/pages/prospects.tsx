@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient as qc } from "@/lib/queryClient";
-import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2, ChevronLeft, ChevronRight, Trash2, MoreHorizontal, Download, X } from "lucide-react";
+import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2, ChevronLeft, ChevronRight, Trash2, MoreHorizontal, Download, X, Key } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DndContext, DragOverlay, closestCenter, PointerSensor, useSensor, useSensors, type DragStartEvent, type DragEndEvent, type DragOverEvent, useDroppable } from "@dnd-kit/core";
 import { useDraggable } from "@dnd-kit/core";
@@ -153,6 +153,9 @@ export default function Prospects() {
   const [ghlSyncAll, setGhlSyncAll] = useState(true);
   const [ghlTestResult, setGhlTestResult] = useState<any>(null);
   const [ghlTesting, setGhlTesting] = useState(false);
+  const [ghlNewKey, setGhlNewKey] = useState("");
+  const [ghlUpdatingKey, setGhlUpdatingKey] = useState(false);
+  const [ghlShowKeyUpdate, setGhlShowKeyUpdate] = useState(false);
 
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 8 } });
   const sensors = useSensors(pointerSensor);
@@ -1480,7 +1483,7 @@ export default function Prospects() {
 
       <Dialog open={showGhlSyncDialog} onOpenChange={(open) => {
         setShowGhlSyncDialog(open);
-        if (!open) { setGhlSelectedTags(new Set()); setGhlTagInput(""); setGhlSyncAll(true); setGhlSyncStage("NEW_LEAD"); setGhlTestResult(null); }
+        if (!open) { setGhlSelectedTags(new Set()); setGhlTagInput(""); setGhlSyncAll(true); setGhlSyncStage("NEW_LEAD"); setGhlTestResult(null); setGhlShowKeyUpdate(false); setGhlNewKey(""); }
       }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -1517,13 +1520,50 @@ export default function Prospects() {
               )}
             </div>
             {ghlTestResult && !ghlTestResult.ok && (
-              <div className="p-3 rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/30 text-sm space-y-1">
-                <p className="font-medium text-red-700">Connection failed</p>
-                {ghlTestResult.error && <p className="text-red-600 text-xs">{ghlTestResult.error}</p>}
-                {ghlTestResult.attempts?.map((a: any, i: number) => (
-                  <p key={i} className="text-xs text-red-600">{a.endpoint}: {a.status} — {typeof a.body === 'string' ? a.body.substring(0, 100) : JSON.stringify(a.body).substring(0, 100)}</p>
-                ))}
-                <p className="text-xs text-muted-foreground mt-1">Check your API key in Settings → Integrations → GoHighLevel</p>
+              <div className="p-3 rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/30 text-sm space-y-2">
+                <p className="font-medium text-red-700">Connection failed — API key rejected by GoHighLevel</p>
+                <p className="text-xs text-muted-foreground">The stored key may have expired. Paste a fresh key below to update it.</p>
+                {!ghlShowKeyUpdate ? (
+                  <Button variant="outline" size="sm" onClick={() => setGhlShowKeyUpdate(true)} data-testid="button-show-update-key">
+                    <Key className="w-3 h-3 mr-1" /> Update API Key
+                  </Button>
+                ) : (
+                  <div className="space-y-2">
+                    <Input
+                      type="password"
+                      value={ghlNewKey}
+                      onChange={(e) => setGhlNewKey(e.target.value)}
+                      placeholder="Paste your GHL API key or Private Integration Token..."
+                      data-testid="input-ghl-new-key"
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        disabled={!ghlNewKey.trim() || ghlUpdatingKey}
+                        onClick={async () => {
+                          setGhlUpdatingKey(true);
+                          try {
+                            await apiRequest("PATCH", "/api/ghl/update-key", { apiKey: ghlNewKey.trim() });
+                            setGhlNewKey("");
+                            setGhlShowKeyUpdate(false);
+                            setGhlTestResult(null);
+                            toast({ title: "API key updated", description: "Hit Test Connection to verify it works." });
+                          } catch (err: any) {
+                            toast({ title: "Error", description: err.message, variant: "destructive" });
+                          }
+                          setGhlUpdatingKey(false);
+                        }}
+                        data-testid="button-save-ghl-key"
+                      >
+                        {ghlUpdatingKey ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : null}
+                        Save Key
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => { setGhlShowKeyUpdate(false); setGhlNewKey(""); }}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
             {ghlTestResult && ghlTestResult.ok && (
