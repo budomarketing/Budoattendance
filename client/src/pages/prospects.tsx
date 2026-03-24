@@ -13,7 +13,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient as qc } from "@/lib/queryClient";
-import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2, ChevronLeft, ChevronRight, Trash2, MoreHorizontal } from "lucide-react";
+import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2, ChevronLeft, ChevronRight, Trash2, MoreHorizontal, Download } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DndContext, DragOverlay, closestCenter, PointerSensor, useSensor, useSensors, type DragStartEvent, type DragEndEvent, type DragOverEvent, useDroppable } from "@dnd-kit/core";
 import { useDraggable } from "@dnd-kit/core";
 import type { Prospect, PipelineStage, TrialType, TrialBooking, ProspectOutcome, ClassSession } from "@shared/schema";
@@ -145,6 +146,9 @@ export default function Prospects() {
   const [isEditing, setIsEditing] = useState(false);
   const [newTrialType, setNewTrialType] = useState({ name: "", trialKind: "FREE", price: "", paymentLink: "", durationMode: "ONE_CLASS", durationValue: 0 });
   const [draggedProspect, setDraggedProspect] = useState<Prospect | null>(null);
+  const [showGhlSyncDialog, setShowGhlSyncDialog] = useState(false);
+  const [ghlSelectedTags, setGhlSelectedTags] = useState<Set<string>>(new Set());
+  const [ghlSyncStage, setGhlSyncStage] = useState("NEW_LEAD");
 
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 8 } });
   const sensors = useSensors(pointerSensor);
@@ -174,6 +178,37 @@ export default function Prospects() {
   const { data: kpis } = useQuery<KpiData>({ queryKey: ["/api/prospects-kpis"] });
   const { data: trialTypes = [] } = useQuery<TrialType[]>({ queryKey: ["/api/trial-types"] });
   const { data: classes = [] } = useQuery<ClassSession[]>({ queryKey: ["/api/classes"] });
+
+  const { data: ghlTags = [], isLoading: ghlTagsLoading } = useQuery<string[]>({
+    queryKey: ["/api/ghl/tags"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/ghl/tags");
+      const data = await res.json();
+      return data.tags || [];
+    },
+    enabled: showGhlSyncDialog,
+  });
+
+  const ghlSyncMutation = useMutation({
+    mutationFn: async (data: { selectedTags: string[]; stage: string }) => {
+      const res = await apiRequest("POST", "/api/ghl/sync-contacts", data);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/prospects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/prospects-kpis"] });
+      toast({
+        title: "GHL Sync Complete",
+        description: `${data.synced} prospect(s) imported, ${data.skipped} skipped (already exist).`,
+      });
+      setShowGhlSyncDialog(false);
+      setGhlSelectedTags(new Set());
+      setGhlSyncStage("NEW_LEAD");
+    },
+    onError: (error: any) => {
+      toast({ title: "Sync Failed", description: error.message || "Could not pull contacts from GoHighLevel", variant: "destructive" });
+    },
+  });
 
   const { data: trialBookings = [] } = useQuery<TrialBooking[]>({
     queryKey: ["/api/trial-bookings/prospect", selectedProspect?.id],
@@ -460,9 +495,14 @@ export default function Prospects() {
           <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight" data-testid="text-prospects-title">Prospects</h1>
           <p className="text-muted-foreground">Manage leads, trials, and conversions</p>
         </div>
-        <Button onClick={() => setShowAddDialog(true)} data-testid="button-add-prospect">
-          <Plus className="w-4 h-4 mr-2" /> Add Prospect
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setShowGhlSyncDialog(true)} data-testid="button-pull-ghl">
+            <Download className="w-4 h-4 mr-2" /> Pull from GHL
+          </Button>
+          <Button onClick={() => setShowAddDialog(true)} data-testid="button-add-prospect">
+            <Plus className="w-4 h-4 mr-2" /> Add Prospect
+          </Button>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -1437,6 +1477,71 @@ export default function Prospects() {
             >
               {(createTrialTypeMutation.isPending || updateTrialTypeMutation.isPending) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {editingTrialType ? "Save Changes" : "Create Trial Type"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showGhlSyncDialog} onOpenChange={setShowGhlSyncDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Pull Prospects from GoHighLevel</DialogTitle>
+            <DialogDescription>Select tags to filter which contacts to import as prospects.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Filter by Tags</Label>
+              {ghlTagsLoading ? (
+                <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading tags...
+                </div>
+              ) : ghlTags.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-2">No tags found. Make sure GoHighLevel is connected in Settings.</p>
+              ) : (
+                <div className="max-h-48 overflow-y-auto border rounded-lg p-3 mt-1 space-y-2">
+                  {ghlTags.map((tag) => (
+                    <div key={tag} className="flex items-center gap-2">
+                      <Checkbox
+                        id={`ghl-tag-${tag}`}
+                        checked={ghlSelectedTags.has(tag)}
+                        onCheckedChange={(checked) => {
+                          const next = new Set(ghlSelectedTags);
+                          if (checked) next.add(tag); else next.delete(tag);
+                          setGhlSelectedTags(next);
+                        }}
+                        data-testid={`checkbox-ghl-tag-${tag}`}
+                      />
+                      <Label htmlFor={`ghl-tag-${tag}`} className="text-sm cursor-pointer">{tag}</Label>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div>
+              <Label>Import as Stage</Label>
+              <Select value={ghlSyncStage} onValueChange={setGhlSyncStage}>
+                <SelectTrigger data-testid="select-ghl-stage">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NEW_LEAD">New Lead</SelectItem>
+                  <SelectItem value="CONTACTED">Contacted</SelectItem>
+                  <SelectItem value="TRIAL_BOOKED">Trial Booked</SelectItem>
+                  <SelectItem value="TRIAL_ATTENDED">Trial Attended</SelectItem>
+                  <SelectItem value="FOLLOW_UP">Follow Up</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowGhlSyncDialog(false)}>Cancel</Button>
+            <Button
+              disabled={ghlSelectedTags.size === 0 || ghlSyncMutation.isPending}
+              onClick={() => ghlSyncMutation.mutate({ selectedTags: Array.from(ghlSelectedTags), stage: ghlSyncStage })}
+              data-testid="button-ghl-sync-submit"
+            >
+              {ghlSyncMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Pull Contacts
             </Button>
           </DialogFooter>
         </DialogContent>
