@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient as qc } from "@/lib/queryClient";
-import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2, ChevronLeft, ChevronRight, Trash2, MoreHorizontal, Download } from "lucide-react";
+import { Plus, Search, Eye, Edit, Users, UserPlus, CalendarPlus, ArrowRightCircle, Loader2, PhoneCall, CheckCircle2, ChevronLeft, ChevronRight, Trash2, MoreHorizontal, Download, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DndContext, DragOverlay, closestCenter, PointerSensor, useSensor, useSensors, type DragStartEvent, type DragEndEvent, type DragOverEvent, useDroppable } from "@dnd-kit/core";
 import { useDraggable } from "@dnd-kit/core";
@@ -149,6 +149,8 @@ export default function Prospects() {
   const [showGhlSyncDialog, setShowGhlSyncDialog] = useState(false);
   const [ghlSelectedTags, setGhlSelectedTags] = useState<Set<string>>(new Set());
   const [ghlSyncStage, setGhlSyncStage] = useState("NEW_LEAD");
+  const [ghlTagInput, setGhlTagInput] = useState("");
+  const [ghlSyncAll, setGhlSyncAll] = useState(true);
 
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 8 } });
   const sensors = useSensors(pointerSensor);
@@ -179,16 +181,6 @@ export default function Prospects() {
   const { data: trialTypes = [] } = useQuery<TrialType[]>({ queryKey: ["/api/trial-types"] });
   const { data: classes = [] } = useQuery<ClassSession[]>({ queryKey: ["/api/classes"] });
 
-  const { data: ghlTags = [], isLoading: ghlTagsLoading } = useQuery<string[]>({
-    queryKey: ["/api/ghl/tags"],
-    queryFn: async () => {
-      const res = await apiRequest("GET", "/api/ghl/tags");
-      const data = await res.json();
-      return data.tags || [];
-    },
-    enabled: showGhlSyncDialog,
-  });
-
   const ghlSyncMutation = useMutation({
     mutationFn: async (data: { selectedTags: string[]; stage: string }) => {
       const res = await apiRequest("POST", "/api/ghl/sync-contacts", data);
@@ -199,11 +191,13 @@ export default function Prospects() {
       queryClient.invalidateQueries({ queryKey: ["/api/prospects-kpis"] });
       toast({
         title: "GHL Sync Complete",
-        description: `${data.synced} prospect(s) imported, ${data.skipped} skipped (already exist).`,
+        description: `${data.synced} prospect(s) imported, ${data.skipped} skipped (already exist). ${data.totalFetched} total contacts found in GHL.`,
       });
       setShowGhlSyncDialog(false);
       setGhlSelectedTags(new Set());
       setGhlSyncStage("NEW_LEAD");
+      setGhlTagInput("");
+      setGhlSyncAll(true);
     },
     onError: (error: any) => {
       toast({ title: "Sync Failed", description: error.message || "Could not pull contacts from GoHighLevel", variant: "destructive" });
@@ -1482,41 +1476,87 @@ export default function Prospects() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showGhlSyncDialog} onOpenChange={setShowGhlSyncDialog}>
+      <Dialog open={showGhlSyncDialog} onOpenChange={(open) => {
+        setShowGhlSyncDialog(open);
+        if (!open) { setGhlSelectedTags(new Set()); setGhlTagInput(""); setGhlSyncAll(true); setGhlSyncStage("NEW_LEAD"); }
+      }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Pull Prospects from GoHighLevel</DialogTitle>
-            <DialogDescription>Select tags to filter which contacts to import as prospects.</DialogDescription>
+            <DialogDescription>Import contacts from GHL into your prospects pipeline.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <Label>Filter by Tags</Label>
-              {ghlTagsLoading ? (
-                <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Loading tags...
-                </div>
-              ) : ghlTags.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-2">No tags found. Make sure GoHighLevel is connected in Settings.</p>
-              ) : (
-                <div className="max-h-48 overflow-y-auto border rounded-lg p-3 mt-1 space-y-2">
-                  {ghlTags.map((tag) => (
-                    <div key={tag} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`ghl-tag-${tag}`}
-                        checked={ghlSelectedTags.has(tag)}
-                        onCheckedChange={(checked) => {
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="ghl-sync-all"
+                  checked={ghlSyncAll}
+                  onCheckedChange={(checked) => {
+                    setGhlSyncAll(!!checked);
+                    if (checked) setGhlSelectedTags(new Set());
+                  }}
+                  data-testid="checkbox-ghl-sync-all"
+                />
+                <Label htmlFor="ghl-sync-all" className="cursor-pointer font-medium">Sync all contacts</Label>
+              </div>
+
+              {!ghlSyncAll && (
+                <div className="space-y-2 pl-6">
+                  <Label className="text-sm">Filter by tags (type and press Enter)</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      value={ghlTagInput}
+                      onChange={(e) => setGhlTagInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && ghlTagInput.trim()) {
+                          e.preventDefault();
                           const next = new Set(ghlSelectedTags);
-                          if (checked) next.add(tag); else next.delete(tag);
+                          next.add(ghlTagInput.trim());
                           setGhlSelectedTags(next);
-                        }}
-                        data-testid={`checkbox-ghl-tag-${tag}`}
-                      />
-                      <Label htmlFor={`ghl-tag-${tag}`} className="text-sm cursor-pointer">{tag}</Label>
+                          setGhlTagInput("");
+                        }
+                      }}
+                      placeholder="e.g. Trial, New Lead..."
+                      data-testid="input-ghl-tag"
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!ghlTagInput.trim()}
+                      onClick={() => {
+                        if (ghlTagInput.trim()) {
+                          const next = new Set(ghlSelectedTags);
+                          next.add(ghlTagInput.trim());
+                          setGhlSelectedTags(next);
+                          setGhlTagInput("");
+                        }
+                      }}
+                      data-testid="button-add-ghl-tag"
+                    >
+                      Add
+                    </Button>
+                  </div>
+                  {ghlSelectedTags.size > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {Array.from(ghlSelectedTags).map((tag) => (
+                        <Badge key={tag} variant="secondary" className="gap-1 cursor-pointer" onClick={() => {
+                          const next = new Set(ghlSelectedTags);
+                          next.delete(tag);
+                          setGhlSelectedTags(next);
+                        }}>
+                          {tag}
+                          <X className="w-3 h-3" />
+                        </Badge>
+                      ))}
                     </div>
-                  ))}
+                  )}
+                  {ghlSelectedTags.size === 0 && (
+                    <p className="text-xs text-muted-foreground">Add at least one tag to filter, or switch to "Sync all contacts".</p>
+                  )}
                 </div>
               )}
             </div>
+
             <div>
               <Label>Import as Stage</Label>
               <Select value={ghlSyncStage} onValueChange={setGhlSyncStage}>
@@ -1536,12 +1576,15 @@ export default function Prospects() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowGhlSyncDialog(false)}>Cancel</Button>
             <Button
-              disabled={ghlSelectedTags.size === 0 || ghlSyncMutation.isPending}
-              onClick={() => ghlSyncMutation.mutate({ selectedTags: Array.from(ghlSelectedTags), stage: ghlSyncStage })}
+              disabled={(!ghlSyncAll && ghlSelectedTags.size === 0) || ghlSyncMutation.isPending}
+              onClick={() => ghlSyncMutation.mutate({
+                selectedTags: ghlSyncAll ? [] : Array.from(ghlSelectedTags),
+                stage: ghlSyncStage,
+              })}
               data-testid="button-ghl-sync-submit"
             >
               {ghlSyncMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Pull Contacts
+              {ghlSyncAll ? "Pull All Contacts" : "Pull Filtered Contacts"}
             </Button>
           </DialogFooter>
         </DialogContent>

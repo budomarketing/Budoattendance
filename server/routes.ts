@@ -4084,7 +4084,7 @@ export async function registerRoutes(
       const userId = getUserId(req);
       const integration = await storage.getIntegration(userId, "gohighlevel");
       if (!integration?.apiKey || !integration.isEnabled) {
-        return res.status(400).json({ message: "GoHighLevel is not connected or enabled" });
+        return res.status(400).json({ message: "GoHighLevel is not connected or enabled. Please check your API key in Settings > Integrations." });
       }
       const metadata = integration.metadata ? JSON.parse(integration.metadata) : {};
       const locationId = metadata.locationId;
@@ -4093,11 +4093,9 @@ export async function registerRoutes(
       }
 
       const { selectedTags = [], stage = "NEW_LEAD" } = req.body;
-      if (!selectedTags.length) {
-        return res.status(400).json({ message: "Please select at least one tag to sync" });
-      }
       const validStages = ["NEW_LEAD", "CONTACTED", "TRIAL_BOOKED", "TRIAL_ATTENDED", "FOLLOW_UP"];
       const prospectStage = validStages.includes(stage) ? stage : "NEW_LEAD";
+      const filterByTags = selectedTags.length > 0;
 
       let allContacts: any[] = [];
       let startAfterId: string | undefined;
@@ -4139,11 +4137,14 @@ export async function registerRoutes(
         }
       }
 
-      const selectedTagNames = selectedTags.map((t: string) => t.toLowerCase());
-      const filteredContacts = allContacts.filter((contact: any) => {
-        const contactTags = (contact.tags || []).map((t: string) => t.toLowerCase());
-        return selectedTagNames.some((tag: string) => contactTags.includes(tag));
-      });
+      let filteredContacts = allContacts;
+      if (filterByTags) {
+        const selectedTagNames = selectedTags.map((t: string) => t.toLowerCase());
+        filteredContacts = allContacts.filter((contact: any) => {
+          const contactTags = (contact.tags || []).map((t: string) => t.toLowerCase());
+          return selectedTagNames.some((tag: string) => contactTags.includes(tag));
+        });
+      }
 
       const existingProspects = await storage.getProspects(userId);
       const existingEmails = new Set(existingProspects.map(p => p.email?.toLowerCase()).filter(Boolean));
