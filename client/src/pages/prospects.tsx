@@ -132,6 +132,7 @@ export default function Prospects() {
   const [stageFilter, setStageFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sourceFilter, setSourceFilter] = useState("all");
+  const clearSelection = () => setSelectedIds(new Set());
 
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showDetailDialog, setShowDetailDialog] = useState(false);
@@ -156,6 +157,9 @@ export default function Prospects() {
   const [ghlNewKey, setGhlNewKey] = useState("");
   const [ghlUpdatingKey, setGhlUpdatingKey] = useState(false);
   const [ghlShowKeyUpdate, setGhlShowKeyUpdate] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [showDeleteExternalDialog, setShowDeleteExternalDialog] = useState(false);
 
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 8 } });
   const sensors = useSensors(pointerSensor);
@@ -366,7 +370,9 @@ export default function Prospects() {
         `${p.firstName} ${p.lastName}`.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesStage = stageFilter === "all" || p.stage === stageFilter;
       const matchesStatus = statusFilter === "all" || p.status === statusFilter;
-      const matchesSource = sourceFilter === "all" || (p as any).source === sourceFilter;
+      const matchesSource = sourceFilter === "all"
+        || (sourceFilter === "ghl" && (p.leadSource === "GO_HIGH_LEVEL" || p.leadSource === "GHL_APPOINTMENT"))
+        || (sourceFilter !== "ghl" && (p as any).source === sourceFilter);
       return matchesSearch && matchesStage && matchesStatus && matchesSource;
     });
   }, [prospects, searchTerm, stageFilter, statusFilter, sourceFilter]);
@@ -555,7 +561,7 @@ export default function Prospects() {
                     data-testid="input-search-prospects"
                   />
                 </div>
-                <Select value={stageFilter} onValueChange={setStageFilter}>
+                <Select value={stageFilter} onValueChange={(v) => { setStageFilter(v); clearSelection(); }}>
                   <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-stage-filter">
                     <SelectValue placeholder="All Stages" />
                   </SelectTrigger>
@@ -566,7 +572,7 @@ export default function Prospects() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); clearSelection(); }}>
                   <SelectTrigger className="w-full sm:w-[160px]" data-testid="select-status-filter">
                     <SelectValue placeholder="All Statuses" />
                   </SelectTrigger>
@@ -577,24 +583,85 @@ export default function Prospects() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Select value={sourceFilter} onValueChange={setSourceFilter}>
+                <Select value={sourceFilter} onValueChange={(v) => { setSourceFilter(v); clearSelection(); }}>
                   <SelectTrigger className="w-full sm:w-[160px]" data-testid="select-source-filter">
                     <SelectValue placeholder="All Sources" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Sources</SelectItem>
                     <SelectItem value="manual">Manual</SelectItem>
+                    <SelectItem value="ghl">GoHighLevel</SelectItem>
                     <SelectItem value="budo_pulse">Budo Pulse</SelectItem>
                     <SelectItem value="import">Import</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+              {selectedIds.size > 0 && (
+                <div className="flex items-center gap-3 mt-3 p-3 rounded-lg border bg-muted/50">
+                  <span className="text-sm font-medium">{selectedIds.size} selected</span>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    disabled={bulkDeleting}
+                    onClick={async () => {
+                      if (!confirm(`Delete ${selectedIds.size} selected prospect(s)? This cannot be undone.`)) return;
+                      setBulkDeleting(true);
+                      try {
+                        await apiRequest("POST", "/api/prospects/bulk-delete", { ids: Array.from(selectedIds) });
+                        toast({ title: "Deleted", description: `${selectedIds.size} prospect(s) removed.` });
+                        setSelectedIds(new Set());
+                        qc.invalidateQueries({ queryKey: ["/api/prospects"] });
+                      } catch (err: any) {
+                        toast({ title: "Error", description: err.message, variant: "destructive" });
+                      }
+                      setBulkDeleting(false);
+                    }}
+                    data-testid="button-bulk-delete"
+                  >
+                    {bulkDeleting ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Trash2 className="w-3 h-3 mr-1" />}
+                    Delete Selected
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())} data-testid="button-clear-selection">
+                    Clear
+                  </Button>
+                </div>
+              )}
+              {(() => {
+                const ghlCount = prospects.filter(p => p.leadSource === "GO_HIGH_LEVEL" || p.leadSource === "GHL_APPOINTMENT").length;
+                return ghlCount > 0 ? (
+                  <div className="flex items-center gap-2 mt-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-destructive border-destructive/30 hover:bg-destructive/10"
+                      onClick={() => setShowDeleteExternalDialog(true)}
+                      data-testid="button-delete-all-ghl"
+                    >
+                      <Trash2 className="w-3 h-3 mr-1" />
+                      Delete All GHL Prospects ({ghlCount})
+                    </Button>
+                  </div>
+                ) : null;
+              })()}
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead className="w-10">
+                        <Checkbox
+                          checked={filteredProspects.length > 0 && filteredProspects.every(p => selectedIds.has(p.id))}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setSelectedIds(new Set(filteredProspects.map(p => p.id)));
+                            } else {
+                              setSelectedIds(new Set());
+                            }
+                          }}
+                          data-testid="checkbox-select-all"
+                        />
+                      </TableHead>
                       <TableHead>Name</TableHead>
                       <TableHead>Contact</TableHead>
                       <TableHead className="hidden sm:table-cell">Age Group</TableHead>
@@ -608,7 +675,7 @@ export default function Prospects() {
                   <TableBody>
                     {filteredProspects.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                           No prospects found
                         </TableCell>
                       </TableRow>
@@ -616,15 +683,30 @@ export default function Prospects() {
                       filteredProspects.map(p => (
                         <TableRow
                           key={p.id}
-                          className="cursor-pointer hover:bg-muted/50"
+                          className={`cursor-pointer hover:bg-muted/50 ${selectedIds.has(p.id) ? "bg-primary/5" : ""}`}
                           onClick={() => openDetail(p)}
                           data-testid={`row-prospect-${p.id}`}
                         >
+                          <TableCell className="w-10" onClick={e => e.stopPropagation()}>
+                            <Checkbox
+                              checked={selectedIds.has(p.id)}
+                              onCheckedChange={(checked) => {
+                                const next = new Set(selectedIds);
+                                if (checked) next.add(p.id);
+                                else next.delete(p.id);
+                                setSelectedIds(next);
+                              }}
+                              data-testid={`checkbox-prospect-${p.id}`}
+                            />
+                          </TableCell>
                           <TableCell className="font-medium">
                             <div className="flex items-center gap-2">
                               {p.firstName} {p.lastName}
                               {(p as any).source === "budo_pulse" && (
                                 <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950 dark:text-purple-300 dark:border-purple-800" data-testid={`badge-source-${p.id}`}>Budo Pulse</Badge>
+                              )}
+                              {(p.leadSource === "GO_HIGH_LEVEL" || p.leadSource === "GHL_APPOINTMENT") && (
+                                <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950 dark:text-orange-300 dark:border-orange-800" data-testid={`badge-ghl-${p.id}`}>GHL</Badge>
                               )}
                             </div>
                             {(p as any).trialStartAt && (
@@ -1674,6 +1756,41 @@ export default function Prospects() {
             >
               {ghlSyncMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {ghlSyncAll ? "Pull All Contacts" : "Pull Filtered Contacts"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={showDeleteExternalDialog} onOpenChange={setShowDeleteExternalDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete All GHL Prospects</DialogTitle>
+            <DialogDescription>
+              This will permanently remove all prospects imported from GoHighLevel. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowDeleteExternalDialog(false)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              disabled={bulkDeleting}
+              onClick={async () => {
+                setBulkDeleting(true);
+                try {
+                  await apiRequest("DELETE", "/api/prospects/by-source/GO_HIGH_LEVEL");
+                  await apiRequest("DELETE", "/api/prospects/by-source/GHL_APPOINTMENT");
+                  toast({ title: "Deleted", description: "All GoHighLevel prospects have been removed." });
+                  setShowDeleteExternalDialog(false);
+                  setSelectedIds(new Set());
+                  qc.invalidateQueries({ queryKey: ["/api/prospects"] });
+                } catch (err: any) {
+                  toast({ title: "Error", description: err.message, variant: "destructive" });
+                }
+                setBulkDeleting(false);
+              }}
+              data-testid="button-confirm-delete-all-ghl"
+            >
+              {bulkDeleting ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Trash2 className="w-4 h-4 mr-1" />}
+              Delete All
             </Button>
           </DialogFooter>
         </DialogContent>

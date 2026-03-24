@@ -3,7 +3,7 @@ import { type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
 import { trackEvent, EVENT_TYPES } from "./trackEvent";
-import { eq, and, ne, sql, count } from "drizzle-orm";
+import { eq, and, ne, sql, count, inArray } from "drizzle-orm";
 import { users } from "@shared/models/auth";
 import {
   insertStudentSchema,
@@ -51,6 +51,7 @@ import {
   classes,
   attendanceRecords,
   vaultDocuments,
+  prospects as prospectsTable,
 } from "@shared/schema";
 import type { FranchiseGroup } from "@shared/schema";
 import { z } from "zod";
@@ -10767,6 +10768,39 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting prospect:", error);
       res.status(500).json({ message: "Failed to delete prospect" });
+    }
+  });
+
+  app.post("/api/prospects/bulk-delete", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ message: "No prospect IDs provided" });
+      }
+      const result = await db.delete(prospectsTable)
+        .where(and(eq(prospectsTable.userId, userId), inArray(prospectsTable.id, ids)));
+      res.json({ deleted: ids.length });
+    } catch (error) {
+      console.error("Error bulk deleting prospects:", error);
+      res.status(500).json({ message: "Failed to delete prospects" });
+    }
+  });
+
+  app.delete("/api/prospects/by-source/:source", protectedRoute, requirePermission("prospects.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { source } = req.params;
+      const validSources = ["GO_HIGH_LEVEL", "GHL_APPOINTMENT", "BUDO_PULSE"];
+      if (!validSources.includes(source)) {
+        return res.status(400).json({ message: "Invalid source" });
+      }
+      const result = await db.delete(prospectsTable)
+        .where(and(eq(prospectsTable.userId, userId), eq(prospectsTable.leadSource, source)));
+      res.json({ message: `Deleted all prospects from ${source}` });
+    } catch (error) {
+      console.error("Error deleting prospects by source:", error);
+      res.status(500).json({ message: "Failed to delete prospects" });
     }
   });
 
