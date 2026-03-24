@@ -4252,44 +4252,86 @@ export async function registerRoutes(
         return res.json({ ok: false, error: "No Location ID set" });
       }
 
-      const keyPreview = integration.apiKey.substring(0, 20) + "...";
-      const results: any = { locationId, keyPreview, attempts: [] };
+      const apiKey = integration.apiKey;
+      const keyPreview = apiKey.substring(0, 20) + "...";
+      const results: any = { locationId, keyPreview, keyLength: apiKey.length, attempts: [] };
 
-      // Try V2 search endpoint
-      const searchResp = await fetch(`${GHL_BASE}/contacts/search`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${integration.apiKey}`,
-          Version: GHL_V2_VERSION,
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ locationId, page: 1, pageLimit: 1 }),
-      });
-      results.attempts.push({
-        endpoint: "POST /contacts/search (V2)",
-        status: searchResp.status,
-        ok: searchResp.ok,
-        body: searchResp.ok ? `${(await searchResp.json()).total || 0} contacts` : await searchResp.text(),
-      });
+      const authMethods = [
+        { name: "Bearer token", headers: { Authorization: `Bearer ${apiKey}` } },
+        { name: "Direct Authorization", headers: { Authorization: apiKey } },
+      ];
+      const versions = [GHL_V2_VERSION, GHL_VERSION];
 
-      // Try legacy GET contacts endpoint
-      const legacyResp = await fetch(`${GHL_BASE}/contacts/?locationId=${locationId}&limit=1`, {
-        headers: {
-          Authorization: `Bearer ${integration.apiKey}`,
-          Version: GHL_VERSION,
-          Accept: "application/json",
-        },
-      });
-      results.attempts.push({
-        endpoint: "GET /contacts (legacy)",
-        status: legacyResp.status,
-        ok: legacyResp.ok,
-        body: legacyResp.ok ? `${(await legacyResp.json()).contacts?.length || 0} contacts returned` : await legacyResp.text(),
-      });
+      for (const auth of authMethods) {
+        for (const version of versions) {
+          try {
+            const resp = await fetch(`${GHL_BASE}/contacts/?locationId=${locationId}&limit=1`, {
+              headers: {
+                ...auth.headers,
+                Version: version,
+                Accept: "application/json",
+              },
+            });
+            const body = resp.ok
+              ? `${(await resp.json()).contacts?.length ?? 0} contacts returned`
+              : await resp.text();
+            results.attempts.push({
+              endpoint: `GET /contacts (${auth.name}, v${version})`,
+              status: resp.status,
+              ok: resp.ok,
+              body: typeof body === "string" ? body.substring(0, 150) : body,
+            });
+            if (resp.ok) break;
+          } catch (e: any) {
+            results.attempts.push({
+              endpoint: `GET /contacts (${auth.name}, v${version})`,
+              status: 0,
+              ok: false,
+              body: e.message,
+            });
+          }
+        }
+        if (results.attempts.some((a: any) => a.ok)) break;
+      }
+
+      // Also try POST search
+      if (!results.attempts.some((a: any) => a.ok)) {
+        for (const auth of authMethods) {
+          try {
+            const resp = await fetch(`${GHL_BASE}/contacts/search`, {
+              method: "POST",
+              headers: {
+                ...auth.headers,
+                Version: GHL_V2_VERSION,
+                Accept: "application/json",
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ locationId, page: 1, pageLimit: 1 }),
+            });
+            const body = resp.ok
+              ? `${(await resp.json()).total ?? 0} contacts total`
+              : await resp.text();
+            results.attempts.push({
+              endpoint: `POST /contacts/search (${auth.name})`,
+              status: resp.status,
+              ok: resp.ok,
+              body: typeof body === "string" ? body.substring(0, 150) : body,
+            });
+            if (resp.ok) break;
+          } catch (e: any) {
+            results.attempts.push({
+              endpoint: `POST /contacts/search (${auth.name})`,
+              status: 0,
+              ok: false,
+              body: e.message,
+            });
+          }
+        }
+      }
 
       const anyOk = results.attempts.some((a: any) => a.ok);
-      res.json({ ok: anyOk, ...results });
+      const workingMethod = results.attempts.find((a: any) => a.ok);
+      res.json({ ok: anyOk, workingMethod: workingMethod?.endpoint || null, ...results });
     } catch (error: any) {
       res.json({ ok: false, error: error.message });
     }
