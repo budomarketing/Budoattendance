@@ -4239,6 +4239,62 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/ghl/test-connection", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const integration = await storage.getIntegration(userId, "gohighlevel");
+      if (!integration?.apiKey || !integration.isEnabled) {
+        return res.json({ ok: false, error: "GoHighLevel integration not configured or not enabled" });
+      }
+      const metadata = integration.metadata ? JSON.parse(integration.metadata) : {};
+      const locationId = metadata.locationId;
+      if (!locationId) {
+        return res.json({ ok: false, error: "No Location ID set" });
+      }
+
+      const keyPreview = integration.apiKey.substring(0, 20) + "...";
+      const results: any = { locationId, keyPreview, attempts: [] };
+
+      // Try V2 search endpoint
+      const searchResp = await fetch(`${GHL_BASE}/contacts/search`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${integration.apiKey}`,
+          Version: GHL_V2_VERSION,
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ locationId, page: 1, pageLimit: 1 }),
+      });
+      results.attempts.push({
+        endpoint: "POST /contacts/search (V2)",
+        status: searchResp.status,
+        ok: searchResp.ok,
+        body: searchResp.ok ? `${(await searchResp.json()).total || 0} contacts` : await searchResp.text(),
+      });
+
+      // Try legacy GET contacts endpoint
+      const legacyResp = await fetch(`${GHL_BASE}/contacts/?locationId=${locationId}&limit=1`, {
+        headers: {
+          Authorization: `Bearer ${integration.apiKey}`,
+          Version: GHL_VERSION,
+          Accept: "application/json",
+        },
+      });
+      results.attempts.push({
+        endpoint: "GET /contacts (legacy)",
+        status: legacyResp.status,
+        ok: legacyResp.ok,
+        body: legacyResp.ok ? `${(await legacyResp.json()).contacts?.length || 0} contacts returned` : await legacyResp.text(),
+      });
+
+      const anyOk = results.attempts.some((a: any) => a.ok);
+      res.json({ ok: anyOk, ...results });
+    } catch (error: any) {
+      res.json({ ok: false, error: error.message });
+    }
+  });
+
   // Notification Settings Routes (uses integrations table with provider="notifications")
   app.get("/api/integration-settings/notifications", protectedRoute, async (req, res) => {
     try {

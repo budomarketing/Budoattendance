@@ -151,6 +151,8 @@ export default function Prospects() {
   const [ghlSyncStage, setGhlSyncStage] = useState("NEW_LEAD");
   const [ghlTagInput, setGhlTagInput] = useState("");
   const [ghlSyncAll, setGhlSyncAll] = useState(true);
+  const [ghlTestResult, setGhlTestResult] = useState<any>(null);
+  const [ghlTesting, setGhlTesting] = useState(false);
 
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 8 } });
   const sensors = useSensors(pointerSensor);
@@ -1478,7 +1480,7 @@ export default function Prospects() {
 
       <Dialog open={showGhlSyncDialog} onOpenChange={(open) => {
         setShowGhlSyncDialog(open);
-        if (!open) { setGhlSelectedTags(new Set()); setGhlTagInput(""); setGhlSyncAll(true); setGhlSyncStage("NEW_LEAD"); }
+        if (!open) { setGhlSelectedTags(new Set()); setGhlTagInput(""); setGhlSyncAll(true); setGhlSyncStage("NEW_LEAD"); setGhlTestResult(null); }
       }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -1486,6 +1488,53 @@ export default function Prospects() {
             <DialogDescription>Import contacts from GHL into your prospects pipeline.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={ghlTesting}
+                onClick={async () => {
+                  setGhlTesting(true);
+                  setGhlTestResult(null);
+                  try {
+                    const res = await apiRequest("GET", "/api/ghl/test-connection");
+                    const data = await res.json();
+                    setGhlTestResult(data);
+                  } catch (err: any) {
+                    setGhlTestResult({ ok: false, error: err.message });
+                  }
+                  setGhlTesting(false);
+                }}
+                data-testid="button-ghl-test"
+              >
+                {ghlTesting ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-1" />}
+                Test Connection
+              </Button>
+              {ghlTestResult && (
+                <Badge className={ghlTestResult.ok ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
+                  {ghlTestResult.ok ? "Connected" : "Failed"}
+                </Badge>
+              )}
+            </div>
+            {ghlTestResult && !ghlTestResult.ok && (
+              <div className="p-3 rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/30 text-sm space-y-1">
+                <p className="font-medium text-red-700">Connection failed</p>
+                {ghlTestResult.error && <p className="text-red-600 text-xs">{ghlTestResult.error}</p>}
+                {ghlTestResult.attempts?.map((a: any, i: number) => (
+                  <p key={i} className="text-xs text-red-600">{a.endpoint}: {a.status} — {typeof a.body === 'string' ? a.body.substring(0, 100) : JSON.stringify(a.body).substring(0, 100)}</p>
+                ))}
+                <p className="text-xs text-muted-foreground mt-1">Check your API key in Settings → Integrations → GoHighLevel</p>
+              </div>
+            )}
+            {ghlTestResult && ghlTestResult.ok && (
+              <div className="p-3 rounded-lg border border-green-200 bg-green-50 dark:bg-green-950/30 text-sm">
+                <p className="font-medium text-green-700">GHL connection working</p>
+                {ghlTestResult.attempts?.filter((a: any) => a.ok).map((a: any, i: number) => (
+                  <p key={i} className="text-xs text-green-600">{a.endpoint}: {a.body}</p>
+                ))}
+              </div>
+            )}
+
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <Checkbox
