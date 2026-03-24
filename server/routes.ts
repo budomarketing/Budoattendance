@@ -4191,40 +4191,79 @@ export async function registerRoutes(
       }
 
       const existingProspects = await storage.getProspects(userId);
-      const existingEmails = new Set(existingProspects.map(p => p.email?.toLowerCase()).filter(Boolean));
-      const existingPhones = new Set(existingProspects.map(p => p.phone?.replace(/\D/g, '')).filter(Boolean));
+      const emailMap = new Map<string, typeof existingProspects[0]>();
+      const phoneMap = new Map<string, typeof existingProspects[0]>();
+      for (const p of existingProspects) {
+        if (p.email) emailMap.set(p.email.toLowerCase(), p);
+        if (p.phone) phoneMap.set(p.phone.replace(/\D/g, ''), p);
+      }
 
       let synced = 0;
-      let skipped = 0;
+      let merged = 0;
+      let unchanged = 0;
 
       for (const contact of filteredContacts) {
         const email = (contact.email || "").toLowerCase();
         const phone = (contact.phone || "").replace(/\D/g, '');
+        const ghlFirstName = contact.firstName || contact.name?.split(' ')[0] || "";
+        const ghlLastName = contact.lastName || contact.name?.split(' ').slice(1).join(' ') || "";
+        const ghlEmail = contact.email || "";
+        const ghlPhone = contact.phone || "";
+        const ghlTags = contact.tags || [];
 
-        if ((email && existingEmails.has(email)) || (phone && existingPhones.has(phone))) {
-          skipped++;
-          continue;
-        }
+        const existing = (email && emailMap.get(email)) || (phone && phoneMap.get(phone));
 
-        try {
-          await storage.createProspect(userId, {
-            firstName: contact.firstName || contact.name?.split(' ')[0] || "Unknown",
-            lastName: contact.lastName || contact.name?.split(' ').slice(1).join(' ') || "",
-            email: contact.email || "",
-            phone: contact.phone || "",
-            ageGroup: "ADULTS",
-            leadSource: "GO_HIGH_LEVEL",
-            tags: contact.tags || [],
-            notes: `Synced from GoHighLevel. GHL ID: ${contact.id}. Tags: ${(contact.tags || []).join(', ')}`,
-            stage: prospectStage,
-            status: "ACTIVE",
-          });
-          synced++;
-          if (email) existingEmails.add(email);
-          if (phone) existingPhones.add(phone);
-        } catch (err) {
-          console.error("Error creating prospect from GHL contact:", err);
-          skipped++;
+        if (existing) {
+          const updates: Record<string, any> = {};
+          if (!existing.email && ghlEmail) updates.email = ghlEmail;
+          if (!existing.phone && ghlPhone) updates.phone = ghlPhone;
+          if ((!existing.firstName || existing.firstName === "Unknown") && ghlFirstName) updates.firstName = ghlFirstName;
+          if (!existing.lastName && ghlLastName) updates.lastName = ghlLastName;
+          if (!existing.leadSource) updates.leadSource = "GO_HIGH_LEVEL";
+
+          const existingTags: string[] = (existing as any).tags || [];
+          const mergedTags = [...new Set([...existingTags, ...ghlTags])];
+          if (mergedTags.length > existingTags.length) updates.tags = mergedTags;
+
+          const ghlNote = `GHL ID: ${contact.id}`;
+          if (!existing.notes?.includes(ghlNote)) {
+            updates.notes = existing.notes
+              ? `${existing.notes}\n[GHL Merge] ${ghlNote}. Tags: ${ghlTags.join(', ')}`
+              : `Merged from GoHighLevel. ${ghlNote}. Tags: ${ghlTags.join(', ')}`;
+          }
+
+          if (Object.keys(updates).length > 0) {
+            try {
+              await storage.updateProspect(userId, existing.id, updates);
+              merged++;
+            } catch (err) {
+              console.error("Error merging GHL contact into prospect:", err);
+              unchanged++;
+            }
+          } else {
+            unchanged++;
+          }
+        } else {
+          try {
+            const created = await storage.createProspect(userId, {
+              firstName: ghlFirstName || "Unknown",
+              lastName: ghlLastName,
+              email: ghlEmail,
+              phone: ghlPhone,
+              ageGroup: "ADULTS",
+              leadSource: "GO_HIGH_LEVEL",
+              tags: ghlTags,
+              notes: `Synced from GoHighLevel. GHL ID: ${contact.id}. Tags: ${ghlTags.join(', ')}`,
+              stage: prospectStage,
+              status: "ACTIVE",
+            });
+            synced++;
+            if (email) emailMap.set(email, created);
+            if (phone) phoneMap.set(phone, created);
+          } catch (err) {
+            console.error("Error creating prospect from GHL contact:", err);
+            unchanged++;
+          }
         }
       }
 
@@ -4232,7 +4271,8 @@ export async function registerRoutes(
         totalFetched: allContacts.length,
         matchedTags: filteredContacts.length,
         synced,
-        skipped,
+        merged,
+        unchanged,
       });
     } catch (error) {
       console.error("Error syncing GHL contacts:", error);

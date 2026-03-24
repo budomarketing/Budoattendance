@@ -918,7 +918,7 @@ export default function Settings() {
   const [ghlSelectedTags, setGhlSelectedTags] = useState<string[]>([]);
   const [ghlLoadingTags, setGhlLoadingTags] = useState(false);
   const [ghlSyncing, setGhlSyncing] = useState(false);
-  const [ghlSyncResult, setGhlSyncResult] = useState<{totalFetched: number; matchedTags: number; synced: number; skipped: number} | null>(null);
+  const [ghlSyncResult, setGhlSyncResult] = useState<{totalFetched: number; matchedTags: number; synced: number; merged?: number; unchanged?: number; skipped?: number} | null>(null);
 
   const [budoPulse, setBudoPulse] = useState<any>(null);
   const [budoPulseLoading, setBudoPulseLoading] = useState(true);
@@ -4037,7 +4037,10 @@ export default function Settings() {
                       <p className="text-sm text-muted-foreground">Total contacts fetched: {ghlSyncResult.totalFetched}</p>
                       <p className="text-sm text-muted-foreground">Matched selected tags: {ghlSyncResult.matchedTags}</p>
                       <p className="text-sm text-green-600">New prospects added: {ghlSyncResult.synced}</p>
-                      <p className="text-sm text-muted-foreground">Skipped (already exist): {ghlSyncResult.skipped}</p>
+                      {(ghlSyncResult.merged ?? 0) > 0 && (
+                        <p className="text-sm text-blue-600">Merged with existing: {ghlSyncResult.merged}</p>
+                      )}
+                      <p className="text-sm text-muted-foreground">Unchanged: {ghlSyncResult.unchanged ?? ghlSyncResult.skipped ?? 0}</p>
                     </div>
                   )}
                 </div>

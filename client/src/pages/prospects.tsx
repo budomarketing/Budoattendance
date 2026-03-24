@@ -200,7 +200,7 @@ export default function Prospects() {
       queryClient.invalidateQueries({ queryKey: ["/api/prospects-kpis"] });
       toast({
         title: "GHL Sync Complete",
-        description: `${data.synced} prospect(s) imported, ${data.skipped} skipped (already exist). ${data.totalFetched} total contacts found in GHL.`,
+        description: `${data.synced} new prospect(s) imported, ${data.merged || 0} merged with existing, ${data.unchanged || 0} unchanged. ${data.totalFetched} total contacts found in GHL.`,
       });
       setShowGhlSyncDialog(false);
       setGhlSelectedTags(new Set());
