@@ -3,7 +3,7 @@ import { registerRoutes } from "./routes";
 import { registerSchoolAppRoutes } from "./schoolAppRoutes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
-import { db, ensureUserOwnerIdColumn } from "./db";
+import { db, ensureUserOwnerIdColumn, ensureSchoolProfileTable } from "./db";
 import { seedSystemPlaybooks } from "./oos/playbooks-seed";
 import { startBackupScheduler } from "./backup-scheduler";
 import { storage } from "./storage";
@@ -67,6 +67,7 @@ app.use((req, res, next) => {
 (async () => {
   // Ensure database migrations are run
   await ensureUserOwnerIdColumn();
+  await ensureSchoolProfileTable();
   
   // Seed system playbooks if not already present
   try {

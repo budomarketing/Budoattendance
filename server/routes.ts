@@ -1418,12 +1418,13 @@ export async function registerRoutes(
       const userId = getUserId(req);
       const profile = await storage.getSchoolProfile(userId);
       if (profile) {
-        const { smtpPassword, ...safeProfile } = profile as any;
-        res.json({ ...safeProfile, smtpConfigured: !!(profile.smtpEmail && smtpPassword) });
+        const { smtpPassword: _pw, ...safeProfile } = profile as any;
+        res.json({ ...safeProfile, smtpConfigured: !!(profile.smtpEmail && _pw) });
       } else {
         res.json({ userId, schoolName: "", contactEmail: "", currency: "USD", smtpConfigured: false });
       }
-    } catch (error) {
+    } catch (error: any) {
+      console.error("School profile fetch error:", error?.message || error);
       res.status(500).json({ message: "Failed to fetch school profile" });
     }
   });
