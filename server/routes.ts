@@ -64,7 +64,7 @@ import { requirePermission, requireAnyPermission } from "./middleware/permission
 import { requireSchoolFeature } from "./middleware/schoolFeatures";
 import { requirePlanFeature } from "./middleware/planGating";
 import { requireActiveAccess } from "./middleware/accessControl";
-import { sendStaffCredentialsEmail } from "./email";
+import { sendStaffCredentialsEmail, sendAppInviteEmail } from "./email";
 
 // Helper to get userId from authenticated request
 // For staff members, returns the ownerId (the owner whose data they should access)
@@ -13261,6 +13261,11 @@ export async function registerRoutes(
       const token = crypto.randomBytes(32).toString("hex");
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 7);
+      const [profile] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, userId));
+      if (!profile?.slug) {
+        return res.status(400).json({ message: "Please set up your Student App URL slug in Settings before sending invites" });
+      }
+
       const [invite] = await db.insert(appInvites).values({
         userId,
         email: email.toLowerCase(),
@@ -13272,7 +13277,20 @@ export async function registerRoutes(
         status: "pending",
         expiresAt: expiresAt.toISOString(),
       }).returning();
-      res.status(201).json(invite);
+
+      const appUrl = process.env.REPLIT_DEPLOYMENT_URL || `${req.protocol}://${req.get("host")}`;
+      const inviteUrl = `${appUrl}/${profile.slug}/invite/${token}`;
+      const emailSent = await sendAppInviteEmail(
+        email.toLowerCase(),
+        firstName || "",
+        profile.schoolName || "Our School",
+        inviteUrl
+      );
+      if (!emailSent) {
+        console.warn("Invite created but email failed to send for:", email);
+      }
+
+      res.status(201).json({ ...invite, emailSent });
     } catch (error) {
       console.error("Error creating invite:", error);
       res.status(500).json({ message: "Failed to create invite" });
@@ -13296,7 +13314,24 @@ export async function registerRoutes(
         acceptedAt: null,
       }).where(eq(appInvites.id, id));
       const [updated] = await db.select().from(appInvites).where(eq(appInvites.id, id));
-      res.json(updated);
+
+      let emailSent = false;
+      const [profile] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, userId));
+      if (profile?.slug && updated) {
+        const appUrl = process.env.REPLIT_DEPLOYMENT_URL || `${req.protocol}://${req.get("host")}`;
+        const inviteUrl = `${appUrl}/${profile.slug}/invite/${newToken}`;
+        emailSent = await sendAppInviteEmail(
+          invite.email,
+          invite.firstName || "",
+          profile.schoolName || "Our School",
+          inviteUrl
+        );
+        if (!emailSent) {
+          console.warn("Invite resend email failed for:", invite.email);
+        }
+      }
+
+      res.json({ ...updated, emailSent });
     } catch (error) {
       res.status(500).json({ message: "Failed to resend invite" });
     }

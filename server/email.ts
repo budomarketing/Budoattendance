@@ -116,6 +116,44 @@ export async function sendSignupNotificationEmail(
   }
 }
 
+export async function sendAppInviteEmail(
+  toEmail: string,
+  firstName: string,
+  schoolName: string,
+  inviteUrl: string
+): Promise<boolean> {
+  try {
+    const { client, fromEmail } = await getUncachableResendClient();
+
+    await client.emails.send({
+      from: fromEmail || 'noreply@resend.dev',
+      to: toEmail,
+      subject: `You've been invited to join ${schoolName}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <h1 style="color: #DC2626;">You're Invited!</h1>
+          <p>Hello ${firstName || 'there'},</p>
+          <p>You've been invited to join <strong>${schoolName}</strong> on our student app. Accept the invite to view your progress, attendance, timetable and more.</p>
+          <div style="margin: 30px 0; text-align: center;">
+            <a href="${inviteUrl}" style="background-color: #DC2626; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+              Accept Invite
+            </a>
+          </div>
+          <p style="color: #666; font-size: 14px;">This invite will expire in 7 days.</p>
+          <p style="color: #666; font-size: 14px;">If you weren't expecting this invite, you can safely ignore this email.</p>
+          <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;" />
+          <p style="color: #999; font-size: 12px;">This is an automated message from ${schoolName}.</p>
+        </div>
+      `,
+    });
+
+    return true;
+  } catch (error) {
+    console.error('Failed to send app invite email:', error);
+    return false;
+  }
+}
+
 export async function sendPasswordResetEmail(
   toEmail: string,
   firstName: string | null,
