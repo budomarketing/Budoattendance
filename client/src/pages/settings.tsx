@@ -15,7 +15,7 @@ import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft, Smartphone, Send, RotateCw, Globe } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft, Smartphone, Send, RotateCw, Globe, Ban, UserCheck } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -734,6 +734,8 @@ function StudentAppSettings() {
   const queryClient = useQueryClient();
   const { data: profile } = useQuery({ queryKey: ["/api/school-profile"], queryFn: () => fetch("/api/school-profile").then(r => r.json()) });
   const { data: invites = [], refetch: refetchInvites } = useQuery({ queryKey: ["/api/app-invites"], queryFn: async () => { const r = await fetch("/api/app-invites"); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d) ? d : []; } });
+  const { data: appUsers = [], refetch: refetchAppUsers } = useQuery({ queryKey: ["/api/parents"], queryFn: async () => { const r = await fetch("/api/parents"); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d) ? d : []; } });
+  const [togglingUserId, setTogglingUserId] = useState<string | null>(null);
   const [slugInput, setSlugInput] = useState("");
   const [primaryColor, setPrimaryColor] = useState("#dc2626");
   const [secondaryColor, setSecondaryColor] = useState("#1e40af");
@@ -828,6 +830,27 @@ function StudentAppSettings() {
     } catch {
       toast({ title: "Failed to revoke", variant: "destructive" });
     }
+  };
+
+  const handleToggleAccess = async (parentId: string, currentStatus: string) => {
+    setTogglingUserId(parentId);
+    const newStatus = currentStatus === "active" ? "inactive" : "active";
+    try {
+      const res = await fetch(`/api/parents/${parentId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (res.ok) {
+        toast({ title: newStatus === "active" ? "Access restored" : "Access removed" });
+        refetchAppUsers();
+      } else {
+        toast({ title: "Failed to update access", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Failed to update access", variant: "destructive" });
+    }
+    setTogglingUserId(null);
   };
 
   const appUrl = slugInput ? `${window.location.origin}/${slugInput}` : "";
@@ -1031,6 +1054,72 @@ function StudentAppSettings() {
           )}
         </CardContent>
       </Card>
+
+      {appUsers.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Users className="w-4 h-4" />
+                App Users
+              </CardTitle>
+              <CardDescription>Manage who has access to your student app. Removing access will prevent them from logging in.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Last Login</TableHead>
+                  <TableHead className="text-right">Access</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {appUsers.map((user: any) => (
+                  <TableRow key={user.id} data-testid={`row-app-user-${user.id}`}>
+                    <TableCell className="text-sm font-medium">{user.firstName} {user.lastName}</TableCell>
+                    <TableCell className="text-sm">{user.email}</TableCell>
+                    <TableCell>
+                      <Badge variant={user.status === "active" ? "default" : "destructive"} className="text-xs" data-testid={`badge-status-${user.id}`}>
+                        {user.status === "active" ? "Active" : "Blocked"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {user.lastLogin ? new Date(user.lastLogin).toLocaleDateString("en-GB") : "Never"}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant={user.status === "active" ? "ghost" : "outline"}
+                        size="sm"
+                        disabled={togglingUserId === user.id}
+                        onClick={() => handleToggleAccess(user.id, user.status)}
+                        data-testid={`button-toggle-access-${user.id}`}
+                      >
+                        {togglingUserId === user.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : user.status === "active" ? (
+                          <>
+                            <Ban className="w-3.5 h-3.5 mr-1 text-red-500" />
+                            <span className="text-red-500">Remove Access</span>
+                          </>
+                        ) : (
+                          <>
+                            <UserCheck className="w-3.5 h-3.5 mr-1 text-green-600" />
+                            <span className="text-green-600">Restore Access</span>
+                          </>
+                        )}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
