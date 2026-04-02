@@ -1,62 +1,45 @@
-// Email service using Resend integration
+// Email service using Resend - supports direct API key or Replit connector
 import { Resend } from 'resend';
 
-let connectionSettings: any;
+async function getUncachableResendClient() {
+  if (process.env.RESEND_API_KEY) {
+    return {
+      client: new Resend(process.env.RESEND_API_KEY),
+      fromEmail: process.env.RESEND_FROM_EMAIL || 'noreply@resend.dev'
+    };
+  }
 
-async function getCredentials() {
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
-  const xReplitToken = process.env.REPL_IDENTITY 
-    ? 'repl ' + process.env.REPL_IDENTITY 
-    : process.env.WEB_REPL_RENEWAL 
-    ? 'depl ' + process.env.WEB_REPL_RENEWAL 
+  const xReplitToken = process.env.REPL_IDENTITY
+    ? 'repl ' + process.env.REPL_IDENTITY
+    : process.env.WEB_REPL_RENEWAL
+    ? 'depl ' + process.env.WEB_REPL_RENEWAL
     : null;
 
   if (!xReplitToken) {
-    throw new Error('X_REPLIT_TOKEN not found for repl/depl');
+    throw new Error('RESEND_API_KEY env var not set and no Replit token available');
   }
 
-  const url = 'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=resend';
-  console.log('[email] Fetching Resend credentials from:', url);
-  console.log('[email] Token type:', xReplitToken.split(' ')[0]);
-  
-  const res = await fetch(url, {
-    headers: {
-      'Accept': 'application/json',
-      'X-Replit-Token': xReplitToken
+  const res = await fetch(
+    'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=resend',
+    {
+      headers: {
+        'Accept': 'application/json',
+        'X-Replit-Token': xReplitToken
+      }
     }
-  });
-  
+  );
+
   const data = await res.json();
-  console.log('[email] Connector response status:', res.status);
-  console.log('[email] Connector response keys:', JSON.stringify(Object.keys(data)));
-  console.log('[email] Items count:', data.items?.length ?? 'no items');
-  
-  if (res.status !== 200) {
-    console.error('[email] Connector error response:', JSON.stringify(data));
-  }
-  
-  if (data.items?.[0]) {
-    console.log('[email] First item keys:', JSON.stringify(Object.keys(data.items[0])));
-    console.log('[email] Settings keys:', data.items[0].settings ? JSON.stringify(Object.keys(data.items[0].settings)) : 'no settings');
-  }
-  
-  connectionSettings = data.items?.[0];
+  const connectionSettings = data.items?.[0];
 
-  if (!connectionSettings || (!connectionSettings.settings?.api_key)) {
-    console.error('[email] Resend not connected. connectionSettings:', connectionSettings ? 'exists but no api_key' : 'null/undefined');
-    console.error('[email] REPL_IDENTITY set:', !!process.env.REPL_IDENTITY);
-    console.error('[email] WEB_REPL_RENEWAL set:', !!process.env.WEB_REPL_RENEWAL);
-    console.error('[email] REPLIT_CONNECTORS_HOSTNAME:', hostname);
-    throw new Error('Resend not connected');
+  if (!connectionSettings?.settings?.api_key) {
+    throw new Error('RESEND_API_KEY env var not set and Resend connector unavailable');
   }
-  return { apiKey: connectionSettings.settings.api_key, fromEmail: connectionSettings.settings.from_email };
-}
 
-async function getUncachableResendClient() {
-  const { apiKey, fromEmail } = await getCredentials();
   return {
-    client: new Resend(apiKey),
-    fromEmail: fromEmail
+    client: new Resend(connectionSettings.settings.api_key),
+    fromEmail: connectionSettings.settings.from_email || 'noreply@resend.dev'
   };
 }
 
