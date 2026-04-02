@@ -1,6 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { db } from "./db";
-import { schoolProfile, appInvites, parents, parentStudents, students, classes, attendanceRecords, announcements, qrAttendanceSessions } from "@shared/schema";
+import { schoolProfile, appInvites, parents, parentStudents, students, classes, attendanceRecords, announcements, qrAttendanceSessions, awardTypes, studentAwards, badges, studentBadges } from "@shared/schema";
 import { eq, and, desc, sql, gte } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -446,6 +446,115 @@ export function registerSchoolAppRoutes(app: Express) {
     } catch (error) {
       console.error("School app QR check-in error:", error);
       res.status(500).json({ message: "Check-in failed. Please try again." });
+    }
+  });
+
+  app.get("/api/school-app/awards/:studentId", verifySchoolAppToken, async (req, res) => {
+    try {
+      const { parentId, schoolId } = (req as any).appUser;
+      const { studentId } = req.params;
+      const linked = await db.select({ studentId: parentStudents.studentId })
+        .from(parentStudents)
+        .where(and(eq(parentStudents.userId, schoolId), eq(parentStudents.parentId, parentId)));
+      if (!linked.some(l => l.studentId === studentId)) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      const awards = await db.select({
+        id: studentAwards.id,
+        pointsAwarded: studentAwards.pointsAwarded,
+        awardedAt: studentAwards.awardedAt,
+        note: studentAwards.note,
+        awardTypeName: awardTypes.name,
+      }).from(studentAwards)
+        .innerJoin(awardTypes, eq(studentAwards.awardTypeId, awardTypes.id))
+        .where(and(eq(studentAwards.userId, schoolId), eq(studentAwards.studentId, studentId)))
+        .orderBy(desc(studentAwards.awardedAt));
+      res.json(awards);
+    } catch (error) {
+      console.error("School app awards error:", error);
+      res.status(500).json({ message: "Failed to fetch awards" });
+    }
+  });
+
+  app.get("/api/school-app/badges/:studentId", verifySchoolAppToken, async (req, res) => {
+    try {
+      const { parentId, schoolId } = (req as any).appUser;
+      const { studentId } = req.params;
+      const linked = await db.select({ studentId: parentStudents.studentId })
+        .from(parentStudents)
+        .where(and(eq(parentStudents.userId, schoolId), eq(parentStudents.parentId, parentId)));
+      if (!linked.some(l => l.studentId === studentId)) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      const studentBadgesList = await storage.getStudentBadges(schoolId, studentId);
+      const allBadges = await storage.getBadges(schoolId);
+      const enriched = studentBadgesList.map(sb => {
+        const b = allBadges.find(badge => badge.id === sb.badgeId);
+        return {
+          ...sb,
+          badgeName: (sb as any).badgeName || b?.name || "Unnamed Badge",
+          iconName: b?.iconName || "award",
+          iconColor: b?.iconColor || "#FFD700",
+          badgeType: b?.badgeType || "achievement",
+          description: b?.description || "",
+          pointsValue: b?.pointsValue || 0,
+        };
+      });
+      res.json(enriched);
+    } catch (error) {
+      console.error("School app badges error:", error);
+      res.status(500).json({ message: "Failed to fetch badges" });
+    }
+  });
+
+  app.get("/api/school-app/available-badges/:studentId", verifySchoolAppToken, async (req, res) => {
+    try {
+      const { parentId, schoolId } = (req as any).appUser;
+      const { studentId } = req.params;
+      const linked = await db.select({ studentId: parentStudents.studentId })
+        .from(parentStudents)
+        .where(and(eq(parentStudents.userId, schoolId), eq(parentStudents.parentId, parentId)));
+      if (!linked.some(l => l.studentId === studentId)) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      const allBadges = await storage.getBadges(schoolId);
+      const studentBadgesList = await storage.getStudentBadges(schoolId, studentId);
+      const earnedIds = studentBadgesList.map(sb => sb.badgeId);
+      const result = allBadges
+        .filter(b => b.isActive === 1)
+        .map(badge => ({
+          ...badge,
+          earned: earnedIds.includes(badge.id),
+          earnedAt: studentBadgesList.find(sb => sb.badgeId === badge.id)?.earnedAt,
+        }));
+      res.json(result);
+    } catch (error) {
+      console.error("School app available badges error:", error);
+      res.status(500).json({ message: "Failed to fetch available badges" });
+    }
+  });
+
+  app.get("/api/school-app/leaderboard", verifySchoolAppToken, async (req, res) => {
+    try {
+      const { parentId, schoolId } = (req as any).appUser;
+      const linked = await db.select({ studentId: parentStudents.studentId })
+        .from(parentStudents)
+        .where(and(eq(parentStudents.userId, schoolId), eq(parentStudents.parentId, parentId)));
+      const myStudentIds = linked.map(l => l.studentId);
+      const limit = parseInt(req.query.limit as string) || 20;
+      const fullLeaderboard = await storage.getLeaderboard(schoolId, 1000);
+      const ranked = fullLeaderboard.map((entry, index) => ({
+        ...entry,
+        rank: index + 1,
+        isCurrentStudent: myStudentIds.includes(entry.studentId),
+      }));
+      let result = ranked.slice(0, limit);
+      const myEntries = ranked.filter(e => myStudentIds.includes(e.studentId) && !result.some(r => r.studentId === e.studentId));
+      result = [...result, ...myEntries];
+      res.json(result);
+    } catch (error) {
+      console.error("School app leaderboard error:", error);
+      res.status(500).json({ message: "Failed to fetch leaderboard" });
     }
   });
 }

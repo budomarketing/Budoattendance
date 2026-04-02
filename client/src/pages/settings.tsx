@@ -866,6 +866,7 @@ function StudentAppSettings() {
     { key: "dashboard", label: "Dashboard" },
     { key: "attendance", label: "Attendance History" },
     { key: "progress", label: "Progress & Belt" },
+    { key: "awards", label: "Awards & Points" },
     { key: "timetable", label: "Timetable" },
     { key: "announcements", label: "Announcements" },
   ];

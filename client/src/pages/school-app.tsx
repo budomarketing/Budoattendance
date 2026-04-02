@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, LogOut, Home, Calendar, BarChart3, Clock, Megaphone, User, CheckCircle2, XCircle, Download, Menu, X, QrCode, Camera } from "lucide-react";
+import { Loader2, LogOut, Home, Calendar, BarChart3, Clock, Megaphone, User, CheckCircle2, XCircle, Download, Menu, X, QrCode, Camera, Award, Star, Trophy, Medal, Crown, Target, Zap, Flame, GraduationCap, CheckCircle } from "lucide-react";
 
 interface SchoolBranding {
   schoolName: string;
@@ -380,12 +380,13 @@ function StudentApp() {
     return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
 
-  const modules = branding?.enabledModules || ["dashboard", "attendance", "progress", "timetable", "announcements"];
+  const modules = branding?.enabledModules || ["dashboard", "attendance", "progress", "awards", "timetable", "announcements"];
   const navItems = [
     { key: "dashboard", label: "Home", icon: Home },
     { key: "checkin", label: "Check In", icon: QrCode },
     { key: "attendance", label: "Attendance", icon: Calendar },
     { key: "progress", label: "Progress", icon: BarChart3 },
+    { key: "awards", label: "Awards", icon: Award },
     { key: "timetable", label: "Timetable", icon: Clock },
     { key: "announcements", label: "News", icon: Megaphone },
   ].filter(n => n.key === "checkin" || modules.includes(n.key));
@@ -466,6 +467,7 @@ function StudentApp() {
         {activeTab === "checkin" && <CheckInPage />}
         {activeTab === "attendance" && <AttendancePage />}
         {activeTab === "progress" && <ProgressPage />}
+        {activeTab === "awards" && <AwardsPage />}
         {activeTab === "timetable" && <TimetablePage />}
         {activeTab === "announcements" && <AnnouncementsPage />}
       </main>
@@ -946,6 +948,309 @@ function TimetablePage() {
             </CardContent>
           </Card>
         ))
+      )}
+    </div>
+  );
+}
+
+function AwardsPage() {
+  const { token, students, branding } = useSchool();
+  const [selectedStudent, setSelectedStudent] = useState<string>("");
+  const [awardsTab, setAwardsTab] = useState("points");
+  const [awards, setAwards] = useState<any[]>([]);
+  const [earnedBadges, setEarnedBadges] = useState<any[]>([]);
+  const [availableBadges, setAvailableBadges] = useState<any[]>([]);
+  const [leaderboard, setLeaderboard] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const active = students.filter(s => s.status !== "inactive");
+    if (active.length === 1 && !selectedStudent) {
+      setSelectedStudent(active[0].id);
+    }
+  }, [students, selectedStudent]);
+
+  const fetchAll = useCallback(async (studentId: string) => {
+    setLoading(true);
+    try {
+      const [awardsRes, badgesRes, availableRes, leaderboardRes] = await Promise.all([
+        schoolApi(`/api/school-app/awards/${studentId}`, token),
+        schoolApi(`/api/school-app/badges/${studentId}`, token),
+        schoolApi(`/api/school-app/available-badges/${studentId}`, token),
+        schoolApi(`/api/school-app/leaderboard?limit=20`, token),
+      ]);
+      setAwards(awardsRes || []);
+      setEarnedBadges(badgesRes || []);
+      setAvailableBadges(availableRes || []);
+      setLeaderboard(leaderboardRes || []);
+    } catch {
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (selectedStudent) fetchAll(selectedStudent);
+  }, [selectedStudent, fetchAll]);
+
+  const totalPoints = awards.reduce((sum: number, a: any) => sum + (a.pointsAwarded || 0), 0);
+
+  const getBadgeIcon = (iconName: string, color: string, size: string = "w-6 h-6") => {
+    const s = { color };
+    switch (iconName) {
+      case "trophy": return <Trophy className={size} style={s} />;
+      case "star": return <Star className={size} style={s} />;
+      case "medal": return <Medal className={size} style={s} />;
+      case "target": return <Target className={size} style={s} />;
+      case "zap": return <Zap className={size} style={s} />;
+      case "crown": return <Crown className={size} style={s} />;
+      case "flame": return <Flame className={size} style={s} />;
+      case "graduation-cap": return <GraduationCap className={size} style={s} />;
+      case "calendar": return <Calendar className={size} style={s} />;
+      case "check-circle": return <CheckCircle className={size} style={s} />;
+      default: return <Award className={size} style={s} />;
+    }
+  };
+
+  const getRankMedal = (rank: number) => {
+    switch (rank) {
+      case 1: return <Crown className="w-5 h-5 text-yellow-500" />;
+      case 2: return <Medal className="w-5 h-5 text-gray-400" />;
+      case 3: return <Medal className="w-5 h-5 text-amber-600" />;
+      default: return <span className="w-5 h-5 flex items-center justify-center text-sm font-bold text-muted-foreground">{rank}</span>;
+    }
+  };
+
+  const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return "-";
+    return new Date(dateStr).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  };
+
+  return (
+    <div className="space-y-4 pb-20 sm:pb-0">
+      <h2 className="text-lg font-bold">Awards & Points</h2>
+
+      {students.length > 1 && (
+        <Select value={selectedStudent} onValueChange={setSelectedStudent}>
+          <SelectTrigger data-testid="select-awards-student">
+            <SelectValue placeholder="Choose a student..." />
+          </SelectTrigger>
+          <SelectContent>
+            {students.filter(s => s.status !== "inactive").map(s => (
+              <SelectItem key={s.id} value={s.id} data-testid={`option-awards-student-${s.id}`}>
+                {s.firstName} {s.lastName}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+
+      {!selectedStudent && students.length > 1 && (
+        <Card><CardContent className="pt-6 text-center text-muted-foreground">Please select a student first.</CardContent></Card>
+      )}
+
+      {selectedStudent && loading && (
+        <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+      )}
+
+      {selectedStudent && !loading && (
+        <>
+          <div className="grid grid-cols-3 gap-3">
+            <Card>
+              <CardContent className="pt-4 text-center">
+                <p className="text-2xl font-bold" style={{ color: branding?.primaryColor }}>{totalPoints}</p>
+                <p className="text-xs text-muted-foreground">Total Points</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="pt-4 text-center">
+                <p className="text-2xl font-bold" style={{ color: branding?.primaryColor }}>{earnedBadges.length}</p>
+                <p className="text-xs text-muted-foreground">Badges Earned</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="pt-4 text-center">
+                <p className="text-2xl font-bold" style={{ color: branding?.primaryColor }}>{awards.length}</p>
+                <p className="text-xs text-muted-foreground">Awards</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Tabs value={awardsTab} onValueChange={setAwardsTab}>
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="points" data-testid="tab-points">
+                <Star className="w-4 h-4 mr-1" /> Points
+              </TabsTrigger>
+              <TabsTrigger value="badges" data-testid="tab-badges">
+                <Medal className="w-4 h-4 mr-1" /> Badges
+              </TabsTrigger>
+              <TabsTrigger value="leaderboard" data-testid="tab-leaderboard">
+                <Trophy className="w-4 h-4 mr-1" /> Ranks
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="points">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Points History</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {awards.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <Star className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                      <p>No awards yet</p>
+                      <p className="text-sm mt-2">Keep training to earn your first points!</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {awards.map((a: any) => (
+                        <div key={a.id} className="flex items-center justify-between py-2 border-b last:border-0" data-testid={`award-entry-${a.id}`}>
+                          <div>
+                            <p className="font-medium text-sm">{a.awardTypeName}</p>
+                            <p className="text-xs text-muted-foreground">{formatDate(a.awardedAt)}{a.note ? ` — ${a.note}` : ""}</p>
+                          </div>
+                          <Badge variant="secondary">+{a.pointsAwarded}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="badges">
+              <div className="space-y-4">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Medal className="w-5 h-5 text-yellow-500" /> Earned Badges
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {earnedBadges.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <Medal className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                        <p>No badges earned yet</p>
+                        <p className="text-sm mt-2">Keep training to earn your first badge!</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {earnedBadges.map((badge: any) => (
+                          <div key={badge.id} className="flex flex-col items-center p-3 rounded-lg border bg-gradient-to-b from-background to-muted/30" data-testid={`badge-earned-${badge.id}`}>
+                            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-yellow-400/20 to-amber-600/20 flex items-center justify-center mb-2">
+                              {getBadgeIcon(badge.iconName, badge.iconColor, "w-7 h-7")}
+                            </div>
+                            <h4 className="font-medium text-center text-xs">{badge.badgeName}</h4>
+                            {badge.description && <p className="text-xs text-muted-foreground text-center mt-0.5 line-clamp-2">{badge.description}</p>}
+                            <div className="flex items-center gap-1 mt-1">
+                              <Star className="w-3 h-3 text-yellow-500" />
+                              <span className="text-xs font-medium">{badge.pointsValue} pts</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-0.5">Earned: {formatDate(badge.earnedAt)}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Target className="w-5 h-5" /> Badges to Earn
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {availableBadges.filter((b: any) => !b.earned).length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <Trophy className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                        <p>You've earned all available badges!</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {availableBadges.filter((b: any) => !b.earned).map((badge: any) => (
+                          <div key={badge.id} className="flex flex-col items-center p-3 rounded-lg border border-dashed opacity-60 hover:opacity-100 transition-opacity" data-testid={`badge-available-${badge.id}`}>
+                            <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mb-2">
+                              {getBadgeIcon(badge.iconName || "award", badge.iconColor || "#9CA3AF", "w-7 h-7")}
+                            </div>
+                            <h4 className="font-medium text-center text-xs">{badge.name}</h4>
+                            {badge.criteria && <p className="text-xs text-muted-foreground text-center mt-0.5 line-clamp-2">{badge.criteria}</p>}
+                            {badge.pointsValue > 0 && (
+                              <div className="flex items-center gap-1 mt-1">
+                                <Star className="w-3 h-3 text-muted-foreground" />
+                                <span className="text-xs text-muted-foreground">{badge.pointsValue} pts</span>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="leaderboard">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Trophy className="w-5 h-5 text-yellow-500" /> School Leaderboard
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {leaderboard.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <Trophy className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                      <p>No leaderboard data yet</p>
+                      <p className="text-sm mt-2">Start earning points to see the rankings!</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {leaderboard.map((entry: any) => (
+                        <div key={entry.studentId}
+                          className={`flex items-center gap-3 p-3 rounded-lg border ${entry.isCurrentStudent ? "bg-primary/5 border-primary/30 ring-2 ring-primary/20" : "hover:bg-muted/50"}`}
+                          data-testid={`leaderboard-entry-${entry.studentId}`}>
+                          <div className="w-8 flex items-center justify-center">
+                            {getRankMedal(entry.rank)}
+                          </div>
+                          <div className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
+                            style={{ backgroundColor: branding?.primaryColor || "#666" }}>
+                            {entry.studentName?.split(" ").map((n: string) => n[0]).join("")}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h4 className={`font-medium text-sm truncate ${entry.isCurrentStudent ? "text-primary" : ""}`}>
+                              {entry.studentName}
+                              {entry.isCurrentStudent && <span className="ml-1 text-xs">(You)</span>}
+                            </h4>
+                            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                              <span className="flex items-center gap-1">
+                                <Star className="w-3 h-3 text-yellow-500" />
+                                {entry.totalPoints} pts
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <Medal className="w-3 h-3" />
+                                {entry.badgeCount} badges
+                              </span>
+                            </div>
+                          </div>
+                          {entry.rank <= 3 && (
+                            <div className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                              entry.rank === 1 ? "bg-yellow-100 text-yellow-800" :
+                              entry.rank === 2 ? "bg-gray-100 text-gray-800" :
+                              "bg-amber-100 text-amber-800"
+                            }`}>
+                              {entry.rank === 1 ? "1st" : entry.rank === 2 ? "2nd" : "3rd"}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </>
       )}
     </div>
   );

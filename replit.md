@@ -32,7 +32,7 @@ The PostgreSQL database schema supports core entities such as Students (with mul
 ### Key Features and Design Patterns
 - **Role-Based Access Control (RBAC)**: A robust system managing user permissions across various roles (owner, manager, admin).
 - **Plan Control System**: Manages feature access based on subscription tiers (Starter, Pro, Elite, Network Owner).
-- **Student Portal**: Provides students and parents access to attendance, awards, and announcements.
+- **Student Portal**: Provides students and parents access to attendance, awards, badges, leaderboard, and announcements. Both the Parent Portal (`parent-portal.tsx`) and the white-labeled School App (`school-app.tsx`) include an Awards page with Points History, Earned/Available Badges, and a School Leaderboard. Backend routes in `schoolAppRoutes.ts` serve award, badge, and leaderboard data for the School App.
 - **Multi-Style & Instructor Support**: Allows students to be assigned to multiple martial arts styles with independent belt tracking.
 - **Owner Operating System (OOS)**: A unified dashboard offering customizable role labels, AI-generated insights, scorecards, and a custom Form Builder for various administrative forms.
 - **School Forms System**: Custom form builder with field types: text, textarea, number, select, radio, checkbox, date, section headers, images, and fillable tables (column headers + configurable rows). Forms are created by owners, sent to instructors, and submissions reviewed. Table answers stored as JSON arrays of row objects.
