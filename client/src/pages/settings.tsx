@@ -15,7 +15,7 @@ import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft, Smartphone, Send, RotateCw, Globe, Ban, UserCheck } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft, Smartphone, Send, RotateCw, Globe, Ban, UserCheck, Mail } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -748,6 +748,11 @@ function StudentAppSettings() {
   const [inviteLast, setInviteLast] = useState("");
   const [sendingInvite, setSendingInvite] = useState(false);
   const [showInviteForm, setShowInviteForm] = useState(false);
+  const [smtpEmail, setSmtpEmail] = useState("");
+  const [smtpPassword, setSmtpPassword] = useState("");
+  const [savingSmtp, setSavingSmtp] = useState(false);
+  const [testingSmtp, setTestingSmtp] = useState(false);
+  const [showSmtpPassword, setShowSmtpPassword] = useState(false);
 
   useEffect(() => {
     if (profile) {
@@ -757,6 +762,8 @@ function StudentAppSettings() {
       setWelcomeMessage(profile.welcomeMessage || "");
       setAppEnabled(!!profile.appAccessEnabled);
       setEnabledModules(profile.enabledModules || "dashboard,attendance,progress,timetable,announcements");
+      setSmtpEmail(profile.smtpEmail || "");
+      setSmtpPassword("");
     }
   }, [profile]);
 
@@ -954,6 +961,133 @@ function StudentAppSettings() {
           <Button onClick={handleSave} disabled={saving} data-testid="button-save-app-settings">
             {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
             Save Settings
+          </Button>
+        </CardFooter>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Mail className="w-5 h-5" />
+            <div>
+              <CardTitle className="text-base">Email Settings (Gmail)</CardTitle>
+              <CardDescription>Connect your Gmail account to send invite emails and notifications to students.</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="p-3 rounded-lg border bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800">
+            <p className="text-sm text-blue-800 dark:text-blue-200">
+              To use Gmail, you need a Google App Password. Go to{" "}
+              <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" className="underline font-medium">
+                myaccount.google.com/apppasswords
+              </a>
+              {" "}(2-Step Verification must be enabled), create an app password, and paste it below.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label>Gmail Address</Label>
+            <Input
+              type="email"
+              value={smtpEmail}
+              onChange={e => setSmtpEmail(e.target.value)}
+              placeholder="yourschool@gmail.com"
+              data-testid="input-smtp-email"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>App Password</Label>
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Input
+                  type={showSmtpPassword ? "text" : "password"}
+                  value={smtpPassword}
+                  onChange={e => setSmtpPassword(e.target.value)}
+                  placeholder="xxxx xxxx xxxx xxxx"
+                  data-testid="input-smtp-password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSmtpPassword(!showSmtpPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  {showSmtpPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+          </div>
+          {profile?.smtpConfigured && !smtpPassword && (
+            <div className="flex items-center gap-2 p-2 rounded bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800">
+              <CheckCircle2 className="w-4 h-4 text-green-600" />
+              <span className="text-sm text-green-700 dark:text-green-300">Gmail connected — emails will be sent from {smtpEmail || profile.smtpEmail}</span>
+            </div>
+          )}
+          {!profile?.smtpConfigured && !smtpPassword && (
+            <div className="flex items-center gap-2 p-2 rounded bg-yellow-50 dark:bg-yellow-950/30 border border-yellow-200 dark:border-yellow-800">
+              <AlertCircle className="w-4 h-4 text-yellow-600" />
+              <span className="text-sm text-yellow-700 dark:text-yellow-300">No email account configured — invite emails won't be sent until you set this up</span>
+            </div>
+          )}
+        </CardContent>
+        <CardFooter className="border-t bg-muted/50 px-6 py-4 gap-2">
+          <Button
+            onClick={async () => {
+              setSavingSmtp(true);
+              try {
+                const smtpUpdates: any = { smtpEmail };
+                if (smtpPassword) smtpUpdates.smtpPassword = smtpPassword;
+                const res = await fetch("/api/school-profile", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(smtpUpdates),
+                });
+                if (res.ok) {
+                  toast({ title: "Email settings saved" });
+                  queryClient.invalidateQueries({ queryKey: ["/api/school-profile"] });
+                } else {
+                  toast({ title: "Failed to save email settings", variant: "destructive" });
+                }
+              } catch {
+                toast({ title: "Failed to save email settings", variant: "destructive" });
+              }
+              setSavingSmtp(false);
+            }}
+            disabled={savingSmtp}
+            data-testid="button-save-smtp"
+          >
+            {savingSmtp ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+            Save Email Settings
+          </Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              if (!smtpEmail || !smtpPassword) {
+                toast({ title: "Please enter your Gmail address and app password first", variant: "destructive" });
+                return;
+              }
+              setTestingSmtp(true);
+              try {
+                const res = await fetch("/api/test-smtp", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ smtpEmail, smtpPassword }),
+                });
+                const data = await res.json();
+                if (res.ok) {
+                  toast({ title: "Test email sent! Check your inbox." });
+                } else {
+                  toast({ title: data.message || "Failed to send test email", variant: "destructive" });
+                }
+              } catch {
+                toast({ title: "Failed to send test email", variant: "destructive" });
+              }
+              setTestingSmtp(false);
+            }}
+            disabled={testingSmtp}
+            data-testid="button-test-smtp"
+          >
+            {testingSmtp ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
+            Send Test Email
           </Button>
         </CardFooter>
       </Card>

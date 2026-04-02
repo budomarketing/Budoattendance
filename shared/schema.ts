@@ -231,6 +231,8 @@ export const schoolProfile = pgTable("school_profile", {
   welcomeMessage: text("welcome_message"),
   enabledModules: text("enabled_modules").default("dashboard,attendance,progress,timetable,announcements"),
   appAccessEnabled: boolean("app_access_enabled").notNull().default(false),
+  smtpEmail: text("smtp_email"),
+  smtpPassword: text("smtp_password"),
 });
 
 export const insertSchoolProfileSchema = createInsertSchema(schoolProfile).omit({ id: true });

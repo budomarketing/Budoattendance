@@ -7,6 +7,9 @@ import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
 import { isValidRole } from "@shared/permissions";
 import { sendPasswordResetEmail, sendSignupNotificationEmail } from "../../email";
+import { db } from "../../db";
+import { schoolProfile } from "@shared/schema";
+import { eq } from "drizzle-orm";
 import { storage } from "../../storage";
 import { trackEvent, EVENT_TYPES } from "../../trackEvent";
 
@@ -291,11 +294,13 @@ export async function setupAuth(app: Express) {
       const baseUrl = `${req.protocol}://${req.get('host')}`;
       const resetUrl = `${baseUrl}/reset-password?token=${token}`;
       
+      const [userProfile] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, user.ownerId || user.id));
       const emailSent = await sendPasswordResetEmail(
         user.email,
         user.firstName,
         token,
-        resetUrl
+        resetUrl,
+        userProfile ? { smtpEmail: userProfile.smtpEmail || '', smtpPassword: userProfile.smtpPassword || '' } : null
       );
       
       if (!emailSent) {

@@ -1149,13 +1149,14 @@ export async function registerRoutes(
         ownerId: userId, // Link staff to the owner who created them
       });
 
-      // Send email with credentials
       const loginUrl = `${req.protocol}://${req.get('host')}/`;
+      const [ownerProfile] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, userId));
       const emailSent = await sendStaffCredentialsEmail(
         staff.email,
         staff.firstName,
         tempPassword,
-        loginUrl
+        loginUrl,
+        ownerProfile ? { smtpEmail: ownerProfile.smtpEmail || '', smtpPassword: ownerProfile.smtpPassword || '' } : null
       );
 
       res.json({
@@ -1201,13 +1202,14 @@ export async function registerRoutes(
       // Update the user's password
       await authStorage.updateUserPassword(existingUser.id, hashedPassword);
 
-      // Send email with new credentials
       const loginUrl = `${req.protocol}://${req.get('host')}/`;
+      const [ownerProfile2] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, userId));
       const emailSent = await sendStaffCredentialsEmail(
         staff.email,
         staff.firstName,
         tempPassword,
-        loginUrl
+        loginUrl,
+        ownerProfile2 ? { smtpEmail: ownerProfile2.smtpEmail || '', smtpPassword: ownerProfile2.smtpPassword || '' } : null
       );
 
       res.json({
@@ -1415,7 +1417,12 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const profile = await storage.getSchoolProfile(userId);
-      res.json(profile || { userId, schoolName: "", contactEmail: "", currency: "USD" });
+      if (profile) {
+        const { smtpPassword, ...safeProfile } = profile as any;
+        res.json({ ...safeProfile, smtpConfigured: !!(profile.smtpEmail && smtpPassword) });
+      } else {
+        res.json({ userId, schoolName: "", contactEmail: "", currency: "USD", smtpConfigured: false });
+      }
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch school profile" });
     }
@@ -1426,7 +1433,8 @@ export async function registerRoutes(
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
       const profile = await storage.updateSchoolProfile(userId, body);
-      res.json(profile);
+      const { smtpPassword: _sp, ...safeProfile } = (profile || {}) as any;
+      res.json({ ...safeProfile, smtpConfigured: !!(safeProfile.smtpEmail && _sp) });
     } catch (error: any) {
       console.error("School profile update error:", error);
       res.status(500).json({ message: "Failed to update school profile", error: error?.message || "Unknown error" });
@@ -1436,7 +1444,7 @@ export async function registerRoutes(
   app.patch("/api/school-profile", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { slug, primaryColor, secondaryColor, welcomeMessage, appAccessEnabled, enabledModules } = req.body;
+      const { slug, primaryColor, secondaryColor, welcomeMessage, appAccessEnabled, enabledModules, smtpEmail, smtpPassword } = req.body;
       const updates: any = {};
       if (slug !== undefined) {
         const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9-]/g, "");
@@ -1454,11 +1462,18 @@ export async function registerRoutes(
       if (welcomeMessage !== undefined) updates.welcomeMessage = welcomeMessage;
       if (appAccessEnabled !== undefined) updates.appAccessEnabled = appAccessEnabled;
       if (enabledModules !== undefined) updates.enabledModules = enabledModules;
+      if (smtpEmail !== undefined) updates.smtpEmail = smtpEmail;
+      if (smtpPassword !== undefined) updates.smtpPassword = smtpPassword;
       if (Object.keys(updates).length > 0) {
         await db.update(schoolProfile).set(updates).where(eq(schoolProfile.userId, userId));
       }
       const [updated] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, userId));
-      res.json(updated);
+      if (updated) {
+        const { smtpPassword: _sp2, ...safePatch } = updated as any;
+        res.json({ ...safePatch, smtpConfigured: !!(safePatch.smtpEmail && _sp2) });
+      } else {
+        res.json(updated);
+      }
     } catch (error: any) {
       console.error("School profile PATCH error:", error);
       res.status(500).json({ message: "Failed to update school profile" });
@@ -4731,7 +4746,12 @@ export async function registerRoutes(
   app.get("/api/admin/tenants/:id/profile", protectedRoute, requireSuperadmin, async (req, res) => {
     try {
       const profile = await storage.getSchoolProfile(req.params.id);
-      res.json(profile || { userId: req.params.id, schoolName: "", contactEmail: "", phoneNumber: "", address: "", currency: "GBP" });
+      if (profile) {
+        const { smtpPassword: _sp3, ...safeP } = profile as any;
+        res.json(safeP);
+      } else {
+        res.json({ userId: req.params.id, schoolName: "", contactEmail: "", phoneNumber: "", address: "", currency: "GBP" });
+      }
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch school profile" });
     }
@@ -13284,7 +13304,8 @@ export async function registerRoutes(
         email.toLowerCase(),
         firstName || "",
         profile.schoolName || "Our School",
-        inviteUrl
+        inviteUrl,
+        { smtpEmail: profile.smtpEmail || '', smtpPassword: profile.smtpPassword || '' }
       );
       if (!emailSent) {
         console.warn("Invite created but email failed to send for:", email);
@@ -13324,7 +13345,8 @@ export async function registerRoutes(
           invite.email,
           invite.firstName || "",
           profile.schoolName || "Our School",
-          inviteUrl
+          inviteUrl,
+          { smtpEmail: profile.smtpEmail || '', smtpPassword: profile.smtpPassword || '' }
         );
         if (!emailSent) {
           console.warn("Invite resend email failed for:", invite.email);
@@ -13348,6 +13370,35 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to revoke invite" });
+    }
+  });
+
+  app.post("/api/test-smtp", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const { smtpEmail, smtpPassword } = req.body;
+      if (!smtpEmail || !smtpPassword) {
+        return res.status(400).json({ message: "Gmail address and app password are required" });
+      }
+      const nodemailer = await import("nodemailer");
+      const transport = nodemailer.default.createTransport({
+        service: 'gmail',
+        auth: { user: smtpEmail, pass: smtpPassword },
+      });
+      await transport.sendMail({
+        from: smtpEmail,
+        to: smtpEmail,
+        subject: "Budo Attendance - Email Test",
+        html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <h1 style="color: #DC2626;">Email Test Successful!</h1>
+          <p>Your Gmail is correctly configured for Budo Attendance. Invite emails will now be sent from this address.</p>
+          <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;" />
+          <p style="color: #999; font-size: 12px;">This is a test message from Budo Attendance.</p>
+        </div>`,
+      });
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("SMTP test failed:", error?.message);
+      res.status(400).json({ message: error?.message?.includes("Invalid login") ? "Invalid Gmail credentials. Make sure you're using an App Password, not your regular Gmail password." : `Failed to send: ${error?.message}` });
     }
   });
 
