@@ -1,4 +1,4 @@
-import { useState, useEffect, createContext, useContext, useMemo, useCallback } from "react";
+import { useState, useEffect, useRef, createContext, useContext, useMemo, useCallback } from "react";
 import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, LogOut, Home, Calendar, BarChart3, Clock, Megaphone, User, CheckCircle2, XCircle, Download, Menu, X } from "lucide-react";
+import { Loader2, LogOut, Home, Calendar, BarChart3, Clock, Megaphone, User, CheckCircle2, XCircle, Download, Menu, X, QrCode, Camera } from "lucide-react";
 
 interface SchoolBranding {
   schoolName: string;
@@ -382,11 +383,12 @@ function StudentApp() {
   const modules = branding?.enabledModules || ["dashboard", "attendance", "progress", "timetable", "announcements"];
   const navItems = [
     { key: "dashboard", label: "Home", icon: Home },
+    { key: "checkin", label: "Check In", icon: QrCode },
     { key: "attendance", label: "Attendance", icon: Calendar },
     { key: "progress", label: "Progress", icon: BarChart3 },
     { key: "timetable", label: "Timetable", icon: Clock },
     { key: "announcements", label: "News", icon: Megaphone },
-  ].filter(n => modules.includes(n.key));
+  ].filter(n => n.key === "checkin" || modules.includes(n.key));
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -461,6 +463,7 @@ function StudentApp() {
 
       <main className="flex-1 max-w-4xl mx-auto w-full px-4 py-6">
         {activeTab === "dashboard" && <DashboardPage />}
+        {activeTab === "checkin" && <CheckInPage />}
         {activeTab === "attendance" && <AttendancePage />}
         {activeTab === "progress" && <ProgressPage />}
         {activeTab === "timetable" && <TimetablePage />}
@@ -482,6 +485,223 @@ function StudentApp() {
           ))}
         </div>
       </nav>
+    </div>
+  );
+}
+
+function CheckInPage() {
+  const { token, students, branding } = useSchool();
+  const { toast } = useToast();
+  const [selectedStudent, setSelectedStudent] = useState<string>(students.length === 1 ? students[0].id : "");
+  const [scannerActive, setScannerActive] = useState(false);
+  const [scanResult, setScanResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [scanSubmitting, setScanSubmitting] = useState(false);
+  const scannerRef = useRef<any>(null);
+
+  const stopScanner = useCallback(() => {
+    if (scannerRef.current) {
+      scannerRef.current.stop().catch(() => {});
+      scannerRef.current = null;
+    }
+    setScannerActive(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (scannerRef.current) {
+        scannerRef.current.stop().catch(() => {});
+        scannerRef.current = null;
+      }
+    };
+  }, []);
+
+  const parseQrUrl = (text: string): { token: string; type: "permanent" | "session" } | null => {
+    let pathname = text;
+    try {
+      const parsed = new URL(text, window.location.origin);
+      pathname = parsed.pathname;
+    } catch {}
+    const permanentMatch = pathname.match(/\/permanent-check-in\/(.+)/);
+    if (permanentMatch) return { token: permanentMatch[1], type: "permanent" };
+    const sessionMatch = pathname.match(/\/check-in\/(.+)/);
+    if (sessionMatch) return { token: sessionMatch[1], type: "session" };
+    return null;
+  };
+
+  const handleQrScan = useCallback(async (decodedText: string) => {
+    if (scanSubmitting || !selectedStudent) return;
+
+    const parsed = parseQrUrl(decodedText);
+    if (!parsed) {
+      setScanResult({ success: false, message: "This doesn't look like a valid attendance QR code." });
+      return;
+    }
+
+    stopScanner();
+    setScanSubmitting(true);
+    setScanResult(null);
+
+    try {
+      const res = await fetch(`/api/school-app/qr-checkin/${selectedStudent}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        body: JSON.stringify({ token: parsed.token, type: parsed.type }),
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        setScanResult({ success: true, message: data.message });
+      } else {
+        setScanResult({ success: false, message: data.message });
+      }
+    } catch {
+      setScanResult({ success: false, message: "Check-in failed. Please try again." });
+    } finally {
+      setScanSubmitting(false);
+    }
+  }, [selectedStudent, token, scanSubmitting, stopScanner]);
+
+  const startScanner = useCallback(async () => {
+    setScanResult(null);
+    setScannerActive(true);
+
+    setTimeout(async () => {
+      try {
+        const { Html5Qrcode } = await import("html5-qrcode");
+        const scanner = new Html5Qrcode("school-app-qr-reader");
+        scannerRef.current = scanner;
+
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          (decodedText: string) => {
+            handleQrScan(decodedText);
+          },
+          () => {}
+        );
+      } catch (err: any) {
+        console.error("Scanner error:", err);
+        setScannerActive(false);
+        toast({
+          title: "Camera Error",
+          description: "Could not access your camera. Please check permissions.",
+          variant: "destructive",
+        });
+      }
+    }, 100);
+  }, [handleQrScan, toast]);
+
+  const selectedStudentInfo = students.find(s => s.id === selectedStudent);
+
+  return (
+    <div className="space-y-4 pb-20 sm:pb-0">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <QrCode className="w-5 h-5" style={{ color: branding?.primaryColor }} />
+            QR Attendance Check-In
+          </CardTitle>
+          <CardDescription>Scan a class QR code to record attendance</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {students.length > 1 && (
+            <div className="space-y-2">
+              <Label>Select Student</Label>
+              <Select value={selectedStudent} onValueChange={setSelectedStudent}>
+                <SelectTrigger data-testid="select-checkin-student">
+                  <SelectValue placeholder="Choose a student..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {students.filter(s => s.status !== "inactive").map(s => (
+                    <SelectItem key={s.id} value={s.id} data-testid={`option-student-${s.id}`}>
+                      {s.firstName} {s.lastName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {selectedStudent && selectedStudentInfo && (
+            <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
+              {selectedStudentInfo.photoUrl ? (
+                <img src={selectedStudentInfo.photoUrl} alt="" className="w-10 h-10 rounded-full object-cover" />
+              ) : (
+                <div className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold"
+                  style={{ backgroundColor: branding?.primaryColor }}>
+                  {selectedStudentInfo.firstName?.charAt(0)}
+                </div>
+              )}
+              <div>
+                <p className="font-medium text-sm">{selectedStudentInfo.firstName} {selectedStudentInfo.lastName}</p>
+                {selectedStudentInfo.rank && (
+                  <p className="text-xs text-muted-foreground">{selectedStudentInfo.rank}</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {!selectedStudent && students.length > 1 && (
+            <p className="text-sm text-muted-foreground text-center py-4">Please select a student first</p>
+          )}
+
+          {selectedStudent && !scannerActive && !scanResult && (
+            <Button
+              onClick={startScanner}
+              className="w-full h-12 text-base"
+              style={{ backgroundColor: branding?.primaryColor }}
+              data-testid="button-start-scanner"
+            >
+              <Camera className="w-5 h-5 mr-2" />
+              Scan QR Code
+            </Button>
+          )}
+
+          {scannerActive && (
+            <div className="space-y-3">
+              <div id="school-app-qr-reader" className="rounded-lg overflow-hidden" />
+              <Button variant="outline" onClick={stopScanner} className="w-full" data-testid="button-stop-scanner">
+                Cancel Scan
+              </Button>
+            </div>
+          )}
+
+          {scanSubmitting && (
+            <div className="flex items-center justify-center gap-2 py-6">
+              <Loader2 className="w-5 h-5 animate-spin" />
+              <span className="text-sm">Checking in...</span>
+            </div>
+          )}
+
+          {scanResult && (
+            <div className={`p-4 rounded-lg border ${scanResult.success ? "bg-green-50 border-green-200 dark:bg-green-950 dark:border-green-800" : "bg-red-50 border-red-200 dark:bg-red-950 dark:border-red-800"}`}>
+              <div className="flex items-center gap-3">
+                {scanResult.success ? (
+                  <CheckCircle2 className="w-6 h-6 text-green-600 shrink-0" />
+                ) : (
+                  <XCircle className="w-6 h-6 text-red-600 shrink-0" />
+                )}
+                <p className={`text-sm font-medium ${scanResult.success ? "text-green-800 dark:text-green-200" : "text-red-800 dark:text-red-200"}`}
+                  data-testid="text-scan-result">
+                  {scanResult.message}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                onClick={() => { setScanResult(null); }}
+                className="w-full mt-3"
+                data-testid="button-scan-again"
+              >
+                <QrCode className="w-4 h-4 mr-2" />
+                Scan Another
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

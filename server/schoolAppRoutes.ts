@@ -1,9 +1,10 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { db } from "./db";
-import { schoolProfile, appInvites, parents, parentStudents, students, classes, attendanceRecords, announcements } from "@shared/schema";
+import { schoolProfile, appInvites, parents, parentStudents, students, classes, attendanceRecords, announcements, qrAttendanceSessions } from "@shared/schema";
 import { eq, and, desc, sql, gte } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import { storage } from "./storage";
 
 function generateToken(): string {
   return crypto.randomBytes(32).toString("hex");
@@ -356,6 +357,95 @@ export function registerSchoolAppRoutes(app: Express) {
       })));
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch announcements" });
+    }
+  });
+
+  app.post("/api/school-app/qr-checkin/:studentId", verifySchoolAppToken, async (req, res) => {
+    try {
+      const { parentId, schoolId } = (req as any).appUser;
+      const { studentId } = req.params;
+      const { token, type } = req.body;
+
+      if (!token || !type) {
+        return res.status(400).json({ message: "Token and type are required" });
+      }
+
+      const linked = await db.select({ studentId: parentStudents.studentId })
+        .from(parentStudents)
+        .where(and(eq(parentStudents.userId, schoolId), eq(parentStudents.parentId, parentId)));
+      const hasAccess = linked.some(l => l.studentId === studentId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const [student] = await db.select().from(students)
+        .where(and(eq(students.userId, schoolId), eq(students.id, studentId)));
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+
+      let classId: string;
+      let className: string;
+      let date: string;
+      let instructor: string | null = null;
+
+      if (type === "permanent") {
+        const cls = await storage.getClassByPermanentQrToken(token);
+        if (!cls) {
+          return res.status(404).json({ message: "Invalid QR code" });
+        }
+        if (cls.userId !== schoolId) {
+          return res.status(403).json({ message: "This QR code belongs to a different school" });
+        }
+        classId = cls.id;
+        className = cls.name;
+        date = new Date().toISOString().split('T')[0];
+        instructor = cls.instructor;
+      } else if (type === "session") {
+        const session = await storage.getQrSessionByToken(token);
+        if (!session) {
+          return res.status(404).json({ message: "Invalid or expired QR code" });
+        }
+        if (session.userId !== schoolId) {
+          return res.status(403).json({ message: "This QR code belongs to a different school" });
+        }
+        if (session.status !== "active") {
+          return res.status(400).json({ message: "This QR code is no longer active" });
+        }
+        if (new Date(session.expiresAt) < new Date()) {
+          return res.status(400).json({ message: "This QR code has expired" });
+        }
+        const cls = await storage.getClass(session.userId, session.classId);
+        classId = session.classId;
+        className = cls?.name || "Unknown Class";
+        date = session.date;
+        instructor = cls?.instructor || null;
+      } else {
+        return res.status(400).json({ message: "Invalid QR code type" });
+      }
+
+      const hasExisting = await storage.hasAttendanceRecord(schoolId, classId, studentId, date);
+      if (hasExisting) {
+        return res.status(400).json({ message: "Already checked in for this class today" });
+      }
+
+      await storage.createAttendance(schoolId, {
+        studentId,
+        classId,
+        className,
+        date,
+        status: "present",
+        instructor,
+      });
+
+      res.json({
+        success: true,
+        message: `${student.firstName} is checked in to ${className}!`,
+        className,
+      });
+    } catch (error) {
+      console.error("School app QR check-in error:", error);
+      res.status(500).json({ message: "Check-in failed. Please try again." });
     }
   });
 }
