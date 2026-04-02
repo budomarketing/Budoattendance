@@ -13232,7 +13232,7 @@ export async function registerRoutes(
   });
 
   // ─── App Invite Management (for school owners) ───
-  app.get("/api/app-invites", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+  app.get("/api/app-invites", protectedRoute, async (req, res) => {
     try {
       const userId = getUserId(req);
       const invites = await db.select().from(appInvites)
@@ -13244,7 +13244,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/app-invites", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+  app.post("/api/app-invites", protectedRoute, async (req, res) => {
     try {
       const userId = getUserId(req);
       const { email, firstName, lastName, role, studentId } = req.body;
@@ -13279,7 +13279,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/app-invites/:id/resend", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+  app.post("/api/app-invites/:id/resend", protectedRoute, async (req, res) => {
     try {
       const userId = getUserId(req);
       const { id } = req.params;
@@ -13302,7 +13302,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/app-invites/:id", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+  app.delete("/api/app-invites/:id", protectedRoute, async (req, res) => {
     try {
       const userId = getUserId(req);
       const { id } = req.params;

@@ -733,7 +733,7 @@ function StudentAppSettings() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data: profile } = useQuery({ queryKey: ["/api/school-profile"], queryFn: () => fetch("/api/school-profile").then(r => r.json()) });
-  const { data: invites = [], refetch: refetchInvites } = useQuery({ queryKey: ["/api/app-invites"], queryFn: () => fetch("/api/app-invites").then(r => r.json()) });
+  const { data: invites = [], refetch: refetchInvites } = useQuery({ queryKey: ["/api/app-invites"], queryFn: async () => { const r = await fetch("/api/app-invites"); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d) ? d : []; } });
   const [slugInput, setSlugInput] = useState("");
   const [primaryColor, setPrimaryColor] = useState("#dc2626");
   const [secondaryColor, setSecondaryColor] = useState("#1e40af");
