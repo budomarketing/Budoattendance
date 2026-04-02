@@ -246,8 +246,8 @@ export function registerSchoolAppRoutes(app: Express) {
       const studentIds = linkedStudents.map(l => l.studentId);
       let studentData: any[] = [];
       if (studentIds.length > 0) {
-        const allStudents = await db.select().from(students).where(eq(students.userId, schoolId));
-        studentData = allStudents.filter(s => studentIds.includes(s.id)).map(s => ({
+        const allStudents = await db.select().from(students).where(sql`${students.id} IN (${sql.join(studentIds.map(id => sql`${id}`), sql`,`)})`);
+        studentData = allStudents.map(s => ({
           id: s.id,
           firstName: s.firstName,
           lastName: s.lastName,
@@ -275,8 +275,10 @@ export function registerSchoolAppRoutes(app: Express) {
         .from(parentStudents)
         .where(and(eq(parentStudents.userId, schoolId), eq(parentStudents.parentId, parentId)));
       const studentIds = linkedStudents.map(l => l.studentId);
-      const allStudents = await db.select().from(students).where(eq(students.userId, schoolId));
-      const myStudents = allStudents.filter(s => studentIds.includes(s.id));
+      let myStudents: any[] = [];
+      if (studentIds.length > 0) {
+        myStudents = await db.select().from(students).where(sql`${students.id} IN (${sql.join(studentIds.map(id => sql`${id}`), sql`,`)})`);
+      }
       const allClasses = await db.select().from(classes).where(eq(classes.userId, schoolId));
       const recentDate = new Date();
       recentDate.setDate(recentDate.getDate() - 30);
