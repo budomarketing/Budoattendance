@@ -52,10 +52,12 @@ import {
   attendanceRecords,
   vaultDocuments,
   prospects as prospectsTable,
+  appInvites,
 } from "@shared/schema";
 import type { FranchiseGroup } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./replit_integrations/auth";
 import { requirePermission, requireAnyPermission } from "./middleware/permissions";
@@ -1428,6 +1430,38 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("School profile update error:", error);
       res.status(500).json({ message: "Failed to update school profile", error: error?.message || "Unknown error" });
+    }
+  });
+
+  app.patch("/api/school-profile", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { slug, primaryColor, secondaryColor, welcomeMessage, appAccessEnabled, enabledModules } = req.body;
+      const updates: any = {};
+      if (slug !== undefined) {
+        const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9-]/g, "");
+        if (cleanSlug) {
+          const [existing] = await db.select().from(schoolProfile)
+            .where(and(eq(schoolProfile.slug, cleanSlug), sql`${schoolProfile.userId} != ${userId}`));
+          if (existing) {
+            return res.status(400).json({ message: "This slug is already taken by another school" });
+          }
+        }
+        updates.slug = cleanSlug || null;
+      }
+      if (primaryColor !== undefined) updates.primaryColor = primaryColor;
+      if (secondaryColor !== undefined) updates.secondaryColor = secondaryColor;
+      if (welcomeMessage !== undefined) updates.welcomeMessage = welcomeMessage;
+      if (appAccessEnabled !== undefined) updates.appAccessEnabled = appAccessEnabled;
+      if (enabledModules !== undefined) updates.enabledModules = enabledModules;
+      if (Object.keys(updates).length > 0) {
+        await db.update(schoolProfile).set(updates).where(eq(schoolProfile.userId, userId));
+      }
+      const [updated] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, userId));
+      res.json(updated);
+    } catch (error: any) {
+      console.error("School profile PATCH error:", error);
+      res.status(500).json({ message: "Failed to update school profile" });
     }
   });
 
@@ -13194,6 +13228,91 @@ export async function registerRoutes(
       res.json(submission);
     } catch (error) {
       res.status(500).json({ message: "Failed to submit form" });
+    }
+  });
+
+  // ─── App Invite Management (for school owners) ───
+  app.get("/api/app-invites", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const invites = await db.select().from(appInvites)
+        .where(eq(appInvites.userId, userId))
+        .orderBy(desc(appInvites.createdAt));
+      res.json(invites);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch invites" });
+    }
+  });
+
+  app.post("/api/app-invites", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { email, firstName, lastName, role, studentId } = req.body;
+      if (!email) return res.status(400).json({ message: "Email is required" });
+      const [existing] = await db.select().from(appInvites)
+        .where(and(
+          eq(appInvites.userId, userId),
+          eq(appInvites.email, email.toLowerCase()),
+          eq(appInvites.status, "pending")
+        ));
+      if (existing) {
+        return res.status(400).json({ message: "An active invite already exists for this email" });
+      }
+      const token = crypto.randomBytes(32).toString("hex");
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+      const [invite] = await db.insert(appInvites).values({
+        userId,
+        email: email.toLowerCase(),
+        firstName: firstName || "",
+        lastName: lastName || "",
+        role: role || "student",
+        studentId: studentId || null,
+        token,
+        status: "pending",
+        expiresAt: expiresAt.toISOString(),
+      }).returning();
+      res.status(201).json(invite);
+    } catch (error) {
+      console.error("Error creating invite:", error);
+      res.status(500).json({ message: "Failed to create invite" });
+    }
+  });
+
+  app.post("/api/app-invites/:id/resend", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const [invite] = await db.select().from(appInvites)
+        .where(and(eq(appInvites.id, id), eq(appInvites.userId, userId)));
+      if (!invite) return res.status(404).json({ message: "Invite not found" });
+      const newToken = crypto.randomBytes(32).toString("hex");
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+      await db.update(appInvites).set({
+        token: newToken,
+        status: "pending",
+        expiresAt: expiresAt.toISOString(),
+        acceptedAt: null,
+      }).where(eq(appInvites.id, id));
+      const [updated] = await db.select().from(appInvites).where(eq(appInvites.id, id));
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to resend invite" });
+    }
+  });
+
+  app.delete("/api/app-invites/:id", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const [invite] = await db.select().from(appInvites)
+        .where(and(eq(appInvites.id, id), eq(appInvites.userId, userId)));
+      if (!invite) return res.status(404).json({ message: "Invite not found" });
+      await db.update(appInvites).set({ status: "revoked" }).where(eq(appInvites.id, id));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to revoke invite" });
     }
   });
 

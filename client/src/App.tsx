@@ -28,6 +28,7 @@ import Parents from "@/pages/parents";
 import Announcements from "@/pages/announcements";
 import ParentPortal from "@/pages/parent-portal";
 import InstructorPortal from "@/pages/instructor-portal";
+import SchoolApp from "@/pages/school-app";
 import OwnerDashboard from "@/pages/owner-dashboard";
 import StaffLeave from "@/pages/staff-leave";
 import PlanRestricted from "@/pages/plan-restricted";
@@ -311,6 +312,21 @@ function AppContent() {
 
   if (location.startsWith("/reset-password")) {
     return <ResetPassword />;
+  }
+
+  const knownPrefixes = ["/", "/dashboard", "/students", "/classes", "/schools", "/users", "/reports",
+    "/leaderboard", "/pending-rewards", "/badges", "/testing-candidates", "/settings", "/grading",
+    "/bulk-promotions", "/vault", "/prospects", "/class-bookings", "/school-calendar", "/finance",
+    "/admin", "/franchise", "/parents", "/announcements", "/owner-dashboard", "/staff-leave",
+    "/instructor-management", "/leadership", "/my-training", "/owner-focus", "/owner-scorecard",
+    "/owner-playbooks", "/plan-guide", "/plan-restricted", "/subscription-expired", "/login",
+    "/check-in", "/permanent-check-in", "/parent-portal", "/student-portal", "/instructor-portal",
+    "/reset-password", "/api"];
+  const firstSegment = "/" + (location.split("/")[1] || "");
+  const isKnownRoute = knownPrefixes.some(p => firstSegment === p || location.startsWith(p + "/"));
+  if (!isKnownRoute && firstSegment.length > 1) {
+    const slug = location.split("/")[1];
+    return <SchoolApp slug={slug} />;
   }
 
   if (isLoading) {

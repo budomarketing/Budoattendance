@@ -215,7 +215,7 @@ export type StaffSchedule = typeof staffSchedules.$inferSelect;
 
 export const schoolProfile = pgTable("school_profile", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().unique(), // Owner (tenant) - one profile per user
+  userId: varchar("user_id").notNull().unique(),
   schoolName: text("school_name").notNull().default(""),
   contactEmail: text("contact_email").default(""),
   phoneNumber: text("phone_number").default(""),
@@ -225,6 +225,12 @@ export const schoolProfile = pgTable("school_profile", {
   calendarShowClasses: boolean("calendar_show_classes").notNull().default(true),
   calendarShowGradingSessions: boolean("calendar_show_grading_sessions").notNull().default(true),
   defaultClassCapacity: integer("default_class_capacity").default(20),
+  slug: varchar("slug", { length: 100 }),
+  primaryColor: text("primary_color").default("#dc2626"),
+  secondaryColor: text("secondary_color").default("#1e40af"),
+  welcomeMessage: text("welcome_message"),
+  enabledModules: text("enabled_modules").default("dashboard,attendance,progress,timetable,announcements"),
+  appAccessEnabled: boolean("app_access_enabled").notNull().default(false),
 });
 
 export const insertSchoolProfileSchema = createInsertSchema(schoolProfile).omit({ id: true });
@@ -2224,3 +2230,23 @@ export const schoolFormSubmissions = pgTable("school_form_submissions", {
 export const insertSchoolFormSubmissionSchema = createInsertSchema(schoolFormSubmissions).omit({ id: true, submittedAt: true, reviewedAt: true });
 export type InsertSchoolFormSubmission = z.infer<typeof insertSchoolFormSubmissionSchema>;
 export type SchoolFormSubmission = typeof schoolFormSubmissions.$inferSelect;
+
+export const appInvites = pgTable("app_invites", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  role: varchar("role", { length: 20 }).notNull().default("student"),
+  studentId: varchar("student_id"),
+  parentId: varchar("parent_id"),
+  email: varchar("email").notNull(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  token: varchar("token").notNull().unique(),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  expiresAt: text("expires_at").notNull(),
+  acceptedAt: text("accepted_at"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertAppInviteSchema = createInsertSchema(appInvites).omit({ id: true, createdAt: true, acceptedAt: true });
+export type InsertAppInvite = z.infer<typeof insertAppInviteSchema>;
+export type AppInvite = typeof appInvites.$inferSelect;

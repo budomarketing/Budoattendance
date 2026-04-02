@@ -15,7 +15,7 @@ import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft, Smartphone, Send, RotateCw, Globe } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -726,6 +726,312 @@ function GhlAppointmentSyncCard() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function StudentAppSettings() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { data: profile } = useQuery({ queryKey: ["/api/school-profile"], queryFn: () => fetch("/api/school-profile").then(r => r.json()) });
+  const { data: invites = [], refetch: refetchInvites } = useQuery({ queryKey: ["/api/app-invites"], queryFn: () => fetch("/api/app-invites").then(r => r.json()) });
+  const [slugInput, setSlugInput] = useState("");
+  const [primaryColor, setPrimaryColor] = useState("#dc2626");
+  const [secondaryColor, setSecondaryColor] = useState("#1e40af");
+  const [welcomeMessage, setWelcomeMessage] = useState("");
+  const [appEnabled, setAppEnabled] = useState(false);
+  const [enabledModules, setEnabledModules] = useState("dashboard,attendance,progress,timetable,announcements");
+  const [saving, setSaving] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteFirst, setInviteFirst] = useState("");
+  const [inviteLast, setInviteLast] = useState("");
+  const [sendingInvite, setSendingInvite] = useState(false);
+  const [showInviteForm, setShowInviteForm] = useState(false);
+
+  useEffect(() => {
+    if (profile) {
+      setSlugInput(profile.slug || "");
+      setPrimaryColor(profile.primaryColor || "#dc2626");
+      setSecondaryColor(profile.secondaryColor || "#1e40af");
+      setWelcomeMessage(profile.welcomeMessage || "");
+      setAppEnabled(!!profile.appAccessEnabled);
+      setEnabledModules(profile.enabledModules || "dashboard,attendance,progress,timetable,announcements");
+    }
+  }, [profile]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/school-profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: slugInput.toLowerCase().replace(/[^a-z0-9-]/g, ""),
+          primaryColor,
+          secondaryColor,
+          welcomeMessage,
+          appAccessEnabled: appEnabled,
+          enabledModules,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        toast({ title: err.message || "Failed to save", variant: "destructive" });
+      } else {
+        toast({ title: "Student App settings saved" });
+        queryClient.invalidateQueries({ queryKey: ["/api/school-profile"] });
+      }
+    } catch {
+      toast({ title: "Failed to save settings", variant: "destructive" });
+    }
+    setSaving(false);
+  };
+
+  const handleSendInvite = async () => {
+    if (!inviteEmail) return;
+    setSendingInvite(true);
+    try {
+      const res = await fetch("/api/app-invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: inviteEmail, firstName: inviteFirst, lastName: inviteLast, role: "student" }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        toast({ title: err.message || "Failed to send invite", variant: "destructive" });
+      } else {
+        toast({ title: "Invite created" });
+        setInviteEmail(""); setInviteFirst(""); setInviteLast("");
+        setShowInviteForm(false);
+        refetchInvites();
+      }
+    } catch {
+      toast({ title: "Failed to send invite", variant: "destructive" });
+    }
+    setSendingInvite(false);
+  };
+
+  const handleResend = async (id: string) => {
+    try {
+      await fetch(`/api/app-invites/${id}/resend`, { method: "POST" });
+      toast({ title: "Invite resent" });
+      refetchInvites();
+    } catch {
+      toast({ title: "Failed to resend", variant: "destructive" });
+    }
+  };
+
+  const handleRevoke = async (id: string) => {
+    try {
+      await fetch(`/api/app-invites/${id}`, { method: "DELETE" });
+      toast({ title: "Invite revoked" });
+      refetchInvites();
+    } catch {
+      toast({ title: "Failed to revoke", variant: "destructive" });
+    }
+  };
+
+  const appUrl = slugInput ? `${window.location.origin}/${slugInput}` : "";
+
+  const allModules = [
+    { key: "dashboard", label: "Dashboard" },
+    { key: "attendance", label: "Attendance History" },
+    { key: "progress", label: "Progress & Belt" },
+    { key: "timetable", label: "Timetable" },
+    { key: "announcements", label: "Announcements" },
+  ];
+
+  const activeModules = enabledModules.split(",").filter(Boolean);
+
+  const toggleModule = (key: string) => {
+    if (activeModules.includes(key)) {
+      setEnabledModules(activeModules.filter(m => m !== key).join(","));
+    } else {
+      setEnabledModules([...activeModules, key].join(","));
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Smartphone className="w-5 h-5" />
+            <CardTitle>Student App Configuration</CardTitle>
+          </div>
+          <CardDescription>Configure the student-facing web app that parents and students can access.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="flex items-center justify-between p-4 rounded-lg border bg-muted/30">
+            <div>
+              <p className="font-medium">Enable Student App</p>
+              <p className="text-sm text-muted-foreground">Allow students and parents to access the app via your school's unique link</p>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" checked={appEnabled} onChange={e => setAppEnabled(e.target.checked)} className="sr-only peer" data-testid="toggle-app-enabled" />
+              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+            </label>
+          </div>
+
+          <div className="space-y-2">
+            <Label>School Slug (URL)</Label>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 text-sm text-muted-foreground whitespace-nowrap">
+                <Globe className="w-4 h-4" />
+                {window.location.origin}/
+              </div>
+              <Input value={slugInput} onChange={e => setSlugInput(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                placeholder="my-school" className="flex-1" data-testid="input-slug" />
+            </div>
+            {appUrl && (
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground truncate">{appUrl}</span>
+                <Button variant="ghost" size="sm" onClick={() => { navigator.clipboard.writeText(appUrl); toast({ title: "Link copied!" }); }} data-testid="button-copy-link">
+                  <Copy className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Primary Colour</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" value={primaryColor} onChange={e => setPrimaryColor(e.target.value)} className="w-10 h-10 rounded border cursor-pointer" data-testid="input-primary-color" />
+                <Input value={primaryColor} onChange={e => setPrimaryColor(e.target.value)} className="flex-1 font-mono text-sm" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Secondary Colour</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" value={secondaryColor} onChange={e => setSecondaryColor(e.target.value)} className="w-10 h-10 rounded border cursor-pointer" data-testid="input-secondary-color" />
+                <Input value={secondaryColor} onChange={e => setSecondaryColor(e.target.value)} className="flex-1 font-mono text-sm" />
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Welcome Message</Label>
+            <Input value={welcomeMessage} onChange={e => setWelcomeMessage(e.target.value)}
+              placeholder="Welcome to our school!" data-testid="input-welcome-message" />
+          </div>
+
+          <div className="space-y-3">
+            <Label>Enabled Modules</Label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {allModules.map(m => (
+                <label key={m.key} className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors ${activeModules.includes(m.key) ? "border-blue-500 bg-blue-50 dark:bg-blue-950/30" : "hover:bg-muted/50"}`}>
+                  <input type="checkbox" checked={activeModules.includes(m.key)} onChange={() => toggleModule(m.key)} className="rounded" />
+                  <span className="text-sm">{m.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+        <CardFooter className="border-t bg-muted/50 px-6 py-4">
+          <Button onClick={handleSave} disabled={saving} data-testid="button-save-app-settings">
+            {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+            Save Settings
+          </Button>
+        </CardFooter>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-base">App Invites</CardTitle>
+              <CardDescription>Send invitations to students and parents to join the app.</CardDescription>
+            </div>
+            <Button size="sm" onClick={() => setShowInviteForm(!showInviteForm)} data-testid="button-new-invite">
+              <Plus className="w-4 h-4 mr-1" /> New Invite
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {showInviteForm && (
+            <div className="mb-4 p-4 rounded-lg border bg-muted/30 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">First Name</Label>
+                  <Input value={inviteFirst} onChange={e => setInviteFirst(e.target.value)} placeholder="First" data-testid="input-invite-first" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Last Name</Label>
+                  <Input value={inviteLast} onChange={e => setInviteLast(e.target.value)} placeholder="Last" data-testid="input-invite-last" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Email Address</Label>
+                <Input type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="student@email.com" data-testid="input-invite-email" />
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" onClick={handleSendInvite} disabled={sendingInvite || !inviteEmail} data-testid="button-send-invite">
+                  {sendingInvite ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Send className="w-3.5 h-3.5 mr-1" />}
+                  Send Invite
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setShowInviteForm(false)}>Cancel</Button>
+              </div>
+            </div>
+          )}
+
+          {invites.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No invites sent yet.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Sent</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {invites.map((inv: any) => (
+                  <TableRow key={inv.id} data-testid={`row-invite-${inv.id}`}>
+                    <TableCell className="text-sm">{inv.email}</TableCell>
+                    <TableCell className="text-sm">{inv.firstName} {inv.lastName}</TableCell>
+                    <TableCell>
+                      <Badge variant={inv.status === "accepted" ? "default" : inv.status === "revoked" ? "destructive" : "secondary"} className="text-xs">
+                        {inv.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {inv.createdAt ? new Date(inv.createdAt).toLocaleDateString("en-GB") : ""}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {inv.status === "pending" && (
+                        <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="sm" onClick={() => {
+                            const inviteUrl = `${window.location.origin}/${slugInput}/invite/${inv.token}`;
+                            navigator.clipboard.writeText(inviteUrl);
+                            toast({ title: "Invite link copied!" });
+                          }} title="Copy invite link" data-testid={`button-copy-invite-${inv.id}`}>
+                            <Copy className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => handleResend(inv.id)} title="Resend" data-testid={`button-resend-${inv.id}`}>
+                            <RotateCw className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => handleRevoke(inv.id)} title="Revoke" data-testid={`button-revoke-${inv.id}`}>
+                            <Trash2 className="w-3.5 h-3.5 text-red-500" />
+                          </Button>
+                        </div>
+                      )}
+                      {inv.status === "accepted" && (
+                        <span className="text-xs text-green-600 flex items-center justify-end gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Accepted
+                        </span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
@@ -2699,6 +3005,7 @@ export default function Settings() {
           <TabsTrigger value="prospects" className="flex-shrink-0 text-xs sm:text-sm" data-testid="tab-prospects">Prospects</TabsTrigger>
           <TabsTrigger value="notifications" className="flex-shrink-0 text-xs sm:text-sm">Alerts</TabsTrigger>
           <TabsTrigger value="security" className="flex-shrink-0 text-xs sm:text-sm">Security</TabsTrigger>
+          <TabsTrigger value="student-app" className="flex-shrink-0 text-xs sm:text-sm" data-testid="tab-student-app">Student App</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general">
@@ -5907,6 +6214,10 @@ export default function Settings() {
               </CardFooter>
             </Card>
           </div>
+        </TabsContent>
+
+        <TabsContent value="student-app">
+          <StudentAppSettings />
         </TabsContent>
       </Tabs>
 
