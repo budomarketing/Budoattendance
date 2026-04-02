@@ -15,17 +15,31 @@ async function getCredentials() {
     throw new Error('X_REPLIT_TOKEN not found for repl/depl');
   }
 
-  connectionSettings = await fetch(
-    'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=resend',
-    {
-      headers: {
-        'Accept': 'application/json',
-        'X-Replit-Token': xReplitToken
-      }
+  const url = 'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=resend';
+  console.log('[email] Fetching Resend credentials from:', url);
+  console.log('[email] Token type:', xReplitToken.split(' ')[0]);
+  
+  const res = await fetch(url, {
+    headers: {
+      'Accept': 'application/json',
+      'X-Replit-Token': xReplitToken
     }
-  ).then(res => res.json()).then(data => data.items?.[0]);
+  });
+  
+  const data = await res.json();
+  console.log('[email] Connector response status:', res.status);
+  console.log('[email] Connector response keys:', JSON.stringify(Object.keys(data)));
+  console.log('[email] Items count:', data.items?.length ?? 'no items');
+  
+  if (data.items?.[0]) {
+    console.log('[email] First item keys:', JSON.stringify(Object.keys(data.items[0])));
+    console.log('[email] Settings keys:', data.items[0].settings ? JSON.stringify(Object.keys(data.items[0].settings)) : 'no settings');
+  }
+  
+  connectionSettings = data.items?.[0];
 
-  if (!connectionSettings || (!connectionSettings.settings.api_key)) {
+  if (!connectionSettings || (!connectionSettings.settings?.api_key)) {
+    console.error('[email] Resend not connected. connectionSettings:', connectionSettings ? 'exists but no api_key' : 'null/undefined');
     throw new Error('Resend not connected');
   }
   return { apiKey: connectionSettings.settings.api_key, fromEmail: connectionSettings.settings.from_email };
