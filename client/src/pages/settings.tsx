@@ -821,9 +821,21 @@ function StudentAppSettings() {
 
   const handleResend = async (id: string) => {
     try {
-      await fetch(`/api/app-invites/${id}/resend`, { method: "POST" });
-      toast({ title: "Invite resent" });
+      const res = await fetch(`/api/app-invites/${id}/resend`, { method: "POST" });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ message: "Failed to resend" }));
+        toast({ title: err.message || "Failed to resend", variant: "destructive" });
+        return;
+      }
+      const data = await res.json();
       refetchInvites();
+      if (data.emailSent) {
+        toast({ title: "Invite resent", description: "A new invite email has been sent." });
+      } else {
+        const inviteUrl = `${window.location.origin}/${slugInput}/invite/${data.token}`;
+        navigator.clipboard.writeText(inviteUrl);
+        toast({ title: "Invite link regenerated & copied", description: "Email could not be sent — share the copied link manually." });
+      }
     } catch {
       toast({ title: "Failed to resend", variant: "destructive" });
     }
@@ -1146,34 +1158,43 @@ function StudentAppSettings() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {invites.map((inv: any) => (
+                {invites.map((inv: any) => {
+                  const isExpired = inv.status === "pending" && inv.expiresAt && new Date(inv.expiresAt) < new Date();
+                  const displayStatus = isExpired ? "expired" : inv.status;
+                  const canResend = inv.status !== "accepted";
+                  return (
                   <TableRow key={inv.id} data-testid={`row-invite-${inv.id}`}>
                     <TableCell className="text-sm">{inv.email}</TableCell>
                     <TableCell className="text-sm">{inv.firstName} {inv.lastName}</TableCell>
                     <TableCell>
-                      <Badge variant={inv.status === "accepted" ? "default" : inv.status === "revoked" ? "destructive" : "secondary"} className="text-xs">
-                        {inv.status}
+                      <Badge variant={displayStatus === "accepted" ? "default" : displayStatus === "revoked" ? "destructive" : displayStatus === "expired" ? "outline" : "secondary"} className="text-xs">
+                        {displayStatus}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {inv.createdAt ? new Date(inv.createdAt).toLocaleDateString("en-GB") : ""}
                     </TableCell>
                     <TableCell className="text-right">
-                      {inv.status === "pending" && (
+                      {canResend && (
                         <div className="flex items-center justify-end gap-1">
-                          <Button variant="ghost" size="sm" onClick={() => {
-                            const inviteUrl = `${window.location.origin}/${slugInput}/invite/${inv.token}`;
-                            navigator.clipboard.writeText(inviteUrl);
-                            toast({ title: "Invite link copied!" });
-                          }} title="Copy invite link" data-testid={`button-copy-invite-${inv.id}`}>
-                            <Copy className="w-3.5 h-3.5" />
+                          {inv.status === "pending" && !isExpired && (
+                            <Button variant="ghost" size="sm" onClick={() => {
+                              const inviteUrl = `${window.location.origin}/${slugInput}/invite/${inv.token}`;
+                              navigator.clipboard.writeText(inviteUrl);
+                              toast({ title: "Invite link copied!" });
+                            }} title="Copy invite link" data-testid={`button-copy-invite-${inv.id}`}>
+                              <Copy className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                          <Button variant="ghost" size="sm" onClick={() => handleResend(inv.id)} title="Resend invite" data-testid={`button-resend-${inv.id}`}>
+                            <RotateCw className="w-3.5 h-3.5 mr-1" />
+                            <span className="text-xs">Resend</span>
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={() => handleResend(inv.id)} title="Resend" data-testid={`button-resend-${inv.id}`}>
-                            <RotateCw className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => handleRevoke(inv.id)} title="Revoke" data-testid={`button-revoke-${inv.id}`}>
-                            <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                          </Button>
+                          {inv.status === "pending" && (
+                            <Button variant="ghost" size="sm" onClick={() => handleRevoke(inv.id)} title="Revoke" data-testid={`button-revoke-${inv.id}`}>
+                              <Trash2 className="w-3.5 h-3.5 text-red-500" />
+                            </Button>
+                          )}
                         </div>
                       )}
                       {inv.status === "accepted" && (
@@ -1183,7 +1204,8 @@ function StudentAppSettings() {
                       )}
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           )}
