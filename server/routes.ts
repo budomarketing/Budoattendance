@@ -3,7 +3,7 @@ import { type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
 import { trackEvent, EVENT_TYPES } from "./trackEvent";
-import { eq, and, ne, sql, count, inArray } from "drizzle-orm";
+import { eq, and, ne, sql, count, inArray, desc as descOrder } from "drizzle-orm";
 import { users } from "@shared/models/auth";
 import {
   insertStudentSchema,
@@ -13237,7 +13237,7 @@ export async function registerRoutes(
       const userId = getUserId(req);
       const invites = await db.select().from(appInvites)
         .where(eq(appInvites.userId, userId))
-        .orderBy(desc(appInvites.createdAt));
+        .orderBy(descOrder(appInvites.createdAt));
       res.json(invites);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch invites" });
