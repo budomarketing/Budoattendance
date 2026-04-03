@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, LogOut, Home, Calendar, BarChart3, Clock, Megaphone, User, CheckCircle2, XCircle, Download, Menu, X, QrCode, Camera, Award, Star, Trophy, Medal, Crown, Target, Zap, Flame, GraduationCap, CheckCircle } from "lucide-react";
+import { Loader2, LogOut, Home, Calendar, BarChart3, Clock, Megaphone, User, CheckCircle2, XCircle, Download, Menu, X, QrCode, Camera, Award, Star, Trophy, Medal, Crown, Target, Zap, Flame, GraduationCap, CheckCircle, Building2, ExternalLink } from "lucide-react";
 
 interface SchoolBranding {
   schoolName: string;
@@ -389,6 +389,7 @@ function StudentApp() {
     { key: "awards", label: "Awards", icon: Award },
     { key: "timetable", label: "Timetable", icon: Clock },
     { key: "announcements", label: "News", icon: Megaphone },
+    { key: "partners", label: "Partners", icon: Building2 },
   ].filter(n => n.key === "checkin" || modules.includes(n.key));
 
   return (
@@ -470,6 +471,7 @@ function StudentApp() {
         {activeTab === "awards" && <AwardsPage />}
         {activeTab === "timetable" && <TimetablePage />}
         {activeTab === "announcements" && <AnnouncementsPage />}
+        {activeTab === "partners" && <PartnersPage />}
       </main>
 
       <nav className="sm:hidden fixed bottom-0 left-0 right-0 border-t bg-white dark:bg-gray-900 z-50">
@@ -1251,6 +1253,55 @@ function AwardsPage() {
             </TabsContent>
           </Tabs>
         </>
+      )}
+    </div>
+  );
+}
+
+function PartnersPage() {
+  const { token, branding } = useSchool();
+  const [partners, setPartners] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    schoolApi("/api/school-app/partner-businesses", token)
+      .then(data => { setPartners(data); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, [token]);
+
+  return (
+    <div className="space-y-4 pb-20 sm:pb-0">
+      <h2 className="text-lg font-bold">Our Partners</h2>
+      {loading ? (
+        <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+      ) : partners.length === 0 ? (
+        <Card><CardContent className="pt-6 text-center text-muted-foreground">No partner businesses listed yet.</CardContent></Card>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {partners.map(p => (
+            <Card key={p.id} className="overflow-hidden hover:shadow-md transition-shadow cursor-pointer" data-testid={`partner-card-${p.id}`}>
+              <a href={p.url} target="_blank" rel="noopener noreferrer" className="block">
+                <CardContent className="p-4 flex items-start gap-4">
+                  {p.logoPath ? (
+                    <img src={p.logoPath} alt={p.name} className="w-16 h-16 object-contain rounded-lg flex-shrink-0 bg-muted p-1" />
+                  ) : (
+                    <div className="w-16 h-16 bg-muted rounded-lg flex items-center justify-center flex-shrink-0">
+                      <Building2 className="w-8 h-8 text-muted-foreground" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="font-semibold text-sm truncate">{p.name}</h3>
+                      <ExternalLink className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                    </div>
+                    {p.description && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{p.description}</p>}
+                    <p className="text-xs mt-1 truncate" style={{ color: branding?.primaryColor || "#3b82f6" }}>{p.url}</p>
+                  </div>
+                </CardContent>
+              </a>
+            </Card>
+          ))}
+        </div>
       )}
     </div>
   );

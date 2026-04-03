@@ -53,6 +53,8 @@ import {
   vaultDocuments,
   prospects as prospectsTable,
   appInvites,
+  partnerBusinesses,
+  insertPartnerBusinessSchema,
 } from "@shared/schema";
 import type { FranchiseGroup } from "@shared/schema";
 import { z } from "zod";
@@ -1548,6 +1550,53 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete external link" });
+    }
+  });
+
+  // Partner Businesses
+  app.get("/api/partner-businesses", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const partners = await db.select().from(partnerBusinesses).where(eq(partnerBusinesses.userId, userId)).orderBy(partnerBusinesses.sortOrder);
+      res.json(partners);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch partner businesses" });
+    }
+  });
+
+  app.post("/api/partner-businesses", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const data = insertPartnerBusinessSchema.parse({ ...req.body, userId });
+      const [partner] = await db.insert(partnerBusinesses).values(data).returning();
+      res.json(partner);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create partner business" });
+    }
+  });
+
+  app.patch("/api/partner-businesses/:id", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, url, description, logoPath, sortOrder, isActive } = req.body;
+      const [updated] = await db.update(partnerBusinesses)
+        .set({ name, url, description, logoPath, sortOrder, isActive })
+        .where(and(eq(partnerBusinesses.id, req.params.id), eq(partnerBusinesses.userId, userId)))
+        .returning();
+      if (!updated) return res.status(404).json({ message: "Not found" });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update partner business" });
+    }
+  });
+
+  app.delete("/api/partner-businesses/:id", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await db.delete(partnerBusinesses).where(and(eq(partnerBusinesses.id, req.params.id), eq(partnerBusinesses.userId, userId)));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete partner business" });
     }
   });
 

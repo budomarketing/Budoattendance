@@ -15,7 +15,7 @@ import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft, Smartphone, Send, RotateCw, Globe, Ban, UserCheck, Mail } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft, Smartphone, Send, RotateCw, Globe, Ban, UserCheck, Mail, Upload, Handshake } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -754,6 +754,87 @@ function StudentAppSettings() {
   const [testingSmtp, setTestingSmtp] = useState(false);
   const [showSmtpPassword, setShowSmtpPassword] = useState(false);
 
+  const { data: partnerBusinessesList = [], refetch: refetchPartners } = useQuery({
+    queryKey: ["/api/partner-businesses"],
+    queryFn: async () => { const r = await fetch("/api/partner-businesses"); if (!r.ok) return []; return r.json(); }
+  });
+  const [showPartnerForm, setShowPartnerForm] = useState(false);
+  const [editingPartner, setEditingPartner] = useState<any>(null);
+  const [partnerName, setPartnerName] = useState("");
+  const [partnerUrl, setPartnerUrl] = useState("");
+  const [partnerDescription, setPartnerDescription] = useState("");
+  const [partnerLogoPath, setPartnerLogoPath] = useState("");
+  const [savingPartner, setSavingPartner] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+
+  const handleLogoUpload = async (file: File) => {
+    setUploadingLogo(true);
+    try {
+      const metaRes = await fetch("/api/uploads/request-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+      });
+      if (!metaRes.ok) throw new Error("Failed to get upload URL");
+      const { uploadURL, objectPath } = await metaRes.json();
+      const putRes = await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+      if (!putRes.ok) throw new Error("Failed to upload file");
+      setPartnerLogoPath(objectPath);
+      toast({ title: "Logo uploaded" });
+    } catch {
+      toast({ title: "Failed to upload logo", variant: "destructive" });
+    }
+    setUploadingLogo(false);
+  };
+
+  const openPartnerForm = (partner?: any) => {
+    if (partner) {
+      setEditingPartner(partner);
+      setPartnerName(partner.name);
+      setPartnerUrl(partner.url);
+      setPartnerDescription(partner.description || "");
+      setPartnerLogoPath(partner.logoPath || "");
+    } else {
+      setEditingPartner(null);
+      setPartnerName("");
+      setPartnerUrl("");
+      setPartnerDescription("");
+      setPartnerLogoPath("");
+    }
+    setShowPartnerForm(true);
+  };
+
+  const handleSavePartner = async () => {
+    if (!partnerName || !partnerUrl) return;
+    setSavingPartner(true);
+    try {
+      const url = editingPartner ? `/api/partner-businesses/${editingPartner.id}` : "/api/partner-businesses";
+      const method = editingPartner ? "PATCH" : "POST";
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: partnerName, url: partnerUrl, description: partnerDescription, logoPath: partnerLogoPath || null }),
+      });
+      if (!res.ok) throw new Error();
+      toast({ title: editingPartner ? "Partner updated" : "Partner added" });
+      setShowPartnerForm(false);
+      refetchPartners();
+    } catch {
+      toast({ title: "Failed to save partner", variant: "destructive" });
+    }
+    setSavingPartner(false);
+  };
+
+  const handleDeletePartner = async (id: string) => {
+    try {
+      await fetch(`/api/partner-businesses/${id}`, { method: "DELETE" });
+      toast({ title: "Partner removed" });
+      refetchPartners();
+    } catch {
+      toast({ title: "Failed to remove partner", variant: "destructive" });
+    }
+  };
+
   useEffect(() => {
     if (profile) {
       setSlugInput(profile.slug || "");
@@ -881,6 +962,7 @@ function StudentAppSettings() {
     { key: "awards", label: "Awards & Points" },
     { key: "timetable", label: "Timetable" },
     { key: "announcements", label: "Announcements" },
+    { key: "partners", label: "Partner Businesses" },
   ];
 
   const activeModules = enabledModules.split(",").filter(Boolean);
@@ -1277,6 +1359,100 @@ function StudentAppSettings() {
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Handshake className="w-5 h-5" />
+              <CardTitle>Partner Businesses</CardTitle>
+            </div>
+            <Button size="sm" onClick={() => openPartnerForm()} data-testid="button-add-partner">
+              <Plus className="w-4 h-4 mr-1" /> Add Partner
+            </Button>
+          </div>
+          <CardDescription>Businesses and sponsors shown to students in the app. Enable the "Partner Businesses" module above to display them.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {showPartnerForm && (
+            <div className="border rounded-lg p-4 mb-4 space-y-3 bg-muted/30">
+              <div className="space-y-2">
+                <Label>Business Name *</Label>
+                <Input value={partnerName} onChange={e => setPartnerName(e.target.value)} placeholder="Partner name" data-testid="input-partner-name" />
+              </div>
+              <div className="space-y-2">
+                <Label>Website URL *</Label>
+                <Input value={partnerUrl} onChange={e => setPartnerUrl(e.target.value)} placeholder="https://example.com" data-testid="input-partner-url" />
+              </div>
+              <div className="space-y-2">
+                <Label>Description</Label>
+                <Input value={partnerDescription} onChange={e => setPartnerDescription(e.target.value)} placeholder="Brief description (optional)" data-testid="input-partner-description" />
+              </div>
+              <div className="space-y-2">
+                <Label>Logo</Label>
+                <div className="flex items-center gap-3">
+                  {partnerLogoPath && (
+                    <img src={partnerLogoPath} alt="Logo preview" className="w-12 h-12 object-contain border rounded" />
+                  )}
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border rounded-md hover:bg-muted transition-colors">
+                    <Upload className="w-4 h-4" />
+                    {uploadingLogo ? "Uploading..." : partnerLogoPath ? "Change Logo" : "Upload Logo"}
+                    <input type="file" accept="image/*" className="hidden" disabled={uploadingLogo}
+                      onChange={e => { const f = e.target.files?.[0]; if (f) handleLogoUpload(f); }} data-testid="input-partner-logo" />
+                  </label>
+                  {partnerLogoPath && (
+                    <Button variant="ghost" size="sm" onClick={() => setPartnerLogoPath("")}>
+                      <X className="w-4 h-4" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div className="flex gap-2 pt-2">
+                <Button size="sm" onClick={handleSavePartner} disabled={savingPartner || !partnerName || !partnerUrl} data-testid="button-save-partner">
+                  {savingPartner ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+                  {editingPartner ? "Update" : "Add"}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setShowPartnerForm(false)}>Cancel</Button>
+              </div>
+            </div>
+          )}
+
+          {partnerBusinessesList.length === 0 && !showPartnerForm ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Handshake className="w-8 h-8 mx-auto mb-2 opacity-50" />
+              <p>No partner businesses added yet</p>
+              <p className="text-sm mt-1">Add sponsors and local businesses to show in the student app</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {partnerBusinessesList.map((p: any) => (
+                <div key={p.id} className="flex items-center gap-3 p-3 border rounded-lg" data-testid={`partner-${p.id}`}>
+                  {p.logoPath ? (
+                    <img src={p.logoPath} alt={p.name} className="w-10 h-10 object-contain rounded" />
+                  ) : (
+                    <div className="w-10 h-10 bg-muted rounded flex items-center justify-center">
+                      <Building2 className="w-5 h-5 text-muted-foreground" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-sm truncate">{p.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">{p.url}</p>
+                    {p.description && <p className="text-xs text-muted-foreground truncate">{p.description}</p>}
+                  </div>
+                  <div className="flex gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => openPartnerForm(p)} data-testid={`button-edit-partner-${p.id}`}>
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => handleDeletePartner(p.id)} data-testid={`button-delete-partner-${p.id}`}>
+                      <Trash2 className="w-4 h-4 text-red-500" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

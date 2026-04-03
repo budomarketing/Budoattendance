@@ -1,6 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { db } from "./db";
-import { schoolProfile, appInvites, parents, parentStudents, students, classes, attendanceRecords, announcements, qrAttendanceSessions, awardTypes, studentAwards, badges, studentBadges } from "@shared/schema";
+import { schoolProfile, appInvites, parents, parentStudents, students, classes, attendanceRecords, announcements, qrAttendanceSessions, awardTypes, studentAwards, badges, studentBadges, partnerBusinesses } from "@shared/schema";
 import { eq, and, desc, sql, gte } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -555,6 +555,19 @@ export function registerSchoolAppRoutes(app: Express) {
     } catch (error) {
       console.error("School app leaderboard error:", error);
       res.status(500).json({ message: "Failed to fetch leaderboard" });
+    }
+  });
+
+  app.get("/api/school-app/partner-businesses", verifySchoolAppToken, async (req, res) => {
+    try {
+      const { schoolId } = (req as any).appUser;
+      const partners = await db.select().from(partnerBusinesses)
+        .where(and(eq(partnerBusinesses.userId, schoolId), eq(partnerBusinesses.isActive, 1)))
+        .orderBy(partnerBusinesses.sortOrder);
+      res.json(partners);
+    } catch (error) {
+      console.error("School app partner businesses error:", error);
+      res.status(500).json({ message: "Failed to fetch partner businesses" });
     }
   });
 }

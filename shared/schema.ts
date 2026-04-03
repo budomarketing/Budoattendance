@@ -683,6 +683,23 @@ export const insertParentExternalLinkSchema = createInsertSchema(parentExternalL
 export type InsertParentExternalLink = z.infer<typeof insertParentExternalLinkSchema>;
 export type ParentExternalLink = typeof parentExternalLinks.$inferSelect;
 
+// Partner Businesses - businesses shown to students/parents in the app
+export const partnerBusinesses = pgTable("partner_businesses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  description: text("description"),
+  logoPath: text("logo_path"),
+  sortOrder: integer("sort_order").default(0),
+  isActive: integer("is_active").default(1),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertPartnerBusinessSchema = createInsertSchema(partnerBusinesses).omit({ id: true, createdAt: true });
+export type InsertPartnerBusiness = z.infer<typeof insertPartnerBusinessSchema>;
+export type PartnerBusiness = typeof partnerBusinesses.$inferSelect;
+
 // ============================================
 // OWNER OPERATING SYSTEM (OOS) TABLES
 // ============================================
