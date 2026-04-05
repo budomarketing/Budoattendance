@@ -66,4 +66,4 @@ The PostgreSQL database schema supports core entities such as Students (with mul
 - **Session Management**: connect-pg-simple, express-session
 - **Payment Providers**: Stripe, GoCardless, SumUp
 - **CRM**: GoHighLevel
-- **Email**: Gmail SMTP via nodemailer (per-school-owner configuration in Student App Settings). Note: Resend connector integration is non-functional for this Repl (returns 401). Each school owner configures their own Gmail address + App Password. SMTP password is stored in `school_profile.smtp_password` (plaintext) but never returned in API responses.
+- **Email**: Gmail SMTP via nodemailer (per-school-owner configuration in Student App Settings > Email Settings). Resend is used as a fallback when SMTP is not configured (uses `RESEND_API_KEY` and `RESEND_FROM_EMAIL` env vars from the Resend integration, sends from `training@trmartialart.com`). Each school owner can configure their own Gmail address + App Password in settings. SMTP password is stored in `school_profile.smtp_password` (plaintext) but never returned in API responses.

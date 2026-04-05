@@ -1,5 +1,6 @@
-// Email service using Gmail SMTP via nodemailer
+// Email service using Gmail SMTP via nodemailer with Resend fallback
 import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 
 interface SmtpConfig {
   smtpEmail: string;
@@ -16,31 +17,62 @@ function createGmailTransport(config: SmtpConfig) {
   });
 }
 
+function getResendClient(): { client: Resend; fromEmail: string } | null {
+  const apiKey = process.env.RESEND_API_KEY;
+  const fromEmail = process.env.RESEND_FROM_EMAIL;
+  if (!apiKey || !fromEmail) return null;
+  return { client: new Resend(apiKey), fromEmail };
+}
+
+async function sendViaResend(to: string, subject: string, html: string): Promise<boolean> {
+  const resend = getResendClient();
+  if (!resend) {
+    console.error('[email] Resend not configured (missing RESEND_API_KEY or RESEND_FROM_EMAIL)');
+    return false;
+  }
+  try {
+    const { data, error } = await resend.client.emails.send({
+      from: resend.fromEmail,
+      to,
+      subject,
+      html,
+    });
+    if (error) {
+      console.error(`[email] Resend error for ${to}:`, error);
+      return false;
+    }
+    console.log(`[email] Email sent via Resend to ${to} (id: ${data?.id})`);
+    return true;
+  } catch (error: any) {
+    console.error(`[email] Resend failed for ${to}:`, error?.message || error);
+    return false;
+  }
+}
+
 async function sendEmail(
   config: SmtpConfig | null,
   to: string,
   subject: string,
   html: string
 ): Promise<boolean> {
-  if (!config?.smtpEmail || !config?.smtpPassword) {
-    console.error('[email] No Gmail SMTP credentials configured for this account');
-    return false;
+  if (config?.smtpEmail && config?.smtpPassword) {
+    try {
+      const transport = createGmailTransport(config);
+      await transport.sendMail({
+        from: config.smtpEmail,
+        to,
+        subject,
+        html,
+      });
+      console.log(`[email] Email sent via SMTP to ${to}`);
+      return true;
+    } catch (error: any) {
+      console.error(`[email] SMTP failed for ${to}:`, error?.message || error);
+    }
   }
 
-  try {
-    const transport = createGmailTransport(config);
-    await transport.sendMail({
-      from: config.smtpEmail,
-      to,
-      subject,
-      html,
-    });
-    console.log(`[email] Email sent successfully to ${to}`);
-    return true;
-  } catch (error: any) {
-    console.error(`[email] Failed to send email to ${to}:`, error?.message || error);
-    return false;
-  }
+  console.log(`[email] Trying Resend fallback for ${to}`);
+  return sendViaResend(to, subject, html);
 }
 
 export async function sendStaffCredentialsEmail(
