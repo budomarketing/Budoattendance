@@ -13399,7 +13399,7 @@ export async function registerRoutes(
         console.warn("Invite created but email failed to send for:", email);
       }
 
-      res.status(201).json({ ...invite, emailSent });
+      res.status(201).json({ ...invite, emailSent, inviteUrl });
     } catch (error) {
       console.error("Error creating invite:", error);
       res.status(500).json({ message: "Failed to create invite" });

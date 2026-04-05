@@ -1496,7 +1496,14 @@ export default function StudentDetails() {
         if (data.emailSent) {
           toast({ title: "App invite sent!", description: `An invite email was sent to ${student.email}.` });
         } else {
-          toast({ title: "Invite created", description: "The invite was created but the email couldn't be sent. You can copy the link from Student App settings." });
+          const inviteUrl = data.inviteUrl || "";
+          if (inviteUrl) {
+            navigator.clipboard.writeText(inviteUrl).catch(() => {});
+          }
+          toast({
+            title: "Invite created — link copied!",
+            description: "Email couldn't be sent (no SMTP configured). The invite link has been copied to your clipboard — share it with the student directly.",
+          });
         }
       }
     } catch {
