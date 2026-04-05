@@ -237,20 +237,33 @@ export default function Layout({ children }: LayoutProps) {
     const content = (
       <Link href={item.href}>
         <div
-          className={`flex items-center gap-3 rounded-lg text-[13px] transition-all duration-200 cursor-pointer group relative ${
+          className={`flex items-center gap-3 rounded-lg text-[13px] cursor-pointer group relative
+            transition-all duration-[250ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
             isCollapsed ? "justify-center px-2 py-2.5" : "px-3 py-2"
           } ${
             active
-              ? "bg-white/10 text-white font-medium"
-              : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+              ? "bg-white/[0.08] text-white font-medium backdrop-blur-[2px] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]"
+              : "text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]"
           }`}
           data-testid={`nav-${item.href.replace('/', '')}`}
         >
           {active && (
-            <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r-full" style={{ backgroundColor: accentColor }} />
+            <div
+              className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r-full transition-all duration-300 shadow-[0_0_8px_rgba(var(--accent-glow),0.4)]"
+              style={{ backgroundColor: accentColor }}
+            />
           )}
-          <item.icon className={`w-[18px] h-[18px] shrink-0 ${active ? "" : "group-hover:text-slate-200"}`} style={active ? { color: accentColor } : {}} />
-          {!isCollapsed && <span>{item.name}</span>}
+          <item.icon
+            className={`w-[18px] h-[18px] shrink-0 transition-all duration-[250ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
+              active ? "scale-105" : "group-hover:text-slate-200 group-hover:translate-x-[1px] group-hover:scale-[1.04]"
+            }`}
+            style={active ? { color: accentColor } : {}}
+          />
+          {!isCollapsed && (
+            <span className={`transition-all duration-[250ms] ${active ? "" : "group-hover:translate-x-[1px]"}`}>
+              {item.name}
+            </span>
+          )}
         </div>
       </Link>
     );
@@ -259,7 +272,7 @@ export default function Layout({ children }: LayoutProps) {
       return (
         <Tooltip delayDuration={0}>
           <TooltipTrigger asChild>{content}</TooltipTrigger>
-          <TooltipContent side="right" className="bg-slate-800 text-white border-slate-700 text-xs">
+          <TooltipContent side="right" className="bg-slate-800/95 backdrop-blur-sm text-white border-slate-700/50 text-xs shadow-xl">
             {item.name}
           </TooltipContent>
         </Tooltip>
@@ -270,18 +283,18 @@ export default function Layout({ children }: LayoutProps) {
 
   const SectionLabel = ({ label, isCollapsed }: { label: string; isCollapsed: boolean }) => {
     if (isCollapsed) {
-      return <div className="my-3 mx-2 h-px bg-slate-700/50" />;
+      return <div className="my-3 mx-2 h-px bg-gradient-to-r from-transparent via-slate-700/50 to-transparent" />;
     }
     return (
-      <div className="pt-5 pb-1.5 px-3">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">{label}</span>
+      <div className="pt-6 pb-1.5 px-3">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500/80">{label}</span>
       </div>
     );
   };
 
   const SidebarContent = ({ isCollapsed = false }: { isCollapsed?: boolean }) => (
-    <div className="flex flex-col h-full bg-[#0F172A] text-slate-300 select-none">
-      <div className={`flex items-center gap-3 border-b border-slate-700/50 shrink-0 ${isCollapsed ? "justify-center p-3" : "px-4 py-4"}`}>
+    <div className="flex flex-col h-full bg-[#0F172A]/[0.97] backdrop-blur-xl text-slate-300 select-none">
+      <div className={`flex items-center gap-3 border-b border-white/[0.06] shrink-0 ${isCollapsed ? "justify-center p-3" : "px-4 py-4"}`}>
         <img 
           src={isBranded && franchiseBranding?.logoUrl ? franchiseBranding.logoUrl : "/assets/logo.png"} 
           alt={isBranded && franchiseBranding?.platformName ? `${franchiseBranding.platformName} Logo` : "Budo Attendance Logo"}
@@ -302,7 +315,7 @@ export default function Layout({ children }: LayoutProps) {
         <div className="px-3 pt-3 shrink-0">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-300 transition-colors" data-testid="workspace-switcher">
+              <button className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.06] text-xs text-slate-300 transition-all duration-200" data-testid="workspace-switcher">
                 <div className="w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold shrink-0" style={{ backgroundColor: accentColor, color: '#0F172A' }}>
                   {currentView === "master" ? "M" : currentView === "network" ? "N" : "O"}
                 </div>
@@ -312,7 +325,7 @@ export default function Layout({ children }: LayoutProps) {
                 <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-52 bg-[#1E293B] border-slate-700 text-slate-300">
+            <DropdownMenuContent align="start" className="w-52 bg-[#1E293B]/95 backdrop-blur-lg border-slate-700/50 text-slate-300 shadow-2xl">
               {user?.isSuperadmin && (
                 <Link href="/admin">
                   <DropdownMenuItem className="gap-2 cursor-pointer hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white">
@@ -378,15 +391,21 @@ export default function Layout({ children }: LayoutProps) {
                 <Collapsible open={gradingOpen || isGradingActive} onOpenChange={setGradingOpen}>
                   <CollapsibleTrigger asChild>
                     <div
-                      className={`flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] transition-all duration-200 cursor-pointer group ${
+                      className={`flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] cursor-pointer group
+                        transition-all duration-[250ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
                         isGradingActive
-                          ? "bg-white/10 text-white font-medium"
-                          : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                          ? "bg-white/[0.08] text-white font-medium"
+                          : "text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]"
                       }`}
                     >
-                      <ClipboardCheck className={`w-[18px] h-[18px] shrink-0 ${isGradingActive ? "" : ""}`} style={isGradingActive ? { color: accentColor } : {}} />
-                      <span className="flex-1">Grading & Testing</span>
-                      {(gradingOpen || isGradingActive) ? <ChevronUp className="w-3.5 h-3.5 text-slate-500" /> : <ChevronDown className="w-3.5 h-3.5 text-slate-500" />}
+                      <ClipboardCheck
+                        className={`w-[18px] h-[18px] shrink-0 transition-all duration-[250ms] ${
+                          isGradingActive ? "scale-105" : "group-hover:translate-x-[1px] group-hover:scale-[1.04]"
+                        }`}
+                        style={isGradingActive ? { color: accentColor } : {}}
+                      />
+                      <span className={`flex-1 transition-all duration-[250ms] ${isGradingActive ? "" : "group-hover:translate-x-[1px]"}`}>Grading & Testing</span>
+                      <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-[250ms] ${(gradingOpen || isGradingActive) ? "rotate-180" : ""}`} />
                     </div>
                   </CollapsibleTrigger>
                   <CollapsibleContent className="ml-4 space-y-0.5 mt-0.5">
@@ -395,14 +414,20 @@ export default function Layout({ children }: LayoutProps) {
                       return (
                         <Link key={item.href} href={item.href}>
                           <div
-                            className={`flex items-center gap-3 px-3 py-1.5 rounded-lg text-[13px] transition-all duration-200 cursor-pointer group relative ${
+                            className={`flex items-center gap-3 px-3 py-1.5 rounded-lg text-[13px] cursor-pointer group relative
+                              transition-all duration-[250ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
                               active
-                                ? "bg-white/10 text-white font-medium"
-                                : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                                ? "bg-white/[0.08] text-white font-medium"
+                                : "text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]"
                             }`}
                           >
-                            <item.icon className={`w-4 h-4 shrink-0`} style={active ? { color: accentColor } : {}} />
-                            <span>{item.name}</span>
+                            <item.icon
+                              className={`w-4 h-4 shrink-0 transition-all duration-[250ms] ${
+                                active ? "" : "group-hover:translate-x-[1px]"
+                              }`}
+                              style={active ? { color: accentColor } : {}}
+                            />
+                            <span className={`transition-all duration-[250ms] ${active ? "" : "group-hover:translate-x-[1px]"}`}>{item.name}</span>
                           </div>
                         </Link>
                       );
@@ -457,10 +482,10 @@ export default function Layout({ children }: LayoutProps) {
                   href={link.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] transition-all duration-200 cursor-pointer group text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] cursor-pointer group text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] transition-all duration-[250ms] ease-[cubic-bezier(0.4,0,0.2,1)]"
                 >
-                  <ExternalLinkIcon className="w-[18px] h-[18px] shrink-0 group-hover:text-slate-200" />
-                  <span className="truncate">{link.name}</span>
+                  <ExternalLinkIcon className="w-[18px] h-[18px] shrink-0 group-hover:text-slate-200 group-hover:translate-x-[1px] transition-all duration-[250ms]" />
+                  <span className="truncate group-hover:translate-x-[1px] transition-all duration-[250ms]">{link.name}</span>
                 </a>
               ))}
             </div>
@@ -468,9 +493,9 @@ export default function Layout({ children }: LayoutProps) {
         </nav>
       </TooltipProvider>
 
-      <div className={`shrink-0 border-t border-slate-700/50 ${isCollapsed ? "p-2" : "p-3"}`}>
+      <div className={`shrink-0 border-t border-white/[0.06] ${isCollapsed ? "p-2" : "p-3"}`}>
         {!isCollapsed ? (
-          <div className="flex items-center gap-3 p-2 rounded-lg bg-white/5 mb-2">
+          <div className="flex items-center gap-3 p-2.5 rounded-lg bg-white/[0.03] border border-white/[0.05] mb-2 transition-all duration-200 hover:bg-white/[0.05]">
             <Avatar className="w-8 h-8 border border-slate-600">
               <AvatarImage src={user?.profileImageUrl || undefined} />
               <AvatarFallback className="bg-slate-700 text-white text-xs">{userInitials}</AvatarFallback>
@@ -480,7 +505,7 @@ export default function Layout({ children }: LayoutProps) {
               <p className="text-[10px] text-slate-500 truncate capitalize">{role.replace('_', ' ')}</p>
             </div>
             <Link href="/settings">
-              <button className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors" data-testid="nav-settings-shortcut">
+              <button className="p-1.5 rounded-md hover:bg-white/[0.08] text-slate-500 hover:text-slate-200 transition-all duration-200 hover:rotate-45" data-testid="nav-settings-shortcut">
                 <Settings className="w-3.5 h-3.5" />
               </button>
             </Link>
@@ -502,11 +527,11 @@ export default function Layout({ children }: LayoutProps) {
         )}
         <Button 
           variant="ghost" 
-          className={`w-full gap-2 text-slate-400 hover:text-white hover:bg-white/5 text-xs ${isCollapsed ? "justify-center px-0" : "justify-start"}`}
+          className={`w-full gap-2 text-slate-400 hover:text-red-400 hover:bg-red-500/[0.06] text-xs transition-all duration-[250ms] group ${isCollapsed ? "justify-center px-0" : "justify-start"}`}
           onClick={() => logout()}
           data-testid="button-logout"
         >
-          <LogOut className="w-4 h-4" />
+          <LogOut className="w-4 h-4 transition-transform duration-[250ms] group-hover:-translate-x-[1px]" />
           {!isCollapsed && <span>{t('common.signOut')}</span>}
         </Button>
       </div>
@@ -515,18 +540,19 @@ export default function Layout({ children }: LayoutProps) {
 
   return (
     <div className="min-h-screen bg-background overflow-x-hidden w-full">
-      <aside className={`fixed left-0 top-0 h-full z-30 hidden md:flex flex-col transition-all duration-200 ease-in-out ${collapsed ? "w-16" : "w-60"}`}>
+      <aside className={`fixed left-0 top-0 h-full z-30 hidden md:flex flex-col transition-all duration-[280ms] ease-[cubic-bezier(0.4,0,0.2,1)] shadow-[4px_0_24px_-2px_rgba(0,0,0,0.3),1px_0_0_0_rgba(255,255,255,0.03)] ${collapsed ? "w-16" : "w-60"}`}>
         <SidebarContent isCollapsed={collapsed} />
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="absolute -right-3 top-20 w-6 h-6 rounded-full bg-[#1E293B] border border-slate-700 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-600 transition-colors z-50 shadow-lg"
+          className="absolute -right-3 top-20 w-6 h-6 rounded-full bg-[#1E293B] border border-white/[0.08] flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-600 transition-all duration-200 z-50 shadow-xl hover:scale-110 opacity-0 hover:opacity-100 group-hover/aside:opacity-100"
+          style={{ opacity: 1 }}
           data-testid="button-collapse-sidebar"
         >
           {collapsed ? <ChevronsRight className="w-3.5 h-3.5" /> : <ChevronsLeft className="w-3.5 h-3.5" />}
         </button>
       </aside>
 
-      <header className="fixed top-0 left-0 right-0 h-14 px-4 bg-[#0F172A] z-40 flex md:hidden items-center justify-between border-b border-slate-700/50">
+      <header className="fixed top-0 left-0 right-0 h-14 px-4 bg-[#0F172A]/[0.97] backdrop-blur-xl z-40 flex md:hidden items-center justify-between border-b border-white/[0.06] shadow-[0_2px_16px_-2px_rgba(0,0,0,0.3)]">
         <div className="flex items-center gap-2 min-w-0">
           <Link href="/">
             <Button variant="ghost" size="icon" className="text-slate-300 flex-shrink-0 hover:bg-white/10 hover:text-white" title="Home">
@@ -551,7 +577,7 @@ export default function Layout({ children }: LayoutProps) {
         </Sheet>
       </header>
 
-      <main className={`min-h-screen pt-14 md:pt-0 transition-all duration-200 ease-in-out ${collapsed ? "md:ml-16" : "md:ml-60"} px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden`}>
+      <main className={`min-h-screen pt-14 md:pt-0 transition-all duration-[280ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${collapsed ? "md:ml-16" : "md:ml-60"} px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden`}>
         <OfflineBanner />
         <div className="w-full max-w-7xl mx-auto space-y-4 sm:space-y-6">
           {children}
