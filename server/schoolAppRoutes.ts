@@ -348,7 +348,7 @@ export function registerSchoolAppRoutes(app: Express) {
       const allAnnouncements = await db.select().from(announcements)
         .where(and(
           eq(announcements.userId, schoolId),
-          eq(announcements.status, "published")
+          eq(announcements.isPublished, 1)
         ))
         .orderBy(desc(announcements.createdAt));
       res.json(allAnnouncements.slice(0, 20).map(a => ({
