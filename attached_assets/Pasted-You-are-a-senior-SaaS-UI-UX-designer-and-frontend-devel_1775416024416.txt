@@ -1,0 +1,182 @@
+You are a senior SaaS UI/UX designer and frontend developer.
+
+Your task is to redesign and rebuild a left-hand sidebar navigation for a multi-tenant martial arts school management platform.
+
+The goal is to create a clean, premium, scalable sidebar similar to modern SaaS platforms like Skool, Stripe, or Notion.
+
+-----------------------------------
+CORE OBJECTIVES
+-----------------------------------
+
+1. Remove clutter and duplication
+2. Improve navigation clarity and grouping
+3. Create strong visual hierarchy
+4. Make it feel premium and modern
+5. Ensure scalability for future features
+6. Support multi-role environments (Master, Network, Owner)
+
+-----------------------------------
+STRUCTURE REQUIREMENTS
+-----------------------------------
+
+Replace the current sidebar with this structure:
+
+TOP SECTION:
+- Logo (top left)
+- Workspace Switcher Dropdown:
+  Label: "Owner View"
+  Options:
+    - Master View
+    - Network View
+    - Owner View
+
+-----------------------------------
+
+MAIN NAVIGATION:
+
+SECTION: OVERVIEW
+- Overview (formerly Dashboard)
+- Students
+- Attendance
+- Bookings (rename from Class Bookings)
+- Calendar
+
+SECTION: OPERATIONS
+- Team (rename from Staff)
+- Instructors (rename from Instructor Portal)
+- Locations
+- Prospects
+
+SECTION: MANAGEMENT
+- Reports
+- Finance
+- Grading & Testing
+- Settings
+
+SECTION: RESOURCES
+- Help Centre (rename from Plan Guide)
+
+-----------------------------------
+
+FOOTER SECTION (BOTTOM OF SIDEBAR):
+- Student Portal
+- External Link: Budo Pulse
+
+-----------------------------------
+UX RULES
+-----------------------------------
+
+1. Only ONE dashboard:
+   - Rename all dashboards to "Overview"
+   - Remove duplicate dashboard entries
+
+2. Remove unnecessary dropdowns:
+   - Only use expandable menus if a section has sub-pages
+   - Otherwise, keep items single-click
+
+3. Clear grouping:
+   - Each section must have a small uppercase label
+   - Add spacing between sections (20–24px)
+
+4. Visual hierarchy:
+   - Primary items = bold text
+   - Section labels = small, muted, uppercase
+
+-----------------------------------
+DESIGN STYLE
+-----------------------------------
+
+Theme: Dark mode (modern SaaS)
+
+- Background: #0F172A or similar deep navy
+- Hover: subtle lighter shade
+- Active item:
+  - Slightly brighter background
+  - LEFT BORDER highlight (brand colour)
+  - Icon changes to accent colour
+- Avoid full red blocks — keep it clean and controlled
+
+Typography:
+- Clean sans-serif (Inter / similar)
+- Medium weight for active items
+- Regular for others
+
+Icons:
+- Use consistent icon set (outline style)
+- Same stroke width
+- Minimal and clean
+
+Spacing:
+- 10–12px between items
+- 20–24px between sections
+- Generous padding for premium feel
+
+-----------------------------------
+INTERACTION BEHAVIOUR
+-----------------------------------
+
+- Sidebar can collapse to icon-only mode
+- Tooltip appears on hover when collapsed
+- Smooth transitions (200ms ease)
+
+- Active page must persist visually
+- Hover states must feel responsive
+
+-----------------------------------
+MULTI-TENANT LOGIC
+-----------------------------------
+
+- Sidebar content can be dynamically adjusted based on user role:
+  - Master: sees all sections
+  - Network: sees grouped school data
+  - Owner: sees only their school
+
+- Workspace switcher updates available navigation dynamically
+
+-----------------------------------
+EXTRA ENHANCEMENTS (IMPORTANT)
+-----------------------------------
+
+1. Add "quick action" button at top:
+   Example: "+ Add Student" or "+ New Booking"
+
+2. Add user profile section at bottom:
+   - Name
+   - Role
+   - Settings shortcut
+
+3. Add notification indicator (optional):
+   - Small dot on items like Prospects or Attendance
+
+-----------------------------------
+OUTPUT REQUIREMENTS
+-----------------------------------
+
+Provide:
+
+1. Clean sidebar component structure
+2. CSS styling (modern SaaS feel)
+3. Clear class naming
+4. Mobile responsiveness considerations
+5. Optional: React or HTML/CSS version
+
+-----------------------------------
+IMPORTANT
+-----------------------------------
+
+The design must feel:
+- Clean
+- Professional
+- High-end SaaS
+- Not cluttered
+- Easy to navigate in under 3 seconds
+
+Avoid:
+- Duplicate labels
+- Overcrowding
+- Heavy colours
+- Confusing hierarchy
+
+-----------------------------------
+END OF PROMPT
+-----------------------------------

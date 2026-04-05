@@ -36,7 +36,11 @@ import {
   CalendarDays,
   PoundSterling,
   Network,
-  BookOpen
+  ChevronsLeft,
+  ChevronsRight,
+  Plus,
+  HelpCircle,
+  type LucideIcon
 } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -45,6 +49,8 @@ import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/s
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useStore } from "@/lib/store";
 import { useAuth } from "@/hooks/use-auth";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -106,15 +112,18 @@ function OfflineBanner() {
   );
 }
 
+type NavItem = { name: string; href: string; icon: LucideIcon; permission: Permission; feature?: string };
+
+interface NavSection {
+  label: string;
+  items: NavItem[];
+}
+
 export default function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [portalAdminOpen, setPortalAdminOpen] = useState(false);
-  const [gradingTestingOpen, setGradingTestingOpen] = useState(false);
-  const [studentsOpen, setStudentsOpen] = useState(false);
-  const [dashboardOpen, setDashboardOpen] = useState(false);
-  const [leadershipOpen, setLeadershipOpen] = useState(false);
-  const [ownerOpen, setOwnerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [gradingOpen, setGradingOpen] = useState(false);
   const { schoolProfile, externalLinks } = useStore();
   const { user, logout } = useAuth();
   const { t } = useTranslation();
@@ -143,427 +152,362 @@ export default function Layout({ children }: LayoutProps) {
   });
   const isBranded = franchiseBranding?.branded === true;
 
-  type NavItem = { name: string; href: string; icon: any; permission: Permission; feature?: string };
-
-  const ownerItems: NavItem[] = [
-    { name: t('nav.ownerDashboard', 'Owner Dashboard'), href: "/owner-dashboard", icon: Crown, permission: "owner_dashboard.view", feature: "oos.full" },
-    { name: 'Vault', href: "/vault", icon: FolderLock, permission: "vault.view" },
-    { name: 'Vault Admin', href: "/vault-admin", icon: ShieldAlert, permission: "vault.manage" },
-  ];
-
-  const navigation: NavItem[] = [
-    { name: t('nav.attendance', 'Attendance'), href: "/classes", icon: Calendar, permission: "classes.view", feature: "attendance.log" },
-    { name: t('nav.instructorPortal', 'Instructor Portal'), href: "/instructor-management", icon: GraduationCap, permission: "staff.manage", feature: "instructor_portal" },
-    { name: t('nav.prospects', 'Prospects'), href: "/prospects", icon: UserSearch, permission: "prospects.view" },
-    { name: t('nav.classBookings', 'Class Bookings'), href: "/class-bookings", icon: CalendarCheck, permission: "classes.manage" },
-    { name: t('nav.calendar', 'Calendar'), href: "/school-calendar", icon: CalendarDays, permission: "classes.view" },
-    { name: t('nav.finance', 'Finance'), href: "/finance", icon: PoundSterling, permission: "finance.view" },
-    { name: t('nav.settings'), href: "/settings", icon: Settings, permission: "settings.view" },
-    { name: "Plan Guide", href: "/plan-guide", icon: BookOpen, permission: "dashboard.view" },
-  ];
-
-  const dashboardItems: NavItem[] = [
-    { name: t('nav.dashboard'), href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view", feature: "dashboard.basic" },
-    { name: t('nav.staff'), href: "/users", icon: UserCog, permission: "staff.view" },
-    { name: t('nav.reports'), href: "/reports", icon: FileText, permission: "reports.view", feature: "eligibility_report" },
-    { name: t('nav.locations'), href: "/schools", icon: Globe, permission: "schools.view" },
-  ];
-
-  const portalAdminItems: NavItem[] = [
-    { name: t('nav.parents'), href: "/parents", icon: UserPlus, permission: "students.view" },
-    { name: t('nav.news'), href: "/announcements", icon: Megaphone, permission: "settings.view" },
-  ];
-
-  const gradingTestingItems: NavItem[] = [
-    { name: t('nav.gradingSheets', 'Grading Sheets'), href: "/grading-templates", icon: FileEdit, permission: "belt_ranks.manage" },
-    { name: t('nav.gradingSessions', 'Grading Sessions'), href: "/grading-sessions", icon: ClipboardList, permission: "belt_ranks.manage" },
-    { name: t('nav.testingCandidates'), href: "/testing-candidates", icon: ClipboardCheck, permission: "students.view", feature: "grading_ready.flag" },
-    { name: t('nav.bulkPromotions', 'Bulk Promotions'), href: "/bulk-promotions", icon: ArrowUpCircle, permission: "belt_ranks.manage", feature: "belt_requirements" },
-  ];
-
-  const studentsItems: NavItem[] = [
-    { name: t('nav.students'), href: "/students", icon: Users, permission: "students.view" },
-    { name: t('nav.leadership', 'Leadership'), href: "/students?tab=leadership", icon: Swords, permission: "settings.view", feature: "leadership.programme" },
-    { name: t('nav.starRankings'), href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
-    { name: t('nav.pendingRewards'), href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
-    { name: t('nav.badges', 'Badges'), href: "/badges", icon: Medal, permission: "students.manage" },
-  ];
-
-  const leadershipItems: NavItem[] = [
-  ];
-
   const filterByPermissionAndFeature = (items: NavItem[]) => 
     items.filter(item => (user?.isSuperadmin || can(item.permission)) && (user?.isSuperadmin || !item.feature || hasFeature(item.feature)));
 
-  const filteredOwnerItems = filterByPermissionAndFeature(ownerItems);
-  const showOwner = filteredOwnerItems.length > 0;
-  const isOwnerActive = location === "/owner-dashboard" || location === "/vault" || location === "/vault-admin";
+  const overviewItems: NavItem[] = [
+    { name: "Overview", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view", feature: "dashboard.basic" },
+    { name: "Students", href: "/students", icon: Users, permission: "students.view" },
+    { name: "Attendance", href: "/classes", icon: Calendar, permission: "classes.view", feature: "attendance.log" },
+    { name: "Bookings", href: "/class-bookings", icon: CalendarCheck, permission: "classes.manage" },
+    { name: "Calendar", href: "/school-calendar", icon: CalendarDays, permission: "classes.view" },
+  ];
 
-  const filteredPortalAdminItems = filterByPermissionAndFeature(portalAdminItems);
-  const showPortalAdmin = filteredPortalAdminItems.length > 0;
-  const isPortalAdminActive = location === "/parents" || location === "/announcements";
+  const operationsItems: NavItem[] = [
+    { name: "Team", href: "/users", icon: UserCog, permission: "staff.view" },
+    { name: "Instructors", href: "/instructor-management", icon: GraduationCap, permission: "staff.manage", feature: "instructor_portal" },
+    { name: "Locations", href: "/schools", icon: Globe, permission: "schools.view" },
+    { name: "Prospects", href: "/prospects", icon: UserSearch, permission: "prospects.view" },
+  ];
 
-  const filteredGradingTestingItems = filterByPermissionAndFeature(gradingTestingItems);
-  const showGradingTesting = filteredGradingTestingItems.length > 0;
-  const isGradingTestingActive = location === "/testing-candidates" || location === "/bulk-promotions" || location === "/grading-templates" || location === "/grading-sessions";
+  const managementItems: NavItem[] = [
+    { name: "Reports", href: "/reports", icon: FileText, permission: "reports.view", feature: "eligibility_report" },
+    { name: "Finance", href: "/finance", icon: PoundSterling, permission: "finance.view" },
+    { name: "Settings", href: "/settings", icon: Settings, permission: "settings.view" },
+  ];
 
-  const filteredStudentsItems = filterByPermissionAndFeature(studentsItems);
-  const showStudents = filteredStudentsItems.length > 0;
-  const isStudentsActive = location === "/students" || location.startsWith("/students?") || location === "/leaderboard" || location === "/pending-rewards" || location === "/badges" || location.startsWith("/students/");
+  const gradingItems: NavItem[] = [
+    { name: "Grading Sheets", href: "/grading-templates", icon: FileEdit, permission: "belt_ranks.manage" },
+    { name: "Grading Sessions", href: "/grading-sessions", icon: ClipboardList, permission: "belt_ranks.manage" },
+    { name: "Testing Candidates", href: "/testing-candidates", icon: ClipboardCheck, permission: "students.view", feature: "grading_ready.flag" },
+    { name: "Bulk Promotions", href: "/bulk-promotions", icon: ArrowUpCircle, permission: "belt_ranks.manage", feature: "belt_requirements" },
+  ];
 
-  const filteredLeadershipItems = filterByPermissionAndFeature(leadershipItems);
-  const showLeadership = filteredLeadershipItems.length > 0;
-  const isLeadershipActive = location === "/leadership-setup" || location === "/leadership-settings";
+  const studentExtras: NavItem[] = [
+    { name: "Star Rankings", href: "/leaderboard", icon: Trophy, permission: "leaderboard.view" },
+    { name: "Pending Rewards", href: "/pending-rewards", icon: Gift, permission: "awards.manage" },
+    { name: "Badges", href: "/badges", icon: Medal, permission: "students.manage" },
+    { name: "Leadership", href: "/students?tab=leadership", icon: Swords, permission: "settings.view", feature: "leadership.programme" },
+  ];
 
+  const portalItems: NavItem[] = [
+    { name: "Parents", href: "/parents", icon: UserPlus, permission: "students.view" },
+    { name: "News", href: "/announcements", icon: Megaphone, permission: "settings.view" },
+  ];
 
-  const filteredDashboardItems = filterByPermissionAndFeature(dashboardItems);
-  const showDashboard = filteredDashboardItems.length > 0;
-  const isDashboardActive = location === "/dashboard" || location === "/users" || location === "/reports" || location === "/schools";
+  const ownerItems: NavItem[] = [
+    { name: "Owner Dashboard", href: "/owner-dashboard", icon: Crown, permission: "owner_dashboard.view", feature: "oos.full" },
+    { name: "Vault", href: "/vault", icon: FolderLock, permission: "vault.view" },
+    { name: "Vault Admin", href: "/vault-admin", icon: ShieldAlert, permission: "vault.manage" },
+  ];
 
-  const filteredNavigation = filterByPermissionAndFeature(navigation);
+  const filteredOverview = filterByPermissionAndFeature(overviewItems);
+  const filteredOperations = filterByPermissionAndFeature(operationsItems);
+  const filteredManagement = filterByPermissionAndFeature(managementItems);
+  const filteredGrading = filterByPermissionAndFeature(gradingItems);
+  const filteredStudentExtras = filterByPermissionAndFeature(studentExtras);
+  const filteredPortal = filterByPermissionAndFeature(portalItems);
+  const filteredOwner = filterByPermissionAndFeature(ownerItems);
+
+  const isGradingActive = ["/testing-candidates", "/bulk-promotions", "/grading-templates", "/grading-sessions"].includes(location);
+
+  const sections: NavSection[] = [
+    { label: "OVERVIEW", items: filteredOverview },
+    { label: "OPERATIONS", items: filteredOperations },
+    { label: "MANAGEMENT", items: filteredManagement },
+  ].filter(s => s.items.length > 0);
 
   const brandedColor = isBranded && franchiseBranding?.primaryColor ? franchiseBranding.primaryColor : undefined;
+  const accentColor = brandedColor || "hsl(var(--sidebar-primary))";
 
-  const SidebarContent = () => (
-    <div
-      className="flex flex-col h-full bg-sidebar text-sidebar-foreground border-r border-sidebar-border"
-      style={brandedColor ? { '--franchise-accent': brandedColor } as React.CSSProperties : undefined}
-    >
-      <div className="p-6 flex items-center gap-3">
+  const isItemActive = (item: NavItem) => {
+    if (item.href.includes('?')) {
+      return location === item.href.split('?')[0] && window.location.search === '?' + item.href.split('?')[1];
+    }
+    if (item.href === "/students") {
+      return location === "/students" && !window.location.search.includes('tab=') || location.startsWith("/students/");
+    }
+    return location === item.href;
+  };
+
+  const currentView = user?.isSuperadmin ? "master" : isFranchiseEnabled ? "network" : "owner";
+
+  const NavLink = ({ item, isCollapsed }: { item: NavItem; isCollapsed: boolean }) => {
+    const active = isItemActive(item);
+    const content = (
+      <Link href={item.href}>
+        <div
+          className={`flex items-center gap-3 rounded-lg text-[13px] transition-all duration-200 cursor-pointer group relative ${
+            isCollapsed ? "justify-center px-2 py-2.5" : "px-3 py-2"
+          } ${
+            active
+              ? "bg-white/10 text-white font-medium"
+              : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+          }`}
+          data-testid={`nav-${item.href.replace('/', '')}`}
+        >
+          {active && (
+            <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r-full" style={{ backgroundColor: accentColor }} />
+          )}
+          <item.icon className={`w-[18px] h-[18px] shrink-0 ${active ? "" : "group-hover:text-slate-200"}`} style={active ? { color: accentColor } : {}} />
+          {!isCollapsed && <span>{item.name}</span>}
+        </div>
+      </Link>
+    );
+
+    if (isCollapsed) {
+      return (
+        <Tooltip delayDuration={0}>
+          <TooltipTrigger asChild>{content}</TooltipTrigger>
+          <TooltipContent side="right" className="bg-slate-800 text-white border-slate-700 text-xs">
+            {item.name}
+          </TooltipContent>
+        </Tooltip>
+      );
+    }
+    return content;
+  };
+
+  const SectionLabel = ({ label, isCollapsed }: { label: string; isCollapsed: boolean }) => {
+    if (isCollapsed) {
+      return <div className="my-3 mx-2 h-px bg-slate-700/50" />;
+    }
+    return (
+      <div className="pt-5 pb-1.5 px-3">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">{label}</span>
+      </div>
+    );
+  };
+
+  const SidebarContent = ({ isCollapsed = false }: { isCollapsed?: boolean }) => (
+    <div className="flex flex-col h-full bg-[#0F172A] text-slate-300 select-none">
+      <div className={`flex items-center gap-3 border-b border-slate-700/50 shrink-0 ${isCollapsed ? "justify-center p-3" : "px-4 py-4"}`}>
         <img 
           src={isBranded && franchiseBranding?.logoUrl ? franchiseBranding.logoUrl : "/assets/logo.png"} 
           alt={isBranded && franchiseBranding?.platformName ? `${franchiseBranding.platformName} Logo` : "Budo Attendance Logo"}
-          className="w-10 h-10 object-contain"
+          className="w-8 h-8 object-contain shrink-0 rounded"
         />
-        <div>
-          <h1
-            className="text-xl font-display font-bold tracking-wider uppercase"
-            style={brandedColor ? { color: brandedColor } : undefined}
-          >
-            {isBranded && franchiseBranding?.platformName ? franchiseBranding.platformName : "Budo Attendance"}
-          </h1>
-          <p className="text-xs text-sidebar-foreground/60">{schoolProfile.schoolName || "Global Management"}</p>
-          {isBranded && franchiseBranding?.tagline && (
-            <p className="text-xs text-sidebar-foreground/40 italic mt-0.5">{franchiseBranding.tagline}</p>
-          )}
-        </div>
+        {!isCollapsed && (
+          <div className="min-w-0 flex-1">
+            <h1 className="text-sm font-bold text-white tracking-wide uppercase truncate"
+              style={brandedColor ? { color: brandedColor } : undefined}>
+              {isBranded && franchiseBranding?.platformName ? franchiseBranding.platformName : "Budo"}
+            </h1>
+            <p className="text-[11px] text-slate-500 truncate">{schoolProfile.schoolName || "Management"}</p>
+          </div>
+        )}
       </div>
 
-      <nav className="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
-        {user?.isSuperadmin && (
-          <Link href="/admin">
-            <div
-              className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                location === "/admin"
-                  ? "bg-orange-500/20 text-orange-400 shadow-sm border-l-4 border-orange-500"
-                  : "hover:bg-orange-500/10 hover:text-orange-400 text-sidebar-foreground/80"
-              }`}
-            >
-              <ShieldCheck className={`w-5 h-5 ${location === "/admin" ? "text-orange-500" : "group-hover:text-orange-500 transition-colors"}`} />
-              {t('nav.masterDashboard')}
-            </div>
-          </Link>
-        )}
-
-        {isFranchiseEnabled && (
-          <Link href="/franchise">
-            <div
-              className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                location === "/franchise"
-                  ? "bg-purple-500/20 text-purple-400 shadow-sm border-l-4 border-purple-500"
-                  : "hover:bg-purple-500/10 hover:text-purple-400 text-sidebar-foreground/80"
-              }`}
-              data-testid="nav-network-dashboard"
-            >
-              <Network className={`w-5 h-5 ${location === "/franchise" ? "text-purple-500" : "group-hover:text-purple-500 transition-colors"}`} />
-              Network Dashboard
-            </div>
-          </Link>
-        )}
-
-        {showOwner && (
-          <Collapsible open={ownerOpen || isOwnerActive} onOpenChange={setOwnerOpen}>
-            <CollapsibleTrigger asChild>
-              <div
-                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                  isOwnerActive
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
-                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                }`}
-              >
-                <Crown className={`w-5 h-5 ${isOwnerActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                <span className="flex-1">{t('nav.ownerDashboard', 'Owner Dashboard')}</span>
-                {(ownerOpen || isOwnerActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-              </div>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pl-4 space-y-1 mt-1">
-              {filteredOwnerItems.map((item) => {
-                const isActive = location === item.href;
-                return (
-                  <Link key={item.name} href={item.href}>
-                    <div
-                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                        isActive
-                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
-                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                      }`}
-                    >
-                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                      {item.name}
-                    </div>
-                  </Link>
-                );
-              })}
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-
-        {showDashboard && (
-          <Collapsible open={dashboardOpen || isDashboardActive} onOpenChange={setDashboardOpen}>
-            <CollapsibleTrigger asChild>
-              <div
-                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                  isDashboardActive
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
-                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                }`}
-              >
-                <LayoutDashboard className={`w-5 h-5 ${isDashboardActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                <span className="flex-1">{t('nav.dashboard')}</span>
-                {(dashboardOpen || isDashboardActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-              </div>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pl-4 space-y-1 mt-1">
-              {filteredDashboardItems.map((item) => {
-                const isActive = location === item.href;
-                return (
-                  <Link key={item.name} href={item.href}>
-                    <div
-                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                        isActive
-                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
-                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                      }`}
-                    >
-                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                      {item.name}
-                    </div>
-                  </Link>
-                );
-              })}
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-
-        {showStudents && (
-          <Collapsible open={studentsOpen || isStudentsActive} onOpenChange={setStudentsOpen}>
-            <CollapsibleTrigger asChild>
-              <div
-                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                  isStudentsActive
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
-                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                }`}
-              >
-                <Users className={`w-5 h-5 ${isStudentsActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                <span className="flex-1">{t('nav.students')}</span>
-                {(studentsOpen || isStudentsActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-              </div>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pl-4 space-y-1 mt-1">
-              {filteredStudentsItems.map((item) => {
-                const isActive = item.href.includes('?')
-                  ? location === item.href.split('?')[0] && window.location.search === '?' + item.href.split('?')[1]
-                  : location === item.href && !window.location.search.includes('tab=');
-                return (
-                  <Link key={item.name} href={item.href}>
-                    <div
-                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                        isActive
-                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
-                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                      }`}
-                    >
-                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                      {item.name}
-                    </div>
-                  </Link>
-                );
-              })}
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-        
-        {filteredNavigation.map((item) => {
-          const isActive = location === item.href;
-          return (
-            <Link key={item.name} href={item.href}>
-              <div
-                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                  isActive
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
-                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                }`}
-              >
-                <item.icon className={`w-5 h-5 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                {item.name}
-              </div>
-            </Link>
-          );
-        })}
-
-        {showGradingTesting && (
-          <Collapsible open={gradingTestingOpen || isGradingTestingActive} onOpenChange={setGradingTestingOpen}>
-            <CollapsibleTrigger asChild>
-              <div
-                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                  isGradingTestingActive
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
-                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                }`}
-              >
-                <ClipboardCheck className={`w-5 h-5 ${isGradingTestingActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                <span className="flex-1">{t('nav.gradingTesting', 'Grading/Testing')}</span>
-                {(gradingTestingOpen || isGradingTestingActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-              </div>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pl-4 space-y-1 mt-1">
-              {filteredGradingTestingItems.map((item) => {
-                const isActive = location === item.href;
-                return (
-                  <Link key={item.name} href={item.href}>
-                    <div
-                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                        isActive
-                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
-                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                      }`}
-                    >
-                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                      {item.name}
-                    </div>
-                  </Link>
-                );
-              })}
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-
-        {showLeadership && (
-          <Collapsible open={leadershipOpen || isLeadershipActive} onOpenChange={setLeadershipOpen}>
-            <CollapsibleTrigger asChild>
-              <div
-                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                  isLeadershipActive
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
-                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                }`}
-              >
-                <Swords className={`w-5 h-5 ${isLeadershipActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                <span className="flex-1">{t('nav.leadership', 'Leadership')}</span>
-                {(leadershipOpen || isLeadershipActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-              </div>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pl-4 space-y-1 mt-1">
-              {filteredLeadershipItems.map((item) => {
-                const isActive = location === item.href;
-                return (
-                  <Link key={item.name} href={item.href}>
-                    <div
-                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                        isActive
-                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
-                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                      }`}
-                    >
-                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                      {item.name}
-                    </div>
-                  </Link>
-                );
-              })}
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-
-
-        {showPortalAdmin && (
-          <Collapsible open={portalAdminOpen || isPortalAdminActive} onOpenChange={setPortalAdminOpen}>
-            <CollapsibleTrigger asChild>
-              <div
-                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                  isPortalAdminActive
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
-                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                }`}
-              >
-                <GraduationCap className={`w-5 h-5 ${isPortalAdminActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                <span className="flex-1">{t('nav.studentPortalAdmin', 'Student Portal Admin')}</span>
-                {(portalAdminOpen || isPortalAdminActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-              </div>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pl-4 space-y-1 mt-1">
-              {filteredPortalAdminItems.map((item) => {
-                const isActive = location === item.href;
-                return (
-                  <Link key={item.name} href={item.href}>
-                    <div
-                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                        isActive
-                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
-                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                      }`}
-                    >
-                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                      {item.name}
-                    </div>
-                  </Link>
-                );
-              })}
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-        
-        {externalLinks.length > 0 && (
-          <>
-            <div className="pt-4 pb-2">
-              <p className="px-4 text-xs font-semibold uppercase text-sidebar-foreground/50 tracking-wider">{t('common.externalLinks')}</p>
-            </div>
-            {externalLinks.map((link) => (
-              <a
-                key={link.id}
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-              >
-                <ExternalLinkIcon className="w-5 h-5 group-hover:text-sidebar-primary transition-colors" />
-                {link.name}
-              </a>
-            ))}
-          </>
-        )}
-      </nav>
-
-      <div className="p-4 border-t border-sidebar-border">
-        <div className="flex items-center gap-3 p-2 rounded-md bg-sidebar-accent/30 mb-4">
-          <Avatar className="w-10 h-10 border border-sidebar-border">
-            <AvatarImage src={user?.profileImageUrl || undefined} />
-            <AvatarFallback>{userInitials}</AvatarFallback>
-          </Avatar>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium truncate">{displayName}</p>
-            <p className="text-xs text-muted-foreground truncate capitalize">{role.replace('_', ' ')}</p>
-          </div>
+      {!isCollapsed && (
+        <div className="px-3 pt-3 shrink-0">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-300 transition-colors" data-testid="workspace-switcher">
+                <div className="w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold shrink-0" style={{ backgroundColor: accentColor, color: '#0F172A' }}>
+                  {currentView === "master" ? "M" : currentView === "network" ? "N" : "O"}
+                </div>
+                <span className="flex-1 text-left font-medium truncate">
+                  {currentView === "master" ? "Master View" : currentView === "network" ? "Network View" : "Owner View"}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-52 bg-[#1E293B] border-slate-700 text-slate-300">
+              {user?.isSuperadmin && (
+                <Link href="/admin">
+                  <DropdownMenuItem className="gap-2 cursor-pointer hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white">
+                    <ShieldCheck className="w-4 h-4 text-orange-400" />
+                    Master View
+                  </DropdownMenuItem>
+                </Link>
+              )}
+              {isFranchiseEnabled && (
+                <Link href="/franchise">
+                  <DropdownMenuItem className="gap-2 cursor-pointer hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white">
+                    <Network className="w-4 h-4 text-purple-400" />
+                    Network View
+                  </DropdownMenuItem>
+                </Link>
+              )}
+              <Link href="/dashboard">
+                <DropdownMenuItem className="gap-2 cursor-pointer hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white">
+                  <Crown className="w-4 h-4 text-amber-400" />
+                  Owner View
+                </DropdownMenuItem>
+              </Link>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
+      )}
+
+      {!isCollapsed && (
+        <div className="px-3 pt-3 shrink-0">
+          <Link href="/students">
+            <Button
+              size="sm"
+              className="w-full justify-start gap-2 h-8 text-xs font-medium rounded-lg"
+              style={{ backgroundColor: accentColor, color: '#fff' }}
+              data-testid="button-quick-add-student"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Student
+            </Button>
+          </Link>
+        </div>
+      )}
+
+      <TooltipProvider>
+        <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-1 space-y-0.5 scrollbar-thin">
+          {sections.map((section) => (
+            <div key={section.label}>
+              <SectionLabel label={section.label} isCollapsed={isCollapsed} />
+              {section.items.map((item) => (
+                <NavLink key={item.href} item={item} isCollapsed={isCollapsed} />
+              ))}
+            </div>
+          ))}
+
+          {filteredGrading.length > 0 && (
+            <div>
+              <SectionLabel label="GRADING & TESTING" isCollapsed={isCollapsed} />
+              {isCollapsed ? (
+                filteredGrading.map((item) => (
+                  <NavLink key={item.href} item={item} isCollapsed={isCollapsed} />
+                ))
+              ) : (
+                <Collapsible open={gradingOpen || isGradingActive} onOpenChange={setGradingOpen}>
+                  <CollapsibleTrigger asChild>
+                    <div
+                      className={`flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] transition-all duration-200 cursor-pointer group ${
+                        isGradingActive
+                          ? "bg-white/10 text-white font-medium"
+                          : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                      }`}
+                    >
+                      <ClipboardCheck className={`w-[18px] h-[18px] shrink-0 ${isGradingActive ? "" : ""}`} style={isGradingActive ? { color: accentColor } : {}} />
+                      <span className="flex-1">Grading & Testing</span>
+                      {(gradingOpen || isGradingActive) ? <ChevronUp className="w-3.5 h-3.5 text-slate-500" /> : <ChevronDown className="w-3.5 h-3.5 text-slate-500" />}
+                    </div>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="ml-4 space-y-0.5 mt-0.5">
+                    {filteredGrading.map((item) => {
+                      const active = isItemActive(item);
+                      return (
+                        <Link key={item.href} href={item.href}>
+                          <div
+                            className={`flex items-center gap-3 px-3 py-1.5 rounded-lg text-[13px] transition-all duration-200 cursor-pointer group relative ${
+                              active
+                                ? "bg-white/10 text-white font-medium"
+                                : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                            }`}
+                          >
+                            <item.icon className={`w-4 h-4 shrink-0`} style={active ? { color: accentColor } : {}} />
+                            <span>{item.name}</span>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
+            </div>
+          )}
+
+          {filteredStudentExtras.length > 0 && (
+            <div>
+              <SectionLabel label="AWARDS & RANKINGS" isCollapsed={isCollapsed} />
+              {filteredStudentExtras.map((item) => (
+                <NavLink key={item.href} item={item} isCollapsed={isCollapsed} />
+              ))}
+            </div>
+          )}
+
+          {filteredOwner.length > 0 && (
+            <div>
+              <SectionLabel label="OWNER" isCollapsed={isCollapsed} />
+              {filteredOwner.map((item) => (
+                <NavLink key={item.href} item={item} isCollapsed={isCollapsed} />
+              ))}
+            </div>
+          )}
+
+          {filteredPortal.length > 0 && (
+            <div>
+              <SectionLabel label="STUDENT APP" isCollapsed={isCollapsed} />
+              {filteredPortal.map((item) => (
+                <NavLink key={item.href} item={item} isCollapsed={isCollapsed} />
+              ))}
+            </div>
+          )}
+
+          <div>
+            <SectionLabel label="RESOURCES" isCollapsed={isCollapsed} />
+            <NavLink
+              item={{ name: "Help Centre", href: "/plan-guide", icon: HelpCircle, permission: "dashboard.view" }}
+              isCollapsed={isCollapsed}
+            />
+          </div>
+
+          {externalLinks.length > 0 && !isCollapsed && (
+            <div>
+              <SectionLabel label="LINKS" isCollapsed={isCollapsed} />
+              {externalLinks.map((link) => (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] transition-all duration-200 cursor-pointer group text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                >
+                  <ExternalLinkIcon className="w-[18px] h-[18px] shrink-0 group-hover:text-slate-200" />
+                  <span className="truncate">{link.name}</span>
+                </a>
+              ))}
+            </div>
+          )}
+        </nav>
+      </TooltipProvider>
+
+      <div className={`shrink-0 border-t border-slate-700/50 ${isCollapsed ? "p-2" : "p-3"}`}>
+        {!isCollapsed ? (
+          <div className="flex items-center gap-3 p-2 rounded-lg bg-white/5 mb-2">
+            <Avatar className="w-8 h-8 border border-slate-600">
+              <AvatarImage src={user?.profileImageUrl || undefined} />
+              <AvatarFallback className="bg-slate-700 text-white text-xs">{userInitials}</AvatarFallback>
+            </Avatar>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-medium text-white truncate">{displayName}</p>
+              <p className="text-[10px] text-slate-500 truncate capitalize">{role.replace('_', ' ')}</p>
+            </div>
+            <Link href="/settings">
+              <button className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors" data-testid="nav-settings-shortcut">
+                <Settings className="w-3.5 h-3.5" />
+              </button>
+            </Link>
+          </div>
+        ) : (
+          <Tooltip delayDuration={0}>
+            <TooltipTrigger asChild>
+              <div className="flex justify-center mb-2">
+                <Avatar className="w-8 h-8 border border-slate-600 cursor-pointer">
+                  <AvatarImage src={user?.profileImageUrl || undefined} />
+                  <AvatarFallback className="bg-slate-700 text-white text-xs">{userInitials}</AvatarFallback>
+                </Avatar>
+              </div>
+            </TooltipTrigger>
+            <TooltipContent side="right" className="bg-slate-800 text-white border-slate-700 text-xs">
+              {displayName}
+            </TooltipContent>
+          </Tooltip>
+        )}
         <Button 
           variant="ghost" 
-          className="w-full justify-start gap-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          className={`w-full gap-2 text-slate-400 hover:text-white hover:bg-white/5 text-xs ${isCollapsed ? "justify-center px-0" : "justify-start"}`}
           onClick={() => logout()}
           data-testid="button-logout"
         >
           <LogOut className="w-4 h-4" />
-          {t('common.signOut')}
+          {!isCollapsed && <span>{t('common.signOut')}</span>}
         </Button>
       </div>
     </div>
@@ -571,39 +515,43 @@ export default function Layout({ children }: LayoutProps) {
 
   return (
     <div className="min-h-screen bg-background overflow-x-hidden w-full">
-      {/* Desktop Sidebar - only visible on screens >= 768px */}
-      <aside className="fixed left-0 top-0 h-full w-64 z-30 hidden md:flex">
-        <SidebarContent />
+      <aside className={`fixed left-0 top-0 h-full z-30 hidden md:flex flex-col transition-all duration-200 ease-in-out ${collapsed ? "w-16" : "w-60"}`}>
+        <SidebarContent isCollapsed={collapsed} />
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className="absolute -right-3 top-20 w-6 h-6 rounded-full bg-[#1E293B] border border-slate-700 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-600 transition-colors z-50 shadow-lg"
+          data-testid="button-collapse-sidebar"
+        >
+          {collapsed ? <ChevronsRight className="w-3.5 h-3.5" /> : <ChevronsLeft className="w-3.5 h-3.5" />}
+        </button>
       </aside>
 
-      {/* Mobile Header - only visible on screens < 768px */}
-      <header className="fixed top-0 left-0 right-0 h-16 px-4 bg-sidebar z-40 flex md:hidden items-center justify-between border-b border-sidebar-border">
+      <header className="fixed top-0 left-0 right-0 h-14 px-4 bg-[#0F172A] z-40 flex md:hidden items-center justify-between border-b border-slate-700/50">
         <div className="flex items-center gap-2 min-w-0">
           <Link href="/">
-            <Button variant="ghost" size="icon" className="text-sidebar-foreground flex-shrink-0" title="Home">
+            <Button variant="ghost" size="icon" className="text-slate-300 flex-shrink-0 hover:bg-white/10 hover:text-white" title="Home">
               <Home className="w-5 h-5" />
             </Button>
           </Link>
-          <Swords className="w-6 h-6 text-sidebar-primary flex-shrink-0" />
-          <span className="font-display font-bold text-lg text-sidebar-foreground truncate">BUDO</span>
+          <img src="/assets/logo.png" alt="Logo" className="w-6 h-6 object-contain" />
+          <span className="font-bold text-sm text-white tracking-wide uppercase">BUDO</span>
         </div>
         <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="text-sidebar-foreground flex-shrink-0">
-              <Menu className="w-6 h-6" />
+            <Button variant="ghost" size="icon" className="text-slate-300 flex-shrink-0 hover:bg-white/10 hover:text-white">
+              <Menu className="w-5 h-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="p-0 w-[280px] max-w-[85vw] bg-sidebar border-r border-sidebar-border">
+          <SheetContent side="left" className="p-0 w-[260px] max-w-[85vw] bg-[#0F172A] border-r border-slate-700/50">
             <VisuallyHidden>
               <SheetTitle>{t('common.navigationMenu')}</SheetTitle>
             </VisuallyHidden>
-            <SidebarContent />
+            <SidebarContent isCollapsed={false} />
           </SheetContent>
         </Sheet>
       </header>
 
-      {/* Main Content */}
-      <main className="min-h-screen pt-16 md:pt-0 md:ml-64 px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden">
+      <main className={`min-h-screen pt-14 md:pt-0 transition-all duration-200 ease-in-out ${collapsed ? "md:ml-16" : "md:ml-60"} px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden`}>
         <OfflineBanner />
         <div className="w-full max-w-7xl mx-auto space-y-4 sm:space-y-6">
           {children}
