@@ -1,6 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { db } from "./db";
-import { schoolProfile, appInvites, parents, parentStudents, students, classes, attendanceRecords, announcements, qrAttendanceSessions, awardTypes, studentAwards, badges, studentBadges, partnerBusinesses } from "@shared/schema";
+import { schoolProfile, appInvites, parents, parentStudents, students, classes, attendanceRecords, announcements, qrAttendanceSessions, awardTypes, studentAwards, badges, studentBadges, partnerBusinesses, studentMessages } from "@shared/schema";
 import { eq, and, desc, sql, gte } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -555,6 +555,37 @@ export function registerSchoolAppRoutes(app: Express) {
     } catch (error) {
       console.error("School app leaderboard error:", error);
       res.status(500).json({ message: "Failed to fetch leaderboard" });
+    }
+  });
+
+  app.get("/api/school-app/messages/:studentId", verifySchoolAppToken, async (req, res) => {
+    try {
+      const { parentId, schoolId } = (req as any).appUser;
+      const { studentId } = req.params;
+      const linked = await db.select({ studentId: parentStudents.studentId })
+        .from(parentStudents)
+        .where(and(eq(parentStudents.userId, schoolId), eq(parentStudents.parentId, parentId)));
+      const hasAccess = linked.some(l => l.studentId === studentId);
+      if (!hasAccess) return res.status(403).json({ message: "Access denied" });
+      const msgs = await db.select().from(studentMessages)
+        .where(and(eq(studentMessages.userId, schoolId), eq(studentMessages.studentId, studentId)))
+        .orderBy(desc(studentMessages.createdAt));
+      res.json(msgs);
+    } catch (error) {
+      console.error("School app messages error:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.patch("/api/school-app/messages/:messageId/read", verifySchoolAppToken, async (req, res) => {
+    try {
+      const { schoolId } = (req as any).appUser;
+      await db.update(studentMessages)
+        .set({ isRead: 1 })
+        .where(and(eq(studentMessages.id, req.params.messageId), eq(studentMessages.userId, schoolId)));
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to mark message as read" });
     }
   });
 

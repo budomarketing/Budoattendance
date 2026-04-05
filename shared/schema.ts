@@ -683,6 +683,21 @@ export const insertParentExternalLinkSchema = createInsertSchema(parentExternalL
 export type InsertParentExternalLink = z.infer<typeof insertParentExternalLinkSchema>;
 export type ParentExternalLink = typeof parentExternalLinks.$inferSelect;
 
+// Student Messages - direct messages from school to specific students shown in the student portal
+export const studentMessages = pgTable("student_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  isRead: integer("is_read").default(0),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export const insertStudentMessageSchema = createInsertSchema(studentMessages).omit({ id: true, createdAt: true });
+export type InsertStudentMessage = z.infer<typeof insertStudentMessageSchema>;
+export type StudentMessage = typeof studentMessages.$inferSelect;
+
 // Partner Businesses - businesses shown to students/parents in the app
 export const partnerBusinesses = pgTable("partner_businesses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

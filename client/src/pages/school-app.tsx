@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, LogOut, Home, Calendar, BarChart3, Clock, Megaphone, User, CheckCircle2, XCircle, Download, Menu, X, QrCode, Camera, Award, Star, Trophy, Medal, Crown, Target, Zap, Flame, GraduationCap, CheckCircle, Building2, ExternalLink } from "lucide-react";
+import { Loader2, LogOut, Home, Calendar, BarChart3, Clock, Megaphone, User, CheckCircle2, XCircle, Download, Menu, X, QrCode, Camera, Award, Star, Trophy, Medal, Crown, Target, Zap, Flame, GraduationCap, CheckCircle, Building2, ExternalLink, MessageSquare } from "lucide-react";
 
 interface SchoolBranding {
   schoolName: string;
@@ -713,10 +713,31 @@ function CheckInPage() {
 function DashboardPage() {
   const { students, branding, token } = useSchool();
   const [dashData, setDashData] = useState<any>(null);
+  const [messages, setMessages] = useState<any[]>([]);
 
   useEffect(() => {
     schoolApi("/api/school-app/dashboard", token).then(setDashData).catch(() => {});
   }, [token]);
+
+  useEffect(() => {
+    if (students.length === 0) return;
+    Promise.all(
+      students.map(s => schoolApi(`/api/school-app/messages/${s.id}`, token).catch(() => []))
+    ).then(results => {
+      const all = results.flat().sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setMessages(all);
+    });
+  }, [token, students]);
+
+  const markRead = async (id: string) => {
+    try {
+      await fetch(`/api/school-app/messages/${id}/read`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setMessages(prev => prev.map(m => m.id === id ? { ...m, isRead: 1 } : m));
+    } catch {}
+  };
 
   return (
     <div className="space-y-6 pb-20 sm:pb-0">
@@ -765,6 +786,48 @@ function DashboardPage() {
             </Card>
           ))}
         </div>
+      )}
+
+      {messages.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <MessageSquare className="w-4 h-4" />
+              Messages
+              {messages.filter(m => !m.isRead).length > 0 && (
+                <Badge variant="destructive" className="text-xs ml-1">{messages.filter(m => !m.isRead).length} new</Badge>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {messages.slice(0, 10).map((msg: any) => {
+                const student = students.find(s => s.id === msg.studentId);
+                return (
+                  <div key={msg.id}
+                    className={`p-3 rounded-lg border cursor-pointer transition-colors ${!msg.isRead ? 'bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800' : 'bg-muted/30'}`}
+                    onClick={() => !msg.isRead && markRead(msg.id)}
+                    data-testid={`message-${msg.id}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className={`text-sm font-medium truncate ${!msg.isRead ? 'font-semibold' : ''}`}>{msg.title}</p>
+                          {!msg.isRead && <span className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0" />}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{msg.content}</p>
+                        <div className="flex items-center gap-2 mt-1.5 text-xs text-muted-foreground">
+                          {student && <span>For {student.firstName}</span>}
+                          <span>{msg.createdAt ? new Date(msg.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {dashData && dashData.recentAttendance?.length > 0 && (

@@ -55,6 +55,8 @@ import {
   appInvites,
   partnerBusinesses,
   insertPartnerBusinessSchema,
+  studentMessages,
+  insertStudentMessageSchema,
 } from "@shared/schema";
 import type { FranchiseGroup } from "@shared/schema";
 import { z } from "zod";
@@ -1597,6 +1599,42 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete partner business" });
+    }
+  });
+
+  // Student Messages (direct messages to individual students)
+  app.post("/api/student-messages", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentId, title, content } = req.body;
+      if (!studentId || !title || !content) return res.status(400).json({ message: "Student, title and message are required" });
+      const [msg] = await db.insert(studentMessages).values({ userId, studentId, title, content, isRead: 0 }).returning();
+      res.status(201).json(msg);
+    } catch (error) {
+      console.error("Error sending student message:", error);
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  app.get("/api/student-messages/:studentId", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const msgs = await db.select().from(studentMessages)
+        .where(and(eq(studentMessages.userId, userId), eq(studentMessages.studentId, req.params.studentId)))
+        .orderBy(descOrder(studentMessages.createdAt));
+      res.json(msgs);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.delete("/api/student-messages/:id", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await db.delete(studentMessages).where(and(eq(studentMessages.id, req.params.id), eq(studentMessages.userId, userId)));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete message" });
     }
   });
 

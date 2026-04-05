@@ -88,6 +88,10 @@ export default function StudentDetails() {
   const [isEnrollOpen, setIsEnrollOpen] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [sendingAppInvite, setSendingAppInvite] = useState(false);
+  const [isMessageOpen, setIsMessageOpen] = useState(false);
+  const [messageTitle, setMessageTitle] = useState("");
+  const [messageContent, setMessageContent] = useState("");
+  const [sendingMessage, setSendingMessage] = useState(false);
   const [isConvertToProspectOpen, setIsConvertToProspectOpen] = useState(false);
   const [convertingToProspect, setConvertingToProspect] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState("");
@@ -1501,6 +1505,30 @@ export default function StudentDetails() {
     setSendingAppInvite(false);
   };
 
+  const handleSendMessage = async () => {
+    if (!messageTitle || !messageContent) return;
+    setSendingMessage(true);
+    try {
+      const res = await fetch("/api/student-messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId, title: messageTitle, content: messageContent }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ message: "Failed to send message" }));
+        toast({ title: err.message || "Failed to send message", variant: "destructive" });
+      } else {
+        toast({ title: "Message sent!", description: `Your message will appear in ${student?.firstName}'s student portal.` });
+        setIsMessageOpen(false);
+        setMessageTitle("");
+        setMessageContent("");
+      }
+    } catch {
+      toast({ title: "Failed to send message", variant: "destructive" });
+    }
+    setSendingMessage(false);
+  };
+
   const handleConvertToProspect = async () => {
     if (!student || !studentId) return;
     setConvertingToProspect(true);
@@ -2250,12 +2278,37 @@ export default function StudentDetails() {
                   </DialogContent>
                 </Dialog>
 
-                <Button className="w-full" variant="outline" asChild>
-                  <a href={`mailto:${student.email}`}>
-                    <Mail className="w-4 h-4 mr-2" />
-                    Send Message
-                  </a>
-                </Button>
+                <Dialog open={isMessageOpen} onOpenChange={(open) => { setIsMessageOpen(open); if (!open) { setMessageTitle(""); setMessageContent(""); } }}>
+                  <DialogTrigger asChild>
+                    <Button className="w-full" variant="outline" data-testid="button-send-message">
+                      <Send className="w-4 h-4 mr-2" />
+                      Send Message
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-[95vw] sm:max-w-[500px]">
+                    <DialogHeader>
+                      <DialogTitle>Send Message to {student.firstName}</DialogTitle>
+                      <DialogDescription>This message will appear in {student.firstName}'s student portal.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-2">
+                      <div className="space-y-2">
+                        <Label>Subject</Label>
+                        <Input value={messageTitle} onChange={e => setMessageTitle(e.target.value)} placeholder="e.g. Belt grading reminder" data-testid="input-message-title" />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Message</Label>
+                        <Textarea value={messageContent} onChange={e => setMessageContent(e.target.value)} placeholder="Type your message here..." rows={4} data-testid="input-message-content" />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsMessageOpen(false)}>Cancel</Button>
+                      <Button onClick={handleSendMessage} disabled={sendingMessage || !messageTitle || !messageContent} data-testid="button-confirm-send-message">
+                        {sendingMessage ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
+                        Send
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
 
                 <Button className="w-full" variant="outline" onClick={handleSendAppInvite} disabled={sendingAppInvite || !student.email} data-testid="button-send-app-invite">
                   {sendingAppInvite ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Smartphone className="w-4 h-4 mr-2" />}
