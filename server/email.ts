@@ -167,6 +167,40 @@ export async function sendAppInviteEmail(
   );
 }
 
+export async function sendAppLinkEmail(
+  toEmail: string,
+  firstName: string,
+  schoolName: string,
+  appUrl: string,
+  smtpConfig?: SmtpConfig | null
+): Promise<boolean> {
+  return sendEmail(
+    smtpConfig || null,
+    toEmail,
+    `Your ${schoolName} App Link`,
+    `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <h1 style="color: #DC2626;">Your App Link</h1>
+        <p>Hello ${firstName || 'there'},</p>
+        <p>Here's your link to access the <strong>${schoolName}</strong> student app. Use it on any device — phone, tablet, or computer.</p>
+        <div style="margin: 30px 0; text-align: center;">
+          <a href="${appUrl}" style="background-color: #DC2626; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+            Open App
+          </a>
+        </div>
+        <div style="background-color: #f5f5f5; padding: 16px; border-radius: 8px; margin: 20px 0;">
+          <p style="margin: 0 0 8px 0; font-weight: bold; font-size: 14px;">📱 Add to your home screen:</p>
+          <p style="margin: 0; font-size: 13px; color: #555;"><strong>iPhone/iPad:</strong> Open the link in Safari, tap the Share button, then "Add to Home Screen"</p>
+          <p style="margin: 8px 0 0 0; font-size: 13px; color: #555;"><strong>Android:</strong> Open the link in Chrome, tap the menu (⋮), then "Add to Home Screen"</p>
+        </div>
+        <p style="color: #666; font-size: 14px;">You can use your existing login credentials to sign in.</p>
+        <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;" />
+        <p style="color: #999; font-size: 12px;">This is an automated message from ${schoolName}.</p>
+      </div>
+    `
+  );
+}
+
 export async function sendPasswordResetEmail(
   toEmail: string,
   firstName: string | null,

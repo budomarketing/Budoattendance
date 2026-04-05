@@ -88,6 +88,7 @@ export default function StudentDetails() {
   const [isEnrollOpen, setIsEnrollOpen] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [sendingAppInvite, setSendingAppInvite] = useState(false);
+  const [sendingAppLink, setSendingAppLink] = useState(false);
   const [isMessageOpen, setIsMessageOpen] = useState(false);
   const [messageTitle, setMessageTitle] = useState("");
   const [messageContent, setMessageContent] = useState("");
@@ -1512,6 +1513,41 @@ export default function StudentDetails() {
     setSendingAppInvite(false);
   };
 
+  const handleSendAppLink = async () => {
+    if (!student?.email) {
+      toast({ title: "No email address", description: "This student doesn't have an email address on file.", variant: "destructive" });
+      return;
+    }
+    setSendingAppLink(true);
+    try {
+      const res = await fetch(`/api/students/${studentId}/send-app-link`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ message: "Failed to send app link" }));
+        toast({ title: err.message || "Failed to send app link", variant: "destructive" });
+      } else {
+        const data = await res.json();
+        if (data.emailSent) {
+          toast({ title: "App link sent!", description: `The app link was sent to ${student.email}. They can open it on any device.` });
+        } else {
+          const appUrl = data.appUrl || "";
+          if (appUrl) {
+            navigator.clipboard.writeText(appUrl).catch(() => {});
+          }
+          toast({
+            title: "Link copied!",
+            description: "Email couldn't be sent. The app link has been copied to your clipboard — share it with the student directly.",
+          });
+        }
+      }
+    } catch {
+      toast({ title: "Failed to send app link", variant: "destructive" });
+    }
+    setSendingAppLink(false);
+  };
+
   const handleSendMessage = async () => {
     if (!messageTitle || !messageContent) return;
     setSendingMessage(true);
@@ -2320,6 +2356,11 @@ export default function StudentDetails() {
                 <Button className="w-full" variant="outline" onClick={handleSendAppInvite} disabled={sendingAppInvite || !student.email} data-testid="button-send-app-invite">
                   {sendingAppInvite ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Smartphone className="w-4 h-4 mr-2" />}
                   Send App Invite
+                </Button>
+
+                <Button className="w-full" variant="outline" onClick={handleSendAppLink} disabled={sendingAppLink || !student.email} data-testid="button-send-app-link">
+                  {sendingAppLink ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
+                  Send App Link
                 </Button>
                 
                 <Dialog open={isEditProfileOpen} onOpenChange={setIsEditProfileOpen}>

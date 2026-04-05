@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, LogOut, Home, Calendar, BarChart3, Clock, Megaphone, User, CheckCircle2, XCircle, Download, Menu, X, QrCode, Camera, Award, Star, Trophy, Medal, Crown, Target, Zap, Flame, GraduationCap, CheckCircle, Building2, ExternalLink, MessageSquare } from "lucide-react";
+import { Loader2, LogOut, Home, Calendar, BarChart3, Clock, Megaphone, User, CheckCircle2, XCircle, Download, Menu, X, QrCode, Camera, Award, Star, Trophy, Medal, Crown, Target, Zap, Flame, GraduationCap, CheckCircle, Building2, ExternalLink, MessageSquare, Share, Smartphone } from "lucide-react";
 
 interface SchoolBranding {
   schoolName: string;
@@ -65,6 +65,126 @@ async function schoolApi(path: string, token: string | null, opts?: RequestInit)
     throw new Error(err.message || "Request failed");
   }
   return res.json();
+}
+
+function useInstallPrompt() {
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [isInstalled, setIsInstalled] = useState(false);
+  const [dismissed, setDismissed] = useState(() => {
+    try { return sessionStorage.getItem("pwa-install-dismissed") === "1"; } catch { return false; }
+  });
+
+  useEffect(() => {
+    if (window.matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone) {
+      setIsInstalled(true);
+      return;
+    }
+    const handler = (e: Event) => { e.preventDefault(); setDeferredPrompt(e); };
+    window.addEventListener("beforeinstallprompt", handler);
+    window.addEventListener("appinstalled", () => setIsInstalled(true));
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
+
+  const install = async () => {
+    if (!deferredPrompt) return false;
+    deferredPrompt.prompt();
+    const result = await deferredPrompt.userChoice;
+    setDeferredPrompt(null);
+    return result.outcome === "accepted";
+  };
+
+  const dismiss = () => {
+    setDismissed(true);
+    try { sessionStorage.setItem("pwa-install-dismissed", "1"); } catch {}
+  };
+
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+  const isSafari = /Safari/.test(navigator.userAgent) && !/CriOS|Chrome/.test(navigator.userAgent);
+
+  return { deferredPrompt, isInstalled, isIOS, isSafari, install, dismissed, dismiss };
+}
+
+function InstallBanner({ variant }: { variant?: "compact" | "full" }) {
+  const { branding } = useSchool();
+  const { deferredPrompt, isInstalled, isIOS, isSafari, install, dismissed, dismiss } = useInstallPrompt();
+
+  if (isInstalled || dismissed) return null;
+  const showNativePrompt = !!deferredPrompt;
+  const showIOSGuide = isIOS;
+
+  if (!showNativePrompt && !showIOSGuide) return null;
+
+  if (variant === "compact") {
+    return (
+      <div className="flex items-center gap-3 p-3 rounded-lg border bg-gradient-to-r from-primary/5 to-primary/10 dark:from-primary/10 dark:to-primary/20" data-testid="banner-install-app">
+        <Smartphone className="w-8 h-8 text-primary shrink-0" />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium">Install {branding?.schoolName || "this app"}</p>
+          <p className="text-xs text-muted-foreground">Add to your home screen for quick access</p>
+        </div>
+        {showNativePrompt ? (
+          <Button size="sm" onClick={install} style={{ backgroundColor: branding?.primaryColor }} data-testid="button-install-app">
+            <Download className="w-3 h-3 mr-1" /> Install
+          </Button>
+        ) : showIOSGuide ? (
+          <div className="text-xs text-right text-muted-foreground shrink-0">
+            <span>Tap <Share className="w-3 h-3 inline" /> then</span><br />
+            <span className="font-medium">"Add to Home Screen"</span>
+          </div>
+        ) : null}
+        <button onClick={dismiss} className="text-muted-foreground hover:text-foreground p-1" data-testid="button-dismiss-install">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <Card className="border-primary/30 bg-gradient-to-br from-primary/5 to-primary/10 dark:from-primary/10 dark:to-primary/20" data-testid="card-install-app">
+      <CardContent className="pt-6 text-center space-y-4">
+        <div className="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-white text-2xl font-bold shadow-lg"
+          style={{ backgroundColor: branding?.primaryColor || "#dc2626" }}>
+          {branding?.logoUrl ? (
+            <img src={branding.logoUrl} alt="" className="w-12 h-12 object-contain" />
+          ) : (
+            branding?.schoolName?.charAt(0) || "B"
+          )}
+        </div>
+        <div>
+          <h3 className="font-bold text-lg">Install {branding?.schoolName}</h3>
+          <p className="text-sm text-muted-foreground mt-1">
+            Add this app to your home screen for the best experience — quick access, full screen, and works offline.
+          </p>
+        </div>
+        {showNativePrompt ? (
+          <Button className="w-full" onClick={install} style={{ backgroundColor: branding?.primaryColor }} data-testid="button-install-app-full">
+            <Download className="w-4 h-4 mr-2" /> Install App
+          </Button>
+        ) : showIOSGuide ? (
+          <div className="space-y-3 text-left p-4 rounded-lg bg-background/60">
+            <p className="text-sm font-medium">How to install on iPhone/iPad:</p>
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <div className="flex items-start gap-2">
+                <span className="bg-primary text-primary-foreground w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0">1</span>
+                <span>Tap the <Share className="w-4 h-4 inline mx-0.5" /> <strong>Share</strong> button at the bottom of Safari</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="bg-primary text-primary-foreground w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0">2</span>
+                <span>Scroll down and tap <strong>"Add to Home Screen"</strong></span>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="bg-primary text-primary-foreground w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0">3</span>
+                <span>Tap <strong>"Add"</strong> in the top right corner</span>
+              </div>
+            </div>
+          </div>
+        ) : null}
+        <button onClick={dismiss} className="text-xs text-muted-foreground hover:text-foreground underline" data-testid="button-dismiss-install-full">
+          Maybe later
+        </button>
+      </CardContent>
+    </Card>
+  );
 }
 
 export default function SchoolApp({ slug }: { slug: string }) {
@@ -190,35 +310,38 @@ function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="pb-2">
-          <SchoolHeader />
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/30 text-red-700 text-sm" data-testid="text-login-error">
-                {error}
+      <div className="w-full max-w-sm space-y-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <SchoolHeader />
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {error && (
+                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/30 text-red-700 text-sm" data-testid="text-login-error">
+                  {error}
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)}
+                  placeholder="your@email.com" required data-testid="input-login-email" />
               </div>
-            )}
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)}
-                placeholder="your@email.com" required data-testid="input-login-email" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)}
-                placeholder="Your password" required data-testid="input-login-password" />
-            </div>
-            <Button type="submit" className="w-full" disabled={loading}
-              style={{ backgroundColor: branding?.primaryColor }} data-testid="button-login">
-              {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Sign In
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)}
+                  placeholder="Your password" required data-testid="input-login-password" />
+              </div>
+              <Button type="submit" className="w-full" disabled={loading}
+                style={{ backgroundColor: branding?.primaryColor }} data-testid="button-login">
+                {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                Sign In
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+        <InstallBanner variant="compact" />
+      </div>
     </div>
   );
 }
@@ -292,17 +415,20 @@ function InviteFlow() {
   if (done) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
-        <Card className="w-full max-w-sm">
-          <CardContent className="pt-6 text-center space-y-4">
-            <CheckCircle2 className="w-16 h-16 text-green-600 mx-auto" />
-            <h2 className="text-xl font-bold">You're All Set!</h2>
-            <p className="text-muted-foreground">Your account has been created. You can now sign in.</p>
-            <Button className="w-full" style={{ backgroundColor: branding?.primaryColor }}
-              onClick={() => setLocation(`/${slug}`)} data-testid="button-go-to-app">
-              Open App
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="w-full max-w-sm space-y-4">
+          <Card>
+            <CardContent className="pt-6 text-center space-y-4">
+              <CheckCircle2 className="w-16 h-16 text-green-600 mx-auto" />
+              <h2 className="text-xl font-bold">You're All Set!</h2>
+              <p className="text-muted-foreground">Your account has been created. You can now sign in.</p>
+              <Button className="w-full" style={{ backgroundColor: branding?.primaryColor }}
+                onClick={() => setLocation(`/${slug}`)} data-testid="button-go-to-app">
+                Open App
+              </Button>
+            </CardContent>
+          </Card>
+          <InstallBanner variant="full" />
+        </div>
       </div>
     );
   }
@@ -745,6 +871,8 @@ function DashboardPage() {
         <h2 className="text-lg font-bold" data-testid="text-dashboard-title">Dashboard</h2>
         <p className="text-sm text-muted-foreground">Welcome to {branding?.schoolName}</p>
       </div>
+
+      <InstallBanner variant="compact" />
 
       {students.length === 0 ? (
         <Card>

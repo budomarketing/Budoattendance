@@ -68,7 +68,7 @@ import { requirePermission, requireAnyPermission } from "./middleware/permission
 import { requireSchoolFeature } from "./middleware/schoolFeatures";
 import { requirePlanFeature } from "./middleware/planGating";
 import { requireActiveAccess } from "./middleware/accessControl";
-import { sendStaffCredentialsEmail, sendAppInviteEmail } from "./email";
+import { sendStaffCredentialsEmail, sendAppInviteEmail, sendAppLinkEmail } from "./email";
 
 // Helper to get userId from authenticated request
 // For staff members, returns the ownerId (the owner whose data they should access)
@@ -13458,6 +13458,34 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to revoke invite" });
+    }
+  });
+
+  app.post("/api/students/:id/send-app-link", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { id } = req.params;
+      const [student] = await db.select().from(students).where(and(eq(students.id, id), eq(students.userId, userId)));
+      if (!student) return res.status(404).json({ message: "Student not found" });
+      if (!student.email) return res.status(400).json({ message: "Student doesn't have an email address" });
+      const [profile] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, userId));
+      if (!profile?.slug) return res.status(400).json({ message: "Please set up your Student App URL slug in Settings first" });
+      const baseUrl = process.env.REPLIT_DEPLOYMENT_URL || `${req.protocol}://${req.get("host")}`;
+      const appUrl = `${baseUrl}/${profile.slug}`;
+      const emailSent = await sendAppLinkEmail(
+        student.email,
+        student.firstName || "",
+        profile.schoolName || "Our School",
+        appUrl,
+        { smtpEmail: profile.smtpEmail || '', smtpPassword: profile.smtpPassword || '' }
+      );
+      if (!emailSent) {
+        console.warn("App link email failed for:", student.email);
+      }
+      res.json({ emailSent, appUrl });
+    } catch (error) {
+      console.error("Error sending app link:", error);
+      res.status(500).json({ message: "Failed to send app link" });
     }
   });
 
