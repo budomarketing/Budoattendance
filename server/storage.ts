@@ -304,6 +304,9 @@ import {
   type InsertSchoolFormField,
   type SchoolFormSubmission,
   type InsertSchoolFormSubmission,
+  programmeSections,
+  type ProgrammeSection,
+  type InsertProgrammeSection,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -429,6 +432,12 @@ export interface IStorage {
   saveIntegration(userId: string, data: Omit<InsertIntegrationSetting, 'userId'>): Promise<IntegrationSetting>;
   updateIntegration(userId: string, provider: string, data: Partial<Omit<InsertIntegrationSetting, 'userId'>>): Promise<IntegrationSetting>;
   deleteIntegration(userId: string, provider: string): Promise<void>;
+
+  // Programme Sections
+  getProgrammeSections(userId: string): Promise<ProgrammeSection[]>;
+  createProgrammeSection(userId: string, data: Omit<InsertProgrammeSection, 'userId'>): Promise<ProgrammeSection>;
+  updateProgrammeSection(userId: string, id: string, data: Partial<Omit<InsertProgrammeSection, 'userId'>>): Promise<ProgrammeSection>;
+  deleteProgrammeSection(userId: string, id: string): Promise<void>;
 
   // Programmes
   getProgrammes(userId: string): Promise<Programme[]>;
@@ -1863,6 +1872,32 @@ export class DatabaseStorage implements IStorage {
   async deleteIntegration(userId: string, provider: string): Promise<void> {
     await db.delete(integrationSettings).where(
       and(eq(integrationSettings.userId, userId), eq(integrationSettings.provider, provider))
+    );
+  }
+
+  // Programme Sections
+  async getProgrammeSections(userId: string): Promise<ProgrammeSection[]> {
+    return db.select().from(programmeSections).where(eq(programmeSections.userId, userId)).orderBy(programmeSections.sortOrder);
+  }
+
+  async createProgrammeSection(userId: string, data: Omit<InsertProgrammeSection, 'userId'>): Promise<ProgrammeSection> {
+    const [created] = await db.insert(programmeSections).values({ ...data, userId }).returning();
+    return created;
+  }
+
+  async updateProgrammeSection(userId: string, id: string, data: Partial<Omit<InsertProgrammeSection, 'userId'>>): Promise<ProgrammeSection> {
+    const [updated] = await db.update(programmeSections).set(data).where(
+      and(eq(programmeSections.id, id), eq(programmeSections.userId, userId))
+    ).returning();
+    return updated;
+  }
+
+  async deleteProgrammeSection(userId: string, id: string): Promise<void> {
+    await db.update(programmes).set({ sectionId: null }).where(
+      and(eq(programmes.sectionId, id), eq(programmes.userId, userId))
+    );
+    await db.delete(programmeSections).where(
+      and(eq(programmeSections.id, id), eq(programmeSections.userId, userId))
     );
   }
 

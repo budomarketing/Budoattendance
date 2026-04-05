@@ -545,10 +545,23 @@ export const insertIntegrationSettingSchema = createInsertSchema(integrationSett
 export type InsertIntegrationSetting = z.infer<typeof insertIntegrationSettingSchema>;
 export type IntegrationSetting = typeof integrationSettings.$inferSelect;
 
+// Programme Sections - grouping categories for programmes
+export const programmeSections = pgTable("programme_sections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const insertProgrammeSectionSchema = createInsertSchema(programmeSections).omit({ id: true });
+export type InsertProgrammeSection = z.infer<typeof insertProgrammeSectionSchema>;
+export type ProgrammeSection = typeof programmeSections.$inferSelect;
+
 // Programmes - fee-based membership/class packages
 export const programmes = pgTable("programmes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(), // Owner (tenant)
+  sectionId: varchar("section_id"), // FK to programme_sections
   name: text("name").notNull(),
   description: text("description"),
   billingType: text("billing_type").notNull().default("monthly"), // monthly, weekly, one_time, annual

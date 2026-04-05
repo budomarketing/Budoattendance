@@ -629,14 +629,57 @@ export const leaderboardApi = {
   },
 };
 
+// Programme Sections
+export interface ProgrammeSection {
+  id: string;
+  name: string;
+  sortOrder: number | null;
+}
+
+export const programmeSectionsApi = {
+  getAll: async (): Promise<ProgrammeSection[]> => {
+    const res = await fetchWithCredentials(`${API_BASE}/programme-sections`);
+    if (!res.ok) throw new Error("Failed to fetch programme sections");
+    return res.json();
+  },
+  create: async (data: { name: string; sortOrder?: number }): Promise<ProgrammeSection> => {
+    const res = await fetchWithCredentials(`${API_BASE}/programme-sections`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create programme section");
+    return res.json();
+  },
+  update: async (id: string, data: Partial<ProgrammeSection>): Promise<ProgrammeSection> => {
+    const res = await fetchWithCredentials(`${API_BASE}/programme-sections/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update programme section");
+    return res.json();
+  },
+  delete: async (id: string): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/programme-sections/${id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Failed to delete programme section");
+  },
+};
+
 // Programmes
 export interface Programme {
   id: string;
   name: string;
   description?: string | null;
+  sectionId?: string | null;
   billingType: string;
+  billingDuration?: number | null;
   amount: number;
   currency: string;
+  freeTrialEnabled: number;
+  freeTrialDays?: number | null;
   isActive: number;
   createdAt?: string;
 }

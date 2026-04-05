@@ -3881,6 +3881,53 @@ export async function registerRoutes(
     }
   });
 
+  // Programme Sections Routes
+  app.get("/api/programme-sections", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const sections = await storage.getProgrammeSections(userId);
+      res.json(sections);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch programme sections" });
+    }
+  });
+
+  app.post("/api/programme-sections", protectedRoute, requirePermission("billing.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, sortOrder } = req.body;
+      if (!name) return res.status(400).json({ message: "Section name is required" });
+      const section = await storage.createProgrammeSection(userId, { name, sortOrder: sortOrder ?? 0 });
+      res.status(201).json(section);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create programme section" });
+    }
+  });
+
+  app.put("/api/programme-sections/:id", protectedRoute, requirePermission("billing.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { name, sortOrder } = req.body;
+      const updateData: any = {};
+      if (name !== undefined) updateData.name = name;
+      if (sortOrder !== undefined) updateData.sortOrder = sortOrder;
+      const section = await storage.updateProgrammeSection(userId, req.params.id, updateData);
+      res.json(section);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update programme section" });
+    }
+  });
+
+  app.delete("/api/programme-sections/:id", protectedRoute, requirePermission("billing.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteProgrammeSection(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete programme section" });
+    }
+  });
+
   // Programmes Routes
   app.get("/api/programmes", protectedRoute, async (req, res) => {
     try {
@@ -3908,15 +3955,23 @@ export async function registerRoutes(
   app.post("/api/programmes", protectedRoute, requirePermission("billing.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { name, description, billingType, billingDuration, amount, currency, isActive, freeTrialEnabled, freeTrialDays } = req.body;
+      const { name, description, billingType, billingDuration, amount, currency, isActive, freeTrialEnabled, freeTrialDays, sectionId } = req.body;
       
       if (!name) {
         return res.status(400).json({ message: "Programme name is required" });
       }
       
+      if (sectionId) {
+        const sections = await storage.getProgrammeSections(userId);
+        if (!sections.find(s => s.id === sectionId)) {
+          return res.status(400).json({ message: "Invalid section" });
+        }
+      }
+
       const programme = await storage.createProgramme(userId, {
         name,
         description: description || null,
+        sectionId: sectionId || null,
         billingType: billingType || "monthly",
         billingDuration: billingDuration ? parseInt(billingDuration) : null,
         amount: amount !== undefined && amount !== null ? parseInt(amount) : 0,
@@ -3935,11 +3990,20 @@ export async function registerRoutes(
   app.put("/api/programmes/:id", protectedRoute, requirePermission("billing.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { name, description, billingType, billingDuration, amount, currency, isActive, freeTrialEnabled, freeTrialDays } = req.body;
+      const { name, description, billingType, billingDuration, amount, currency, isActive, freeTrialEnabled, freeTrialDays, sectionId } = req.body;
       
       const updateData: any = {};
       if (name !== undefined) updateData.name = name;
       if (description !== undefined) updateData.description = description;
+      if (sectionId !== undefined) {
+        if (sectionId) {
+          const sections = await storage.getProgrammeSections(userId);
+          if (!sections.find(s => s.id === sectionId)) {
+            return res.status(400).json({ message: "Invalid section" });
+          }
+        }
+        updateData.sectionId = sectionId || null;
+      }
       if (billingType !== undefined) updateData.billingType = billingType;
       if (billingDuration !== undefined) updateData.billingDuration = billingDuration ? parseInt(billingDuration) : null;
       if (amount !== undefined) updateData.amount = parseInt(amount);

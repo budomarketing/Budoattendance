@@ -12,7 +12,7 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { SUPPORTED_LANGUAGES } from "@/i18n";
 import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
-import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
+import { awardTypesApi, awardSettingsApi, programmesApi, programmeSectionsApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type ProgrammeSection, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft, Smartphone, Send, RotateCw, Globe, Ban, UserCheck, Mail, Upload, Handshake, Palette, Sun, Moon, RotateCcw, Type } from "lucide-react";
@@ -2087,7 +2087,16 @@ export default function Settings() {
   const [programmeBillingDuration, setProgrammeBillingDuration] = useState("");
   const [programmeFreeTrialEnabled, setProgrammeFreeTrialEnabled] = useState(false);
   const [programmeFreeTrialDays, setProgrammeFreeTrialDays] = useState("");
+  const [programmeSectionId, setProgrammeSectionId] = useState<string>("");
   const [savingProgramme, setSavingProgramme] = useState(false);
+
+  // Programme Sections State
+  const [sectionsList, setSectionsList] = useState<ProgrammeSection[]>([]);
+  const [isAddSectionOpen, setIsAddSectionOpen] = useState(false);
+  const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
+  const [editingSectionName, setEditingSectionName] = useState("");
+  const [newSectionName, setNewSectionName] = useState("");
+  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
 
   // Payment Links State
   const [paymentLinksList, setPaymentLinksList] = useState<PaymentLink[]>([]);
@@ -2669,6 +2678,7 @@ export default function Settings() {
     fetchAwardData();
     fetchTaskStripes();
     fetchProgrammes();
+    fetchProgrammeSections();
     fetchPaymentLinks();
     fetchStarLevels();
     fetchStarRewards();
@@ -2901,6 +2911,61 @@ export default function Settings() {
     setIsAddTaskStripeOpen(true);
   };
 
+  // Programme Section Functions
+  const fetchProgrammeSections = async () => {
+    try {
+      const sections = await programmeSectionsApi.getAll();
+      setSectionsList(sections);
+    } catch (error) {
+      console.error("Failed to fetch programme sections:", error);
+    }
+  };
+
+  const createSection = async () => {
+    if (!newSectionName.trim()) return;
+    try {
+      const created = await programmeSectionsApi.create({ name: newSectionName.trim(), sortOrder: sectionsList.length });
+      setSectionsList(prev => [...prev, created]);
+      setNewSectionName("");
+      setIsAddSectionOpen(false);
+      toast({ title: "Created", description: "Section created" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to create section", variant: "destructive" });
+    }
+  };
+
+  const renameSection = async (id: string) => {
+    if (!editingSectionName.trim()) return;
+    try {
+      const updated = await programmeSectionsApi.update(id, { name: editingSectionName.trim() });
+      setSectionsList(prev => prev.map(s => s.id === id ? updated : s));
+      setEditingSectionId(null);
+      setEditingSectionName("");
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to rename section", variant: "destructive" });
+    }
+  };
+
+  const deleteSection = async (id: string) => {
+    try {
+      await programmeSectionsApi.delete(id);
+      setSectionsList(prev => prev.filter(s => s.id !== id));
+      setProgrammesList(prev => prev.map(p => p.sectionId === id ? { ...p, sectionId: null } : p));
+      toast({ title: "Deleted", description: "Section removed. Programmes moved to Uncategorised." });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete section", variant: "destructive" });
+    }
+  };
+
+  const toggleSectionCollapse = (sectionId: string) => {
+    setCollapsedSections(prev => {
+      const next = new Set(prev);
+      if (next.has(sectionId)) next.delete(sectionId);
+      else next.add(sectionId);
+      return next;
+    });
+  };
+
   // Programme Functions
   const fetchProgrammes = async () => {
     setLoadingProgrammes(true);
@@ -2932,6 +2997,7 @@ export default function Settings() {
         const updated = await programmesApi.update(editingProgramme.id, {
           name: programmeName,
           description: programmeDescription || null,
+          sectionId: programmeSectionId || null,
           billingType: programmeBillingType,
           billingDuration: programmeBillingDuration && programmeBillingDuration !== "custom" ? parseInt(programmeBillingDuration) : null,
           amount: amountInPence,
@@ -2945,6 +3011,7 @@ export default function Settings() {
         const created = await programmesApi.create({
           name: programmeName,
           description: programmeDescription || null,
+          sectionId: programmeSectionId || null,
           billingType: programmeBillingType,
           billingDuration: programmeBillingDuration && programmeBillingDuration !== "custom" ? parseInt(programmeBillingDuration) : null,
           amount: amountInPence,
@@ -2978,6 +3045,7 @@ export default function Settings() {
     setEditingProgramme(programme);
     setProgrammeName(programme.name);
     setProgrammeDescription(programme.description || "");
+    setProgrammeSectionId(programme.sectionId || "");
     setProgrammeBillingType(programme.billingType);
     setProgrammeBillingDuration(programme.billingDuration ? String(programme.billingDuration) : "");
     setProgrammeAmount((programme.amount / 100).toFixed(2));
@@ -2991,6 +3059,7 @@ export default function Settings() {
     setEditingProgramme(null);
     setProgrammeName("");
     setProgrammeDescription("");
+    setProgrammeSectionId("");
     setProgrammeBillingType("monthly");
     setProgrammeBillingDuration("");
     setProgrammeAmount("");
@@ -3972,7 +4041,7 @@ export default function Settings() {
                 Programmes & Courses
               </CardTitle>
               <CardDescription>
-                Create programmes with monthly fees that can be linked to GoCardless for automatic billing.
+                Organise programmes into sections (e.g. "Accelerator" with payment options). Create sections first, then assign programmes.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -3980,78 +4049,198 @@ export default function Settings() {
                 <div className="flex items-center justify-center py-8">
                   <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
                 </div>
-              ) : programmesList.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  <p>No programmes created yet. Add your first programme to get started.</p>
-                </div>
               ) : (
-                <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead className="hidden sm:table-cell">Billing</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {programmesList.map((programme) => (
-                      <TableRow key={programme.id}>
-                        <TableCell>
-                          <div>
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {isAddSectionOpen ? (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          value={newSectionName}
+                          onChange={(e) => setNewSectionName(e.target.value)}
+                          placeholder="Section name, e.g. Accelerator"
+                          className="w-56"
+                          data-testid="input-new-section-name"
+                          onKeyDown={(e) => e.key === "Enter" && createSection()}
+                        />
+                        <Button size="sm" onClick={createSection} data-testid="button-save-section">Save</Button>
+                        <Button size="sm" variant="ghost" onClick={() => { setIsAddSectionOpen(false); setNewSectionName(""); }}>
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button variant="outline" size="sm" onClick={() => setIsAddSectionOpen(true)} data-testid="button-add-section">
+                        <Plus className="w-4 h-4 mr-1" />
+                        Add Section
+                      </Button>
+                    )}
+                  </div>
+
+                  {(() => {
+                    const grouped: { sectionId: string | null; sectionName: string; programmes: Programme[] }[] = [];
+                    const sectionMap = new Map(sectionsList.map(s => [s.id, s]));
+
+                    for (const section of sectionsList) {
+                      grouped.push({
+                        sectionId: section.id,
+                        sectionName: section.name,
+                        programmes: programmesList.filter(p => p.sectionId === section.id),
+                      });
+                    }
+
+                    const uncategorised = programmesList.filter(p => !p.sectionId || !sectionMap.has(p.sectionId));
+                    if (uncategorised.length > 0 || sectionsList.length === 0) {
+                      grouped.push({
+                        sectionId: null,
+                        sectionName: sectionsList.length > 0 ? "Uncategorised" : "All Programmes",
+                        programmes: uncategorised,
+                      });
+                    }
+
+                    if (programmesList.length === 0 && sectionsList.length === 0) {
+                      return (
+                        <div className="text-center py-8 text-muted-foreground">
+                          <p>No programmes created yet. Add your first programme to get started.</p>
+                        </div>
+                      );
+                    }
+
+                    return grouped.map(({ sectionId, sectionName, programmes: sectionProgrammes }) => {
+                      const isCollapsed = sectionId ? collapsedSections.has(sectionId) : false;
+                      return (
+                        <div key={sectionId || "uncategorised"} className="border rounded-lg overflow-hidden">
+                          <div
+                            className="flex items-center justify-between px-4 py-3 bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors"
+                            onClick={() => sectionId && toggleSectionCollapse(sectionId)}
+                          >
                             <div className="flex items-center gap-2">
-                              <p className="font-medium">{programme.name}</p>
-                              {programme.freeTrialEnabled === 1 && (
-                                <Badge variant="outline" className="text-xs border-green-500 text-green-700 bg-green-50">
-                                  {programme.freeTrialDays ? `${programme.freeTrialDays}-day trial` : "Free trial"}
-                                </Badge>
+                              {sectionId && (
+                                isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />
                               )}
+                              {sectionId !== null && editingSectionId === sectionId ? (
+                                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                  <Input
+                                    value={editingSectionName}
+                                    onChange={(e) => setEditingSectionName(e.target.value)}
+                                    className="h-7 w-48"
+                                    data-testid={`input-rename-section-${sectionId}`}
+                                    onKeyDown={(e) => { if (e.key === "Enter") renameSection(sectionId!); }}
+                                    autoFocus
+                                  />
+                                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => renameSection(sectionId!)}>
+                                    <CheckCircle2 className="w-3 h-3" />
+                                  </Button>
+                                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => { setEditingSectionId(null); setEditingSectionName(""); }}>
+                                    <X className="w-3 h-3" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                <span className="font-semibold text-sm">{sectionName}</span>
+                              )}
+                              <Badge variant="secondary" className="text-xs">{sectionProgrammes.length}</Badge>
                             </div>
-                            {programme.description && (
-                              <p className="text-xs text-muted-foreground">{programme.description}</p>
+                            {sectionId && editingSectionId !== sectionId && (
+                              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  onClick={() => { setEditingSectionId(sectionId); setEditingSectionName(sectionName); }}
+                                  data-testid={`button-rename-section-${sectionId}`}
+                                >
+                                  <Edit className="w-3 h-3" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  onClick={() => deleteSection(sectionId)}
+                                  data-testid={`button-delete-section-${sectionId}`}
+                                >
+                                  <Trash2 className="w-3 h-3 text-destructive" />
+                                </Button>
+                              </div>
                             )}
                           </div>
-                        </TableCell>
-                        <TableCell className="hidden sm:table-cell">
-                          <div className="flex flex-col gap-1">
-                            <Badge variant="outline">{formatBillingType(programme.billingType)}</Badge>
-                            {programme.billingDuration && (
-                              <span className="text-xs text-muted-foreground">{programme.billingDuration} payments</span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-mono">
-                          {formatAmount(programme.amount, programme.currency)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={programme.isActive === 1 ? "default" : "secondary"}>
-                            {programme.isActive === 1 ? "Active" : "Inactive"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditProgramme(programme)}
-                            data-testid={`button-edit-programme-${programme.id}`}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => deleteProgramme(programme.id)}
-                            data-testid={`button-delete-programme-${programme.id}`}
-                          >
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                          {!isCollapsed && (
+                            sectionProgrammes.length === 0 ? (
+                              <div className="px-4 py-4 text-sm text-muted-foreground text-center">
+                                No programmes in this section yet.
+                              </div>
+                            ) : (
+                              <div className="overflow-x-auto">
+                                <Table>
+                                  <TableHeader>
+                                    <TableRow>
+                                      <TableHead>Name</TableHead>
+                                      <TableHead className="hidden sm:table-cell">Billing</TableHead>
+                                      <TableHead>Amount</TableHead>
+                                      <TableHead>Status</TableHead>
+                                      <TableHead className="text-right">Actions</TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {sectionProgrammes.map((programme) => (
+                                      <TableRow key={programme.id}>
+                                        <TableCell>
+                                          <div>
+                                            <div className="flex items-center gap-2">
+                                              <p className="font-medium">{programme.name}</p>
+                                              {programme.freeTrialEnabled === 1 && (
+                                                <Badge variant="outline" className="text-xs border-green-500 text-green-700 bg-green-50">
+                                                  {programme.freeTrialDays ? `${programme.freeTrialDays}-day trial` : "Free trial"}
+                                                </Badge>
+                                              )}
+                                            </div>
+                                            {programme.description && (
+                                              <p className="text-xs text-muted-foreground">{programme.description}</p>
+                                            )}
+                                          </div>
+                                        </TableCell>
+                                        <TableCell className="hidden sm:table-cell">
+                                          <div className="flex flex-col gap-1">
+                                            <Badge variant="outline">{formatBillingType(programme.billingType)}</Badge>
+                                            {programme.billingDuration && (
+                                              <span className="text-xs text-muted-foreground">{programme.billingDuration} payments</span>
+                                            )}
+                                          </div>
+                                        </TableCell>
+                                        <TableCell className="font-mono">
+                                          {formatAmount(programme.amount, programme.currency)}
+                                        </TableCell>
+                                        <TableCell>
+                                          <Badge variant={programme.isActive === 1 ? "default" : "secondary"}>
+                                            {programme.isActive === 1 ? "Active" : "Inactive"}
+                                          </Badge>
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                          <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => openEditProgramme(programme)}
+                                            data-testid={`button-edit-programme-${programme.id}`}
+                                          >
+                                            <Edit className="w-4 h-4" />
+                                          </Button>
+                                          <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => deleteProgramme(programme.id)}
+                                            data-testid={`button-delete-programme-${programme.id}`}
+                                          >
+                                            <Trash2 className="w-4 h-4 text-destructive" />
+                                          </Button>
+                                        </TableCell>
+                                      </TableRow>
+                                    ))}
+                                  </TableBody>
+                                </Table>
+                              </div>
+                            )
+                          )}
+                        </div>
+                      );
+                    });
+                  })()}
                 </div>
               )}
             </CardContent>
@@ -4094,6 +4283,22 @@ export default function Settings() {
                         data-testid="input-programme-description"
                       />
                     </div>
+                    {sectionsList.length > 0 && (
+                      <div className="grid gap-2">
+                        <Label htmlFor="programme-section">Section</Label>
+                        <Select value={programmeSectionId || "none"} onValueChange={(val) => setProgrammeSectionId(val === "none" ? "" : val)}>
+                          <SelectTrigger id="programme-section" data-testid="select-programme-section">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">No section</SelectItem>
+                            {sectionsList.map((s) => (
+                              <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
                     <div className="grid grid-cols-2 gap-4">
                       <div className="grid gap-2">
                         <Label htmlFor="programme-amount">Amount</Label>
