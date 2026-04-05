@@ -438,6 +438,8 @@ export interface IStorage {
   createProgrammeSection(userId: string, data: Omit<InsertProgrammeSection, 'userId'>): Promise<ProgrammeSection>;
   updateProgrammeSection(userId: string, id: string, data: Partial<Omit<InsertProgrammeSection, 'userId'>>): Promise<ProgrammeSection>;
   deleteProgrammeSection(userId: string, id: string): Promise<void>;
+  reorderProgrammeSections(userId: string, orderedIds: string[]): Promise<void>;
+  reorderProgrammes(userId: string, updates: { id: string; sectionId: string | null; sortOrder: number }[]): Promise<void>;
 
   // Programmes
   getProgrammes(userId: string): Promise<Programme[]>;
@@ -1901,9 +1903,25 @@ export class DatabaseStorage implements IStorage {
     );
   }
 
+  async reorderProgrammeSections(userId: string, orderedIds: string[]): Promise<void> {
+    for (let i = 0; i < orderedIds.length; i++) {
+      await db.update(programmeSections).set({ sortOrder: i }).where(
+        and(eq(programmeSections.id, orderedIds[i]), eq(programmeSections.userId, userId))
+      );
+    }
+  }
+
+  async reorderProgrammes(userId: string, updates: { id: string; sectionId: string | null; sortOrder: number }[]): Promise<void> {
+    for (const u of updates) {
+      await db.update(programmes).set({ sectionId: u.sectionId, sortOrder: u.sortOrder }).where(
+        and(eq(programmes.id, u.id), eq(programmes.userId, userId))
+      );
+    }
+  }
+
   // Programmes
   async getProgrammes(userId: string): Promise<Programme[]> {
-    return db.select().from(programmes).where(eq(programmes.userId, userId));
+    return db.select().from(programmes).where(eq(programmes.userId, userId)).orderBy(programmes.sortOrder);
   }
 
   async getProgramme(userId: string, id: string): Promise<Programme | undefined> {

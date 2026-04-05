@@ -23,9 +23,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { BeltBadge } from "@/components/belt-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useStore } from "@/lib/store";
-import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent, DragOverEvent, useDroppable } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 interface IntegrationSetting {
   id?: string;
@@ -1825,6 +1825,405 @@ function BrandingSettings() {
           </Button>
         </CardFooter>
       </Card>
+    </div>
+  );
+}
+
+function ProgrammesDndContent({
+  programmesList, setProgrammesList, sectionsList, setSectionsList,
+  collapsedSections, toggleSectionCollapse,
+  editingSectionId, setEditingSectionId, editingSectionName, setEditingSectionName,
+  renameSection, deleteSection,
+  isAddSectionOpen, setIsAddSectionOpen, newSectionName, setNewSectionName, createSection,
+  formatBillingType, formatAmount, openEditProgramme, deleteProgramme,
+}: {
+  programmesList: Programme[];
+  setProgrammesList: React.Dispatch<React.SetStateAction<Programme[]>>;
+  sectionsList: ProgrammeSection[];
+  setSectionsList: React.Dispatch<React.SetStateAction<ProgrammeSection[]>>;
+  collapsedSections: Set<string>;
+  toggleSectionCollapse: (id: string) => void;
+  editingSectionId: string | null;
+  setEditingSectionId: (id: string | null) => void;
+  editingSectionName: string;
+  setEditingSectionName: (name: string) => void;
+  renameSection: (id: string) => void;
+  deleteSection: (id: string) => void;
+  isAddSectionOpen: boolean;
+  setIsAddSectionOpen: (open: boolean) => void;
+  newSectionName: string;
+  setNewSectionName: (name: string) => void;
+  createSection: () => void;
+  formatBillingType: (type: string) => string;
+  formatAmount: (amount: number, currency: string) => string;
+  openEditProgramme: (p: Programme) => void;
+  deleteProgramme: (id: string) => void;
+}) {
+  const { toast } = useToast();
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
+  );
+
+  const sectionMap = new Map(sectionsList.map(s => [s.id, s]));
+
+  const getSectionProgrammes = (sectionId: string | null) => {
+    if (sectionId === null) {
+      return programmesList
+        .filter(p => !p.sectionId || !sectionMap.has(p.sectionId))
+        .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    }
+    return programmesList
+      .filter(p => p.sectionId === sectionId)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  };
+
+  const findProgrammeSection = (programmeId: string): string | null => {
+    const prog = programmesList.find(p => p.id === programmeId);
+    if (!prog) return null;
+    if (!prog.sectionId || !sectionMap.has(prog.sectionId)) return null;
+    return prog.sectionId;
+  };
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over) return;
+
+    const activeId = String(active.id);
+    const overId = String(over.id);
+
+    if (activeId.startsWith("section-") && overId.startsWith("section-")) {
+      const activeSecId = activeId.replace("section-", "");
+      const overSecId = overId.replace("section-", "");
+      if (activeSecId === overSecId) return;
+
+      const oldIndex = sectionsList.findIndex(s => s.id === activeSecId);
+      const newIndex = sectionsList.findIndex(s => s.id === overSecId);
+      if (oldIndex === -1 || newIndex === -1) return;
+
+      const newOrder = arrayMove(sectionsList, oldIndex, newIndex);
+      setSectionsList(newOrder);
+      try {
+        await programmeSectionsApi.reorder(newOrder.map(s => s.id));
+      } catch {
+        toast({ title: "Error", description: "Failed to save section order", variant: "destructive" });
+      }
+      return;
+    }
+
+    if (!activeId.startsWith("section-")) {
+      const activeSectionId = findProgrammeSection(activeId);
+
+      let targetSectionId: string | null = null;
+      if (overId.startsWith("section-drop-")) {
+        targetSectionId = overId.replace("section-drop-", "");
+        if (targetSectionId === "uncategorised") targetSectionId = null;
+      } else if (overId.startsWith("section-")) {
+        targetSectionId = overId.replace("section-", "");
+      } else {
+        targetSectionId = findProgrammeSection(overId);
+      }
+
+      const currentSectionProgs = getSectionProgrammes(targetSectionId);
+      let newList = [...programmesList];
+      const draggedProg = newList.find(p => p.id === activeId);
+      if (!draggedProg) return;
+
+      if (activeSectionId === targetSectionId && !overId.startsWith("section-drop-")) {
+        const sectionProgs = [...currentSectionProgs];
+        const oldIdx = sectionProgs.findIndex(p => p.id === activeId);
+        const newIdx = sectionProgs.findIndex(p => p.id === overId);
+        if (oldIdx === -1 || newIdx === -1 || oldIdx === newIdx) return;
+
+        const reordered = arrayMove(sectionProgs, oldIdx, newIdx);
+        const updates = reordered.map((p, i) => ({ id: p.id, sectionId: targetSectionId, sortOrder: i }));
+        newList = newList.map(p => {
+          const u = updates.find(x => x.id === p.id);
+          return u ? { ...p, sortOrder: u.sortOrder } : p;
+        });
+        setProgrammesList(newList);
+        try {
+          await programmesApi.reorder(updates);
+        } catch {
+          toast({ title: "Error", description: "Failed to save order", variant: "destructive" });
+        }
+      } else {
+        const newSectionId = targetSectionId;
+        const targetProgs = getSectionProgrammes(newSectionId).filter(p => p.id !== activeId);
+
+        let insertIdx = targetProgs.length;
+        if (!overId.startsWith("section-drop-") && !overId.startsWith("section-")) {
+          const overIdx = targetProgs.findIndex(p => p.id === overId);
+          if (overIdx !== -1) insertIdx = overIdx;
+        }
+
+        targetProgs.splice(insertIdx, 0, { ...draggedProg, sectionId: newSectionId });
+
+        const updates = targetProgs.map((p, i) => ({ id: p.id, sectionId: newSectionId, sortOrder: i }));
+
+        const oldSectionProgs = getSectionProgrammes(activeSectionId).filter(p => p.id !== activeId);
+        const oldUpdates = oldSectionProgs.map((p, i) => ({ id: p.id, sectionId: activeSectionId, sortOrder: i }));
+
+        const allUpdates = [...updates, ...oldUpdates];
+        newList = newList.map(p => {
+          const u = allUpdates.find(x => x.id === p.id);
+          return u ? { ...p, sectionId: u.sectionId, sortOrder: u.sortOrder } : p;
+        });
+        setProgrammesList(newList);
+        try {
+          await programmesApi.reorder(allUpdates);
+        } catch {
+          toast({ title: "Error", description: "Failed to save order", variant: "destructive" });
+        }
+      }
+    }
+  };
+
+  const allSectionIds = sectionsList.map(s => `section-${s.id}`);
+  const uncategorisedProgs = getSectionProgrammes(null);
+  const hasSections = sectionsList.length > 0;
+
+  const renderSectionHeader = (sectionId: string | null, sectionName: string, count: number) => (
+    <div
+      className="flex items-center justify-between flex-1 py-3 pr-4 bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors"
+      onClick={() => sectionId && toggleSectionCollapse(sectionId)}
+    >
+      <div className="flex items-center gap-2">
+        {sectionId && (
+          collapsedSections.has(sectionId) ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />
+        )}
+        {sectionId !== null && editingSectionId === sectionId ? (
+          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+            <Input
+              value={editingSectionName}
+              onChange={(e) => setEditingSectionName(e.target.value)}
+              className="h-7 w-48"
+              data-testid={`input-rename-section-${sectionId}`}
+              onKeyDown={(e) => { if (e.key === "Enter") renameSection(sectionId!); }}
+              autoFocus
+            />
+            <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => renameSection(sectionId!)}>
+              <CheckCircle2 className="w-3 h-3" />
+            </Button>
+            <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => { setEditingSectionId(null); setEditingSectionName(""); }}>
+              <X className="w-3 h-3" />
+            </Button>
+          </div>
+        ) : (
+          <span className="font-semibold text-sm">{sectionName}</span>
+        )}
+        <Badge variant="secondary" className="text-xs">{count}</Badge>
+      </div>
+      {sectionId && editingSectionId !== sectionId && (
+        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingSectionId(sectionId); setEditingSectionName(sectionName); }} data-testid={`button-rename-section-${sectionId}`}>
+            <Edit className="w-3 h-3" />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => deleteSection(sectionId)} data-testid={`button-delete-section-${sectionId}`}>
+            <Trash2 className="w-3 h-3 text-destructive" />
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderProgrammeTable = (sectionId: string | null) => {
+    const progs = getSectionProgrammes(sectionId);
+    const dropId = sectionId || "uncategorised";
+    return (
+      <DroppableSection sectionId={dropId}>
+        {progs.length === 0 ? (
+          <div className="px-4 py-4 text-sm text-muted-foreground text-center">
+            Drag programmes here or add a new one.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-8"></TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead className="hidden sm:table-cell">Billing</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <SortableContext items={progs.map(p => p.id)} strategy={verticalListSortingStrategy}>
+                  {progs.map((programme) => (
+                    <SortableProgrammeRow
+                      key={programme.id}
+                      programme={programme}
+                      formatBillingType={formatBillingType}
+                      formatAmount={formatAmount}
+                      onEdit={openEditProgramme}
+                      onDelete={deleteProgramme}
+                    />
+                  ))}
+                </SortableContext>
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </DroppableSection>
+    );
+  };
+
+  if (programmesList.length === 0 && sectionsList.length === 0) {
+    return (
+      <div className="space-y-4">
+        <div className="text-center py-8 text-muted-foreground">
+          <p>No programmes created yet. Add your first programme to get started.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 flex-wrap">
+        {isAddSectionOpen ? (
+          <div className="flex items-center gap-2">
+            <Input
+              value={newSectionName}
+              onChange={(e) => setNewSectionName(e.target.value)}
+              placeholder="Section name, e.g. Accelerator"
+              className="w-56"
+              data-testid="input-new-section-name"
+              onKeyDown={(e) => e.key === "Enter" && createSection()}
+            />
+            <Button size="sm" onClick={createSection} data-testid="button-save-section">Save</Button>
+            <Button size="sm" variant="ghost" onClick={() => { setIsAddSectionOpen(false); setNewSectionName(""); }}>
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
+        ) : (
+          <Button variant="outline" size="sm" onClick={() => setIsAddSectionOpen(true)} data-testid="button-add-section">
+            <Plus className="w-4 h-4 mr-1" />
+            Add Section
+          </Button>
+        )}
+        <p className="text-xs text-muted-foreground">Drag the grip handle to reorder sections and programmes, or move programmes between sections.</p>
+      </div>
+
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={allSectionIds} strategy={verticalListSortingStrategy}>
+          {sectionsList.map((section) => {
+            const isCollapsed = collapsedSections.has(section.id);
+            const sectionProgs = getSectionProgrammes(section.id);
+            return (
+              <SortableSection key={section.id} section={section}>
+                <div className="flex-1">
+                  {renderSectionHeader(section.id, section.name, sectionProgs.length)}
+                  {!isCollapsed && renderProgrammeTable(section.id)}
+                </div>
+              </SortableSection>
+            );
+          })}
+        </SortableContext>
+
+        {(uncategorisedProgs.length > 0 || !hasSections) && (
+          <div className="border rounded-lg overflow-hidden">
+            <div className="px-4">
+              {renderSectionHeader(null, hasSections ? "Uncategorised" : "All Programmes", uncategorisedProgs.length)}
+            </div>
+            {renderProgrammeTable(null)}
+          </div>
+        )}
+      </DndContext>
+    </div>
+  );
+}
+
+function SortableProgrammeRow({ programme, formatBillingType, formatAmount, onEdit, onDelete }: {
+  programme: Programme;
+  formatBillingType: (type: string) => string;
+  formatAmount: (amount: number, currency: string) => string;
+  onEdit: (p: Programme) => void;
+  onDelete: (id: string) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: programme.id });
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <TableRow ref={setNodeRef} style={style} className={isDragging ? "bg-muted" : ""}>
+      <TableCell className="w-8">
+        <div {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing p-1">
+          <GripVertical className="w-4 h-4 text-muted-foreground" />
+        </div>
+      </TableCell>
+      <TableCell>
+        <div>
+          <div className="flex items-center gap-2">
+            <p className="font-medium">{programme.name}</p>
+            {programme.freeTrialEnabled === 1 && (
+              <Badge variant="outline" className="text-xs border-green-500 text-green-700 bg-green-50">
+                {programme.freeTrialDays ? `${programme.freeTrialDays}-day trial` : "Free trial"}
+              </Badge>
+            )}
+          </div>
+          {programme.description && (
+            <p className="text-xs text-muted-foreground">{programme.description}</p>
+          )}
+        </div>
+      </TableCell>
+      <TableCell className="hidden sm:table-cell">
+        <div className="flex flex-col gap-1">
+          <Badge variant="outline">{formatBillingType(programme.billingType)}</Badge>
+          {programme.billingDuration && (
+            <span className="text-xs text-muted-foreground">{programme.billingDuration} payments</span>
+          )}
+        </div>
+      </TableCell>
+      <TableCell className="font-mono">
+        {formatAmount(programme.amount, programme.currency)}
+      </TableCell>
+      <TableCell>
+        <Badge variant={programme.isActive === 1 ? "default" : "secondary"}>
+          {programme.isActive === 1 ? "Active" : "Inactive"}
+        </Badge>
+      </TableCell>
+      <TableCell className="text-right">
+        <Button variant="ghost" size="icon" onClick={() => onEdit(programme)} data-testid={`button-edit-programme-${programme.id}`}>
+          <Edit className="w-4 h-4" />
+        </Button>
+        <Button variant="ghost" size="icon" onClick={() => onDelete(programme.id)} data-testid={`button-delete-programme-${programme.id}`}>
+          <Trash2 className="w-4 h-4 text-destructive" />
+        </Button>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+function DroppableSection({ sectionId, children }: { sectionId: string; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `section-drop-${sectionId}` });
+  return (
+    <div ref={setNodeRef} className={`min-h-[40px] transition-colors ${isOver ? "bg-primary/5 ring-2 ring-primary/20 rounded" : ""}`}>
+      {children}
+    </div>
+  );
+}
+
+function SortableSection({ section, children }: { section: ProgrammeSection; children: React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: `section-${section.id}` });
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style} className={`border rounded-lg overflow-hidden ${isDragging ? "ring-2 ring-primary" : ""}`}>
+      <div className="flex items-center gap-1 px-2">
+        <div {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing p-1">
+          <GripVertical className="w-4 h-4 text-muted-foreground" />
+        </div>
+        {children}
+      </div>
     </div>
   );
 }
@@ -4050,198 +4449,29 @@ export default function Settings() {
                   <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
                 </div>
               ) : (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {isAddSectionOpen ? (
-                      <div className="flex items-center gap-2">
-                        <Input
-                          value={newSectionName}
-                          onChange={(e) => setNewSectionName(e.target.value)}
-                          placeholder="Section name, e.g. Accelerator"
-                          className="w-56"
-                          data-testid="input-new-section-name"
-                          onKeyDown={(e) => e.key === "Enter" && createSection()}
-                        />
-                        <Button size="sm" onClick={createSection} data-testid="button-save-section">Save</Button>
-                        <Button size="sm" variant="ghost" onClick={() => { setIsAddSectionOpen(false); setNewSectionName(""); }}>
-                          <X className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button variant="outline" size="sm" onClick={() => setIsAddSectionOpen(true)} data-testid="button-add-section">
-                        <Plus className="w-4 h-4 mr-1" />
-                        Add Section
-                      </Button>
-                    )}
-                  </div>
-
-                  {(() => {
-                    const grouped: { sectionId: string | null; sectionName: string; programmes: Programme[] }[] = [];
-                    const sectionMap = new Map(sectionsList.map(s => [s.id, s]));
-
-                    for (const section of sectionsList) {
-                      grouped.push({
-                        sectionId: section.id,
-                        sectionName: section.name,
-                        programmes: programmesList.filter(p => p.sectionId === section.id),
-                      });
-                    }
-
-                    const uncategorised = programmesList.filter(p => !p.sectionId || !sectionMap.has(p.sectionId));
-                    if (uncategorised.length > 0 || sectionsList.length === 0) {
-                      grouped.push({
-                        sectionId: null,
-                        sectionName: sectionsList.length > 0 ? "Uncategorised" : "All Programmes",
-                        programmes: uncategorised,
-                      });
-                    }
-
-                    if (programmesList.length === 0 && sectionsList.length === 0) {
-                      return (
-                        <div className="text-center py-8 text-muted-foreground">
-                          <p>No programmes created yet. Add your first programme to get started.</p>
-                        </div>
-                      );
-                    }
-
-                    return grouped.map(({ sectionId, sectionName, programmes: sectionProgrammes }) => {
-                      const isCollapsed = sectionId ? collapsedSections.has(sectionId) : false;
-                      return (
-                        <div key={sectionId || "uncategorised"} className="border rounded-lg overflow-hidden">
-                          <div
-                            className="flex items-center justify-between px-4 py-3 bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors"
-                            onClick={() => sectionId && toggleSectionCollapse(sectionId)}
-                          >
-                            <div className="flex items-center gap-2">
-                              {sectionId && (
-                                isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />
-                              )}
-                              {sectionId !== null && editingSectionId === sectionId ? (
-                                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                                  <Input
-                                    value={editingSectionName}
-                                    onChange={(e) => setEditingSectionName(e.target.value)}
-                                    className="h-7 w-48"
-                                    data-testid={`input-rename-section-${sectionId}`}
-                                    onKeyDown={(e) => { if (e.key === "Enter") renameSection(sectionId!); }}
-                                    autoFocus
-                                  />
-                                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => renameSection(sectionId!)}>
-                                    <CheckCircle2 className="w-3 h-3" />
-                                  </Button>
-                                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => { setEditingSectionId(null); setEditingSectionName(""); }}>
-                                    <X className="w-3 h-3" />
-                                  </Button>
-                                </div>
-                              ) : (
-                                <span className="font-semibold text-sm">{sectionName}</span>
-                              )}
-                              <Badge variant="secondary" className="text-xs">{sectionProgrammes.length}</Badge>
-                            </div>
-                            {sectionId && editingSectionId !== sectionId && (
-                              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7"
-                                  onClick={() => { setEditingSectionId(sectionId); setEditingSectionName(sectionName); }}
-                                  data-testid={`button-rename-section-${sectionId}`}
-                                >
-                                  <Edit className="w-3 h-3" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7"
-                                  onClick={() => deleteSection(sectionId)}
-                                  data-testid={`button-delete-section-${sectionId}`}
-                                >
-                                  <Trash2 className="w-3 h-3 text-destructive" />
-                                </Button>
-                              </div>
-                            )}
-                          </div>
-                          {!isCollapsed && (
-                            sectionProgrammes.length === 0 ? (
-                              <div className="px-4 py-4 text-sm text-muted-foreground text-center">
-                                No programmes in this section yet.
-                              </div>
-                            ) : (
-                              <div className="overflow-x-auto">
-                                <Table>
-                                  <TableHeader>
-                                    <TableRow>
-                                      <TableHead>Name</TableHead>
-                                      <TableHead className="hidden sm:table-cell">Billing</TableHead>
-                                      <TableHead>Amount</TableHead>
-                                      <TableHead>Status</TableHead>
-                                      <TableHead className="text-right">Actions</TableHead>
-                                    </TableRow>
-                                  </TableHeader>
-                                  <TableBody>
-                                    {sectionProgrammes.map((programme) => (
-                                      <TableRow key={programme.id}>
-                                        <TableCell>
-                                          <div>
-                                            <div className="flex items-center gap-2">
-                                              <p className="font-medium">{programme.name}</p>
-                                              {programme.freeTrialEnabled === 1 && (
-                                                <Badge variant="outline" className="text-xs border-green-500 text-green-700 bg-green-50">
-                                                  {programme.freeTrialDays ? `${programme.freeTrialDays}-day trial` : "Free trial"}
-                                                </Badge>
-                                              )}
-                                            </div>
-                                            {programme.description && (
-                                              <p className="text-xs text-muted-foreground">{programme.description}</p>
-                                            )}
-                                          </div>
-                                        </TableCell>
-                                        <TableCell className="hidden sm:table-cell">
-                                          <div className="flex flex-col gap-1">
-                                            <Badge variant="outline">{formatBillingType(programme.billingType)}</Badge>
-                                            {programme.billingDuration && (
-                                              <span className="text-xs text-muted-foreground">{programme.billingDuration} payments</span>
-                                            )}
-                                          </div>
-                                        </TableCell>
-                                        <TableCell className="font-mono">
-                                          {formatAmount(programme.amount, programme.currency)}
-                                        </TableCell>
-                                        <TableCell>
-                                          <Badge variant={programme.isActive === 1 ? "default" : "secondary"}>
-                                            {programme.isActive === 1 ? "Active" : "Inactive"}
-                                          </Badge>
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                          <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            onClick={() => openEditProgramme(programme)}
-                                            data-testid={`button-edit-programme-${programme.id}`}
-                                          >
-                                            <Edit className="w-4 h-4" />
-                                          </Button>
-                                          <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            onClick={() => deleteProgramme(programme.id)}
-                                            data-testid={`button-delete-programme-${programme.id}`}
-                                          >
-                                            <Trash2 className="w-4 h-4 text-destructive" />
-                                          </Button>
-                                        </TableCell>
-                                      </TableRow>
-                                    ))}
-                                  </TableBody>
-                                </Table>
-                              </div>
-                            )
-                          )}
-                        </div>
-                      );
-                    });
-                  })()}
-                </div>
+                <ProgrammesDndContent
+                  programmesList={programmesList}
+                  setProgrammesList={setProgrammesList}
+                  sectionsList={sectionsList}
+                  setSectionsList={setSectionsList}
+                  collapsedSections={collapsedSections}
+                  toggleSectionCollapse={toggleSectionCollapse}
+                  editingSectionId={editingSectionId}
+                  setEditingSectionId={setEditingSectionId}
+                  editingSectionName={editingSectionName}
+                  setEditingSectionName={setEditingSectionName}
+                  renameSection={renameSection}
+                  deleteSection={deleteSection}
+                  isAddSectionOpen={isAddSectionOpen}
+                  setIsAddSectionOpen={setIsAddSectionOpen}
+                  newSectionName={newSectionName}
+                  setNewSectionName={setNewSectionName}
+                  createSection={createSection}
+                  formatBillingType={formatBillingType}
+                  formatAmount={formatAmount}
+                  openEditProgramme={openEditProgramme}
+                  deleteProgramme={deleteProgramme}
+                />
               )}
             </CardContent>
             <CardFooter className="border-t bg-muted/50 px-6 py-4">

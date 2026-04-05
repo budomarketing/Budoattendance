@@ -562,6 +562,7 @@ export const programmes = pgTable("programmes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(), // Owner (tenant)
   sectionId: varchar("section_id"), // FK to programme_sections
+  sortOrder: integer("sort_order").default(0),
   name: text("name").notNull(),
   description: text("description"),
   billingType: text("billing_type").notNull().default("monthly"), // monthly, weekly, one_time, annual

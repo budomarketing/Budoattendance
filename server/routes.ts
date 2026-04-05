@@ -3904,6 +3904,18 @@ export async function registerRoutes(
     }
   });
 
+  app.put("/api/programme-sections/reorder", protectedRoute, requirePermission("billing.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { orderedIds } = req.body;
+      if (!Array.isArray(orderedIds)) return res.status(400).json({ message: "orderedIds array required" });
+      await storage.reorderProgrammeSections(userId, orderedIds);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to reorder sections" });
+    }
+  });
+
   app.put("/api/programme-sections/:id", protectedRoute, requirePermission("billing.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
@@ -3925,6 +3937,18 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ message: "Failed to delete programme section" });
+    }
+  });
+
+  app.put("/api/programmes/reorder", protectedRoute, requirePermission("billing.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { updates } = req.body;
+      if (!Array.isArray(updates)) return res.status(400).json({ message: "updates array required" });
+      await storage.reorderProgrammes(userId, updates);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to reorder programmes" });
     }
   });
 

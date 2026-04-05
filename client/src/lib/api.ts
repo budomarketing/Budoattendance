@@ -666,6 +666,14 @@ export const programmeSectionsApi = {
     });
     if (!res.ok) throw new Error("Failed to delete programme section");
   },
+  reorder: async (orderedIds: string[]): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/programme-sections/reorder`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderedIds }),
+    });
+    if (!res.ok) throw new Error("Failed to reorder programme sections");
+  },
 };
 
 // Programmes
@@ -674,6 +682,7 @@ export interface Programme {
   name: string;
   description?: string | null;
   sectionId?: string | null;
+  sortOrder?: number | null;
   billingType: string;
   billingDuration?: number | null;
   amount: number;
@@ -716,6 +725,14 @@ export const programmesApi = {
       method: "DELETE",
     });
     if (!res.ok) throw new Error("Failed to delete programme");
+  },
+  reorder: async (updates: { id: string; sectionId: string | null; sortOrder: number }[]): Promise<void> => {
+    const res = await fetchWithCredentials(`${API_BASE}/programmes/reorder`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ updates }),
+    });
+    if (!res.ok) throw new Error("Failed to reorder programmes");
   },
 };
 
