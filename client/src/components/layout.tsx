@@ -166,7 +166,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const portalAdminItems: NavItem[] = [
     { name: t('nav.parents'), href: "/parents", icon: UserPlus, permission: "students.view" },
-    { name: t('nav.announcements'), href: "/announcements", icon: Megaphone, permission: "settings.view" },
+    { name: t('nav.news'), href: "/announcements", icon: Megaphone, permission: "settings.view" },
   ];
 
   const gradingTestingItems: NavItem[] = [

@@ -1511,11 +1511,11 @@ function AnnouncementsPage() {
 
   return (
     <div className="space-y-4 pb-20 sm:pb-0">
-      <h2 className="text-lg font-bold">Announcements</h2>
+      <h2 className="text-lg font-bold">News</h2>
       {loading ? (
         <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
       ) : items.length === 0 ? (
-        <Card><CardContent className="pt-6 text-center text-muted-foreground">No announcements yet.</CardContent></Card>
+        <Card><CardContent className="pt-6 text-center text-muted-foreground">No news yet.</CardContent></Card>
       ) : (
         items.map(a => (
           <Card key={a.id}>

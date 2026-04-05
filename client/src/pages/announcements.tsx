@@ -290,7 +290,7 @@ export default function AnnouncementsPage() {
       if (response.ok) {
         toast({
           title: announcement.isPublished === 1 ? "Unpublished" : "Published",
-          description: `"${announcement.title}" is now ${announcement.isPublished === 1 ? 'hidden from' : 'visible to'} the student portal.`,
+          description: `"${announcement.title}" is now ${announcement.isPublished === 1 ? 'hidden from' : 'visible to'} the student app.`,
         });
         fetchAnnouncements();
       } else {
@@ -465,7 +465,7 @@ export default function AnnouncementsPage() {
               <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
               <h1 className="text-2xl sm:text-3xl font-oswald font-bold text-foreground" data-testid="text-page-title">Student Portal Content</h1>
             </div>
-            <p className="text-muted-foreground mt-1 text-sm sm:text-base">Manage announcements and external links for the student portal</p>
+            <p className="text-muted-foreground mt-1 text-sm sm:text-base">Manage news and external links for the student app</p>
           </div>
         </div>
 
@@ -473,7 +473,7 @@ export default function AnnouncementsPage() {
           <TabsList className="w-full sm:w-auto flex">
             <TabsTrigger value="announcements" className="flex items-center gap-2 flex-1 sm:flex-initial">
               <Megaphone className="w-4 h-4" />
-              <span className="hidden sm:inline">Announcements</span>
+              <span className="hidden sm:inline">News</span>
             </TabsTrigger>
             <TabsTrigger value="links" className="flex items-center gap-2 flex-1 sm:flex-initial">
               <Link className="w-4 h-4" />
@@ -491,7 +491,7 @@ export default function AnnouncementsPage() {
                   </Button>
                   <Button size="sm" onClick={() => handleOpenDialog()} data-testid="button-add-announcement">
                     <Plus className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">New Announcement</span>
+                    <span className="hidden sm:inline">New News Item</span>
                   </Button>
                 </>
               )}
@@ -500,9 +500,9 @@ export default function AnnouncementsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Megaphone className="w-5 h-5" />
-                  All Announcements ({announcements.length})
+                  All News ({announcements.length})
                 </CardTitle>
-                <CardDescription>Announcements are visible in the student portal</CardDescription>
+                <CardDescription>News items are visible in the student app</CardDescription>
               </CardHeader>
           <CardContent>
             {loading ? (
@@ -511,7 +511,7 @@ export default function AnnouncementsPage() {
               </div>
             ) : announcements.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
-                No announcements yet. Create your first announcement to get started.
+                No news items yet. Create your first news item to get started.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -810,11 +810,11 @@ export default function AnnouncementsPage() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingAnnouncement ? 'Edit Announcement' : 'New Announcement'}</DialogTitle>
+            <DialogTitle>{editingAnnouncement ? 'Edit News Item' : 'New News Item'}</DialogTitle>
             <DialogDescription>
               {editingAnnouncement 
-                ? 'Update the announcement details.'
-                : 'Create a new announcement for parents.'}
+                ? 'Update the news item details.'
+                : 'Create a new news item for the student app.'}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -824,7 +824,7 @@ export default function AnnouncementsPage() {
                 id="title"
                 value={formData.title}
                 onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
-                placeholder="Enter announcement title"
+                placeholder="Enter news title"
                 data-testid="input-announcement-title"
               />
             </div>
@@ -834,7 +834,7 @@ export default function AnnouncementsPage() {
                 id="content"
                 value={formData.content}
                 onChange={(e) => setFormData(prev => ({ ...prev, content: e.target.value }))}
-                placeholder="Write your announcement..."
+                placeholder="Write your news item..."
                 rows={5}
                 data-testid="input-announcement-content"
               />
@@ -933,7 +933,7 @@ export default function AnnouncementsPage() {
             </Button>
             <Button onClick={handleSave} disabled={saving} data-testid="button-save-announcement">
               {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              {editingAnnouncement ? 'Save Changes' : 'Create Announcement'}
+              {editingAnnouncement ? 'Save Changes' : 'Create News Item'}
             </Button>
           </DialogFooter>
         </DialogContent>
