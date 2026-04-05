@@ -320,7 +320,7 @@ export default function Layout({ children }: LayoutProps) {
               style={brandedColor ? { color: brandedColor } : undefined}>
               {isBranded && franchiseBranding?.platformName ? franchiseBranding.platformName : "Budo"}
             </h1>
-            <p className="text-[11px] text-slate-500 truncate">{schoolProfile.schoolName || "Management"}</p>
+            <p className="text-[11px] text-slate-500 truncate">{branding.schoolName || schoolProfile.schoolName || "Management"}</p>
           </div>
         )}
       </div>

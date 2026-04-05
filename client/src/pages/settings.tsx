@@ -1510,19 +1510,15 @@ function BrandingSettings() {
     }
   }, [primaryColor, accentColor, sidebarStyle, logoUrl, customName, profile]);
 
+  const { setBrandingPreview } = useStore();
+
   useEffect(() => {
-    const pContrast = getContrastColor(primaryColor);
-    const aContrast = getContrastColor(accentColor);
-    applyBrandingToDOM({
-      primary: primaryColor,
-      accent: accentColor,
-      sidebarStyle,
-      primaryContrast: pContrast,
-      accentContrast: aContrast,
-      primaryHSL: hexToHSL(primaryColor),
-      accentHSL: hexToHSL(accentColor),
-    });
-  }, [primaryColor, accentColor, sidebarStyle]);
+    setBrandingPreview({ primaryColor, accentColor, sidebarStyle, logoUrl, schoolName: customName });
+  }, [primaryColor, accentColor, sidebarStyle, logoUrl, customName]);
+
+  useEffect(() => {
+    return () => { setBrandingPreview(null); };
+  }, []);
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1564,6 +1560,7 @@ function BrandingSettings() {
         body: JSON.stringify({ primaryColor, accentColor, sidebarStyle, logoUrl, schoolName: customName }),
       });
       if (!res.ok) throw new Error("Save failed");
+      setBrandingPreview(null);
       await queryClient.invalidateQueries({ queryKey: ["/api/school-profile"] });
       await refreshSchoolProfile();
       setHasChanges(false);

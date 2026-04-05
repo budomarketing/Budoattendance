@@ -25,6 +25,14 @@ export interface SchoolProfile {
   logoUrl?: string | null;
 }
 
+export interface BrandingPreview {
+  primaryColor?: string;
+  accentColor?: string;
+  sidebarStyle?: string;
+  logoUrl?: string | null;
+  schoolName?: string;
+}
+
 export interface ExternalLink {
   id: string;
   name: string;
@@ -69,6 +77,8 @@ interface StoreContextType {
   pendingOfflineCount: number;
   online: boolean;
   syncOfflineAttendance: () => Promise<{ synced: number; failed: number }>;
+  brandingPreview: BrandingPreview | null;
+  setBrandingPreview: (preview: BrandingPreview | null) => void;
 }
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
@@ -84,6 +94,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
   const [online, setOnline] = useState(isOnline());
   const [loading, setLoading] = useState(true);
+  const [brandingPreview, setBrandingPreview] = useState<BrandingPreview | null>(null);
 
   // Load all data on mount
   useEffect(() => {
@@ -389,6 +400,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     pendingOfflineCount,
     online,
     syncOfflineAttendance,
+    brandingPreview,
+    setBrandingPreview,
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

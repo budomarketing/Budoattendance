@@ -87,13 +87,16 @@ export function applyBrandingToDOM(branding: {
 }
 
 export function useBranding() {
-  const { schoolProfile } = useStore();
+  const { schoolProfile, brandingPreview } = useStore();
 
   const branding = useMemo(() => {
-    const primary = schoolProfile.primaryColor || "#dc2626";
-    const accent = schoolProfile.accentColor || "#E11D48";
-    const sidebarStyle = (schoolProfile.sidebarStyle || "dark") as "dark" | "light";
-    const logoUrl = schoolProfile.logoUrl || null;
+    const primary = brandingPreview?.primaryColor || schoolProfile.primaryColor || "#dc2626";
+    const accent = brandingPreview?.accentColor || schoolProfile.accentColor || "#E11D48";
+    const sidebarStyle = (brandingPreview?.sidebarStyle || schoolProfile.sidebarStyle || "dark") as "dark" | "light";
+    const logoUrl = brandingPreview !== null && brandingPreview.logoUrl !== undefined
+      ? brandingPreview.logoUrl
+      : (schoolProfile.logoUrl || null);
+    const schoolName = brandingPreview?.schoolName || schoolProfile.schoolName || "";
 
     const primaryHSL = hexToHSL(primary);
     const accentHSL = hexToHSL(accent);
@@ -103,12 +106,14 @@ export function useBranding() {
       accent,
       sidebarStyle,
       logoUrl,
+      schoolName,
       primaryHSL,
       accentHSL,
       primaryContrast: getContrastColor(primary),
       accentContrast: getContrastColor(accent),
     };
-  }, [schoolProfile.primaryColor, schoolProfile.accentColor, schoolProfile.sidebarStyle, schoolProfile.logoUrl]);
+  }, [schoolProfile.primaryColor, schoolProfile.accentColor, schoolProfile.sidebarStyle, schoolProfile.logoUrl, schoolProfile.schoolName,
+      brandingPreview]);
 
   useEffect(() => {
     applyBrandingToDOM(branding);
