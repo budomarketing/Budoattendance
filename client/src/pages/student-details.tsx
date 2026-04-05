@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link, useLocation } from "wouter";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap, Download, FileText, File, ClipboardCheck, UserMinus, HeartPulse } from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap, Download, FileText, File, ClipboardCheck, UserMinus, HeartPulse, Smartphone, Send } from "lucide-react";
 import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, beltRanksApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, locationsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor, type Location } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -87,6 +87,7 @@ export default function StudentDetails() {
   const { isLeadershipEnabled } = useSchoolFeatures();
   const [isEnrollOpen, setIsEnrollOpen] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [sendingAppInvite, setSendingAppInvite] = useState(false);
   const [isConvertToProspectOpen, setIsConvertToProspectOpen] = useState(false);
   const [convertingToProspect, setConvertingToProspect] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState("");
@@ -1465,6 +1466,41 @@ export default function StudentDetails() {
     }
   };
 
+  const handleSendAppInvite = async () => {
+    if (!student?.email) {
+      toast({ title: "No email address", description: "This student doesn't have an email address on file.", variant: "destructive" });
+      return;
+    }
+    setSendingAppInvite(true);
+    try {
+      const res = await fetch("/api/app-invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: student.email,
+          firstName: student.firstName,
+          lastName: student.lastName,
+          role: "student",
+          studentId: studentId,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ message: "Failed to send invite" }));
+        toast({ title: err.message || "Failed to send invite", variant: "destructive" });
+      } else {
+        const data = await res.json();
+        if (data.emailSent) {
+          toast({ title: "App invite sent!", description: `An invite email was sent to ${student.email}.` });
+        } else {
+          toast({ title: "Invite created", description: "The invite was created but the email couldn't be sent. You can copy the link from Student App settings." });
+        }
+      }
+    } catch {
+      toast({ title: "Failed to send invite", variant: "destructive" });
+    }
+    setSendingAppInvite(false);
+  };
+
   const handleConvertToProspect = async () => {
     if (!student || !studentId) return;
     setConvertingToProspect(true);
@@ -2219,6 +2255,11 @@ export default function StudentDetails() {
                     <Mail className="w-4 h-4 mr-2" />
                     Send Message
                   </a>
+                </Button>
+
+                <Button className="w-full" variant="outline" onClick={handleSendAppInvite} disabled={sendingAppInvite || !student.email} data-testid="button-send-app-invite">
+                  {sendingAppInvite ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Smartphone className="w-4 h-4 mr-2" />}
+                  Send App Invite
                 </Button>
                 
                 <Dialog open={isEditProfileOpen} onOpenChange={setIsEditProfileOpen}>
