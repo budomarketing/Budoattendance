@@ -1449,7 +1449,7 @@ export async function registerRoutes(
   app.patch("/api/school-profile", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { slug, primaryColor, secondaryColor, accentColor, sidebarStyle, logoUrl, welcomeMessage, appAccessEnabled, enabledModules, smtpEmail, smtpPassword } = req.body;
+      const { slug, schoolName, primaryColor, secondaryColor, accentColor, sidebarStyle, logoUrl, welcomeMessage, appAccessEnabled, enabledModules, smtpEmail, smtpPassword } = req.body;
       const updates: any = {};
       if (slug !== undefined) {
         const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9-]/g, "");
@@ -1462,9 +1462,20 @@ export async function registerRoutes(
         }
         updates.slug = cleanSlug || null;
       }
-      if (primaryColor !== undefined) updates.primaryColor = primaryColor;
-      if (secondaryColor !== undefined) updates.secondaryColor = secondaryColor;
-      if (accentColor !== undefined) updates.accentColor = accentColor;
+      if (schoolName !== undefined) updates.schoolName = String(schoolName).trim();
+      const isValidHex = (v: string) => /^#[0-9A-Fa-f]{6}$/.test(v);
+      if (primaryColor !== undefined) {
+        if (!isValidHex(primaryColor)) return res.status(400).json({ message: "Invalid primary color. Use hex format #RRGGBB." });
+        updates.primaryColor = primaryColor;
+      }
+      if (secondaryColor !== undefined) {
+        if (!isValidHex(secondaryColor)) return res.status(400).json({ message: "Invalid secondary color. Use hex format #RRGGBB." });
+        updates.secondaryColor = secondaryColor;
+      }
+      if (accentColor !== undefined) {
+        if (!isValidHex(accentColor)) return res.status(400).json({ message: "Invalid accent color. Use hex format #RRGGBB." });
+        updates.accentColor = accentColor;
+      }
       if (sidebarStyle !== undefined && ["dark", "light"].includes(sidebarStyle)) updates.sidebarStyle = sidebarStyle;
       if (logoUrl !== undefined) updates.logoUrl = logoUrl;
       if (welcomeMessage !== undefined) updates.welcomeMessage = welcomeMessage;

@@ -1,0 +1,86 @@
+You are building a multi-tenant branding system inside a Replit app for a martial arts school management platform.
+
+Important context:
+- Each school already has a unique school_id
+- The app needs branding per school
+- This must work whether the frontend is React or vanilla JS
+- Use a clean, scalable architecture
+- Do not hardcode colours into components
+- Use CSS variables for theming
+
+Build the following:
+
+1. Database layer
+Create a school_branding table with:
+- id
+- school_id (unique)
+- logo_url
+- primary_color
+- accent_color
+- sidebar_style
+- custom_name
+- updated_at
+
+2. Backend API
+Create endpoints:
+- GET /api/branding/:schoolId
+- POST /api/branding/:schoolId
+- POST /api/branding/:schoolId/logo
+
+Rules:
+- Always fetch branding by school_id
+- If no branding exists, return defaults
+- Prevent one school from accessing another school’s branding
+- Validate hex colour values before saving
+
+3. Frontend theme engine
+Create an applyBranding(branding) function that updates CSS variables globally using document.documentElement.style.setProperty
+
+Use CSS variables for:
+- --primary-color
+- --accent-color
+- --sidebar-bg
+- --sidebar-text
+- --sidebar-muted
+- --sidebar-hover
+- --sidebar-active-bg
+- --button-primary
+- --button-primary-text
+
+4. Branding loader
+After login, fetch branding using the current user’s school_id and apply it instantly with no page reload
+
+5. Branding settings page
+Create a Settings > Branding screen with:
+- School display name input
+- Logo upload
+- Primary colour picker
+- Accent colour picker
+- Sidebar style toggle (dark/light)
+- Live preview panel
+- Save button
+- Reset to default button
+
+6. Live preview
+As colours change in the settings screen, preview them instantly before saving
+
+7. Safety rules
+- Add fallback defaults if branding is missing
+- Auto-handle readable text colour where needed
+- Do not allow layout changes, font changes, or unsafe custom CSS
+- Keep the branding limited to logo, colours, and sidebar style only
+
+8. UI target
+The app should feel like a premium SaaS platform:
+- clean dark sidebar
+- subtle active states
+- polished spacing
+- no visual clutter
+
+Output:
+- database schema
+- API routes
+- branding loader logic
+- CSS variable theme system
+- Branding settings page UI
+- reusable helper functions

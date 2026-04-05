@@ -15,7 +15,8 @@ import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft, Smartphone, Send, RotateCw, Globe, Ban, UserCheck, Mail, Upload, Handshake, Palette, Sun, Moon, RotateCcw } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft, Smartphone, Send, RotateCw, Globe, Ban, UserCheck, Mail, Upload, Handshake, Palette, Sun, Moon, RotateCcw, Type } from "lucide-react";
+import { applyBrandingToDOM, hexToHSL, getContrastColor } from "@/hooks/use-branding";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -1477,9 +1478,12 @@ function BrandingSettings() {
     queryFn: () => fetch("/api/school-profile").then(r => r.json()),
   });
 
-  const [primaryColor, setPrimaryColor] = useState("#dc2626");
-  const [accentColor, setAccentColor] = useState("#E11D48");
-  const [sidebarStyle, setSidebarStyle] = useState<"dark" | "light">("dark");
+  const DEFAULTS = { primaryColor: "#dc2626", accentColor: "#E11D48", sidebarStyle: "dark" as const };
+
+  const [customName, setCustomName] = useState("");
+  const [primaryColor, setPrimaryColor] = useState(DEFAULTS.primaryColor);
+  const [accentColor, setAccentColor] = useState(DEFAULTS.accentColor);
+  const [sidebarStyle, setSidebarStyle] = useState<"dark" | "light">(DEFAULTS.sidebarStyle);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -1487,43 +1491,37 @@ function BrandingSettings() {
 
   useEffect(() => {
     if (profile) {
-      setPrimaryColor(profile.primaryColor || "#dc2626");
-      setAccentColor(profile.accentColor || "#E11D48");
-      setSidebarStyle(profile.sidebarStyle || "dark");
+      setCustomName(profile.schoolName || "");
+      setPrimaryColor(profile.primaryColor || DEFAULTS.primaryColor);
+      setAccentColor(profile.accentColor || DEFAULTS.accentColor);
+      setSidebarStyle(profile.sidebarStyle || DEFAULTS.sidebarStyle);
       setLogoUrl(profile.logoUrl || null);
     }
   }, [profile]);
 
   useEffect(() => {
     if (profile) {
-      const changed = primaryColor !== (profile.primaryColor || "#dc2626") ||
-        accentColor !== (profile.accentColor || "#E11D48") ||
-        sidebarStyle !== (profile.sidebarStyle || "dark") ||
-        logoUrl !== (profile.logoUrl || null);
+      const changed = primaryColor !== (profile.primaryColor || DEFAULTS.primaryColor) ||
+        accentColor !== (profile.accentColor || DEFAULTS.accentColor) ||
+        sidebarStyle !== (profile.sidebarStyle || DEFAULTS.sidebarStyle) ||
+        logoUrl !== (profile.logoUrl || null) ||
+        customName !== (profile.schoolName || "");
       setHasChanges(changed);
     }
-  }, [primaryColor, accentColor, sidebarStyle, logoUrl, profile]);
+  }, [primaryColor, accentColor, sidebarStyle, logoUrl, customName, profile]);
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.style.setProperty("--brand-primary", primaryColor);
-    root.style.setProperty("--brand-accent", accentColor);
-    root.style.setProperty("--sidebar-style", sidebarStyle);
-    if (sidebarStyle === "light") {
-      root.style.setProperty("--sidebar-bg", "#F8FAFC");
-      root.style.setProperty("--sidebar-text", "#334155");
-      root.style.setProperty("--sidebar-text-muted", "#94A3B8");
-      root.style.setProperty("--sidebar-border", "rgba(0,0,0,0.08)");
-      root.style.setProperty("--sidebar-hover", "rgba(0,0,0,0.04)");
-      root.style.setProperty("--sidebar-active", "rgba(0,0,0,0.06)");
-    } else {
-      root.style.setProperty("--sidebar-bg", "#0F172A");
-      root.style.setProperty("--sidebar-text", "#CBD5E1");
-      root.style.setProperty("--sidebar-text-muted", "#64748B");
-      root.style.setProperty("--sidebar-border", "rgba(255,255,255,0.06)");
-      root.style.setProperty("--sidebar-hover", "rgba(255,255,255,0.04)");
-      root.style.setProperty("--sidebar-active", "rgba(255,255,255,0.08)");
-    }
+    const pContrast = getContrastColor(primaryColor);
+    const aContrast = getContrastColor(accentColor);
+    applyBrandingToDOM({
+      primary: primaryColor,
+      accent: accentColor,
+      sidebarStyle,
+      primaryContrast: pContrast,
+      accentContrast: aContrast,
+      primaryHSL: hexToHSL(primaryColor),
+      accentHSL: hexToHSL(accentColor),
+    });
   }, [primaryColor, accentColor, sidebarStyle]);
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1563,7 +1561,7 @@ function BrandingSettings() {
       const res = await fetch("/api/school-profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ primaryColor, accentColor, sidebarStyle, logoUrl }),
+        body: JSON.stringify({ primaryColor, accentColor, sidebarStyle, logoUrl, schoolName: customName }),
       });
       if (!res.ok) throw new Error("Save failed");
       await queryClient.invalidateQueries({ queryKey: ["/api/school-profile"] });
@@ -1578,10 +1576,18 @@ function BrandingSettings() {
   };
 
   const handleReset = () => {
-    setPrimaryColor(profile?.primaryColor || "#dc2626");
-    setAccentColor(profile?.accentColor || "#E11D48");
-    setSidebarStyle(profile?.sidebarStyle || "dark");
+    setCustomName(profile?.schoolName || "");
+    setPrimaryColor(profile?.primaryColor || DEFAULTS.primaryColor);
+    setAccentColor(profile?.accentColor || DEFAULTS.accentColor);
+    setSidebarStyle(profile?.sidebarStyle || DEFAULTS.sidebarStyle);
     setLogoUrl(profile?.logoUrl || null);
+  };
+
+  const handleResetToDefaults = () => {
+    setPrimaryColor(DEFAULTS.primaryColor);
+    setAccentColor(DEFAULTS.accentColor);
+    setSidebarStyle(DEFAULTS.sidebarStyle);
+    setLogoUrl(null);
   };
 
   const applyPreset = (preset: typeof PRESET_THEMES[0]) => {
@@ -1623,6 +1629,21 @@ function BrandingSettings() {
                   <p className="text-xs font-medium text-muted-foreground group-hover:text-foreground transition-colors">{preset.name}</p>
                 </button>
               ))}
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold flex items-center gap-2"><Type className="w-4 h-4" /> School Display Name</h3>
+            <div className="max-w-sm">
+              <Input
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+                placeholder="Your school name"
+                data-testid="input-school-display-name"
+              />
+              <p className="text-xs text-muted-foreground mt-1">Shown in the sidebar and student app.</p>
             </div>
           </div>
 
@@ -1765,7 +1786,7 @@ function BrandingSettings() {
                     ) : (
                       <div className="w-5 h-5 rounded" style={{ backgroundColor: primaryColor }} />
                     )}
-                    <div className={`text-xs font-bold uppercase ${sidebarStyle === "light" ? "text-slate-800" : "text-white"}`}>School</div>
+                    <div className={`text-xs font-bold uppercase truncate ${sidebarStyle === "light" ? "text-slate-800" : "text-white"}`}>{customName || "School"}</div>
                   </div>
                   <div className="h-2 w-full rounded" style={{ backgroundColor: accentColor, opacity: 0.8 }} />
                   <div className={`h-2 w-3/4 rounded ${sidebarStyle === "light" ? "bg-slate-200" : "bg-slate-700"}`} />
@@ -1774,10 +1795,10 @@ function BrandingSettings() {
                 </div>
                 <div className="flex-1 space-y-3">
                   <div className="flex gap-2">
-                    <div className="h-8 px-4 rounded-lg flex items-center text-xs font-medium text-white" style={{ backgroundColor: primaryColor }}>
+                    <div className="h-8 px-4 rounded-lg flex items-center text-xs font-medium" style={{ backgroundColor: primaryColor, color: getContrastColor(primaryColor) }}>
                       Primary Button
                     </div>
-                    <div className="h-8 px-4 rounded-lg flex items-center text-xs font-medium text-white" style={{ backgroundColor: accentColor }}>
+                    <div className="h-8 px-4 rounded-lg flex items-center text-xs font-medium" style={{ backgroundColor: accentColor, color: getContrastColor(accentColor) }}>
                       Accent Button
                     </div>
                   </div>
@@ -1793,10 +1814,14 @@ function BrandingSettings() {
             </div>
           </div>
         </CardContent>
-        <CardFooter className="flex justify-between border-t pt-6">
+        <CardFooter className="flex flex-wrap items-center gap-3 border-t pt-6">
           <Button variant="outline" onClick={handleReset} disabled={!hasChanges || saving} data-testid="button-reset-branding">
-            <RotateCcw className="w-4 h-4 mr-2" /> Reset
+            <RotateCcw className="w-4 h-4 mr-2" /> Undo Changes
           </Button>
+          <Button variant="ghost" onClick={handleResetToDefaults} disabled={saving} className="text-muted-foreground hover:text-destructive" data-testid="button-reset-defaults">
+            Reset to Defaults
+          </Button>
+          <div className="flex-1" />
           <Button onClick={handleSave} disabled={!hasChanges || saving} data-testid="button-save-branding">
             {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
             Save Branding

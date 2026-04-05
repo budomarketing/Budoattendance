@@ -32,6 +32,60 @@ function getContrastColor(hex: string): string {
   return luminance > 0.5 ? "#000000" : "#ffffff";
 }
 
+export function applyBrandingToDOM(branding: {
+  primary: string;
+  accent: string;
+  sidebarStyle: "dark" | "light";
+  primaryContrast: string;
+  accentContrast: string;
+  primaryHSL: { h: number; s: number; l: number } | null;
+  accentHSL: { h: number; s: number; l: number } | null;
+}) {
+  const root = document.documentElement;
+
+  root.style.setProperty("--primary-color", branding.primary);
+  root.style.setProperty("--accent-color", branding.accent);
+  root.style.setProperty("--brand-primary", branding.primary);
+  root.style.setProperty("--brand-accent", branding.accent);
+  root.style.setProperty("--brand-primary-contrast", branding.primaryContrast);
+  root.style.setProperty("--brand-accent-contrast", branding.accentContrast);
+  root.style.setProperty("--button-primary", branding.primary);
+  root.style.setProperty("--button-primary-text", branding.primaryContrast);
+
+  if (branding.primaryHSL) {
+    root.style.setProperty("--brand-primary-h", String(branding.primaryHSL.h));
+    root.style.setProperty("--brand-primary-s", branding.primaryHSL.s + "%");
+    root.style.setProperty("--brand-primary-l", branding.primaryHSL.l + "%");
+  }
+  if (branding.accentHSL) {
+    root.style.setProperty("--brand-accent-h", String(branding.accentHSL.h));
+    root.style.setProperty("--brand-accent-s", branding.accentHSL.s + "%");
+    root.style.setProperty("--brand-accent-l", branding.accentHSL.l + "%");
+  }
+
+  root.style.setProperty("--sidebar-style", branding.sidebarStyle);
+
+  if (branding.sidebarStyle === "light") {
+    root.style.setProperty("--sidebar-bg", "#F8FAFC");
+    root.style.setProperty("--sidebar-text", "#334155");
+    root.style.setProperty("--sidebar-muted", "#94A3B8");
+    root.style.setProperty("--sidebar-text-muted", "#94A3B8");
+    root.style.setProperty("--sidebar-border", "rgba(0,0,0,0.08)");
+    root.style.setProperty("--sidebar-hover", "rgba(0,0,0,0.04)");
+    root.style.setProperty("--sidebar-active-bg", "rgba(0,0,0,0.06)");
+    root.style.setProperty("--sidebar-active", "rgba(0,0,0,0.06)");
+  } else {
+    root.style.setProperty("--sidebar-bg", "#0F172A");
+    root.style.setProperty("--sidebar-text", "#CBD5E1");
+    root.style.setProperty("--sidebar-muted", "#64748B");
+    root.style.setProperty("--sidebar-text-muted", "#64748B");
+    root.style.setProperty("--sidebar-border", "rgba(255,255,255,0.06)");
+    root.style.setProperty("--sidebar-hover", "rgba(255,255,255,0.04)");
+    root.style.setProperty("--sidebar-active-bg", "rgba(255,255,255,0.08)");
+    root.style.setProperty("--sidebar-active", "rgba(255,255,255,0.08)");
+  }
+}
+
 export function useBranding() {
   const { schoolProfile } = useStore();
 
@@ -57,41 +111,7 @@ export function useBranding() {
   }, [schoolProfile.primaryColor, schoolProfile.accentColor, schoolProfile.sidebarStyle, schoolProfile.logoUrl]);
 
   useEffect(() => {
-    const root = document.documentElement;
-
-    root.style.setProperty("--brand-primary", branding.primary);
-    root.style.setProperty("--brand-accent", branding.accent);
-    root.style.setProperty("--brand-primary-contrast", branding.primaryContrast);
-    root.style.setProperty("--brand-accent-contrast", branding.accentContrast);
-
-    if (branding.primaryHSL) {
-      root.style.setProperty("--brand-primary-h", String(branding.primaryHSL.h));
-      root.style.setProperty("--brand-primary-s", branding.primaryHSL.s + "%");
-      root.style.setProperty("--brand-primary-l", branding.primaryHSL.l + "%");
-    }
-    if (branding.accentHSL) {
-      root.style.setProperty("--brand-accent-h", String(branding.accentHSL.h));
-      root.style.setProperty("--brand-accent-s", branding.accentHSL.s + "%");
-      root.style.setProperty("--brand-accent-l", branding.accentHSL.l + "%");
-    }
-
-    root.style.setProperty("--sidebar-style", branding.sidebarStyle);
-
-    if (branding.sidebarStyle === "light") {
-      root.style.setProperty("--sidebar-bg", "#F8FAFC");
-      root.style.setProperty("--sidebar-text", "#334155");
-      root.style.setProperty("--sidebar-text-muted", "#94A3B8");
-      root.style.setProperty("--sidebar-border", "rgba(0,0,0,0.08)");
-      root.style.setProperty("--sidebar-hover", "rgba(0,0,0,0.04)");
-      root.style.setProperty("--sidebar-active", "rgba(0,0,0,0.06)");
-    } else {
-      root.style.setProperty("--sidebar-bg", "#0F172A");
-      root.style.setProperty("--sidebar-text", "#CBD5E1");
-      root.style.setProperty("--sidebar-text-muted", "#64748B");
-      root.style.setProperty("--sidebar-border", "rgba(255,255,255,0.06)");
-      root.style.setProperty("--sidebar-hover", "rgba(255,255,255,0.04)");
-      root.style.setProperty("--sidebar-active", "rgba(255,255,255,0.08)");
-    }
+    applyBrandingToDOM(branding);
   }, [branding]);
 
   return branding;
