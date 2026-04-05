@@ -7,13 +7,14 @@ import { StoreProvider } from "@/lib/store";
 import { useBranding as useBrandingHook } from "@/hooks/use-branding";
 import { useAuth } from "@/hooks/use-auth";
 import { ProtectedRoute, SuperadminRoute } from "@/components/protected-route";
+import React, { Suspense } from "react";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Students from "@/pages/students";
 import StudentDetails from "@/pages/student-details";
 import Classes from "@/pages/classes";
 import Schools from "@/pages/schools";
-import Settings from "@/pages/settings";
+const Settings = React.lazy(() => import("@/pages/settings"));
 import BulkPromotions from "@/pages/bulk-promotions";
 import Users from "@/pages/users";
 import Reports from "@/pages/reports";
@@ -177,7 +178,9 @@ function AuthenticatedRouter() {
         </Route>
         <Route path="/settings">
           <ProtectedRoute permission="settings.view">
-            <Settings />
+            <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>}>
+              <Settings />
+            </Suspense>
           </ProtectedRoute>
         </Route>
         <Route path="/grading-templates">
@@ -352,14 +355,44 @@ function AppContent() {
   return <AuthenticatedRouter />;
 }
 
+class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error: Error | null }> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ padding: 40, fontFamily: "sans-serif" }}>
+          <h1 style={{ color: "red" }}>Something went wrong</h1>
+          <pre style={{ whiteSpace: "pre-wrap", background: "#f5f5f5", padding: 16, borderRadius: 8, marginTop: 16 }}>
+            {this.state.error?.message}
+            {"\n\n"}
+            {this.state.error?.stack}
+          </pre>
+          <button onClick={() => window.location.reload()} style={{ marginTop: 16, padding: "8px 16px", cursor: "pointer" }}>
+            Reload Page
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <AppContent />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Toaster />
+          <AppContent />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </AppErrorBoundary>
   );
 }
 
