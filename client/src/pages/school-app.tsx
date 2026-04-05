@@ -601,10 +601,10 @@ function StudentApp() {
       </main>
 
       <nav className="sm:hidden fixed bottom-0 left-0 right-0 border-t bg-white dark:bg-gray-900 z-50">
-        <div className="flex justify-around py-2">
-          {navItems.slice(0, 5).map(n => (
+        <div className="flex justify-around py-2 overflow-x-auto">
+          {navItems.map(n => (
             <button key={n.key} onClick={() => setActiveTab(n.key)}
-              className={`flex flex-col items-center gap-0.5 px-2 py-1 text-xs ${
+              className={`flex flex-col items-center gap-0.5 px-2 py-1 text-xs shrink-0 ${
                 activeTab === n.key ? "font-medium" : "text-muted-foreground"
               }`}
               style={activeTab === n.key ? { color: branding?.primaryColor } : {}}
