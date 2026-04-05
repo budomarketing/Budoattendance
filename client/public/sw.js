@@ -1,6 +1,16 @@
-const CACHE_NAME = 'budo-attendance-v5';
+const CACHE_NAME = 'budo-attendance-v6';
 
 self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.addAll([
+        '/',
+        '/manifest.json',
+        '/assets/icon-192.png',
+        '/assets/icon-512.png',
+      ]);
+    })
+  );
   self.skipWaiting();
 });
 
@@ -19,30 +29,28 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  
-  if (event.request.method !== 'GET') {
+
+  if (event.request.method !== 'GET') return;
+  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/objects/')) return;
+
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match('/'))
+    );
     return;
   }
-  
-  if (url.pathname.startsWith('/api/')) {
-    return;
-  }
-  
-  const shouldCache = 
-    url.pathname.startsWith('/parent-portal') ||
-    url.pathname.startsWith('/classes') ||
-    url.pathname.startsWith('/attendance') ||
-    url.pathname === '/' ||
+
+  const shouldCache =
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname === '/manifest.json' ||
-    url.pathname === '/sw.js' ||
     url.pathname.endsWith('.js') ||
     url.pathname.endsWith('.css') ||
     url.pathname.endsWith('.svg') ||
     url.pathname.endsWith('.png') ||
     url.pathname.endsWith('.woff2');
-  
+
   if (shouldCache) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) => {
@@ -55,7 +63,7 @@ self.addEventListener('fetch', (event) => {
           }).catch(() => {
             return cachedResponse;
           });
-          
+
           return cachedResponse || fetchPromise;
         });
       })
