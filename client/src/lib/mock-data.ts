@@ -56,6 +56,7 @@ export interface Belt {
   beltDisplayType?: string;
   stripe?: string;
   stripeCount?: number;
+  endStripeColor?: string;
 }
 
 export interface LocationSchedule {

@@ -57,7 +57,7 @@ function SortableBeltRow({ belt, onEdit, onDelete }: { belt: Belt; onEdit: (belt
       </TableCell>
       <TableCell className="font-medium">{belt.name}</TableCell>
       <TableCell>
-        <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} beltDisplayType={belt.beltDisplayType} stripe={belt.stripe} stripeCount={belt.stripeCount || 0} className="px-6 py-2" />
+        <BeltBadge color={belt.color} secondaryColor={belt.secondaryColor} beltDisplayType={belt.beltDisplayType} stripe={belt.stripe} stripeCount={belt.stripeCount || 0} endStripeColor={belt.endStripeColor} className="px-6 py-2" />
       </TableCell>
       <TableCell className="text-right">
         <Button 
@@ -1845,6 +1845,7 @@ export default function Settings() {
         secondaryColor: br.secondaryColor || undefined,
         stripe: br.stripe || undefined,
         stripeCount: br.stripeCount || 0,
+        endStripeColor: br.endStripeColor || undefined,
       })));
     }
   }, [beltRanks]);
@@ -1894,6 +1895,7 @@ export default function Settings() {
   const [beltRankDisplayType, setBeltRankDisplayType] = useState<string>("solid");
   const [beltRankStripe, setBeltRankStripe] = useState<string | null>(null);
   const [beltRankStripeCount, setBeltRankStripeCount] = useState(0);
+  const [beltRankEndStripeColor, setBeltRankEndStripeColor] = useState<string | null>(null);
   const [beltRankRequirementsEnabled, setBeltRankRequirementsEnabled] = useState(false);
   const [beltRankReqAttendance, setBeltRankReqAttendance] = useState(20);
   const [beltRankReqWorkshops, setBeltRankReqWorkshops] = useState(0);
@@ -1946,6 +1948,7 @@ export default function Settings() {
   const [newBeltDisplayType, setNewBeltDisplayType] = useState("solid");
   const [newBeltStripe, setNewBeltStripe] = useState("none");
   const [newBeltStripeCount, setNewBeltStripeCount] = useState(0);
+  const [newBeltEndStripeColor, setNewBeltEndStripeColor] = useState("none");
 
   // Location State
   const [isAddLocationOpen, setIsAddLocationOpen] = useState(false);
@@ -2374,6 +2377,7 @@ export default function Settings() {
           beltDisplayType: beltRankDisplayType,
           stripe: beltRankStripe,
           stripeCount: beltRankStripeCount,
+          endStripeColor: beltRankEndStripeColor,
         });
         savedBeltId = editingBeltRank.id;
       } else {
@@ -2385,6 +2389,7 @@ export default function Settings() {
           sortOrder: beltRanksForSystem.length,
           stripe: beltRankStripe,
           stripeCount: beltRankStripeCount,
+          endStripeColor: beltRankEndStripeColor,
         } as any);
         savedBeltId = created.id;
       }
@@ -2425,6 +2430,7 @@ export default function Settings() {
       setBeltRankDisplayType("solid");
       setBeltRankStripe(null);
       setBeltRankStripeCount(0);
+      setBeltRankEndStripeColor(null);
       setBeltRankRequirementsEnabled(false);
       setBeltRankReqAttendance(20);
       setBeltRankReqWorkshops(0);
@@ -3546,6 +3552,7 @@ export default function Settings() {
         beltDisplayType: newBeltDisplayType,
         stripe: newBeltStripe !== "none" ? newBeltStripe : null,
         stripeCount: newBeltStripeCount,
+        endStripeColor: newBeltEndStripeColor !== "none" ? newBeltEndStripeColor : null,
         sortOrder: belts.length,
       });
       setBelts([...belts, {
@@ -3555,6 +3562,7 @@ export default function Settings() {
         secondaryColor: created.secondaryColor || undefined,
         stripe: created.stripe || undefined,
         stripeCount: created.stripeCount || 0,
+        endStripeColor: created.endStripeColor || undefined,
       }]);
       setNewBeltName("");
       setNewBeltColor("white");
@@ -3562,6 +3570,7 @@ export default function Settings() {
       setNewBeltDisplayType("solid");
       setNewBeltStripe("none");
       setNewBeltStripeCount(0);
+      setNewBeltEndStripeColor("none");
       setIsAddBeltOpen(false);
       await refreshBeltRanks();
       toast({
@@ -3608,6 +3617,7 @@ export default function Settings() {
     setNewBeltDisplayType((belt as any).beltDisplayType || "solid");
     setNewBeltStripe(belt.stripe || "none");
     setNewBeltStripeCount(belt.stripeCount || 0);
+    setNewBeltEndStripeColor((belt as any).endStripeColor || "none");
     setIsEditBeltOpen(true);
   };
 
@@ -3622,6 +3632,7 @@ export default function Settings() {
         beltDisplayType: newBeltDisplayType,
         stripe: newBeltStripe !== "none" ? newBeltStripe : null,
         stripeCount: newBeltStripeCount,
+        endStripeColor: newBeltEndStripeColor !== "none" ? newBeltEndStripeColor : null,
       });
       setBelts(belts.map(b => 
         b.id === editingBelt.id 
@@ -3631,7 +3642,8 @@ export default function Settings() {
               color: updated.color, 
               secondaryColor: updated.secondaryColor || undefined,
               stripe: updated.stripe || undefined,
-              stripeCount: updated.stripeCount || 0
+              stripeCount: updated.stripeCount || 0,
+              endStripeColor: updated.endStripeColor || undefined,
             } 
           : b
       ));
@@ -5934,6 +5946,7 @@ export default function Settings() {
                                               setBeltRankDisplayType(belt.beltDisplayType || "solid");
                                               setBeltRankStripe(belt.stripe || null);
                                               setBeltRankStripeCount(belt.stripeCount || 0);
+                                              setBeltRankEndStripeColor(belt.endStripeColor || null);
                                               const existingReq = styleRequirementsCache.find(r => r.beltRankId === belt.id);
                                               if (existingReq) {
                                                 setBeltRankRequirementsEnabled(true);
@@ -5964,6 +5977,7 @@ export default function Settings() {
                                               beltDisplayType={belt.beltDisplayType || undefined}
                                               stripe={belt.stripe || undefined}
                                               stripeCount={belt.stripeCount || 0}
+                                              endStripeColor={belt.endStripeColor || undefined}
                                               className="w-8 h-4"
                                             />
                                             <span className="text-sm">{belt.name}</span>
@@ -6019,6 +6033,7 @@ export default function Settings() {
               setBeltRankDisplayType("solid");
               setBeltRankStripe(null);
               setBeltRankStripeCount(0);
+              setBeltRankEndStripeColor(null);
               setBeltRankRequirementsEnabled(false);
               setBeltRankReqAttendance(20);
               setBeltRankReqWorkshops(0);
@@ -6148,6 +6163,31 @@ export default function Settings() {
                     </Select>
                   </div>
                 </div>
+                {beltRankStripeCount > 0 && (
+                <div className="grid gap-2">
+                  <Label htmlFor="belt-rank-end-stripe-color">End Stripe Colour</Label>
+                  <Select value={beltRankEndStripeColor || "none"} onValueChange={(val) => setBeltRankEndStripeColor(val === "none" ? null : val)}>
+                    <SelectTrigger data-testid="select-end-stripe-color">
+                      <SelectValue placeholder="Same as centre stripe" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Same as Centre Stripe</SelectItem>
+                      <SelectItem value="white">White</SelectItem>
+                      <SelectItem value="yellow">Yellow</SelectItem>
+                      <SelectItem value="orange">Orange</SelectItem>
+                      <SelectItem value="green">Green</SelectItem>
+                      <SelectItem value="blue">Blue</SelectItem>
+                      <SelectItem value="purple">Purple</SelectItem>
+                      <SelectItem value="brown">Brown</SelectItem>
+                      <SelectItem value="red">Red</SelectItem>
+                      <SelectItem value="black">Black</SelectItem>
+                      <SelectItem value="gold">Gold</SelectItem>
+                      <SelectItem value="silver">Silver</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">Choose a different colour for the end stripes, or leave as "Same as Centre Stripe".</p>
+                </div>
+                )}
                 <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
                   <span className="text-sm text-muted-foreground">Preview:</span>
                   <BeltBadge
@@ -6156,6 +6196,7 @@ export default function Settings() {
                     beltDisplayType={beltRankDisplayType}
                     stripe={beltRankStripe || undefined}
                     stripeCount={beltRankStripeCount}
+                    endStripeColor={beltRankEndStripeColor || undefined}
                     className="px-6 py-2"
                   />
                   <span className="text-sm font-medium">{beltRankName || "Belt Name"}</span>

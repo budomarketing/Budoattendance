@@ -264,6 +264,7 @@ export const beltRanks = pgTable("belt_ranks", {
   beltDisplayType: text("belt_display_type").default("solid"), // solid, split, block
   stripe: text("stripe"),
   stripeCount: integer("stripe_count").default(0),
+  endStripeColor: text("end_stripe_color"),
   sortOrder: integer("sort_order").default(0),
   isActive: integer("is_active").notNull().default(1), // 1 = active, 0 = archived
 });

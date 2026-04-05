@@ -1,7 +1,7 @@
 
 import { Badge } from "@/components/ui/badge";
 
-export function findBeltRankDisplay(beltRanks: Array<{id?: string; color: string; name: string; secondaryColor?: string | null; beltDisplayType?: string | null; stripe?: string | null; stripeCount?: number | null}>, beltColor?: string, beltName?: string, beltRankId?: string) {
+export function findBeltRankDisplay(beltRanks: Array<{id?: string; color: string; name: string; secondaryColor?: string | null; beltDisplayType?: string | null; stripe?: string | null; stripeCount?: number | null; endStripeColor?: string | null}>, beltColor?: string, beltName?: string, beltRankId?: string) {
   if (!beltRanks.length) return {};
   let match;
   if (beltRankId) {
@@ -24,6 +24,7 @@ export function findBeltRankDisplay(beltRanks: Array<{id?: string; color: string
     beltDisplayType: match.beltDisplayType,
     stripe: match.stripe,
     stripeCount: match.stripeCount || 0,
+    endStripeColor: match.endStripeColor,
   };
 }
 
@@ -33,11 +34,12 @@ interface BeltBadgeProps {
   beltDisplayType?: string | null; // solid, split, block
   stripe?: string | null;
   stripeCount?: number;
+  endStripeColor?: string | null;
   className?: string;
   children?: React.ReactNode;
 }
 
-export function BeltBadge({ color, secondaryColor, beltDisplayType, stripe, stripeCount = 0, className = "", children }: BeltBadgeProps) {
+export function BeltBadge({ color, secondaryColor, beltDisplayType, stripe, stripeCount = 0, endStripeColor, className = "", children }: BeltBadgeProps) {
   const isLightColor = (c: string): boolean => {
     if (!c) return true;
     let hex = '';
@@ -210,7 +212,8 @@ export function BeltBadge({ color, secondaryColor, beltDisplayType, stripe, stri
       {stripes.length > 0 && (
         <div className="absolute right-1 inset-y-0 flex items-center gap-0.5 pointer-events-none z-[8]">
           {stripes.map((_, i) => {
-            const stripeStyle = stripe ? getStripeColorStyle(stripe) : { className: 'bg-white' };
+            const endColor = endStripeColor || stripe;
+            const stripeStyle = endColor ? getStripeColorStyle(endColor) : { className: 'bg-white' };
             return (
               <div 
                 key={i} 

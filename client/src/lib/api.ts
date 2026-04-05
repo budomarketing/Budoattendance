@@ -816,6 +816,7 @@ export interface BeltRank {
   beltDisplayType?: string | null;
   stripe?: string | null;
   stripeCount?: number | null;
+  endStripeColor?: string | null;
   sortOrder: number;
   beltSystemId?: string | null;
 }
