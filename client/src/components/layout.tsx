@@ -114,7 +114,7 @@ export default function Layout({ children }: LayoutProps) {
   const [studentsOpen, setStudentsOpen] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
   const [leadershipOpen, setLeadershipOpen] = useState(false);
-  const [vaultOpen, setVaultOpen] = useState(false);
+  const [ownerOpen, setOwnerOpen] = useState(false);
   const { schoolProfile, externalLinks } = useStore();
   const { user, logout } = useAuth();
   const { t } = useTranslation();
@@ -145,8 +145,13 @@ export default function Layout({ children }: LayoutProps) {
 
   type NavItem = { name: string; href: string; icon: any; permission: Permission; feature?: string };
 
-  const navigation: NavItem[] = [
+  const ownerItems: NavItem[] = [
     { name: t('nav.ownerDashboard', 'Owner Dashboard'), href: "/owner-dashboard", icon: Crown, permission: "owner_dashboard.view", feature: "oos.full" },
+    { name: 'Vault', href: "/vault", icon: FolderLock, permission: "vault.view" },
+    { name: 'Vault Admin', href: "/vault-admin", icon: ShieldAlert, permission: "vault.manage" },
+  ];
+
+  const navigation: NavItem[] = [
     { name: t('nav.attendance', 'Attendance'), href: "/classes", icon: Calendar, permission: "classes.view", feature: "attendance.log" },
     { name: t('nav.instructorPortal', 'Instructor Portal'), href: "/instructor-management", icon: GraduationCap, permission: "staff.manage", feature: "instructor_portal" },
     { name: t('nav.prospects', 'Prospects'), href: "/prospects", icon: UserSearch, permission: "prospects.view" },
@@ -187,13 +192,12 @@ export default function Layout({ children }: LayoutProps) {
   const leadershipItems: NavItem[] = [
   ];
 
-  const vaultItems: NavItem[] = [
-    { name: 'Vault', href: "/vault", icon: FolderLock, permission: "vault.view" },
-    { name: 'Vault Admin', href: "/vault-admin", icon: ShieldAlert, permission: "vault.manage" },
-  ];
-
   const filterByPermissionAndFeature = (items: NavItem[]) => 
     items.filter(item => (user?.isSuperadmin || can(item.permission)) && (user?.isSuperadmin || !item.feature || hasFeature(item.feature)));
+
+  const filteredOwnerItems = filterByPermissionAndFeature(ownerItems);
+  const showOwner = filteredOwnerItems.length > 0;
+  const isOwnerActive = location === "/owner-dashboard" || location === "/vault" || location === "/vault-admin";
 
   const filteredPortalAdminItems = filterByPermissionAndFeature(portalAdminItems);
   const showPortalAdmin = filteredPortalAdminItems.length > 0;
@@ -211,9 +215,6 @@ export default function Layout({ children }: LayoutProps) {
   const showLeadership = filteredLeadershipItems.length > 0;
   const isLeadershipActive = location === "/leadership-setup" || location === "/leadership-settings";
 
-  const filteredVaultItems = filterByPermissionAndFeature(vaultItems);
-  const showVault = filteredVaultItems.length > 0;
-  const isVaultActive = location === "/vault" || location === "/vault-admin";
 
   const filteredDashboardItems = filterByPermissionAndFeature(dashboardItems);
   const showDashboard = filteredDashboardItems.length > 0;
@@ -278,6 +279,43 @@ export default function Layout({ children }: LayoutProps) {
               Network Dashboard
             </div>
           </Link>
+        )}
+
+        {showOwner && (
+          <Collapsible open={ownerOpen || isOwnerActive} onOpenChange={setOwnerOpen}>
+            <CollapsibleTrigger asChild>
+              <div
+                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                  isOwnerActive
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
+                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                }`}
+              >
+                <Crown className={`w-5 h-5 ${isOwnerActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                <span className="flex-1">{t('nav.ownerDashboard', 'Owner Dashboard')}</span>
+                {(ownerOpen || isOwnerActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </div>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pl-4 space-y-1 mt-1">
+              {filteredOwnerItems.map((item) => {
+                const isActive = location === item.href;
+                return (
+                  <Link key={item.name} href={item.href}>
+                    <div
+                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
+                        isActive
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
+                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
+                      }`}
+                    >
+                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
+                      {item.name}
+                    </div>
+                  </Link>
+                );
+              })}
+            </CollapsibleContent>
+          </Collapsible>
         )}
 
         {showDashboard && (
@@ -448,42 +486,6 @@ export default function Layout({ children }: LayoutProps) {
           </Collapsible>
         )}
 
-        {showVault && (
-          <Collapsible open={vaultOpen || isVaultActive} onOpenChange={setVaultOpen}>
-            <CollapsibleTrigger asChild>
-              <div
-                className={`flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                  isVaultActive
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border-l-4 border-sidebar-primary"
-                    : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                }`}
-              >
-                <FolderLock className={`w-5 h-5 ${isVaultActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                <span className="flex-1">Operations & Compliance</span>
-                {(vaultOpen || isVaultActive) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-              </div>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pl-4 space-y-1 mt-1">
-              {filteredVaultItems.map((item) => {
-                const isActive = location === item.href;
-                return (
-                  <Link key={item.name} href={item.href}>
-                    <div
-                      className={`flex items-center gap-3 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer group ${
-                        isActive
-                          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
-                          : "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground text-sidebar-foreground/80"
-                      }`}
-                    >
-                      <item.icon className={`w-4 h-4 ${isActive ? "text-sidebar-primary" : "group-hover:text-sidebar-primary transition-colors"}`} />
-                      {item.name}
-                    </div>
-                  </Link>
-                );
-              })}
-            </CollapsibleContent>
-          </Collapsible>
-        )}
 
         {showPortalAdmin && (
           <Collapsible open={portalAdminOpen || isPortalAdminActive} onOpenChange={setPortalAdminOpen}>
