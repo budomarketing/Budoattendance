@@ -1449,7 +1449,7 @@ export async function registerRoutes(
   app.patch("/api/school-profile", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { slug, primaryColor, secondaryColor, welcomeMessage, appAccessEnabled, enabledModules, smtpEmail, smtpPassword } = req.body;
+      const { slug, primaryColor, secondaryColor, accentColor, sidebarStyle, logoUrl, welcomeMessage, appAccessEnabled, enabledModules, smtpEmail, smtpPassword } = req.body;
       const updates: any = {};
       if (slug !== undefined) {
         const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9-]/g, "");
@@ -1464,6 +1464,9 @@ export async function registerRoutes(
       }
       if (primaryColor !== undefined) updates.primaryColor = primaryColor;
       if (secondaryColor !== undefined) updates.secondaryColor = secondaryColor;
+      if (accentColor !== undefined) updates.accentColor = accentColor;
+      if (sidebarStyle !== undefined && ["dark", "light"].includes(sidebarStyle)) updates.sidebarStyle = sidebarStyle;
+      if (logoUrl !== undefined) updates.logoUrl = logoUrl;
       if (welcomeMessage !== undefined) updates.welcomeMessage = welcomeMessage;
       if (appAccessEnabled !== undefined) updates.appAccessEnabled = appAccessEnabled;
       if (enabledModules !== undefined) updates.enabledModules = enabledModules;

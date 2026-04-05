@@ -15,7 +15,7 @@ import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
 import { awardTypesApi, awardSettingsApi, programmesApi, paymentLinksApi, starLevelsApi, starRewardsApi, beltRequirementsApi, beltRanksApi, stylesApi, beltSystemsApi, type AwardType, type AwardSettings, type Programme, type PaymentLink, type StarLevel, type StarReward, type BeltRequirement, type BeltRank, type Style, type BeltSystem } from "@/lib/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft, Smartphone, Send, RotateCw, Globe, Ban, UserCheck, Mail, Upload, Handshake } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit, X, Clock, Image as ImageIcon, CreditCard, Building2, Users, CheckCircle2, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, GripVertical, Award, Star, ChevronDown, ChevronRight, CalendarDays, Copy, RefreshCw, Link2, ArrowUp, ArrowDown, Zap, ArrowLeft, Smartphone, Send, RotateCw, Globe, Ban, UserCheck, Mail, Upload, Handshake, Palette, Sun, Moon, RotateCcw } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -1452,6 +1452,356 @@ function StudentAppSettings() {
             </div>
           )}
         </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+const PRESET_THEMES = [
+  { name: "Classic Red", primary: "#dc2626", accent: "#E11D48", sidebar: "dark" as const },
+  { name: "Ocean Blue", primary: "#2563EB", accent: "#3B82F6", sidebar: "dark" as const },
+  { name: "Forest Green", primary: "#16A34A", accent: "#22C55E", sidebar: "dark" as const },
+  { name: "Royal Purple", primary: "#7C3AED", accent: "#8B5CF6", sidebar: "dark" as const },
+  { name: "Sunset Orange", primary: "#EA580C", accent: "#F97316", sidebar: "dark" as const },
+  { name: "Midnight Gold", primary: "#D97706", accent: "#F59E0B", sidebar: "dark" as const },
+  { name: "Clean Light", primary: "#2563EB", accent: "#3B82F6", sidebar: "light" as const },
+  { name: "Soft Rose", primary: "#E11D48", accent: "#F43F5E", sidebar: "light" as const },
+];
+
+function BrandingSettings() {
+  const { toast } = useToast();
+  const { refreshSchoolProfile } = useStore();
+  const queryClient = useQueryClient();
+  const { data: profile } = useQuery({
+    queryKey: ["/api/school-profile"],
+    queryFn: () => fetch("/api/school-profile").then(r => r.json()),
+  });
+
+  const [primaryColor, setPrimaryColor] = useState("#dc2626");
+  const [accentColor, setAccentColor] = useState("#E11D48");
+  const [sidebarStyle, setSidebarStyle] = useState<"dark" | "light">("dark");
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [hasChanges, setHasChanges] = useState(false);
+
+  useEffect(() => {
+    if (profile) {
+      setPrimaryColor(profile.primaryColor || "#dc2626");
+      setAccentColor(profile.accentColor || "#E11D48");
+      setSidebarStyle(profile.sidebarStyle || "dark");
+      setLogoUrl(profile.logoUrl || null);
+    }
+  }, [profile]);
+
+  useEffect(() => {
+    if (profile) {
+      const changed = primaryColor !== (profile.primaryColor || "#dc2626") ||
+        accentColor !== (profile.accentColor || "#E11D48") ||
+        sidebarStyle !== (profile.sidebarStyle || "dark") ||
+        logoUrl !== (profile.logoUrl || null);
+      setHasChanges(changed);
+    }
+  }, [primaryColor, accentColor, sidebarStyle, logoUrl, profile]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--brand-primary", primaryColor);
+    root.style.setProperty("--brand-accent", accentColor);
+    root.style.setProperty("--sidebar-style", sidebarStyle);
+    if (sidebarStyle === "light") {
+      root.style.setProperty("--sidebar-bg", "#F8FAFC");
+      root.style.setProperty("--sidebar-text", "#334155");
+      root.style.setProperty("--sidebar-text-muted", "#94A3B8");
+      root.style.setProperty("--sidebar-border", "rgba(0,0,0,0.08)");
+      root.style.setProperty("--sidebar-hover", "rgba(0,0,0,0.04)");
+      root.style.setProperty("--sidebar-active", "rgba(0,0,0,0.06)");
+    } else {
+      root.style.setProperty("--sidebar-bg", "#0F172A");
+      root.style.setProperty("--sidebar-text", "#CBD5E1");
+      root.style.setProperty("--sidebar-text-muted", "#64748B");
+      root.style.setProperty("--sidebar-border", "rgba(255,255,255,0.06)");
+      root.style.setProperty("--sidebar-hover", "rgba(255,255,255,0.04)");
+      root.style.setProperty("--sidebar-active", "rgba(255,255,255,0.08)");
+    }
+  }, [primaryColor, accentColor, sidebarStyle]);
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Invalid file", description: "Please select an image file.", variant: "destructive" });
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast({ title: "File too large", description: "Logo must be under 2MB.", variant: "destructive" });
+      return;
+    }
+    setUploading(true);
+    try {
+      const urlRes = await fetch("/api/uploads/request-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+      });
+      if (!urlRes.ok) throw new Error("Failed to get upload URL");
+      const { uploadURL, objectPath } = await urlRes.json();
+      const uploadRes = await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+      if (!uploadRes.ok) throw new Error("Upload failed");
+      setLogoUrl(objectPath);
+      toast({ title: "Logo uploaded", description: "Save your changes to apply the new logo." });
+    } catch (err) {
+      toast({ title: "Upload failed", description: "Could not upload logo. Please try again.", variant: "destructive" });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/school-profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ primaryColor, accentColor, sidebarStyle, logoUrl }),
+      });
+      if (!res.ok) throw new Error("Save failed");
+      await queryClient.invalidateQueries({ queryKey: ["/api/school-profile"] });
+      await refreshSchoolProfile();
+      setHasChanges(false);
+      toast({ title: "Branding saved", description: "Your branding changes have been applied." });
+    } catch (err) {
+      toast({ title: "Save failed", description: "Could not save branding. Please try again.", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReset = () => {
+    setPrimaryColor(profile?.primaryColor || "#dc2626");
+    setAccentColor(profile?.accentColor || "#E11D48");
+    setSidebarStyle(profile?.sidebarStyle || "dark");
+    setLogoUrl(profile?.logoUrl || null);
+  };
+
+  const applyPreset = (preset: typeof PRESET_THEMES[0]) => {
+    setPrimaryColor(preset.primary);
+    setAccentColor(preset.accent);
+    setSidebarStyle(preset.sidebar);
+  };
+
+  const logoSrc = logoUrl && logoUrl.startsWith("/objects/")
+    ? logoUrl
+    : logoUrl || undefined;
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Palette className="w-5 h-5" />
+            School Branding
+          </CardTitle>
+          <CardDescription>Customise colors, logo, and sidebar style. Changes preview instantly.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-8">
+          <div>
+            <h3 className="text-sm font-semibold mb-3">Preset Themes</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {PRESET_THEMES.map((preset) => (
+                <button
+                  key={preset.name}
+                  onClick={() => applyPreset(preset)}
+                  className="group rounded-xl border p-3 text-left hover:border-primary/50 hover:shadow-md transition-all duration-200"
+                  data-testid={`preset-${preset.name.toLowerCase().replace(/\s+/g, '-')}`}
+                >
+                  <div className="flex gap-1.5 mb-2">
+                    <div className="w-6 h-6 rounded-full border-2 border-white shadow-sm" style={{ backgroundColor: preset.primary }} />
+                    <div className="w-6 h-6 rounded-full border-2 border-white shadow-sm" style={{ backgroundColor: preset.accent }} />
+                    <div className={`w-6 h-6 rounded-full border-2 border-white shadow-sm ${preset.sidebar === "light" ? "bg-slate-100" : "bg-slate-900"}`} />
+                  </div>
+                  <p className="text-xs font-medium text-muted-foreground group-hover:text-foreground transition-colors">{preset.name}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold">Colors</h3>
+              <div className="space-y-3">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Primary Color</Label>
+                  <div className="flex items-center gap-3 mt-1">
+                    <input
+                      type="color"
+                      value={primaryColor}
+                      onChange={(e) => setPrimaryColor(e.target.value)}
+                      className="w-10 h-10 rounded-lg border cursor-pointer"
+                      data-testid="input-primary-color"
+                    />
+                    <Input
+                      value={primaryColor}
+                      onChange={(e) => setPrimaryColor(e.target.value)}
+                      className="w-28 font-mono text-sm"
+                      data-testid="input-primary-color-hex"
+                    />
+                    <span className="text-xs text-muted-foreground">Buttons, active states</span>
+                  </div>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Accent Color</Label>
+                  <div className="flex items-center gap-3 mt-1">
+                    <input
+                      type="color"
+                      value={accentColor}
+                      onChange={(e) => setAccentColor(e.target.value)}
+                      className="w-10 h-10 rounded-lg border cursor-pointer"
+                      data-testid="input-accent-color"
+                    />
+                    <Input
+                      value={accentColor}
+                      onChange={(e) => setAccentColor(e.target.value)}
+                      className="w-28 font-mono text-sm"
+                      data-testid="input-accent-color-hex"
+                    />
+                    <span className="text-xs text-muted-foreground">Sidebar highlights</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold">Sidebar Style</h3>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setSidebarStyle("dark")}
+                  className={`flex-1 rounded-xl border-2 p-4 transition-all duration-200 ${sidebarStyle === "dark" ? "border-primary bg-primary/5 shadow-md" : "border-muted hover:border-primary/30"}`}
+                  data-testid="button-sidebar-dark"
+                >
+                  <div className="flex items-center gap-2 mb-2">
+                    <Moon className="w-4 h-4" />
+                    <span className="text-sm font-medium">Dark</span>
+                  </div>
+                  <div className="h-16 rounded-lg bg-slate-900 border border-slate-700/50 flex items-center px-2">
+                    <div className="space-y-1">
+                      <div className="h-1.5 w-12 rounded bg-slate-600" />
+                      <div className="h-1.5 w-8 rounded bg-slate-700" />
+                      <div className="h-1.5 w-10 rounded bg-slate-700" />
+                    </div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => setSidebarStyle("light")}
+                  className={`flex-1 rounded-xl border-2 p-4 transition-all duration-200 ${sidebarStyle === "light" ? "border-primary bg-primary/5 shadow-md" : "border-muted hover:border-primary/30"}`}
+                  data-testid="button-sidebar-light"
+                >
+                  <div className="flex items-center gap-2 mb-2">
+                    <Sun className="w-4 h-4" />
+                    <span className="text-sm font-medium">Light</span>
+                  </div>
+                  <div className="h-16 rounded-lg bg-slate-50 border border-slate-200 flex items-center px-2">
+                    <div className="space-y-1">
+                      <div className="h-1.5 w-12 rounded bg-slate-300" />
+                      <div className="h-1.5 w-8 rounded bg-slate-200" />
+                      <div className="h-1.5 w-10 rounded bg-slate-200" />
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold">School Logo</h3>
+            <div className="flex items-start gap-6">
+              <div className="w-24 h-24 rounded-xl border-2 border-dashed border-muted-foreground/25 flex items-center justify-center bg-muted/30 overflow-hidden">
+                {logoSrc ? (
+                  <img src={logoSrc} alt="School logo" className="w-full h-full object-contain" />
+                ) : (
+                  <ImageIcon className="w-8 h-8 text-muted-foreground/40" />
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="logo-upload" className="cursor-pointer">
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border bg-background hover:bg-muted/50 transition-colors text-sm">
+                    <Upload className="w-4 h-4" />
+                    {uploading ? "Uploading..." : "Upload Logo"}
+                  </div>
+                </Label>
+                <input
+                  id="logo-upload"
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleLogoUpload}
+                  disabled={uploading}
+                  data-testid="input-logo-upload"
+                />
+                <p className="text-xs text-muted-foreground">PNG, JPG or SVG. Max 2MB. Square aspect ratio recommended.</p>
+                {logoUrl && (
+                  <Button variant="ghost" size="sm" className="text-xs text-destructive hover:text-destructive" onClick={() => setLogoUrl(null)} data-testid="button-remove-logo">
+                    <Trash2 className="w-3 h-3 mr-1" /> Remove logo
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          <div>
+            <h3 className="text-sm font-semibold mb-3">Live Preview</h3>
+            <div className="rounded-xl border bg-muted/20 p-4">
+              <div className="flex gap-4">
+                <div className={`w-44 rounded-lg ${sidebarStyle === "light" ? "bg-slate-50 border border-slate-200" : "bg-slate-900 border border-slate-700/50"} p-3 space-y-2`}>
+                  <div className="flex items-center gap-2 mb-3">
+                    {logoSrc ? (
+                      <img src={logoSrc} alt="Logo preview" className="w-5 h-5 rounded object-contain" />
+                    ) : (
+                      <div className="w-5 h-5 rounded" style={{ backgroundColor: primaryColor }} />
+                    )}
+                    <div className={`text-xs font-bold uppercase ${sidebarStyle === "light" ? "text-slate-800" : "text-white"}`}>School</div>
+                  </div>
+                  <div className="h-2 w-full rounded" style={{ backgroundColor: accentColor, opacity: 0.8 }} />
+                  <div className={`h-2 w-3/4 rounded ${sidebarStyle === "light" ? "bg-slate-200" : "bg-slate-700"}`} />
+                  <div className={`h-2 w-5/6 rounded ${sidebarStyle === "light" ? "bg-slate-200" : "bg-slate-700"}`} />
+                  <div className={`h-2 w-2/3 rounded ${sidebarStyle === "light" ? "bg-slate-200" : "bg-slate-700"}`} />
+                </div>
+                <div className="flex-1 space-y-3">
+                  <div className="flex gap-2">
+                    <div className="h-8 px-4 rounded-lg flex items-center text-xs font-medium text-white" style={{ backgroundColor: primaryColor }}>
+                      Primary Button
+                    </div>
+                    <div className="h-8 px-4 rounded-lg flex items-center text-xs font-medium text-white" style={{ backgroundColor: accentColor }}>
+                      Accent Button
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: primaryColor }} />
+                    <span className="text-xs">Primary: {primaryColor}</span>
+                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: accentColor }} />
+                    <span className="text-xs">Accent: {accentColor}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground">Sidebar: {sidebarStyle === "dark" ? "Dark mode" : "Light mode"}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+        <CardFooter className="flex justify-between border-t pt-6">
+          <Button variant="outline" onClick={handleReset} disabled={!hasChanges || saving} data-testid="button-reset-branding">
+            <RotateCcw className="w-4 h-4 mr-2" /> Reset
+          </Button>
+          <Button onClick={handleSave} disabled={!hasChanges || saving} data-testid="button-save-branding">
+            {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+            Save Branding
+          </Button>
+        </CardFooter>
       </Card>
     </div>
   );
@@ -3428,6 +3778,7 @@ export default function Settings() {
           <TabsTrigger value="notifications" className="flex-shrink-0 text-xs sm:text-sm">Alerts</TabsTrigger>
           <TabsTrigger value="security" className="flex-shrink-0 text-xs sm:text-sm">Security</TabsTrigger>
           <TabsTrigger value="student-app" className="flex-shrink-0 text-xs sm:text-sm" data-testid="tab-student-app">Student App</TabsTrigger>
+          <TabsTrigger value="branding" className="flex-shrink-0 text-xs sm:text-sm" data-testid="tab-branding">Branding</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general">
@@ -6640,6 +6991,10 @@ export default function Settings() {
 
         <TabsContent value="student-app">
           <StudentAppSettings />
+        </TabsContent>
+
+        <TabsContent value="branding">
+          <BrandingSettings />
         </TabsContent>
       </Tabs>
 

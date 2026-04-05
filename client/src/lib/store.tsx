@@ -18,6 +18,11 @@ export interface SchoolProfile {
   schoolName: string;
   contactEmail: string;
   currency: string;
+  primaryColor?: string;
+  secondaryColor?: string;
+  accentColor?: string;
+  sidebarStyle?: string;
+  logoUrl?: string | null;
 }
 
 export interface ExternalLink {

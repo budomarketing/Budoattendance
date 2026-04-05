@@ -228,6 +228,8 @@ export const schoolProfile = pgTable("school_profile", {
   slug: varchar("slug", { length: 100 }),
   primaryColor: text("primary_color").default("#dc2626"),
   secondaryColor: text("secondary_color").default("#1e40af"),
+  accentColor: text("accent_color").default("#E11D48"),
+  sidebarStyle: text("sidebar_style").default("dark"),
   welcomeMessage: text("welcome_message"),
   enabledModules: text("enabled_modules").default("dashboard,attendance,progress,timetable,announcements"),
   appAccessEnabled: boolean("app_access_enabled").notNull().default(false),

@@ -1,0 +1,176 @@
+You are a senior SaaS product engineer and UI/UX designer.
+
+Your task is to design and build a multi-tenant branding system for a martial arts school management platform.
+
+Each school owner must be able to fully personalise their experience with their own branding.
+
+The system must feel premium, simple, and scalable.
+
+-----------------------------------
+CORE OBJECTIVE
+-----------------------------------
+
+Allow each school (tenant) to:
+- Upload their logo
+- Choose their brand colours
+- Instantly apply branding across the app UI
+
+This must work independently per school.
+
+-----------------------------------
+DATA STRUCTURE (CRITICAL)
+-----------------------------------
+
+Each school must have its own branding config:
+
+SchoolBranding {
+  school_id: string
+  logo_url: string
+  primary_color: string (hex)
+  accent_color: string (hex)
+  sidebar_style: "dark" | "light"
+  custom_name: string (optional display name)
+}
+
+Store this in database and load dynamically on login.
+
+-----------------------------------
+OWNER SETTINGS PAGE
+-----------------------------------
+
+Create a “Branding” section inside Settings:
+
+Fields:
+
+1. Logo Upload
+   - Drag & drop or upload
+   - Auto resize and compress
+   - Preview before save
+
+2. Primary Colour Picker
+   - Colour picker + hex input
+   - Show live preview
+
+3. Accent Colour Picker
+   - Used for buttons, highlights, active states
+
+4. Sidebar Style Toggle
+   - Dark mode (default)
+   - Light mode (optional)
+
+5. Live Preview Panel
+   - Shows sidebar + buttons updating in real-time
+
+6. Save Button
+   - Instant apply after save
+   - No page reload required
+
+-----------------------------------
+UI IMPLEMENTATION
+-----------------------------------
+
+Use CSS variables for dynamic theming:
+
+Example:
+
+:root {
+  --primary-color: #0F172A;
+  --accent-color: #E11D48;
+}
+
+Apply across:
+
+- Sidebar active item
+- Buttons
+- Links
+- Highlights
+- Icons (active state)
+
+Logo:
+- Display at top of sidebar
+- Fallback to default app logo if none uploaded
+
+-----------------------------------
+SIDEBAR CUSTOMISATION
+-----------------------------------
+
+- Sidebar highlight uses accent colour
+- Hover states slightly lighter/darker version
+- Logo replaces default brand logo
+- Keep layout consistent (do NOT allow layout changes)
+
+-----------------------------------
+LIVE THEME SWITCHING
+-----------------------------------
+
+When user logs in:
+
+1. Fetch school branding config
+2. Inject CSS variables dynamically
+3. Apply instantly to UI
+
+No refresh required
+
+-----------------------------------
+MULTI-TENANT LOGIC
+-----------------------------------
+
+- Each user is linked to a school_id
+- Branding loads based on school_id
+- No cross-over between schools
+
+-----------------------------------
+FALLBACK SYSTEM
+-----------------------------------
+
+If no branding set:
+- Use default system colours
+- Use default logo
+
+-----------------------------------
+ADVANCED FEATURES (IMPORTANT)
+-----------------------------------
+
+1. Auto Contrast Adjustment
+   - Ensure text is readable on chosen colours
+   - Adjust text colour (white/black) automatically
+
+2. Preset Themes (optional)
+   - “Martial Dark”
+   - “Clean Light”
+   - “High Energy Red”
+
+3. Reset to Default Button
+
+-----------------------------------
+PERFORMANCE
+-----------------------------------
+
+- Branding must load instantly on login
+- Cache branding locally for speed
+- Avoid re-render lag
+
+-----------------------------------
+OUTPUT REQUIRED
+-----------------------------------
+
+Provide:
+
+1. Frontend implementation (React or HTML/CSS)
+2. CSS variable system
+3. Branding settings UI
+4. Database structure
+5. Example logic for loading branding per user
+
+-----------------------------------
+IMPORTANT RULES
+-----------------------------------
+
+- Keep UI clean and premium
+- No clutter
+- No over-customisation (avoid breaking layout)
+- Focus on brand identity, not design freedom
+
+-----------------------------------
+END
+-----------------------------------

@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { StoreProvider } from "@/lib/store";
+import { useBranding as useBrandingHook } from "@/hooks/use-branding";
 import { useAuth } from "@/hooks/use-auth";
 import { ProtectedRoute, SuperadminRoute } from "@/components/protected-route";
 import NotFound from "@/pages/not-found";
@@ -106,9 +107,15 @@ function TrainingInboxGated() {
   return <TrainingInbox />;
 }
 
+function BrandingInitializer({ children }: { children: React.ReactNode }) {
+  useBrandingHook();
+  return <>{children}</>;
+}
+
 function AuthenticatedRouter() {
   return (
     <StoreProvider>
+      <BrandingInitializer>
       <Switch>
         <Route path="/">
           <Redirect to="/dashboard" />
@@ -286,6 +293,7 @@ function AuthenticatedRouter() {
         </Route>
         <Route component={NotFound} />
       </Switch>
+      </BrandingInitializer>
     </StoreProvider>
   );
 }
