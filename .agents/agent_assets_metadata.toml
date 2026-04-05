@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "2cNAAkWBInevYy40y0MAA"
+uri = "file://client/public/assets/app-icon-new.png"
+type = "image"
+title = "martial arts app icon"
