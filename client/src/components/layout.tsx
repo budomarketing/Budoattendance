@@ -370,16 +370,14 @@ export default function Layout({ children }: LayoutProps) {
       {!isCollapsed && (
         <div className="px-3 pt-3 shrink-0">
           <Link href="/students">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full justify-start gap-2 h-8 text-xs font-medium rounded-lg border-0 hover:opacity-90"
-              style={{ backgroundColor: accentColor, color: '#fff' }}
+            <div
+              className="w-full flex items-center justify-start gap-2 h-8 px-3 text-xs font-medium rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
+              style={{ backgroundColor: accentColor, color: '#ffffff' }}
               data-testid="button-quick-add-student"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Student
-            </Button>
+            </div>
           </Link>
         </div>
       )}
