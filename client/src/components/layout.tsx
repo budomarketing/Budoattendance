@@ -372,10 +372,10 @@ export default function Layout({ children }: LayoutProps) {
           <Link href="/students">
             <div
               className="w-full flex items-center justify-start gap-2 h-8 px-3 text-xs font-medium rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
-              style={{ backgroundColor: accentColor, color: '#ffffff' }}
+              style={{ backgroundColor: branding.accent || branding.primary || '#16A34A', color: branding.accentContrast || '#ffffff' }}
               data-testid="button-quick-add-student"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-3.5 h-3.5" style={{ color: branding.accentContrast || '#ffffff' }} />
               Add Student
             </div>
           </Link>
