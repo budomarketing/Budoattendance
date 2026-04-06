@@ -1,4 +1,4 @@
-const CACHE_NAME = 'budo-attendance-v7';
+const CACHE_NAME = 'budo-attendance-v8';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
