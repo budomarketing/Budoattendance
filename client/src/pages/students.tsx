@@ -635,7 +635,7 @@ function LeadershipTab() {
 const studentSchema = z.object({
   firstName: z.string().min(2, "First name is required"),
   lastName: z.string().min(2, "Last name is required"),
-  enrollmentNumber: z.string().min(2, "Enrollment Number is required"),
+  enrollmentNumber: z.string().optional().nullable().or(z.literal("")),
   email: z.string().email("Invalid email address"),
   secondaryEmail: z.string().email("Invalid email address").optional().nullable().or(z.literal("")),
   dateOfBirth: z.string().optional().nullable(),
@@ -1100,7 +1100,7 @@ export default function Students() {
                       <FormItem>
                         <FormLabel>Enrollment No.</FormLabel>
                         <FormControl>
-                          <Input placeholder="ST-2025-001" {...field} />
+                          <Input placeholder="Auto-generated if left blank" {...field} value={field.value || ""} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

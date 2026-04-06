@@ -465,6 +465,27 @@ export async function registerRoutes(
       const userId = getUserId(req);
       const body = sanitizeBody(req.body);
       const data = insertStudentSchema.omit({ userId: true }).parse(body);
+
+      if (!data.enrollmentNumber || data.enrollmentNumber.trim() === "") {
+        const profile = await storage.getSchoolProfile(userId);
+        const schoolName = profile?.schoolName || "School";
+        const initials = schoolName
+          .split(/\s+/)
+          .map((w: string) => w.charAt(0).toUpperCase())
+          .join("")
+          .slice(0, 4);
+        const allStudents = await storage.getStudents(userId);
+        const prefix = initials + "-";
+        let maxNum = 0;
+        for (const s of allStudents) {
+          if (s.enrollmentNumber?.startsWith(prefix)) {
+            const num = parseInt(s.enrollmentNumber.slice(prefix.length), 10);
+            if (!isNaN(num) && num > maxNum) maxNum = num;
+          }
+        }
+        data.enrollmentNumber = prefix + String(maxNum + 1).padStart(4, "0");
+      }
+
       const student = await storage.createStudent(userId, data);
       try { await trackEvent(userId, userId, EVENT_TYPES.ADD_STUDENT); } catch {}
       res.status(201).json(student);
