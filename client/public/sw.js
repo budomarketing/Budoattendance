@@ -1,4 +1,4 @@
-const CACHE_NAME = 'budo-attendance-v8';
+const CACHE_NAME = 'budo-attendance-v9';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -41,12 +41,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const isHashedAsset =
+    url.pathname.startsWith('/assets/') &&
+    (url.pathname.endsWith('.js') || url.pathname.endsWith('.css'));
+
+  if (isHashedAsset) {
+    event.respondWith(
+      fetch(event.request).then((networkResponse) => {
+        if (networkResponse.ok) {
+          const clone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return networkResponse;
+      }).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   const shouldCache =
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname === '/manifest.json' ||
-    url.pathname.endsWith('.js') ||
-    url.pathname.endsWith('.css') ||
     url.pathname.endsWith('.svg') ||
     url.pathname.endsWith('.png') ||
     url.pathname.endsWith('.woff2');
@@ -60,9 +75,7 @@ self.addEventListener('fetch', (event) => {
               cache.put(event.request, networkResponse.clone());
             }
             return networkResponse;
-          }).catch(() => {
-            return cachedResponse;
-          });
+          }).catch(() => cachedResponse);
 
           return cachedResponse || fetchPromise;
         });
