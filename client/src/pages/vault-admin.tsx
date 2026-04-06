@@ -313,7 +313,7 @@ export default function VaultAdmin() {
         <div>
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={() => window.history.back()} data-testid="button-back"><ArrowLeft className="h-5 w-5" /></Button>
-            <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Owner Compliance</h1>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-tight">Vault Admin</h1>
           </div>
           <p className="text-muted-foreground">Manage documents, categories, and compliance</p>
         </div>

@@ -582,7 +582,7 @@ export default function OwnerDashboard() {
           <Card>
             <CardContent className="pt-6">
               <p className="text-center text-muted-foreground">
-                You do not have permission to access the Owner Dashboard.
+                You do not have permission to access Owner Compliance.
               </p>
             </CardContent>
           </Card>
