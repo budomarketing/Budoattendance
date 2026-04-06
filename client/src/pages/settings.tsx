@@ -2305,12 +2305,8 @@ export default function Settings() {
   const [styleRequirementsCache, setStyleRequirementsCache] = useState<BeltRequirement[]>([]);
   const [savingBeltRank, setSavingBeltRank] = useState(false);
 
-  // Drag and drop sensors for belt reordering
   const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
   );
 
   const handleBeltDragEnd = async (event: DragEndEvent) => {
