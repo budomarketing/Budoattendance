@@ -199,7 +199,7 @@ export default function Layout({ children }: LayoutProps) {
   const ownerItems: NavItem[] = [
     { name: "Owner Dashboard", href: "/owner-dashboard", icon: Crown, permission: "owner_dashboard.view", feature: "oos.full" },
     { name: "Vault", href: "/vault", icon: FolderLock, permission: "vault.view" },
-    { name: "Vault Admin", href: "/vault-admin", icon: ShieldAlert, permission: "vault.manage" },
+    { name: "Owner Compliance", href: "/vault-admin", icon: ShieldAlert, permission: "vault.manage" },
   ];
 
   const filteredOverview = filterByPermissionAndFeature(overviewItems);
