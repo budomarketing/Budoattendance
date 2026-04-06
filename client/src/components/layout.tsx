@@ -371,8 +371,9 @@ export default function Layout({ children }: LayoutProps) {
         <div className="px-3 pt-3 shrink-0">
           <Link href="/students">
             <Button
+              variant="ghost"
               size="sm"
-              className="w-full justify-start gap-2 h-8 text-xs font-medium rounded-lg"
+              className="w-full justify-start gap-2 h-8 text-xs font-medium rounded-lg border-0 hover:opacity-90"
               style={{ backgroundColor: accentColor, color: '#fff' }}
               data-testid="button-quick-add-student"
             >
