@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, Shield, Check, X, RotateCcw, Key, Copy, CheckCircle, ArrowLeft } from "lucide-react";
+import { Plus, MoreVertical, Pencil, Trash, Users as UsersIcon, Mail, Phone, Loader2, Shield, Check, X, RotateCcw, Key, Copy, CheckCircle, ArrowLeft, Send } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { useStore } from "@/lib/store";
@@ -77,6 +77,7 @@ export default function UsersPage() {
   const [credentialsDialog, setCredentialsDialog] = useState<{ open: boolean; email: string; password: string }>({ open: false, email: '', password: '' });
   const [creatingAccount, setCreatingAccount] = useState<string | null>(null);
   const [copied, setCopied] = useState<'email' | 'password' | 'both' | null>(null);
+  const [sendInvite, setSendInvite] = useState(true);
 
   const [formData, setFormData] = useState({
     firstName: "",
@@ -142,6 +143,7 @@ export default function UsersPage() {
         locations: [],
         permissions: [...ROLE_PERMISSIONS.staff],
       });
+      setSendInvite(true);
     }
     setIsDialogOpen(true);
   };
@@ -214,12 +216,64 @@ export default function UsersPage() {
       );
 
       if (response.ok) {
+        const newStaff = await response.json();
         await fetchUsers();
-        setIsDialogOpen(false);
-        toast({
-          title: editingUser ? "User Updated" : "User Added",
-          description: `${formData.firstName} ${formData.lastName} has been ${editingUser ? 'updated' : 'added'}.`,
-        });
+
+        if (!editingUser && sendInvite) {
+          if (!newStaff.id) {
+            setIsDialogOpen(false);
+            toast({
+              title: "User Added (Invite Failed)",
+              description: `${formData.firstName} was added but the invite couldn't be sent automatically. Use "Send Invite" from the menu.`,
+              variant: "destructive",
+            });
+            return;
+          }
+        }
+
+        if (!editingUser && sendInvite && newStaff.id) {
+          try {
+            const accountRes = await fetch(`/api/staff/${newStaff.id}/create-account`, {
+              method: 'POST',
+            });
+            if (accountRes.ok) {
+              const accountData = await accountRes.json();
+              setIsDialogOpen(false);
+              setCredentialsDialog({
+                open: true,
+                email: accountData.email,
+                password: accountData.tempPassword,
+              });
+              toast({
+                title: "Invite Sent",
+                description: accountData.emailSent 
+                  ? `${formData.firstName} ${formData.lastName} has been invited and credentials emailed.`
+                  : `${formData.firstName} ${formData.lastName} has been added. Share the credentials shown below.`,
+              });
+            } else {
+              const errData = await accountRes.json().catch(() => ({}));
+              setIsDialogOpen(false);
+              toast({
+                title: "User Added (Invite Failed)",
+                description: errData.message || `${formData.firstName} was added but the login account couldn't be created. Use "Send Invite" from the menu to try again.`,
+                variant: "destructive",
+              });
+            }
+          } catch {
+            setIsDialogOpen(false);
+            toast({
+              title: "User Added (Invite Failed)",
+              description: `${formData.firstName} was added but the invite couldn't be sent. Use "Send Invite" from the menu to try again.`,
+              variant: "destructive",
+            });
+          }
+        } else {
+          setIsDialogOpen(false);
+          toast({
+            title: editingUser ? "User Updated" : "User Added",
+            description: `${formData.firstName} ${formData.lastName} has been ${editingUser ? 'updated' : 'added'}.`,
+          });
+        }
       } else {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.message || 'Failed to save');
@@ -394,15 +448,15 @@ export default function UsersPage() {
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button onClick={() => handleOpenDialog()} data-testid="button-add-user">
-              <Plus className="w-4 h-4 mr-2" />
-              Add User
+              <Send className="w-4 h-4 mr-2" />
+              Invite User
             </Button>
           </DialogTrigger>
           <DialogContent className="w-[95vw] sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>{editingUser ? "Edit User" : "Add New User"}</DialogTitle>
+              <DialogTitle>{editingUser ? "Edit User" : "Invite Team Member"}</DialogTitle>
               <DialogDescription>
-                {editingUser ? "Update user details and location assignments." : "Add a new staff member to your school."}
+                {editingUser ? "Update user details and location assignments." : "Add a new team member and send them login credentials."}
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
@@ -566,12 +620,31 @@ export default function UsersPage() {
                 </div>
                 <p className="text-xs text-muted-foreground">Click to toggle location assignments</p>
               </div>
+              {!editingUser && (
+                <div className="flex items-start gap-3 p-3 border rounded-md bg-muted/20">
+                  <Checkbox
+                    id="send-invite"
+                    checked={sendInvite}
+                    onCheckedChange={(checked) => setSendInvite(!!checked)}
+                    data-testid="checkbox-send-invite"
+                  />
+                  <div className="grid gap-0.5 leading-none">
+                    <label htmlFor="send-invite" className="text-sm font-medium cursor-pointer flex items-center gap-2">
+                      <Send className="w-3.5 h-3.5" />
+                      Send login invite
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      Create a login account and email credentials to this person
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
               <Button onClick={handleSave} disabled={saving} data-testid="button-save-user">
                 {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                {editingUser ? "Update" : "Add"} User
+                {editingUser ? "Update" : sendInvite ? "Invite" : "Add"} User
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -632,8 +705,8 @@ export default function UsersPage() {
           ) : filteredUsers.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
               <UsersIcon className="w-12 h-12 mx-auto mb-4 opacity-20" />
-              <p>No staff members found</p>
-              <p className="text-sm">Add your first user to get started</p>
+              <p>No team members yet</p>
+              <p className="text-sm">Invite your first team member to get started</p>
             </div>
           ) : (
             <div className="overflow-x-auto -mx-6 px-6">
@@ -732,9 +805,9 @@ export default function UsersPage() {
                               {creatingAccount === user.id ? (
                                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                               ) : (
-                                <Key className="w-4 h-4 mr-2" />
+                                <Send className="w-4 h-4 mr-2" />
                               )}
-                              Create Account
+                              Send Invite
                             </DropdownMenuItem>
                             <DropdownMenuItem 
                               onClick={() => handleResetPassword(user)}
