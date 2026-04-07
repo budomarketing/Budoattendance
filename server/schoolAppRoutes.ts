@@ -1,6 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { db } from "./db";
-import { schoolProfile, appInvites, parents, parentStudents, students, classes, attendanceRecords, announcements, qrAttendanceSessions, awardTypes, studentAwards, badges, studentBadges, partnerBusinesses, studentMessages } from "@shared/schema";
+import { schoolProfile, appInvites, parents, parentStudents, students, classes, attendanceRecords, announcements, qrAttendanceSessions, awardTypes, studentAwards, badges, studentBadges, partnerBusinesses, studentMessages, trainingAssignments, trainingItems, leadershipDocuments, leadershipMembers } from "@shared/schema";
 import { eq, and, desc, sql, gte } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -28,6 +28,60 @@ function verifySchoolAppToken(req: Request, res: Response, next: NextFunction) {
 }
 
 export function registerSchoolAppRoutes(app: Express) {
+
+  app.get("/api/schools/:slug/manifest.json", async (req, res) => {
+    try {
+      const { slug } = req.params;
+      const [profile] = await db.select().from(schoolProfile)
+        .where(eq(schoolProfile.slug, slug.toLowerCase()));
+      if (!profile || !profile.appAccessEnabled) {
+        return res.status(404).json({ message: "School not found" });
+      }
+      const manifest = {
+        name: profile.schoolName || "Student App",
+        short_name: (profile.schoolName || "Student").substring(0, 12),
+        description: `${profile.schoolName} - Student & Parent App`,
+        start_url: `/${slug}`,
+        scope: `/${slug}`,
+        display: "standalone",
+        background_color: "#ffffff",
+        theme_color: profile.primaryColor || "#dc2626",
+        orientation: "any",
+        icons: [
+          {
+            src: profile.logoUrl || "/assets/icon-192.png",
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "any"
+          },
+          {
+            src: profile.logoUrl || "/assets/icon-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any"
+          },
+          {
+            src: profile.logoUrl || "/assets/icon-192.png",
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "maskable"
+          },
+          {
+            src: profile.logoUrl || "/assets/icon-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable"
+          }
+        ],
+        categories: ["education", "fitness"],
+        lang: "en"
+      };
+      res.setHeader("Content-Type", "application/manifest+json");
+      res.json(manifest);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate manifest" });
+    }
+  });
 
   // ─── Public: Get school branding by slug ───
   app.get("/api/schools/:slug/branding", async (req, res) => {
@@ -599,6 +653,103 @@ export function registerSchoolAppRoutes(app: Express) {
     } catch (error) {
       console.error("School app partner businesses error:", error);
       res.status(500).json({ message: "Failed to fetch partner businesses" });
+    }
+  });
+
+  app.get("/api/school-app/training/:studentId", verifySchoolAppToken, async (req, res) => {
+    try {
+      const { schoolId } = (req as any).appUser;
+      const { studentId } = req.params;
+      const assignments = await db.select().from(trainingAssignments)
+        .where(and(
+          eq(trainingAssignments.userId, schoolId),
+          eq(trainingAssignments.studentId, studentId),
+        ))
+        .orderBy(desc(trainingAssignments.assignedAt));
+      const items = await db.select().from(trainingItems)
+        .where(eq(trainingItems.userId, schoolId));
+      const docs = await db.select().from(leadershipDocuments)
+        .where(and(eq(leadershipDocuments.userId, schoolId), eq(leadershipDocuments.isActive, 1)));
+      const membership = await db.select().from(leadershipMembers)
+        .where(and(
+          eq(leadershipMembers.userId, schoolId),
+          eq(leadershipMembers.studentId, studentId),
+          eq(leadershipMembers.status, "active"),
+        ));
+      const result = assignments.map(a => ({
+        id: a.id,
+        title: a.customTitle || items.find(i => i.id === a.trainingItemId)?.title || "Training",
+        status: a.status,
+        customMessage: a.customMessage,
+        dueDate: a.dueDate,
+        assignedAt: a.assignedAt,
+        completedAt: a.completedAt,
+      }));
+      res.json({
+        isLeadershipMember: membership.length > 0,
+        assignments: result,
+        documents: docs.map(d => ({
+          id: d.id,
+          title: d.title,
+          description: d.description,
+          fileType: d.fileType,
+          fileName: d.fileName,
+        })),
+      });
+    } catch (error) {
+      console.error("School app training error:", error);
+      res.status(500).json({ message: "Failed to fetch training data" });
+    }
+  });
+
+  app.get("/api/school-app/training-document/:docId/download", async (req, res) => {
+    try {
+      let schoolId: string;
+      const authHeader = req.headers.authorization;
+      const queryToken = req.query.token as string;
+      const rawToken = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : queryToken;
+      if (!rawToken) return res.status(401).json({ message: "Unauthorised" });
+      try {
+        const decoded = JSON.parse(Buffer.from(rawToken, "base64").toString());
+        if (!decoded.parentId || !decoded.schoolId) return res.status(401).json({ message: "Invalid token" });
+        schoolId = decoded.schoolId;
+      } catch { return res.status(401).json({ message: "Invalid token" }); }
+      const { docId } = req.params;
+      const [doc] = await db.select().from(leadershipDocuments)
+        .where(and(eq(leadershipDocuments.id, docId), eq(leadershipDocuments.userId, schoolId)));
+      if (!doc) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+      const { objectStorageClient, ObjectStorageService, ObjectNotFoundError } = await import('./replit_integrations/object_storage/objectStorage');
+      const objectService = new ObjectStorageService();
+      try {
+        const normalizedPath = objectService.normalizeObjectEntityPath(doc.filePath);
+        let file;
+        if (normalizedPath.startsWith('/objects/')) {
+          file = await objectService.getObjectEntityFile(normalizedPath);
+        } else {
+          const bucket = objectStorageClient.bucket(process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!);
+          const objectPath = normalizedPath.startsWith('/') ? normalizedPath.slice(1) : normalizedPath;
+          file = bucket.file(objectPath);
+          const [exists] = await file.exists();
+          if (!exists) {
+            throw new ObjectNotFoundError();
+          }
+        }
+        res.setHeader('Content-Disposition', `inline; filename="${doc.fileName}"`);
+        if (doc.mimeType) {
+          res.setHeader('Content-Type', doc.mimeType);
+        }
+        await objectService.downloadObject(file, res);
+      } catch (err) {
+        if (err instanceof ObjectNotFoundError) {
+          return res.status(404).json({ message: "File not found in storage" });
+        }
+        throw err;
+      }
+    } catch (error) {
+      console.error("School app document download error:", error);
+      res.status(500).json({ message: "Failed to download document" });
     }
   });
 }

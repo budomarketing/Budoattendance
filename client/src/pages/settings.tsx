@@ -963,6 +963,7 @@ function StudentAppSettings() {
     { key: "awards", label: "Awards & Points" },
     { key: "timetable", label: "Timetable" },
     { key: "announcements", label: "Announcements" },
+    { key: "training", label: "Leadership Training" },
     { key: "partners", label: "Partner Businesses" },
   ];
 

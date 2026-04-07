@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, LogOut, Home, Calendar, BarChart3, Clock, Megaphone, User, CheckCircle2, XCircle, Download, Menu, X, QrCode, Camera, Award, Star, Trophy, Medal, Crown, Target, Zap, Flame, GraduationCap, CheckCircle, Building2, ExternalLink, MessageSquare, Share, Smartphone } from "lucide-react";
+import { Loader2, LogOut, Home, Calendar, BarChart3, Clock, Megaphone, User, CheckCircle2, XCircle, Download, Menu, X, QrCode, Camera, Award, Star, Trophy, Medal, Crown, Target, Zap, Flame, GraduationCap, CheckCircle, Building2, ExternalLink, MessageSquare, Share, Smartphone, BookOpen, FileText, Eye } from "lucide-react";
 
 interface SchoolBranding {
   schoolName: string;
@@ -203,6 +203,31 @@ export default function SchoolApp({ slug }: { slug: string }) {
       .then(data => { setBranding(data); setLoading(false); })
       .catch(() => { setNotFound(true); setLoading(false); });
   }, [slug]);
+
+  useEffect(() => {
+    const manifestUrl = `/api/schools/${slug}/manifest.json`;
+    let existingLink = document.querySelector('link[rel="manifest"]') as HTMLLinkElement;
+    const originalHref = existingLink?.href;
+    if (existingLink) {
+      existingLink.href = manifestUrl;
+    } else {
+      existingLink = document.createElement("link");
+      existingLink.rel = "manifest";
+      existingLink.href = manifestUrl;
+      document.head.appendChild(existingLink);
+    }
+    if (branding?.schoolName) {
+      document.title = branding.schoolName;
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute("content", branding.primaryColor || "#dc2626");
+      const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+      if (appleTitle) appleTitle.setAttribute("content", branding.schoolName);
+    }
+    return () => {
+      if (existingLink && originalHref) existingLink.href = originalHref;
+      document.title = "Budo Attendance";
+    };
+  }, [slug, branding]);
 
   useEffect(() => {
     if (!token) { setUser(null); setStudents([]); return; }
@@ -506,7 +531,7 @@ function StudentApp() {
     return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
 
-  const modules = branding?.enabledModules || ["dashboard", "attendance", "progress", "awards", "timetable", "announcements"];
+  const modules = branding?.enabledModules || ["dashboard", "attendance", "progress", "awards", "timetable", "announcements", "training"];
   const navItems = [
     { key: "dashboard", label: "Home", icon: Home },
     { key: "checkin", label: "Check In", icon: QrCode },
@@ -515,8 +540,9 @@ function StudentApp() {
     { key: "awards", label: "Awards", icon: Award },
     { key: "timetable", label: "Timetable", icon: Clock },
     { key: "announcements", label: "News", icon: Megaphone },
+    { key: "training", label: "Training", icon: BookOpen },
     { key: "partners", label: "Partners", icon: Building2 },
-  ].filter(n => n.key === "checkin" || modules.includes(n.key));
+  ].filter(n => n.key === "checkin" || n.key === "training" || modules.includes(n.key));
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -597,6 +623,7 @@ function StudentApp() {
         {activeTab === "awards" && <AwardsPage />}
         {activeTab === "timetable" && <TimetablePage />}
         {activeTab === "announcements" && <AnnouncementsPage />}
+        {activeTab === "training" && <TrainingPage />}
         {activeTab === "partners" && <PartnersPage />}
       </main>
 
@@ -1444,6 +1471,194 @@ function AwardsPage() {
             </TabsContent>
           </Tabs>
         </>
+      )}
+    </div>
+  );
+}
+
+function TrainingPage() {
+  const { token, students, branding } = useSchool();
+  const [selectedStudent, setSelectedStudent] = useState<string>("");
+  const [trainingData, setTrainingData] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const active = students.filter(s => s.status !== "inactive");
+    if (active.length === 1 && !selectedStudent) {
+      setSelectedStudent(active[0].id);
+    }
+  }, [students, selectedStudent]);
+
+  const fetchTraining = useCallback(async (studentId: string) => {
+    setLoading(true);
+    try {
+      const data = await schoolApi(`/api/school-app/training/${studentId}`, token);
+      setTrainingData(data);
+    } catch {
+      setTrainingData(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (selectedStudent) fetchTraining(selectedStudent);
+  }, [selectedStudent, fetchTraining]);
+
+  const handleViewDocument = (docId: string) => {
+    const tokenStr = token || "";
+    window.open(`/api/school-app/training-document/${docId}/download?token=${encodeURIComponent(tokenStr)}`, "_blank");
+  };
+
+  const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return "";
+    return new Date(dateStr).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "completed": return <Badge className="bg-green-500" data-testid={`badge-status-${status}`}>Completed</Badge>;
+      case "in_progress": return <Badge className="bg-blue-500" data-testid={`badge-status-${status}`}>In Progress</Badge>;
+      case "viewed": return <Badge className="bg-blue-400" data-testid={`badge-status-${status}`}>Viewed</Badge>;
+      case "assigned": return <Badge variant="secondary" data-testid={`badge-status-${status}`}>Assigned</Badge>;
+      default: return <Badge variant="secondary" data-testid={`badge-status-${status}`}>{status}</Badge>;
+    }
+  };
+
+  if (!selectedStudent && students.filter(s => s.status !== "inactive").length > 1) {
+    return (
+      <div className="space-y-4 pb-20 sm:pb-0">
+        <h2 className="text-lg font-bold" data-testid="text-training-title">Leadership Training</h2>
+        <Select value={selectedStudent} onValueChange={setSelectedStudent}>
+          <SelectTrigger data-testid="select-training-student">
+            <SelectValue placeholder="Choose a student..." />
+          </SelectTrigger>
+          <SelectContent>
+            {students.filter(s => s.status !== "inactive").map(s => (
+              <SelectItem key={s.id} value={s.id} data-testid={`option-training-student-${s.id}`}>
+                {s.firstName} {s.lastName}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="w-8 h-8 animate-spin" style={{ color: branding?.primaryColor }} />
+      </div>
+    );
+  }
+
+  if (!trainingData?.isLeadershipMember) {
+    return (
+      <div className="space-y-4 pb-20 sm:pb-0">
+        <h2 className="text-lg font-bold" data-testid="text-training-title">Leadership Training</h2>
+        {students.length > 1 && (
+          <Select value={selectedStudent} onValueChange={setSelectedStudent}>
+            <SelectTrigger data-testid="select-training-student">
+              <SelectValue placeholder="Choose a student..." />
+            </SelectTrigger>
+            <SelectContent>
+              {students.filter(s => s.status !== "inactive").map(s => (
+                <SelectItem key={s.id} value={s.id} data-testid={`option-training-student-${s.id}`}>
+                  {s.firstName} {s.lastName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        <Card>
+          <CardContent className="pt-6 text-center">
+            <GraduationCap className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
+            <p className="font-medium" data-testid="text-no-leadership">Not enrolled in Leadership Programme</p>
+            <p className="text-sm text-muted-foreground mt-1">Contact your instructor for more information about the leadership programme.</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 pb-20 sm:pb-0">
+      <h2 className="text-lg font-bold" data-testid="text-training-title">Leadership Training</h2>
+
+      {students.length > 1 && (
+        <Select value={selectedStudent} onValueChange={setSelectedStudent}>
+          <SelectTrigger data-testid="select-training-student">
+            <SelectValue placeholder="Choose a student..." />
+          </SelectTrigger>
+          <SelectContent>
+            {students.filter(s => s.status !== "inactive").map(s => (
+              <SelectItem key={s.id} value={s.id} data-testid={`option-training-student-${s.id}`}>
+                {s.firstName} {s.lastName}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+
+      {trainingData.documents?.length > 0 && (
+        <div>
+          <h3 className="text-sm font-semibold text-muted-foreground mb-2">Training Modules</h3>
+          <div className="space-y-2">
+            {trainingData.documents.map((doc: any) => (
+              <Card key={doc.id} data-testid={`card-training-doc-${doc.id}`}>
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-primary/10" style={{ color: branding?.primaryColor }}>
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-sm truncate" data-testid={`text-doc-title-${doc.id}`}>{doc.title}</p>
+                    {doc.description && <p className="text-xs text-muted-foreground truncate">{doc.description}</p>}
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => handleViewDocument(doc.id)} data-testid={`button-view-doc-${doc.id}`}>
+                    <Eye className="w-4 h-4 mr-1" />
+                    View
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {trainingData.assignments?.length > 0 && (
+        <div>
+          <h3 className="text-sm font-semibold text-muted-foreground mb-2">Assigned Tasks</h3>
+          <div className="space-y-2">
+            {trainingData.assignments.map((a: any) => (
+              <Card key={a.id} data-testid={`card-assignment-${a.id}`}>
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm" data-testid={`text-assignment-title-${a.id}`}>{a.title}</p>
+                      {a.customMessage && <p className="text-xs text-muted-foreground mt-1">{a.customMessage}</p>}
+                      <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
+                        <span>Assigned: {formatDate(a.assignedAt)}</span>
+                        {a.dueDate && <span>Due: {formatDate(a.dueDate)}</span>}
+                      </div>
+                    </div>
+                    {getStatusBadge(a.status)}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(!trainingData.assignments?.length && !trainingData.documents?.length) && (
+        <Card>
+          <CardContent className="pt-6 text-center">
+            <BookOpen className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
+            <p className="font-medium" data-testid="text-no-training">No training assigned yet</p>
+            <p className="text-sm text-muted-foreground mt-1">Your instructor will assign training modules when ready.</p>
+          </CardContent>
+        </Card>
       )}
     </div>
   );
