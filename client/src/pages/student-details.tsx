@@ -3291,13 +3291,25 @@ export default function StudentDetails() {
                               <SelectValue placeholder="Select training..." />
                             </SelectTrigger>
                             <SelectContent>
-                              {trainingItems.map((item) => (
-                                <SelectItem key={item.id} value={item.id}>
-                                  {item.title}
-                                </SelectItem>
-                              ))}
+                              {trainingItems.length === 0 ? (
+                                <SelectItem value="__no_items__" disabled>No training items created</SelectItem>
+                              ) : (
+                                trainingItems.map((item) => (
+                                  <SelectItem key={item.id} value={item.id}>
+                                    {item.title}
+                                  </SelectItem>
+                                ))
+                              )}
                             </SelectContent>
                           </Select>
+                          {trainingItems.length === 0 && (
+                            <p className="text-xs text-muted-foreground">
+                              No training items yet.{" "}
+                              <Link href="/leadership-settings" className="text-primary underline hover:no-underline" data-testid="link-training-settings">
+                                Create training items
+                              </Link>
+                            </p>
+                          )}
                         </div>
                         <div className="space-y-2">
                           <Label htmlFor="custom-message">Custom Message (optional)</Label>
