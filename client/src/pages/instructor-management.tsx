@@ -36,7 +36,12 @@ import {
   Calendar,
   Search,
   Clock,
-  Check
+  Check,
+  MoreHorizontal,
+  Shield,
+  Ban,
+  RotateCw,
+  Mail
 } from "lucide-react";
 import { Link } from "wouter";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -57,6 +62,8 @@ interface Instructor {
   isActive: number | null;
   lastLoginAt: string | null;
   createdAt: string | null;
+  appStatus?: string;
+  appRole?: string | null;
 }
 
 interface ClassPlan {
@@ -306,6 +313,123 @@ export default function InstructorManagement() {
   );
 }
 
+function InstructorAppAccessCard({ instructor, onSendInvite, onResendInvite, onCopyLink, onRevokeAccess, isLoading }: {
+  instructor: Instructor;
+  onSendInvite: (inst: Instructor, role?: string) => void;
+  onResendInvite: (inst: Instructor) => void;
+  onCopyLink: (inst: Instructor) => void;
+  onRevokeAccess: (inst: Instructor) => void;
+  isLoading: boolean;
+}) {
+  const { data: accessStatus } = useQuery({
+    queryKey: [`/api/admin/instructors/${instructor.id}/app-access-status`],
+    queryFn: async () => {
+      const r = await fetch(`/api/admin/instructors/${instructor.id}/app-access-status`, { credentials: 'include' });
+      if (!r.ok) return null;
+      return r.json();
+    },
+  });
+
+  const status = accessStatus?.appStatus || instructor.appStatus || "not_enabled";
+  const statusCfg = {
+    not_enabled: { label: "Not Enabled", variant: "outline" as const, color: "text-muted-foreground" },
+    invite_pending: { label: "Invite Pending", variant: "secondary" as const, color: "text-yellow-600" },
+    active: { label: "Active", variant: "default" as const, color: "text-green-600" },
+    expired: { label: "Expired", variant: "outline" as const, color: "text-orange-600" },
+    revoked: { label: "Revoked", variant: "destructive" as const, color: "text-red-600" },
+  }[status] || { label: "Unknown", variant: "outline" as const, color: "text-muted-foreground" };
+
+  const roleCfg = APP_ROLES.find(r => r.value === (accessStatus?.role || instructor.appRole)) || { label: accessStatus?.role || "—" };
+
+  return (
+    <div className="border rounded-lg p-4 space-y-3 bg-muted/20" data-testid="card-instructor-app-access">
+      <div className="flex items-center gap-2">
+        <Smartphone className="w-4 h-4" />
+        <span className="font-medium text-sm">Instructor App Access</span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        <div>
+          <p className="text-muted-foreground text-xs">App Status</p>
+          <Badge variant={statusCfg.variant} className="text-xs mt-0.5">{statusCfg.label}</Badge>
+        </div>
+        <div>
+          <p className="text-muted-foreground text-xs">App Role</p>
+          <p className="mt-0.5">{roleCfg.label}</p>
+        </div>
+        <div>
+          <p className="text-muted-foreground text-xs">Login Email</p>
+          <p className="mt-0.5 truncate">{accessStatus?.email || instructor.email}</p>
+        </div>
+        <div>
+          <p className="text-muted-foreground text-xs">Last Login</p>
+          <p className="mt-0.5">{accessStatus?.lastLoginAt ? format(new Date(accessStatus.lastLoginAt), 'dd MMM yyyy') : 'Never'}</p>
+        </div>
+        {accessStatus?.lastInviteSentAt && (
+          <div className="col-span-2">
+            <p className="text-muted-foreground text-xs">Last Invite Sent</p>
+            <p className="mt-0.5">{format(new Date(accessStatus.lastInviteSentAt), 'dd MMM yyyy, HH:mm')}</p>
+          </div>
+        )}
+        {!accessStatus?.lastInviteSentAt && status === "not_enabled" && (
+          <div className="col-span-2">
+            <p className="text-xs text-muted-foreground italic">No invite sent yet</p>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2 pt-1 border-t">
+        {isLoading ? (
+          <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+        ) : (
+          <>
+            {(status === "not_enabled" || status === "revoked" || status === "expired") && (
+              <Button size="sm" variant="default" onClick={() => onSendInvite(instructor)} data-testid="button-profile-send-invite">
+                <Send className="w-3.5 h-3.5 mr-1" />
+                {status === "not_enabled" ? "Enable & Send Invite" : "Send New Invite"}
+              </Button>
+            )}
+            {(status === "invite_pending" || status === "active") && (
+              <>
+                <Button size="sm" variant="outline" onClick={() => onCopyLink(instructor)} data-testid="button-profile-copy-link">
+                  <Copy className="w-3.5 h-3.5 mr-1" />
+                  Copy Link
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => onResendInvite(instructor)} data-testid="button-profile-resend">
+                  <RotateCw className="w-3.5 h-3.5 mr-1" />
+                  Resend
+                </Button>
+              </>
+            )}
+            {status !== "not_enabled" && status !== "revoked" && (
+              <Button size="sm" variant="ghost" className="text-red-500 hover:text-red-700" onClick={() => onRevokeAccess(instructor)} data-testid="button-profile-revoke">
+                <Ban className="w-3.5 h-3.5 mr-1" />
+                Revoke
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const APP_STATUS_CONFIG: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
+  not_enabled: { label: "Not Enabled", variant: "outline" },
+  invite_pending: { label: "Invite Pending", variant: "secondary" },
+  active: { label: "Active", variant: "default" },
+  expired: { label: "Expired", variant: "outline" },
+  revoked: { label: "Revoked", variant: "destructive" },
+};
+
+const APP_ROLES = [
+  { value: "assistant_instructor", label: "Assistant Instructor" },
+  { value: "instructor", label: "Instructor" },
+  { value: "senior_instructor", label: "Senior Instructor" },
+  { value: "head_instructor", label: "Head Instructor" },
+  { value: "admin_staff", label: "Admin Staff" },
+];
+
 function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; loading: boolean }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -314,6 +438,10 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
   const [editingInstructor, setEditingInstructor] = useState<Instructor | null>(null);
   const [selectedStaffId, setSelectedStaffId] = useState<string>('');
   const [importPassword, setImportPassword] = useState('');
+  const [showAppAccessDialog, setShowAppAccessDialog] = useState<Instructor | null>(null);
+  const [appAccessRole, setAppAccessRole] = useState("instructor");
+  const [appActionLoading, setAppActionLoading] = useState<string | null>(null);
+  const [showRevokeConfirm, setShowRevokeConfirm] = useState<Instructor | null>(null);
   const [form, setForm] = useState({
     email: '',
     password: '',
@@ -324,6 +452,99 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
     specialties: '',
     linkedStaffId: '',
   });
+
+  const handleSendInvite = async (instructor: Instructor, role?: string) => {
+    setAppActionLoading(instructor.id);
+    try {
+      const res = await fetch(`/api/admin/instructors/${instructor.id}/send-invite`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ role: role || 'instructor' }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        toast({ title: err.message || "Failed to send invite", variant: "destructive" });
+        return;
+      }
+      const data = await res.json();
+      queryClient.invalidateQueries({ queryKey: ['/api/instructors'] });
+      if (data.emailSent) {
+        toast({ title: "Invite sent", description: `Invite email sent to ${instructor.email}` });
+      } else {
+        navigator.clipboard.writeText(data.inviteUrl);
+        toast({ title: "Invite created & link copied", description: "Email could not be sent — share the copied link manually." });
+      }
+    } catch {
+      toast({ title: "Failed to send invite", variant: "destructive" });
+    }
+    setAppActionLoading(null);
+    setShowAppAccessDialog(null);
+  };
+
+  const handleResendInvite = async (instructor: Instructor) => {
+    setAppActionLoading(instructor.id);
+    try {
+      const res = await fetch(`/api/admin/instructors/${instructor.id}/resend-invite`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        toast({ title: err.message || "Failed to resend", variant: "destructive" });
+        return;
+      }
+      const data = await res.json();
+      queryClient.invalidateQueries({ queryKey: ['/api/instructors'] });
+      if (data.emailSent) {
+        toast({ title: "Invite resent", description: "A new invite email has been sent." });
+      } else {
+        navigator.clipboard.writeText(data.inviteUrl);
+        toast({ title: "Invite link regenerated & copied", description: "Email could not be sent — share the copied link manually." });
+      }
+    } catch {
+      toast({ title: "Failed to resend", variant: "destructive" });
+    }
+    setAppActionLoading(null);
+  };
+
+  const handleCopyLink = async (instructor: Instructor) => {
+    setAppActionLoading(instructor.id);
+    try {
+      const res = await fetch(`/api/admin/instructors/${instructor.id}/invite-link`, { credentials: 'include' });
+      if (!res.ok) {
+        const err = await res.json();
+        toast({ title: err.message || "Failed to get link", variant: "destructive" });
+        return;
+      }
+      const data = await res.json();
+      navigator.clipboard.writeText(data.inviteUrl);
+      toast({ title: "Invite link copied" });
+    } catch {
+      toast({ title: "Failed to copy link", variant: "destructive" });
+    }
+    setAppActionLoading(null);
+  };
+
+  const handleRevokeAccess = async (instructor: Instructor) => {
+    setAppActionLoading(instructor.id);
+    try {
+      const res = await fetch(`/api/admin/instructors/${instructor.id}/revoke-app-access`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        toast({ title: "Failed to revoke access", variant: "destructive" });
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: ['/api/instructors'] });
+      toast({ title: "App access revoked" });
+    } catch {
+      toast({ title: "Failed to revoke access", variant: "destructive" });
+    }
+    setAppActionLoading(null);
+    setShowRevokeConfirm(null);
+  };
 
   const { data: staffMembers = [] } = useQuery<StaffMember[]>({
     queryKey: ['/api/staff'],
@@ -638,6 +859,16 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
                   data-testid="input-bio"
                 />
               </div>
+              {editingInstructor && (
+                <InstructorAppAccessCard
+                  instructor={editingInstructor}
+                  onSendInvite={handleSendInvite}
+                  onResendInvite={handleResendInvite}
+                  onCopyLink={handleCopyLink}
+                  onRevokeAccess={(inst) => setShowRevokeConfirm(inst)}
+                  isLoading={appActionLoading === editingInstructor.id}
+                />
+              )}
               <DialogFooter>
                 <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-instructor">
                   {(createMutation.isPending || updateMutation.isPending) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
@@ -664,12 +895,16 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
                   <TableHead className="hidden sm:table-cell">Email</TableHead>
                   <TableHead className="hidden md:table-cell">Specialties</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>App Access</TableHead>
                   <TableHead className="hidden sm:table-cell">Last Login</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {instructors.map((instructor) => (
+                {instructors.map((instructor) => {
+                  const statusCfg = APP_STATUS_CONFIG[instructor.appStatus || "not_enabled"] || APP_STATUS_CONFIG.not_enabled;
+                  const isLoading = appActionLoading === instructor.id;
+                  return (
                   <TableRow key={instructor.id} data-testid={`row-instructor-${instructor.id}`}>
                     <TableCell className="font-medium">
                       {instructor.firstName} {instructor.lastName}
@@ -690,6 +925,65 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
                       <Badge variant={instructor.isActive ? "default" : "secondary"}>
                         {instructor.isActive ? 'Active' : 'Inactive'}
                       </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5">
+                        <Badge variant={statusCfg.variant} className="text-xs" data-testid={`badge-app-status-${instructor.id}`}>
+                          {statusCfg.label}
+                        </Badge>
+                        {instructor.appRole && (
+                          <span className="text-[10px] text-muted-foreground">
+                            {APP_ROLES.find(r => r.value === instructor.appRole)?.label || instructor.appRole}
+                          </span>
+                        )}
+                        </div>
+                        {isLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
+                        ) : (
+                          <div className="flex items-center gap-0.5">
+                            {(instructor.appStatus === "not_enabled" || instructor.appStatus === "revoked" || instructor.appStatus === "expired") && (
+                              <Button variant="ghost" size="sm" className="h-7 px-1.5"
+                                onClick={() => {
+                                  if (instructor.appStatus === "not_enabled") {
+                                    setAppAccessRole("instructor");
+                                    setShowAppAccessDialog(instructor);
+                                  } else {
+                                    handleSendInvite(instructor);
+                                  }
+                                }}
+                                title={instructor.appStatus === "not_enabled" ? "Enable App Access" : "Send New Invite"}
+                                data-testid={`button-enable-app-${instructor.id}`}>
+                                <Send className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
+                            {(instructor.appStatus === "invite_pending" || instructor.appStatus === "active") && (
+                              <>
+                                <Button variant="ghost" size="sm" className="h-7 px-1.5"
+                                  onClick={() => handleCopyLink(instructor)}
+                                  title="Copy Invite Link"
+                                  data-testid={`button-copy-link-${instructor.id}`}>
+                                  <Copy className="w-3.5 h-3.5" />
+                                </Button>
+                                <Button variant="ghost" size="sm" className="h-7 px-1.5"
+                                  onClick={() => handleResendInvite(instructor)}
+                                  title="Resend Invite"
+                                  data-testid={`button-resend-app-${instructor.id}`}>
+                                  <RotateCw className="w-3.5 h-3.5" />
+                                </Button>
+                              </>
+                            )}
+                            {instructor.appStatus && instructor.appStatus !== "not_enabled" && instructor.appStatus !== "revoked" && (
+                              <Button variant="ghost" size="sm" className="h-7 px-1.5"
+                                onClick={() => setShowRevokeConfirm(instructor)}
+                                title="Revoke Access"
+                                data-testid={`button-revoke-app-${instructor.id}`}>
+                                <Ban className="w-3.5 h-3.5 text-red-500" />
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="hidden sm:table-cell text-muted-foreground text-sm">
                       {instructor.lastLoginAt ? format(new Date(instructor.lastLoginAt), 'dd MMM yyyy') : 'Never'}
@@ -721,12 +1015,85 @@ function InstructorsTab({ instructors, loading }: { instructors: Instructor[]; l
                       </div>
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
         )}
       </CardContent>
+
+      <Dialog open={!!showAppAccessDialog} onOpenChange={(open) => { if (!open) setShowAppAccessDialog(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Enable Instructor App Access</DialogTitle>
+            <DialogDescription>
+              Set up app access for {showAppAccessDialog?.firstName} {showAppAccessDialog?.lastName} ({showAppAccessDialog?.email})
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>App Role</Label>
+              <Select value={appAccessRole} onValueChange={setAppAccessRole}>
+                <SelectTrigger data-testid="select-app-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {APP_ROLES.map(r => (
+                    <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="p-3 rounded-lg bg-muted/50 border space-y-1">
+              <p className="text-sm font-medium">What happens next:</p>
+              <ul className="text-sm text-muted-foreground space-y-0.5 list-disc list-inside">
+                <li>A secure invite link will be generated</li>
+                <li>An email will be sent if your school email is configured</li>
+                <li>The instructor can set their password using the link</li>
+                <li>The link is valid for 7 days</li>
+              </ul>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAppAccessDialog(null)}>Cancel</Button>
+            <Button
+              onClick={() => showAppAccessDialog && handleSendInvite(showAppAccessDialog, appAccessRole)}
+              disabled={appActionLoading === showAppAccessDialog?.id}
+              data-testid="button-confirm-enable-access"
+            >
+              {appActionLoading === showAppAccessDialog?.id ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4 mr-2" />
+              )}
+              Enable Access & Send Invite
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!showRevokeConfirm} onOpenChange={(open) => { if (!open) setShowRevokeConfirm(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Revoke App Access?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will revoke instructor app access for {showRevokeConfirm?.firstName} {showRevokeConfirm?.lastName}. 
+              They will no longer be able to log in to the instructor app or use existing invite links.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => showRevokeConfirm && handleRevokeAccess(showRevokeConfirm)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-revoke"
+            >
+              Revoke Access
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

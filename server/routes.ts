@@ -11015,8 +11015,26 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const instructorsList = await storage.getInstructors(userId);
-      // Remove passwords from response
-      const safeInstructors = instructorsList.map(({ password, ...rest }) => rest);
+      const allInvites = await db.select().from(instructorAppInvites)
+        .where(eq(instructorAppInvites.userId, userId))
+        .orderBy(descOrder(instructorAppInvites.createdAt));
+      const invitesByInstructor = new Map<string, typeof allInvites[0]>();
+      for (const inv of allInvites) {
+        if (inv.instructorId && !invitesByInstructor.has(inv.instructorId)) {
+          invitesByInstructor.set(inv.instructorId, inv);
+        }
+      }
+      const safeInstructors = instructorsList.map(({ password, ...rest }) => {
+        const latestInvite = invitesByInstructor.get(rest.id);
+        let appStatus = "not_enabled";
+        if (latestInvite) {
+          if (latestInvite.status === "accepted") appStatus = "active";
+          else if (latestInvite.status === "revoked") appStatus = "revoked";
+          else if (latestInvite.expiresAt && new Date(latestInvite.expiresAt) < new Date()) appStatus = "expired";
+          else appStatus = "invite_pending";
+        }
+        return { ...rest, appStatus, appRole: latestInvite?.role || null };
+      });
       res.json(safeInstructors);
     } catch (error) {
       console.error("Error fetching instructors:", error);
@@ -11095,6 +11113,201 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting instructor:", error);
       res.status(500).json({ message: "Failed to delete instructor" });
+    }
+  });
+
+  const VALID_APP_ROLES = ["assistant_instructor", "instructor", "senior_instructor", "head_instructor", "admin_staff"];
+
+  // Per-instructor app access status
+  app.get("/api/admin/instructors/:id/app-access-status", protectedRoute, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const instructor = await storage.getInstructor(userId, req.params.id);
+      if (!instructor) return res.status(404).json({ message: "Instructor not found" });
+      const invites = await db.select().from(instructorAppInvites)
+        .where(and(eq(instructorAppInvites.userId, userId), eq(instructorAppInvites.instructorId, req.params.id)))
+        .orderBy(descOrder(instructorAppInvites.createdAt));
+      const latestInvite = invites[0] || null;
+      let appStatus = "not_enabled";
+      if (latestInvite) {
+        if (latestInvite.status === "accepted") appStatus = "active";
+        else if (latestInvite.status === "revoked") appStatus = "revoked";
+        else if (latestInvite.expiresAt && new Date(latestInvite.expiresAt) < new Date()) appStatus = "expired";
+        else appStatus = "invite_pending";
+      }
+      res.json({
+        appStatus,
+        role: latestInvite?.role || "instructor",
+        email: instructor.email,
+        lastInviteSentAt: latestInvite?.createdAt || null,
+        lastLoginAt: instructor.lastLoginAt || null,
+        inviteStatus: latestInvite?.status || null,
+        inviteId: latestInvite?.id || null,
+      });
+    } catch (error) {
+      console.error("Error fetching instructor app status:", error);
+      res.status(500).json({ message: "Failed to fetch app access status" });
+    }
+  });
+
+  // Enable app access & send invite for a specific instructor
+  app.post("/api/admin/instructors/:id/send-invite", protectedRoute, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const instructor = await storage.getInstructor(userId, req.params.id);
+      if (!instructor) return res.status(404).json({ message: "Instructor not found" });
+      const profile = await storage.getSchoolProfile(userId);
+      if (!profile?.slug) return res.status(400).json({ message: "School slug not configured. Set it up in Settings first." });
+      const { role } = req.body;
+      const validRole = VALID_APP_ROLES.includes(role) ? role : "instructor";
+      const token = crypto.randomBytes(32).toString("hex");
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      if (instructor.isActive === 0) {
+        await storage.updateInstructor(userId, instructor.id, { isActive: 1 });
+      }
+      const [invite] = await db.insert(instructorAppInvites).values({
+        userId,
+        instructorId: instructor.id,
+        email: instructor.email,
+        firstName: instructor.firstName || null,
+        lastName: instructor.lastName || null,
+        role: validRole,
+        token,
+        status: "pending",
+        expiresAt,
+      }).returning();
+      const inviteUrl = `${req.protocol}://${req.get("host")}/${profile.slug}/instructor/invite/${token}`;
+      let emailSent = false;
+      try {
+        await sendStaffCredentialsEmail(
+          instructor.email,
+          instructor.firstName || "Instructor",
+          `Your instructor app invite link: ${inviteUrl}`,
+          inviteUrl,
+          profile.smtpEmail ? { smtpEmail: profile.smtpEmail, smtpPassword: profile.smtpPassword || "" } : null
+        );
+        emailSent = true;
+      } catch (e) {
+        console.error("Failed to send instructor invite email:", e);
+      }
+      res.json({ invite, inviteUrl, emailSent, token });
+    } catch (error) {
+      console.error("Error sending instructor invite:", error);
+      res.status(500).json({ message: "Failed to send invite" });
+    }
+  });
+
+  // Resend invite for a specific instructor
+  app.post("/api/admin/instructors/:id/resend-invite", protectedRoute, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const instructor = await storage.getInstructor(userId, req.params.id);
+      if (!instructor) return res.status(404).json({ message: "Instructor not found" });
+      const [existingInvite] = await db.select().from(instructorAppInvites)
+        .where(and(eq(instructorAppInvites.userId, userId), eq(instructorAppInvites.instructorId, req.params.id)))
+        .orderBy(descOrder(instructorAppInvites.createdAt))
+        .limit(1);
+      if (existingInvite && existingInvite.status === "accepted") {
+        return res.status(400).json({ message: "This instructor has already accepted their invite" });
+      }
+      const profile = await storage.getSchoolProfile(userId);
+      if (!profile?.slug) return res.status(400).json({ message: "School slug not configured" });
+      const newToken = crypto.randomBytes(32).toString("hex");
+      const newExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      if (existingInvite) {
+        await db.update(instructorAppInvites).set({ token: newToken, expiresAt: newExpiry, status: "pending" }).where(eq(instructorAppInvites.id, existingInvite.id));
+      } else {
+        await db.insert(instructorAppInvites).values({
+          userId,
+          instructorId: instructor.id,
+          email: instructor.email,
+          firstName: instructor.firstName || null,
+          lastName: instructor.lastName || null,
+          role: "instructor",
+          token: newToken,
+          status: "pending",
+          expiresAt: newExpiry,
+        });
+      }
+      const inviteUrl = `${req.protocol}://${req.get("host")}/${profile.slug}/instructor/invite/${newToken}`;
+      let emailSent = false;
+      try {
+        await sendStaffCredentialsEmail(
+          instructor.email,
+          instructor.firstName || "Instructor",
+          `Your instructor app invite link: ${inviteUrl}`,
+          inviteUrl,
+          profile.smtpEmail ? { smtpEmail: profile.smtpEmail, smtpPassword: profile.smtpPassword || "" } : null
+        );
+        emailSent = true;
+      } catch (e) {
+        console.error("Failed to resend instructor invite email:", e);
+      }
+      res.json({ success: true, inviteUrl, emailSent, token: newToken });
+    } catch (error) {
+      console.error("Error resending instructor invite:", error);
+      res.status(500).json({ message: "Failed to resend invite" });
+    }
+  });
+
+  // Get invite link for a specific instructor (generates one if needed)
+  app.get("/api/admin/instructors/:id/invite-link", protectedRoute, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const instructor = await storage.getInstructor(userId, req.params.id);
+      if (!instructor) return res.status(404).json({ message: "Instructor not found" });
+      const profile = await storage.getSchoolProfile(userId);
+      if (!profile?.slug) return res.status(400).json({ message: "School slug not configured" });
+      const [existingInvite] = await db.select().from(instructorAppInvites)
+        .where(and(
+          eq(instructorAppInvites.userId, userId),
+          eq(instructorAppInvites.instructorId, req.params.id),
+          eq(instructorAppInvites.status, "pending"),
+        ))
+        .orderBy(descOrder(instructorAppInvites.createdAt))
+        .limit(1);
+      if (existingInvite && existingInvite.expiresAt && new Date(existingInvite.expiresAt) > new Date()) {
+        const inviteUrl = `${req.protocol}://${req.get("host")}/${profile.slug}/instructor/invite/${existingInvite.token}`;
+        return res.json({ inviteUrl, token: existingInvite.token });
+      }
+      const token = crypto.randomBytes(32).toString("hex");
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      await db.insert(instructorAppInvites).values({
+        userId,
+        instructorId: instructor.id,
+        email: instructor.email,
+        firstName: instructor.firstName || null,
+        lastName: instructor.lastName || null,
+        role: "instructor",
+        token,
+        status: "pending",
+        expiresAt,
+      });
+      const inviteUrl = `${req.protocol}://${req.get("host")}/${profile.slug}/instructor/invite/${token}`;
+      res.json({ inviteUrl, token });
+    } catch (error) {
+      console.error("Error getting instructor invite link:", error);
+      res.status(500).json({ message: "Failed to get invite link" });
+    }
+  });
+
+  // Revoke instructor app access
+  app.post("/api/admin/instructors/:id/revoke-app-access", protectedRoute, requirePermission("staff.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const instructor = await storage.getInstructor(userId, req.params.id);
+      if (!instructor) return res.status(404).json({ message: "Instructor not found" });
+      await db.update(instructorAppInvites)
+        .set({ status: "revoked" })
+        .where(and(
+          eq(instructorAppInvites.userId, userId),
+          eq(instructorAppInvites.instructorId, req.params.id),
+        ));
+      await storage.updateInstructor(userId, req.params.id, { isActive: 0 });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error revoking instructor app access:", error);
+      res.status(500).json({ message: "Failed to revoke app access" });
     }
   });
 

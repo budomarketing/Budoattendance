@@ -1,0 +1,287 @@
+Update the existing Instructor Management area in our multi-tenant martial arts platform so school owners/admins can send and resend instructor app invite links directly from each instructor profile.
+
+IMPORTANT CONTEXT
+- The platform already has:
+  - multi-tenant school separation using school_id
+  - instructor profiles
+  - instructor portal
+  - a new instructor app / PWA flow being added
+- Do NOT rebuild the whole instructor system
+- Do NOT break the current instructor management UI
+- This task is specifically about adding app invite controls to instructor profiles and instructor list actions
+- Every action must respect school_id tenant boundaries
+
+GOAL
+Add a clear “Instructor App Access” section to each instructor profile, plus quick actions in the instructor list/cards, so an owner/admin can:
+1. enable instructor app access
+2. assign or view instructor app role
+3. send first invite
+4. copy invite link
+5. resend invite if the instructor needs the link again
+6. revoke app access if needed
+7. see current app invite/account status
+
+==================================================
+PART 1 — PROFILE UI CHANGES
+==================================================
+
+In each instructor profile page, add a new card/section called:
+
+Instructor App Access
+
+This section should show:
+
+- App Access Status
+  - Not Enabled
+  - Invite Pending
+  - Active
+  - Revoked
+  - Expired
+- Instructor App Role
+  - Assistant Instructor
+  - Instructor
+  - Senior Instructor
+  - Head Instructor
+  - Admin Staff
+- Login Email
+- Last Invite Sent
+- Last Login (if available)
+- Invite Status
+- Current Invite Link (only for copy action, not always fully exposed in UI if insecure)
+
+Add these action buttons in the Instructor App Access card:
+
+- Enable App Access
+- Send Invite
+- Copy Invite Link
+- Resend Invite
+- Revoke Access
+
+Behaviour rules:
+- If app access is not enabled, primary action should be Enable App Access
+- If enabled but no invite has been sent, show Send Invite
+- If invite pending, show Copy Invite Link and Resend Invite
+- If active, still allow Copy Invite Link and Resend Invite
+- If revoked, allow Re-enable / Send New Invite
+
+==================================================
+PART 2 — INSTRUCTOR LIST / CARD QUICK ACTIONS
+==================================================
+
+In the main instructor management list or instructor cards, add a lightweight App Access column or action area.
+
+For each instructor row/card, display:
+- App Status badge
+- Role badge if available
+- Quick action menu or buttons:
+  - Send Invite
+  - Copy Link
+  - Resend
+  - Revoke
+
+This should allow owners/admins to resend the app link without opening multiple screens.
+
+Keep the UI clean and practical.
+
+==================================================
+PART 3 — ENABLE APP ACCESS FLOW
+==================================================
+
+When owner/admin clicks Enable App Access:
+
+Open a modal or side panel with:
+- Instructor name
+- Email/mobile
+- App role selector
+- Optional permission summary
+- Confirm button:
+  - Enable Access
+or
+  - Enable Access & Send Invite
+
+Requirements:
+- Ensure instructor belongs to current school_id
+- Ensure only authorized owner/admin users can perform this
+- If instructor does not yet have an app auth record, create one
+- If already exists, reactivate/update as needed
+
+==================================================
+PART 4 — SEND / RESEND INVITE FLOW
+==================================================
+
+When Send Invite or Resend Invite is clicked:
+
+System should:
+1. generate a valid school-scoped instructor invite token if needed
+2. create a school-specific invite URL
+3. store invite status and sent timestamp
+4. optionally trigger existing email/SMS sending logic if available
+5. return success feedback to the UI
+
+Invite URL format should follow existing school-scoped app logic, for example:
+- /:schoolSlug/instructor/invite/:token
+
+Resend Invite rules:
+- If previous invite is still valid, either reuse it or generate a new one depending on current logic
+- If generating a new one, old token should be invalidated if required by security rules
+- Update last_invite_sent_at
+- Update invite status
+
+==================================================
+PART 5 — COPY INVITE LINK
+==================================================
+
+Add a Copy Invite Link action.
+
+Requirements:
+- Owner/admin clicks Copy Invite Link
+- System gets the current valid invite URL for that instructor and school
+- Copy it to clipboard
+- Show success toast/message:
+  “Invite link copied”
+
+If there is no valid active invite yet:
+- generate one first if allowed by current logic
+- then copy it
+
+Ensure copied link is school-scoped and instructor-specific.
+
+==================================================
+PART 6 — REVOKE ACCESS
+==================================================
+
+Add Revoke Access action.
+
+Requirements:
+- confirm action with modal
+- revoke instructor app access and/or invalidate active invite tokens depending on system design
+- update UI status to Revoked
+- instructor should no longer be able to use old invite or log in if full access revoked
+- keep audit trail if available
+
+==================================================
+PART 7 — STATUS DISPLAY
+==================================================
+
+Show useful status info clearly.
+
+Suggested badges:
+- Not Enabled
+- Invite Pending
+- Active
+- Expired
+- Revoked
+
+Suggested metadata:
+- Last invite sent at
+- Last login at
+- Role
+- Access enabled yes/no
+
+If there has never been an invite, show:
+- “No invite sent yet”
+
+==================================================
+PART 8 — BACKEND / DATA SUPPORT
+==================================================
+
+Reuse existing instructor auth/invite system if already built.
+If needed, add/extend fields like:
+
+Instructor app account:
+- id
+- school_id
+- instructor_id
+- email
+- role
+- is_active
+- last_login_at
+- created_at
+- updated_at
+
+Instructor invite:
+- id
+- school_id
+- instructor_id
+- token
+- status
+- expires_at
+- accepted_at
+- last_sent_at
+- created_by_user_id
+- revoked_at
+- created_at
+- updated_at
+
+Add logic for:
+- enable app access
+- send invite
+- resend invite
+- copy valid invite link
+- revoke access
+
+==================================================
+PART 9 — API ENDPOINTS
+==================================================
+
+Add or update endpoints as needed.
+
+Suggested admin endpoints:
+- POST /api/admin/instructors/:id/enable-app-access
+- POST /api/admin/instructors/:id/send-invite
+- POST /api/admin/instructors/:id/resend-invite
+- GET /api/admin/instructors/:id/invite-link
+- POST /api/admin/instructors/:id/revoke-app-access
+- GET /api/admin/instructors/:id/app-access-status
+
+All endpoints must:
+- validate admin/owner permissions
+- validate school_id ownership
+- block cross-tenant access
+
+==================================================
+PART 10 — SECURITY RULES
+==================================================
+
+Strictly enforce:
+- acting admin must belong to current school
+- instructor must belong to current school
+- no cross-school invite generation
+- no cross-school link copying
+- no cross-school status lookup
+- only authorized owner/admin roles can manage instructor app access
+
+Do not rely on frontend-only checks.
+
+==================================================
+PART 11 — UX REQUIREMENTS
+==================================================
+
+Keep the UI practical and fast.
+
+Requirements:
+- action buttons should be easy to find
+- use badges for status
+- show success/error toasts
+- avoid clutter
+- do not make owners/admins dig through tabs to resend a link
+- support doing this directly from instructor profile and from main instructor list
+
+Preferred UX:
+- one click to resend
+- one click to copy
+- very clear status
+
+==================================================
+PART 12 — FINAL OUTPUT
+==================================================
+
+After implementation, clearly report:
+1. what UI changes were added to instructor profiles
+2. what quick actions were added to instructor list/cards
+3. what backend endpoints were added or changed
+4. what database/schema fields were added or updated
+5. how invite link generation works
+6. how resend works
+7. how revoke works
+8. how tenant/security rules are enforced
