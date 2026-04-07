@@ -78,6 +78,8 @@ export default function UsersPage() {
   const [creatingAccount, setCreatingAccount] = useState<string | null>(null);
   const [copied, setCopied] = useState<'email' | 'password' | 'both' | null>(null);
   const [sendInvite, setSendInvite] = useState(true);
+  const [inviteLinkDialog, setInviteLinkDialog] = useState<{ open: boolean; url: string; email: string }>({ open: false, url: "", email: "" });
+  const [sendingAppInvite, setSendingAppInvite] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     firstName: "",
@@ -392,6 +394,38 @@ export default function UsersPage() {
       });
     } finally {
       setCreatingAccount(null);
+    }
+  };
+
+  const handleSendAppInvite = async (user: User) => {
+    setSendingAppInvite(user.id);
+    try {
+      const response = await fetch("/api/admin/instructor-app/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          role: user.role,
+          staffMemberId: user.id,
+        }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setInviteLinkDialog({ open: true, url: data.inviteUrl, email: user.email });
+        toast({
+          title: "Instructor App Invite Sent",
+          description: `Invite link created for ${user.firstName} ${user.lastName}`,
+        });
+      } else {
+        const err = await response.json().catch(() => ({}));
+        toast({ title: "Error", description: err.message || "Failed to send invite", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to send invite", variant: "destructive" });
+    } finally {
+      setSendingAppInvite(null);
     }
   };
 
@@ -821,6 +855,17 @@ export default function UsersPage() {
                               Reset Password
                             </DropdownMenuItem>
                             <DropdownMenuItem
+                              onClick={() => handleSendAppInvite(user)}
+                              disabled={sendingAppInvite === user.id}
+                            >
+                              {sendingAppInvite === user.id ? (
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              ) : (
+                                <Mail className="w-4 h-4 mr-2" />
+                              )}
+                              Instructor App Invite
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
                               className="text-destructive"
                               onClick={() => handleDelete(user)}
                             >
@@ -889,6 +934,38 @@ export default function UsersPage() {
               Copy All
             </Button>
             <Button onClick={() => setCredentialsDialog({ open: false, email: '', password: '' })} data-testid="button-close-credentials">
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={inviteLinkDialog.open} onOpenChange={(open) => !open && setInviteLinkDialog({ open: false, url: "", email: "" })}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Instructor App Invite</DialogTitle>
+            <DialogDescription>
+              An invite has been created for {inviteLinkDialog.email}. Share the link below or it will be emailed automatically.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            <Label>Invite Link</Label>
+            <div className="flex items-center gap-2">
+              <Input readOnly value={inviteLinkDialog.url} className="font-mono text-xs" data-testid="text-invite-url" />
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => {
+                  navigator.clipboard.writeText(inviteLinkDialog.url);
+                  toast({ title: "Copied", description: "Invite link copied to clipboard" });
+                }}
+                data-testid="button-copy-invite-url"
+              >
+                <Copy className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setInviteLinkDialog({ open: false, url: "", email: "" })} data-testid="button-close-invite-link">
               Done
             </Button>
           </DialogFooter>

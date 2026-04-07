@@ -53,6 +53,7 @@ import {
   vaultDocuments,
   prospects as prospectsTable,
   appInvites,
+  instructorAppInvites,
   partnerBusinesses,
   insertPartnerBusinessSchema,
   studentMessages,
@@ -10339,7 +10340,7 @@ export async function registerRoutes(
       res.json({
         instructor: safeInstructor,
         schoolId,
-        token: Buffer.from(JSON.stringify({ instructorId: instructor.id, schoolId })).toString('base64')
+        token: signInstructorToken({ instructorId: instructor.id, schoolId })
       });
     } catch (error) {
       console.error("Instructor login error:", error);
@@ -10623,6 +10624,350 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching instructor portal vault acknowledgements:", error);
       res.status(500).json({ message: "Failed to fetch acknowledgements" });
+    }
+  });
+
+  // =====================
+  // INSTRUCTOR APP API (new mobile-first instructor app)
+  // =====================
+
+  const INSTRUCTOR_TOKEN_SECRET = process.env.SESSION_SECRET || process.env.REPL_ID || 'budo-instructor-secret';
+
+  function signInstructorToken(payload: { instructorId: string; schoolId: string }): string {
+    const data = Buffer.from(JSON.stringify(payload)).toString('base64');
+    const sig = crypto.createHmac('sha256', INSTRUCTOR_TOKEN_SECRET).update(data).digest('base64url');
+    return `${data}.${sig}`;
+  }
+
+  function verifyInstructorTokenSignature(token: string): { instructorId: string; schoolId: string } | null {
+    const parts = token.split('.');
+    if (parts.length !== 2) return null;
+    const [data, sig] = parts;
+    const expectedSig = crypto.createHmac('sha256', INSTRUCTOR_TOKEN_SECRET).update(data).digest('base64url');
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) return null;
+    try {
+      return JSON.parse(Buffer.from(data, 'base64').toString());
+    } catch {
+      return null;
+    }
+  }
+
+  const verifyInstructorAppToken = async (req: any, res: any, next: any) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith('Bearer ')) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    try {
+      const token = authHeader.substring(7);
+      const decoded = verifyInstructorTokenSignature(token);
+      if (!decoded || !decoded.instructorId || !decoded.schoolId) {
+        return res.status(401).json({ message: "Invalid token" });
+      }
+      const instructor = await storage.getInstructor(decoded.schoolId, decoded.instructorId);
+      if (!instructor || !instructor.isActive) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+      req.instructorUser = { ...instructor, schoolId: decoded.schoolId };
+      next();
+    } catch {
+      return res.status(401).json({ message: "Invalid token" });
+    }
+  };
+
+  app.post("/api/instructor-app/login", async (req, res) => {
+    try {
+      const { email, password, schoolSlug } = req.body;
+      if (!email || !password || !schoolSlug) {
+        return res.status(400).json({ message: "Email, password, and school are required" });
+      }
+      const [profile] = await db.select().from(schoolProfile).where(eq(schoolProfile.slug, schoolSlug.toLowerCase()));
+      if (!profile) {
+        return res.status(404).json({ message: "School not found" });
+      }
+      const instructor = await storage.getInstructorByEmail(profile.userId, email);
+      if (!instructor) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+      const isValid = await bcrypt.compare(password, instructor.password);
+      if (!isValid) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+      if (!instructor.isActive) {
+        return res.status(403).json({ message: "Account is inactive" });
+      }
+      await storage.updateInstructor(profile.userId, instructor.id, { lastLoginAt: new Date().toISOString() });
+      const { password: _, ...safe } = instructor;
+      res.json({
+        instructor: safe,
+        schoolId: profile.userId,
+        token: signInstructorToken({ instructorId: instructor.id, schoolId: profile.userId }),
+      });
+    } catch (error) {
+      console.error("Instructor app login error:", error);
+      res.status(500).json({ message: "Login failed" });
+    }
+  });
+
+  app.get("/api/instructor-app/invite/:token/validate", async (req, res) => {
+    try {
+      const { token } = req.params;
+      const [invite] = await db.select().from(instructorAppInvites).where(eq(instructorAppInvites.token, token));
+      if (!invite) {
+        return res.status(404).json({ message: "Invite not found" });
+      }
+      if (invite.status !== "pending") {
+        return res.status(400).json({ message: "This invite has already been used" });
+      }
+      if (new Date(invite.expiresAt) < new Date()) {
+        return res.status(400).json({ message: "This invite has expired" });
+      }
+      const [profile] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, invite.userId));
+      res.json({
+        email: invite.email,
+        firstName: invite.firstName,
+        lastName: invite.lastName,
+        role: invite.role,
+        schoolName: profile?.schoolName || "School",
+        schoolSlug: profile?.slug,
+        logoUrl: profile?.logoUrl,
+        primaryColor: profile?.primaryColor,
+      });
+    } catch (error) {
+      console.error("Invite validation error:", error);
+      res.status(500).json({ message: "Failed to validate invite" });
+    }
+  });
+
+  app.post("/api/instructor-app/invite/:token/accept", async (req, res) => {
+    try {
+      const { token } = req.params;
+      const { password } = req.body;
+      if (!password || password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
+      const [invite] = await db.select().from(instructorAppInvites).where(eq(instructorAppInvites.token, token));
+      if (!invite || invite.status !== "pending") {
+        return res.status(400).json({ message: "Invalid or used invite" });
+      }
+      if (new Date(invite.expiresAt) < new Date()) {
+        return res.status(400).json({ message: "Invite has expired" });
+      }
+      const hashedPassword = await bcrypt.hash(password, 10);
+      let instructor = await storage.getInstructorByEmail(invite.userId, invite.email);
+      if (instructor) {
+        await storage.updateInstructor(invite.userId, instructor.id, { password: hashedPassword, isActive: 1 });
+      } else {
+        instructor = await storage.createInstructor(invite.userId, {
+          userId: invite.userId,
+          email: invite.email,
+          password: hashedPassword,
+          firstName: invite.firstName || "",
+          lastName: invite.lastName || "",
+          isActive: 1,
+          linkedStaffId: invite.staffMemberId || undefined,
+        });
+      }
+      await db.update(instructorAppInvites).set({
+        status: "accepted",
+        acceptedAt: new Date().toISOString(),
+        instructorId: instructor.id,
+      }).where(eq(instructorAppInvites.id, invite.id));
+      const [profile] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, invite.userId));
+      res.json({ success: true, schoolSlug: profile?.slug });
+    } catch (error) {
+      console.error("Invite accept error:", error);
+      res.status(500).json({ message: "Failed to accept invite" });
+    }
+  });
+
+  app.get("/api/instructor-app/dashboard", verifyInstructorAppToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const profile = await storage.getSchoolProfile(schoolId);
+      const allClasses = await storage.getClasses(schoolId);
+      const today = new Date();
+      const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      const todayName = dayNames[today.getDay()];
+      const todaysClasses = allClasses.filter(c => c.day === todayName);
+      const announcements = await storage.getAnnouncements(schoolId);
+      const activeAnnouncements = announcements.filter(a => a.status === "published").slice(0, 5);
+      const { password: _, ...safeInstructor } = req.instructorUser;
+      res.json({
+        instructor: safeInstructor,
+        school: { name: profile?.schoolName, logoUrl: profile?.logoUrl, primaryColor: profile?.primaryColor, secondaryColor: profile?.secondaryColor },
+        todaysClasses: todaysClasses.map(c => ({ id: c.id, name: c.name, time: c.time, day: c.day, duration: c.duration, location: c.location, level: c.level, enrolled: c.enrolled, capacity: c.capacity, classType: c.classType })),
+        announcements: activeAnnouncements.map(a => ({ id: a.id, title: a.title, content: a.content, createdAt: a.createdAt })),
+      });
+    } catch (error) {
+      console.error("Instructor dashboard error:", error);
+      res.status(500).json({ message: "Failed to load dashboard" });
+    }
+  });
+
+  app.get("/api/instructor-app/classes/today", verifyInstructorAppToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const allClasses = await storage.getClasses(schoolId);
+      const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      const todayName = dayNames[new Date().getDay()];
+      const todaysClasses = allClasses.filter(c => c.day === todayName);
+      res.json(todaysClasses);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to load classes" });
+    }
+  });
+
+  app.get("/api/instructor-app/classes/:id/register", verifyInstructorAppToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const cls = await storage.getClass(schoolId, req.params.id);
+      if (!cls) return res.status(404).json({ message: "Class not found" });
+      const allStudents = await storage.getStudents(schoolId);
+      const enrolled = allStudents.filter(s => cls.studentIds?.includes(s.id));
+      const todayStr = new Date().toISOString().split("T")[0];
+      const allAttendance = await storage.getAttendanceRecords(schoolId);
+      const todayAttendance = allAttendance.filter(a => a.classId === cls.id && a.date === todayStr);
+      res.json({
+        class: { id: cls.id, name: cls.name, time: cls.time, day: cls.day, location: cls.location },
+        students: enrolled.map(s => {
+          const record = todayAttendance.find(a => a.studentId === s.id);
+          return { id: s.id, firstName: s.firstName, lastName: s.lastName, rank: s.rank, beltColor: s.beltColor, status: record?.status || null };
+        }),
+      });
+    } catch (error) {
+      console.error("Register load error:", error);
+      res.status(500).json({ message: "Failed to load register" });
+    }
+  });
+
+  app.post("/api/instructor-app/classes/:id/attendance", verifyInstructorAppToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const { records } = req.body;
+      if (!Array.isArray(records)) return res.status(400).json({ message: "records array required" });
+      const cls = await storage.getClass(schoolId, req.params.id);
+      if (!cls) return res.status(404).json({ message: "Class not found" });
+      const todayStr = new Date().toISOString().split("T")[0];
+      for (const r of records) {
+        if (!r.studentId || !r.status) continue;
+        const existing = (await storage.getAttendanceRecords(schoolId)).find(
+          a => a.classId === cls.id && a.studentId === r.studentId && a.date === todayStr
+        );
+        if (existing) {
+          await storage.updateAttendanceRecord(schoolId, existing.id, { status: r.status });
+        } else {
+          await storage.createAttendanceRecord(schoolId, {
+            studentId: r.studentId,
+            classId: cls.id,
+            date: todayStr,
+            status: r.status,
+            markedBy: `instructor:${req.instructorUser.id}`,
+          });
+        }
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Attendance save error:", error);
+      res.status(500).json({ message: "Failed to save attendance" });
+    }
+  });
+
+  app.get("/api/instructor-app/students", verifyInstructorAppToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const allStudents = await storage.getStudents(schoolId);
+      const q = (req.query.q as string || "").toLowerCase();
+      const filtered = q ? allStudents.filter(s =>
+        s.firstName.toLowerCase().includes(q) || s.lastName.toLowerCase().includes(q) || (s.email && s.email.toLowerCase().includes(q))
+      ) : allStudents;
+      res.json(filtered.slice(0, 50).map(s => ({
+        id: s.id, firstName: s.firstName, lastName: s.lastName, email: s.email, rank: s.rank, beltColor: s.beltColor, status: s.status, phone: s.phone,
+      })));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to load students" });
+    }
+  });
+
+  app.get("/api/instructor-app/lesson-plans", verifyInstructorAppToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const plans = await storage.getClassPlans(schoolId);
+      res.json(plans.map(p => ({
+        id: p.id, title: p.title, description: p.description, content: p.content, category: p.category, targetInstructorId: p.targetInstructorId, createdAt: p.createdAt,
+      })));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to load lesson plans" });
+    }
+  });
+
+  app.get("/api/instructor-app/announcements", verifyInstructorAppToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const announcements = await storage.getAnnouncements(schoolId);
+      res.json(announcements.filter(a => a.status === "published").slice(0, 20).map(a => ({
+        id: a.id, title: a.title, content: a.content, createdAt: a.createdAt,
+      })));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to load announcements" });
+    }
+  });
+
+  app.post("/api/admin/instructor-app/invite", protectedRoute, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { email, firstName, lastName, role, staffMemberId } = req.body;
+      if (!email) return res.status(400).json({ message: "Email is required" });
+      const profile = await storage.getSchoolProfile(userId);
+      if (!profile?.slug) return res.status(400).json({ message: "School slug not configured" });
+      const token = crypto.randomBytes(32).toString("hex");
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const [invite] = await db.insert(instructorAppInvites).values({
+        userId,
+        staffMemberId: staffMemberId || null,
+        email,
+        firstName: firstName || null,
+        lastName: lastName || null,
+        role: role || "instructor",
+        token,
+        status: "pending",
+        expiresAt,
+      }).returning();
+      const inviteUrl = `${req.protocol}://${req.get("host")}/${profile.slug}/instructor/invite/${token}`;
+      try {
+        const emailResult = await sendStaffCredentialsEmail(
+          email,
+          firstName || "Instructor",
+          `Your invite link: ${inviteUrl}`,
+          inviteUrl,
+          profile.smtpEmail ? { smtpEmail: profile.smtpEmail, smtpPassword: profile.smtpPassword || "" } : null
+        );
+      } catch (e) {
+        console.error("Failed to send instructor invite email:", e);
+      }
+      res.json({ invite, inviteUrl });
+    } catch (error) {
+      console.error("Error creating instructor invite:", error);
+      res.status(500).json({ message: "Failed to create invite" });
+    }
+  });
+
+  app.get("/api/admin/instructor-app/invites", protectedRoute, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const invites = await db.select().from(instructorAppInvites).where(eq(instructorAppInvites.userId, userId)).orderBy(descOrder(instructorAppInvites.createdAt));
+      res.json(invites);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch invites" });
+    }
+  });
+
+  app.post("/api/admin/instructor-app/invites/:id/revoke", protectedRoute, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await db.update(instructorAppInvites).set({ status: "revoked" }).where(and(eq(instructorAppInvites.id, req.params.id), eq(instructorAppInvites.userId, userId)));
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to revoke invite" });
     }
   });
 

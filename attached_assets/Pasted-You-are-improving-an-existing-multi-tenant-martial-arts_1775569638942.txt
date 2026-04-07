@@ -1,0 +1,423 @@
+You are improving an existing multi-tenant martial arts software platform called Budo Attendance.
+
+IMPORTANT CONTEXT
+- The platform already has:
+  - school-based tenant separation using school_id
+  - an owner/admin management system
+  - an existing instructor portal
+- We are NOT rebuilding the whole system
+- We are creating a NEW mobile-first, installable instructor app experience on top of the existing instructor portal
+- This should work as a PWA for phone and desktop
+- Each school must have its own branded route and experience
+- This is for instructors, not school owners
+- Keep the current backend and school_id logic intact
+
+GOAL
+Build a school-scoped instructor app experience that is fast, mobile-first, action-based, and installable as a PWA.
+
+Each school owner should be able to enable instructor app access, send an invite link, and the instructor should be able to:
+1. open the school-specific invite link
+2. set up their password
+3. log in
+4. access a clean instructor app
+5. install it on phone or desktop
+
+DO NOT turn the current owner/admin instructor management screen into the instructor app.
+Instead, create a separate instructor app layer that uses the same backend and permissions.
+
+==================================================
+PART 1 — ROUTING
+==================================================
+
+Create these school-scoped routes:
+
+- /:schoolSlug/instructor/app
+- /:schoolSlug/instructor/login
+- /:schoolSlug/instructor/invite/:token
+
+If needed, also support:
+- /:schoolSlug/instructor
+which redirects intelligently based on auth state to either login or app
+
+School slug determines:
+- school branding
+- school context
+- school_id lookup
+- correct instructor authentication scope
+
+==================================================
+PART 2 — SCHOOL BRANDING
+==================================================
+
+Load school branding dynamically by schoolSlug before rendering the instructor app.
+
+Branding/settings to load:
+- school_name
+- logo_url
+- primary_colour
+- secondary_colour
+- welcome_message
+- app_enabled
+
+The instructor app should feel school-specific after loading.
+Use one shared codebase, not separate apps per school.
+
+==================================================
+PART 3 — INSTRUCTOR INVITE FLOW
+==================================================
+
+Build an instructor invite flow.
+
+Owner/admin side should be able to:
+- Enable Instructor App Access
+- Assign Role
+- Send Invite
+- Copy Invite Link
+- Resend Invite
+- Revoke Access
+
+Build backend/data support for instructor invites with fields like:
+- id
+- school_id
+- instructor_id
+- email_or_mobile
+- role
+- token
+- status (pending, accepted, expired, revoked)
+- expires_at
+- accepted_at
+- created_by_user_id
+- created_at
+
+Public invite flow requirements:
+1. Instructor opens /:schoolSlug/instructor/invite/:token
+2. Validate token
+3. Confirm token belongs to the same school as schoolSlug
+4. Confirm token is not expired or revoked
+5. Show school-branded setup screen
+6. Allow instructor to create password
+7. Activate instructor app account
+8. Redirect to /:schoolSlug/instructor/app
+9. Show install prompt for PWA
+
+If invite is invalid, show a clean error state:
+- “This invite link is no longer valid.”
+- “Please contact your school for a new invite.”
+
+==================================================
+PART 4 — LOGIN / AUTH
+==================================================
+
+Build a school-scoped instructor login flow.
+
+Requirements:
+- Login page is school-specific
+- No school search or dropdown required
+- School context comes from URL slug
+- Instructor logs in using their credentials
+- On success, redirect to /:schoolSlug/instructor/app
+
+Security requirements:
+- authenticated instructor must belong to that school_id
+- schoolSlug must map to that instructor’s school
+- role permissions must be checked server-side
+- no cross-school access possible
+
+==================================================
+PART 5 — INSTRUCTOR APP EXPERIENCE
+==================================================
+
+Build a NEW instructor app UI that is mobile-first and action-based.
+
+This is NOT a document portal.
+This is an execution tool used during class.
+
+Design principles:
+- fast
+- simple
+- low clutter
+- large tap targets
+- no unnecessary admin-style navigation
+- instructors may use this mid-class on a phone
+
+Use a bottom navigation layout:
+- Home
+- Classes
+- Students
+- Plans
+- More
+
+==================================================
+PART 6 — MVP SCREENS
+==================================================
+
+Build these instructor app MVP screens:
+
+1. HOME
+Purpose:
+- quick daily dashboard
+Content:
+- school logo and school name
+- welcome text with instructor name
+- today’s date
+- next class card
+- big primary action buttons:
+  - Start Class
+  - Take Register
+  - View Lesson Plan
+  - Add Notes
+- section for today’s classes
+- section for staff announcements / alerts
+
+2. CLASSES
+Purpose:
+- show today’s classes in a fast, usable format
+Content:
+- list of today’s classes
+- each class card shows:
+  - class name
+  - time
+  - location if relevant
+  - age group/programme if available
+  - action button: Open Register
+  - action button: View Plan
+
+3. ATTENDANCE / REGISTER
+This is the highest priority screen.
+Build this for speed.
+Requirements:
+- load student list for selected class
+- large tap targets
+- one-tap mark present
+- one-tap mark absent
+- optional late status if easy to support
+- instant visual feedback
+- avoid modal-heavy design
+- should work well on mobile
+- include save/submit action
+- include class summary counts:
+  - total
+  - present
+  - absent
+
+4. STUDENTS
+Purpose:
+- quick lookup only for MVP
+Content:
+- search input
+- student cards or list
+- quick access to:
+  - name
+  - current programme/belt if available
+  - attendance summary if easy
+  - add quick note
+Do not overbuild this screen in v1.
+
+5. PLANS
+Purpose:
+- access lesson plans quickly
+Content:
+- current/assigned plans
+- easy to read cards
+- tap into plan detail
+- optimise for readability on mobile
+- prioritise today’s or next plan
+
+6. MORE
+Content:
+- staff documents
+- timesheets
+- profile
+- change password
+- sign out
+Keep this secondary.
+
+==================================================
+PART 7 — UX RULES
+==================================================
+
+Critical UX rules:
+- Instructors should be able to reach the register in 1–2 taps max
+- Prioritise action over browsing
+- Replace passive portal feel with app feel
+- Keep top-level experience clean
+- Avoid tiny text, crowded tabs, or desktop-heavy layouts
+- Use cards, spacing, and strong hierarchy
+- Make this feel modern and practical
+
+Do NOT lead with:
+- documents
+- profile
+- timesheets
+- forms
+Those belong under “More” or secondary areas
+
+The Home screen should lead with:
+- next class
+- start class
+- register
+- lesson plan
+
+==================================================
+PART 8 — PERMISSIONS
+==================================================
+
+Support instructor role-based permissions.
+
+Initial roles:
+- Assistant Instructor
+- Instructor
+- Senior Instructor
+- Head Instructor
+- Admin Staff
+
+Permissions can be fixed or configurable, but must be enforced server-side.
+
+Minimum permission concepts:
+- can_view_classes
+- can_mark_attendance
+- can_view_students
+- can_add_student_notes
+- can_view_lesson_plans
+- can_view_grading
+- can_complete_grading
+- can_view_announcements
+
+For MVP, ensure at least:
+- Assistant Instructor can view classes, mark attendance, view lesson plans
+- Instructor can also add quick notes and view grading sheets
+- Senior Instructor / Head Instructor can have wider access
+
+==================================================
+PART 9 — PWA SUPPORT
+==================================================
+
+Make the instructor app installable as a PWA.
+
+Requirements:
+- manifest.json
+- service worker
+- app icons
+- theme colour
+- offline fallback page
+- install prompt support
+- works on mobile and desktop
+
+The installable PWA should use the new instructor app experience, not the old portal layout.
+
+If possible:
+- show an install prompt after successful first login or from Home screen
+- provide a helpful fallback instruction block for iPhone users:
+  - “Tap Share, then Add to Home Screen”
+
+==================================================
+PART 10 — API / BACKEND
+==================================================
+
+Build or extend backend endpoints as needed.
+
+Suggested endpoints:
+
+Public:
+- GET /api/public/schools/:slug
+- GET /api/public/instructor-invites/:token/validate
+- POST /api/public/instructor-invites/:token/accept
+
+Auth:
+- POST /api/instructor-auth/login
+- POST /api/instructor-auth/logout
+- POST /api/instructor-auth/request-reset
+- POST /api/instructor-auth/reset-password
+
+Instructor App:
+- GET /api/instructor-app/dashboard
+- GET /api/instructor-app/classes/today
+- GET /api/instructor-app/classes/:id/register
+- POST /api/instructor-app/classes/:id/attendance
+- GET /api/instructor-app/students/search
+- GET /api/instructor-app/lesson-plans
+- GET /api/instructor-app/announcements
+
+Owner/Admin actions:
+- POST /api/admin/instructors/:id/enable-app-access
+- POST /api/admin/instructors/:id/send-invite
+- POST /api/admin/instructor-invites/:id/resend
+- POST /api/admin/instructor-invites/:id/revoke
+
+==================================================
+PART 11 — DATA SAFETY
+==================================================
+
+Strictly enforce:
+- instructor belongs to school_id
+- school slug matches school context
+- all class/student/plan records shown must belong to same school_id
+- no cross-tenant leakage
+- backend authorization checks on every protected route
+
+==================================================
+PART 12 — BUILD APPROACH
+==================================================
+
+Implement in phases, but build cleanly.
+
+Phase 1:
+- school slug routes
+- branding loader
+- invite flow
+- login flow
+- instructor app shell
+- Home screen
+- Classes screen
+- Attendance/Register screen
+
+Phase 2:
+- Students screen
+- Plans screen
+- More screen
+- role permissions tightening
+- install prompt polish
+
+Phase 3:
+- grading sheets
+- deeper notes
+- timesheet polish
+- offline improvements
+
+==================================================
+PART 13 — DESIGN STYLE
+==================================================
+
+Use a clean, modern, professional style.
+It should feel better than a generic admin portal.
+
+Style goals:
+- mobile-first
+- soft cards
+- clear spacing
+- modern typography hierarchy
+- strong CTA buttons
+- practical for live class use
+- minimal friction
+- no clutter
+
+==================================================
+PART 14 — IMPORTANT CONSTRAINTS
+==================================================
+
+- Do not break the existing owner/admin system
+- Do not remove the current instructor portal yet
+- Build the new instructor app experience as a separate app layer/route
+- Reuse existing backend data where possible
+- Keep this compatible with current school_id architecture
+- Focus on a working MVP, not perfection
+
+FINAL OUTPUT
+Please implement the instructor app MVP and clearly show:
+1. which new routes were added
+2. which backend endpoints were added or changed
+3. which database/schema additions were made
+4. which screens were created
+5. how school branding is loaded
+6. how invite flow works
+7. how PWA support was added

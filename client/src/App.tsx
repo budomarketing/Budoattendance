@@ -31,6 +31,7 @@ import Announcements from "@/pages/announcements";
 import ParentPortal from "@/pages/parent-portal";
 import InstructorPortal from "@/pages/instructor-portal";
 import SchoolApp from "@/pages/school-app";
+import InstructorApp from "@/pages/instructor-app";
 import OwnerDashboard from "@/pages/owner-dashboard";
 import StaffLeave from "@/pages/staff-leave";
 import PlanRestricted from "@/pages/plan-restricted";
@@ -338,6 +339,10 @@ function AppContent() {
   const isKnownRoute = knownPrefixes.some(p => firstSegment === p || location.startsWith(p + "/"));
   if (!isKnownRoute && firstSegment.length > 1) {
     const slug = location.split("/")[1];
+    const secondSegment = location.split("/")[2];
+    if (secondSegment === "instructor") {
+      return <InstructorApp slug={slug} />;
+    }
     return <SchoolApp slug={slug} />;
   }
 

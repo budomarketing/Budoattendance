@@ -1,4 +1,4 @@
-const CACHE_NAME = 'budo-attendance-v10';
+const CACHE_NAME = 'budo-attendance-v11';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -6,6 +6,7 @@ self.addEventListener('install', (event) => {
       return cache.addAll([
         '/',
         '/manifest.json',
+        '/manifest-instructor.json',
         '/assets/icon-192.png',
         '/assets/icon-512.png',
       ]);
@@ -62,6 +63,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname === '/manifest.json' ||
+    url.pathname === '/manifest-instructor.json' ||
     url.pathname.endsWith('.svg') ||
     url.pathname.endsWith('.png') ||
     url.pathname.endsWith('.woff2');

@@ -1319,6 +1319,24 @@ export const insertInstructorSchema = createInsertSchema(instructors).omit({ id:
 export type InsertInstructor = z.infer<typeof insertInstructorSchema>;
 export type Instructor = typeof instructors.$inferSelect;
 
+export const instructorAppInvites = pgTable("instructor_app_invites", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  staffMemberId: varchar("staff_member_id"),
+  instructorId: varchar("instructor_id"),
+  email: text("email").notNull(),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  role: text("role").default("instructor"),
+  token: text("token").notNull(),
+  status: text("status").notNull().default("pending"),
+  expiresAt: text("expires_at").notNull(),
+  acceptedAt: text("accepted_at"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+
+export type InstructorAppInvite = typeof instructorAppInvites.$inferSelect;
+
 // Class Plans - documents/plans shared with instructors
 export const classPlans = pgTable("class_plans", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
