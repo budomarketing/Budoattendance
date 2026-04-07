@@ -3193,9 +3193,9 @@ export default function StudentDetails() {
                         {leadershipLevels.length === 0 && (
                           <p className="text-xs text-muted-foreground">
                             No levels set up yet.{" "}
-                            <a href="/leadership-settings" className="text-primary underline hover:no-underline" data-testid="link-leadership-settings">
+                            <Link href="/leadership-settings" className="text-primary underline hover:no-underline" data-testid="link-leadership-settings">
                               Set up leadership levels
-                            </a>
+                            </Link>
                           </p>
                         )}
                       </div>
