@@ -87,7 +87,7 @@ interface StudentItem {
   phone: string | null;
 }
 
-type AppScreen = "home" | "classes" | "students" | "plans" | "more";
+type AppScreen = "home" | "classes" | "students" | "plans" | "messages" | "more";
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
@@ -458,8 +458,9 @@ function InstructorAppMain({ slug }: { slug: string }) {
         {screen === "home" && <HomeScreen slug={slug} apiFetch={apiFetch} onOpenRegister={setRegisterClassId} onBranding={setSchoolBranding} />}
         {screen === "classes" && <ClassesScreen slug={slug} apiFetch={apiFetch} onOpenRegister={setRegisterClassId} />}
         {screen === "students" && <StudentsScreen slug={slug} apiFetch={apiFetch} />}
+        {screen === "messages" && <MessagesScreen slug={slug} apiFetch={apiFetch} primary={primary} />}
         {screen === "plans" && <PlansScreen slug={slug} apiFetch={apiFetch} onSelectPlan={setSelectedPlanId} />}
-        {screen === "more" && <MoreScreen slug={slug} onLogout={handleLogout} />}
+        {screen === "more" && <MoreScreen slug={slug} apiFetch={apiFetch} onLogout={handleLogout} onNavigate={setScreen} />}
       </div>
 
       <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-lg border-t border-gray-100 z-50 safe-area-bottom">
@@ -467,11 +468,11 @@ function InstructorAppMain({ slug }: { slug: string }) {
           {([
             { key: "home", icon: Home, label: "Home" },
             { key: "classes", icon: BookOpen, label: "Classes" },
+            { key: "messages", icon: Bell, label: "Messages" },
             { key: "students", icon: Users, label: "Students" },
-            { key: "plans", icon: ClipboardList, label: "Plans" },
             { key: "more", icon: MoreHorizontal, label: "More" },
           ] as const).map(item => {
-            const isActive = screen === item.key;
+            const isActive = screen === item.key || (item.key === "more" && screen === "plans");
             return (
               <button
                 key={item.key}
@@ -998,6 +999,97 @@ function StudentsScreen({ slug, apiFetch }: { slug: string; apiFetch: any }) {
   );
 }
 
+function MessagesScreen({ slug, apiFetch, primary }: { slug: string; apiFetch: any; primary: string }) {
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const loadMessages = useCallback(() => {
+    setLoading(true);
+    setError(false);
+    apiFetch("/api/instructor-app/announcements")
+      .then((r: Response) => r.json())
+      .then((data: Announcement[]) => setAnnouncements(data))
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
+  }, [apiFetch]);
+
+  useEffect(() => { loadMessages(); }, [loadMessages]);
+
+  if (loading) return <ScreenLoader />;
+
+  return (
+    <div className="p-5 space-y-5">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-gray-900" data-testid="text-messages-title">Messages</h1>
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: brandBg(primary, 0.1) }}>
+          <Bell className="w-5 h-5" style={{ color: primary }} />
+        </div>
+      </div>
+
+      {error ? (
+        <div className="bg-white rounded-3xl p-10 shadow-sm border border-gray-100 text-center">
+          <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+            <AlertCircle className="w-8 h-8 text-red-300" />
+          </div>
+          <p className="text-gray-900 font-semibold mb-1">Couldn't load messages</p>
+          <p className="text-gray-400 text-sm mb-4">Please check your connection and try again</p>
+          <button
+            onClick={loadMessages}
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90 active:scale-[0.98]"
+            style={{ backgroundColor: primary }}
+            data-testid="button-retry-messages"
+          >
+            Try Again
+          </button>
+        </div>
+      ) : announcements.length === 0 ? (
+        <div className="bg-white rounded-3xl p-10 shadow-sm border border-gray-100 text-center">
+          <div className="w-16 h-16 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-4">
+            <Bell className="w-8 h-8 text-gray-300" />
+          </div>
+          <p className="text-gray-900 font-semibold mb-1" data-testid="text-no-messages">No messages yet</p>
+          <p className="text-gray-400 text-sm">Messages from your school will appear here</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {announcements.map((a) => {
+            const isExpanded = expandedId === a.id;
+            const dateStr = a.createdAt ? new Date(a.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+            return (
+              <button
+                key={a.id}
+                onClick={() => setExpandedId(isExpanded ? null : a.id)}
+                className="w-full bg-white rounded-2xl p-5 shadow-sm border border-gray-100 text-left hover:shadow-md transition-all active:scale-[0.99]"
+                data-testid={`message-${a.id}`}
+              >
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5" style={{ backgroundColor: brandBg(primary, 0.08) }}>
+                    <Bell className="w-4 h-4" style={{ color: primary }} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-bold text-sm text-gray-900">{a.title}</h3>
+                      <ChevronRight className={`w-4 h-4 text-gray-300 shrink-0 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
+                    </div>
+                    {dateStr && <p className="text-xs text-gray-400 mt-1">{dateStr}</p>}
+                    {isExpanded ? (
+                      <div className="text-sm text-gray-600 mt-3 leading-relaxed whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: sanitizeHtml(a.content) }} />
+                    ) : (
+                      <p className="text-xs text-gray-500 mt-2 line-clamp-2 leading-relaxed">{a.content.replace(/<[^>]*>/g, "")}</p>
+                    )}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PlansScreen({ slug, apiFetch, onSelectPlan }: { slug: string; apiFetch: any; onSelectPlan: (id: string) => void }) {
   const [plans, setPlans] = useState<LessonPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1201,7 +1293,7 @@ function PlanDetailScreen({ slug, planId, apiFetch, onBack }: { slug: string; pl
   );
 }
 
-function MoreScreen({ slug, onLogout }: { slug: string; onLogout: () => void }) {
+function MoreScreen({ slug, apiFetch, onLogout, onNavigate }: { slug: string; apiFetch: any; onLogout: () => void; onNavigate: (screen: AppScreen) => void }) {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isIOS, setIsIOS] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
@@ -1275,6 +1367,19 @@ function MoreScreen({ slug, onLogout }: { slug: string; onLogout: () => void }) 
           )}
         </div>
       )}
+
+      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+        <button onClick={() => onNavigate("plans")} className="w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-gray-50 transition-colors active:bg-gray-100" data-testid="button-lesson-plans">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
+            <ClipboardList className="w-5 h-5 text-blue-600" />
+          </div>
+          <div className="flex-1">
+            <p className="font-semibold text-sm text-gray-900">Lesson Plans</p>
+            <p className="text-xs text-gray-400 mt-0.5">View teaching guides and materials</p>
+          </div>
+          <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
+        </button>
+      </div>
 
       <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
         <button onClick={onLogout} className="w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-red-50 transition-colors active:bg-red-100" data-testid="button-logout">
