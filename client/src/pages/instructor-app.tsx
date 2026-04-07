@@ -7,19 +7,10 @@ import {
   Download, Share, Plus, Minus, AlertCircle, PlayCircle,
   UserCheck, Smartphone, CheckCircle2, XCircle, Timer
 } from "lucide-react";
+import DOMPurify from "dompurify";
 
 function sanitizeHtml(html: string): string {
-  const div = document.createElement('div');
-  div.innerHTML = html;
-  div.querySelectorAll('script, iframe, object, embed, form, link, style').forEach(el => el.remove());
-  div.querySelectorAll('*').forEach(el => {
-    for (const attr of Array.from(el.attributes)) {
-      if (attr.name.startsWith('on') || attr.value.startsWith('javascript:')) {
-        el.removeAttribute(attr.name);
-      }
-    }
-  });
-  return div.innerHTML;
+  return DOMPurify.sanitize(html);
 }
 
 interface SchoolBranding {
