@@ -84,6 +84,7 @@ interface InstructorMessage {
   content: string;
   priority: string | null;
   targetInstructors: string[] | null;
+  readBy: string[] | null;
   publishedAt: string | null;
   expiresAt: string | null;
   createdAt: string | null;
@@ -1663,6 +1664,7 @@ function MessagesTab({ messages, instructors, loading }: { messages: InstructorM
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [showDialog, setShowDialog] = useState(false);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [form, setForm] = useState({
     title: '',
     content: '',
@@ -1693,6 +1695,48 @@ function MessagesTab({ messages, instructors, loading }: { messages: InstructorM
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      const res = await fetch(`/api/instructor-messages/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error((await res.json()).message);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/instructor-messages'] });
+      toast({ title: "Success", description: "Message updated" });
+      setShowDialog(false);
+      resetForm();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const resendMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/instructor-messages/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ publishedAt: new Date().toISOString(), readBy: [] }),
+      });
+      if (!res.ok) throw new Error((await res.json()).message);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/instructor-messages'] });
+      toast({ title: "Success", description: "Message resent — marked as unread for all instructors" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await fetch(`/api/instructor-messages/${id}`, {
@@ -1711,16 +1755,42 @@ function MessagesTab({ messages, instructors, loading }: { messages: InstructorM
   });
 
   const resetForm = () => {
+    setEditingMessageId(null);
     setForm({ title: '', content: '', priority: 'normal', targetInstructors: [], expiresAt: '' });
+  };
+
+  const openEditDialog = (msg: InstructorMessage) => {
+    setEditingMessageId(msg.id);
+    setForm({
+      title: msg.title,
+      content: msg.content,
+      priority: msg.priority || 'normal',
+      targetInstructors: msg.targetInstructors || [],
+      expiresAt: msg.expiresAt ? new Date(msg.expiresAt).toISOString().split('T')[0] : '',
+    });
+    setShowDialog(true);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createMutation.mutate({
-      ...form,
-      publishedAt: new Date().toISOString(),
-      expiresAt: form.expiresAt || null,
-    });
+    if (editingMessageId) {
+      updateMutation.mutate({
+        id: editingMessageId,
+        data: {
+          title: form.title,
+          content: form.content,
+          priority: form.priority,
+          targetInstructors: form.targetInstructors,
+          expiresAt: form.expiresAt || null,
+        },
+      });
+    } else {
+      createMutation.mutate({
+        ...form,
+        publishedAt: new Date().toISOString(),
+        expiresAt: form.expiresAt || null,
+      });
+    }
   };
 
   if (loading) {
@@ -1750,7 +1820,7 @@ function MessagesTab({ messages, instructors, loading }: { messages: InstructorM
           </DialogTrigger>
           <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Send Message to Instructors</DialogTitle>
+              <DialogTitle>{editingMessageId ? "Edit Message" : "Send Message to Instructors"}</DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
@@ -1818,9 +1888,9 @@ function MessagesTab({ messages, instructors, loading }: { messages: InstructorM
                 </div>
               </div>
               <DialogFooter>
-                <Button type="submit" disabled={createMutation.isPending} data-testid="button-send">
-                  {createMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                  Send Message
+                <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-send">
+                  {(createMutation.isPending || updateMutation.isPending) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  {editingMessageId ? "Save Changes" : "Send Message"}
                 </Button>
               </DialogFooter>
             </form>
@@ -1848,32 +1918,59 @@ function MessagesTab({ messages, instructors, loading }: { messages: InstructorM
                         )}
                       </CardDescription>
                     </div>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="sm" data-testid={`button-delete-message-${msg.id}`}>
-                          <Trash2 className="w-4 h-4 text-destructive" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Delete Message?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            This will permanently delete this message. This action cannot be undone.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => deleteMutation.mutate(msg.id)}>Delete</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => openEditDialog(msg)} data-testid={`button-edit-message-${msg.id}`} title="Edit">
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="ghost" size="sm" data-testid={`button-resend-message-${msg.id}`} title="Resend">
+                            <RotateCw className="w-4 h-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Resend Message?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will republish the message with a new timestamp and mark it as unread for all instructors.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => resendMutation.mutate(msg.id)}>Resend</AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="ghost" size="sm" data-testid={`button-delete-message-${msg.id}`} title="Delete">
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete Message?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently delete this message. This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => deleteMutation.mutate(msg.id)}>Delete</AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
-                  <div className="flex gap-4 mt-3 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap gap-4 mt-3 text-xs text-muted-foreground">
                     <span>
                       Target: {msg.targetInstructors?.length ? `${msg.targetInstructors.length} instructor(s)` : 'All'}
+                    </span>
+                    <span>
+                      Read by: {msg.readBy?.length || 0} instructor(s)
                     </span>
                     {msg.expiresAt && (
                       <span>Expires: {format(new Date(msg.expiresAt), 'dd MMM yyyy')}</span>
