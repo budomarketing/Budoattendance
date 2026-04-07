@@ -1110,6 +1110,7 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
     description: '',
     category: 'general',
     content: '',
+    sections: [] as { name: string; content: string }[],
     targetInstructors: [] as string[],
     isPublished: 1,
     fileName: '',
@@ -1202,17 +1203,20 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
   });
 
   const resetForm = () => {
-    setForm({ title: '', description: '', category: 'general', content: '', targetInstructors: [], isPublished: 1, fileName: '', filePath: '', fileSize: 0, mimeType: '' });
+    setForm({ title: '', description: '', category: 'general', content: '', sections: [], targetInstructors: [], isPublished: 1, fileName: '', filePath: '', fileSize: 0, mimeType: '' });
     setSelectedFile(null);
   };
 
   const handleEdit = (plan: ClassPlan) => {
     setEditingPlan(plan);
+    let parsedSections: { name: string; content: string }[] = [];
+    try { if (plan.sections) parsedSections = JSON.parse(plan.sections); } catch {}
     setForm({
       title: plan.title,
       description: plan.description || '',
       category: plan.category || 'general',
       content: plan.content || '',
+      sections: parsedSections,
       targetInstructors: plan.targetInstructors || [],
       isPublished: plan.isPublished || 1,
       fileName: '',
@@ -1277,7 +1281,8 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
         fileData = await uploadFile(selectedFile);
       }
       
-      const data = { ...form, ...fileData };
+      const sectionsJson = form.sections.length > 0 ? JSON.stringify(form.sections) : null;
+      const data = { ...form, sections: sectionsJson, ...fileData };
       
       if (editingPlan) {
         updateMutation.mutate({ id: editingPlan.id, data });
@@ -1369,13 +1374,98 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
                   data-testid="input-plan-description"
                 />
               </div>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label>Sections</Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setForm(f => ({ ...f, sections: [...f.sections, { name: '', content: '' }] }))}
+                    data-testid="button-add-section"
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1" />
+                    Add Section
+                  </Button>
+                </div>
+                {form.sections.length === 0 ? (
+                  <div className="border-2 border-dashed rounded-lg p-6 text-center text-muted-foreground text-sm">
+                    <ClipboardList className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                    <p>No sections yet. Add sections like "Warm Up", "Stretching", "Main Class"</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {form.sections.map((section, idx) => (
+                      <div key={idx} className="border rounded-lg overflow-hidden" data-testid={`section-${idx}`}>
+                        <div className="flex items-center gap-2 bg-muted/50 px-3 py-2 border-b">
+                          <div className="w-6 h-6 rounded-md bg-primary flex items-center justify-center text-white text-xs font-bold shrink-0">
+                            {idx + 1}
+                          </div>
+                          <Input
+                            value={section.name}
+                            onChange={(e) => {
+                              const updated = [...form.sections];
+                              updated[idx] = { ...updated[idx], name: e.target.value };
+                              setForm(f => ({ ...f, sections: updated }));
+                            }}
+                            placeholder="Section name (e.g. Warm Up)"
+                            className="h-8 bg-white text-sm font-medium flex-1"
+                            data-testid={`input-section-name-${idx}`}
+                          />
+                          <div className="flex gap-0.5 shrink-0">
+                            {idx > 0 && (
+                              <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0"
+                                onClick={() => {
+                                  const updated = [...form.sections];
+                                  [updated[idx - 1], updated[idx]] = [updated[idx], updated[idx - 1]];
+                                  setForm(f => ({ ...f, sections: updated }));
+                                }}
+                              >
+                                <ChevronUp className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
+                            {idx < form.sections.length - 1 && (
+                              <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0"
+                                onClick={() => {
+                                  const updated = [...form.sections];
+                                  [updated[idx], updated[idx + 1]] = [updated[idx + 1], updated[idx]];
+                                  setForm(f => ({ ...f, sections: updated }));
+                                }}
+                              >
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
+                            <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                              onClick={() => setForm(f => ({ ...f, sections: f.sections.filter((_, i) => i !== idx) }))}
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                        <Textarea
+                          value={section.content}
+                          onChange={(e) => {
+                            const updated = [...form.sections];
+                            updated[idx] = { ...updated[idx], content: e.target.value };
+                            setForm(f => ({ ...f, sections: updated }));
+                          }}
+                          placeholder="What to cover in this section..."
+                          rows={3}
+                          className="border-0 rounded-none focus-visible:ring-0 text-sm"
+                          data-testid={`input-section-content-${idx}`}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
               <div className="space-y-2">
-                <Label>Content</Label>
+                <Label>Additional Notes (optional)</Label>
                 <Textarea
                   value={form.content}
                   onChange={(e) => setForm(f => ({ ...f, content: e.target.value }))}
-                  rows={6}
-                  placeholder="Enter the class plan details, drills, techniques, etc."
+                  rows={3}
+                  placeholder="Any extra details, notes, or instructions..."
                   data-testid="input-plan-content"
                 />
               </div>
@@ -1478,7 +1568,15 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
                 {plans.map((plan) => (
                   <TableRow key={plan.id} data-testid={`row-plan-${plan.id}`}>
                     <TableCell className="font-medium">
-                      {plan.title}
+                      <div className="flex items-center gap-2">
+                        {plan.title}
+                        {(() => {
+                          try {
+                            const s = plan.sections ? JSON.parse(plan.sections) : [];
+                            return s.length > 0 ? <Badge variant="outline" className="text-xs shrink-0"><ClipboardList className="w-3 h-3 mr-1" />{s.length}</Badge> : null;
+                          } catch { return null; }
+                        })()}
+                      </div>
                       <div className="sm:hidden">
                         <Badge variant="secondary" className="text-xs mt-1">{CATEGORIES.find(c => c.value === plan.category)?.label || plan.category}</Badge>
                       </div>

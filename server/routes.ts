@@ -10894,7 +10894,7 @@ export async function registerRoutes(
       const { schoolId, id: instructorId } = req.instructorUser;
       const plans = await storage.getClassPlansForInstructor(schoolId, instructorId);
       res.json(plans.map(p => ({
-        id: p.id, title: p.title, description: p.description, content: p.content, category: p.category, targetInstructorId: p.targetInstructorId, createdAt: p.createdAt, pushedAt: p.pushedAt,
+        id: p.id, title: p.title, description: p.description, content: p.content, sections: p.sections, category: p.category, targetInstructorId: p.targetInstructorId, createdAt: p.createdAt, pushedAt: p.pushedAt,
       })));
     } catch (error) {
       res.status(500).json({ message: "Failed to load lesson plans" });

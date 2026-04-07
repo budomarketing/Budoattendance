@@ -38,6 +38,7 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     await pool.query(`ALTER TABLE school_profile ADD COLUMN IF NOT EXISTS smtp_password TEXT`);
     await pool.query(`ALTER TABLE class_plans ADD COLUMN IF NOT EXISTS pushed_at TEXT`);
     await pool.query(`ALTER TABLE class_plans ADD COLUMN IF NOT EXISTS pushed_by VARCHAR`);
+    await pool.query(`ALTER TABLE class_plans ADD COLUMN IF NOT EXISTS sections TEXT`);
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }

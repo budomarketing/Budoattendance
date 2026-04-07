@@ -67,11 +67,17 @@ interface Announcement {
   createdAt: string;
 }
 
+interface PlanSection {
+  name: string;
+  content: string;
+}
+
 interface LessonPlan {
   id: string;
   title: string;
   description: string | null;
   content: string | null;
+  sections: string | null;
   category: string | null;
   createdAt: string | null;
   pushedAt: string | null;
@@ -1064,6 +1070,12 @@ function PlansScreen({ slug, apiFetch, onSelectPlan }: { slug: string; apiFetch:
                   {p.description && <p className="text-xs text-gray-400 mt-1.5 line-clamp-2 leading-relaxed">{p.description}</p>}
                   <div className="flex items-center gap-2 mt-2.5">
                     {p.category && <span className="text-xs font-medium bg-blue-50 text-blue-600 px-2.5 py-0.5 rounded-full">{p.category}</span>}
+                    {(() => {
+                      try {
+                        const s = p.sections ? JSON.parse(p.sections) : [];
+                        return s.length > 0 ? <span className="text-xs font-medium bg-gray-100 text-gray-600 px-2.5 py-0.5 rounded-full">{s.length} section{s.length !== 1 ? 's' : ''}</span> : null;
+                      } catch { return null; }
+                    })()}
                     {p.pushedAt && <span className="text-xs text-blue-500 font-medium">Shared {new Date(p.pushedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
                     {!p.pushedAt && p.createdAt && <span className="text-xs text-gray-300">{new Date(p.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
                   </div>
@@ -1123,6 +1135,32 @@ function PlanDetailScreen({ slug, planId, apiFetch, onBack }: { slug: string; pl
           {plan.createdAt && <span className="text-xs text-gray-400">{new Date(plan.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</span>}
         </div>
         {plan.description && <p className="text-gray-600 text-sm leading-relaxed">{plan.description}</p>}
+        {(() => {
+          let parsedSections: PlanSection[] = [];
+          try { if (plan.sections) parsedSections = JSON.parse(plan.sections); } catch {}
+          if (parsedSections.length > 0) {
+            return (
+              <div className="space-y-3">
+                {parsedSections.map((section, idx) => (
+                  <div key={idx} className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div className="flex items-center gap-3 px-5 py-3.5 bg-gray-50 border-b border-gray-100">
+                      <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                        {idx + 1}
+                      </div>
+                      <h3 className="font-bold text-sm text-gray-900">{section.name}</h3>
+                    </div>
+                    {section.content && (
+                      <div className="px-5 py-4 text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">
+                        {section.content}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            );
+          }
+          return null;
+        })()}
         {plan.content && (
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 prose prose-sm max-w-none prose-headings:text-gray-900 prose-p:text-gray-600 prose-p:leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(plan.content) }} />
         )}

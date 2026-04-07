@@ -1350,6 +1350,7 @@ export const classPlans = pgTable("class_plans", {
   fileSize: integer("file_size"),
   mimeType: text("mime_type"),
   content: text("content"), // For text-based plans (optional)
+  sections: text("sections"), // JSON array of {name, content} objects
   targetClasses: text("target_classes").array(), // Class IDs this plan applies to
   targetInstructors: text("target_instructors").array(), // Specific instructor IDs (null = all)
   isPublished: integer("is_published").default(1),
