@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link, useLocation } from "wouter";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap, Download, FileText, File, ClipboardCheck, UserMinus, HeartPulse, Smartphone, Send } from "lucide-react";
-import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, beltRanksApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, locationsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor, type Location } from "@/lib/api";
+import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, beltRanksApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, locationsApi, leadershipDocumentsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor, type Location, type LeadershipDocument } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
@@ -146,6 +146,7 @@ export default function StudentDetails() {
   const [isDisableLeadershipOpen, setIsDisableLeadershipOpen] = useState(false);
   
   const [trainingItems, setTrainingItems] = useState<TrainingItem[]>([]);
+  const [leadershipDocs, setLeadershipDocs] = useState<LeadershipDocument[]>([]);
   const [trainingAssignments, setTrainingAssignments] = useState<TrainingAssignment[]>([]);
   const [loadingTraining, setLoadingTraining] = useState(false);
   const [isAssignTrainingOpen, setIsAssignTrainingOpen] = useState(false);
@@ -634,12 +635,14 @@ export default function StudentDetails() {
     if (!studentId) return;
     setLoadingTraining(true);
     try {
-      const [items, assignments] = await Promise.all([
-        trainingItemsApi.getAll(),
+      const [items, assignments, docs] = await Promise.all([
+        trainingItemsApi.getAll().catch(() => [] as TrainingItem[]),
         trainingAssignmentsApi.getForStudent(studentId),
+        leadershipDocumentsApi.getAll().catch(() => [] as LeadershipDocument[]),
       ]);
       setTrainingItems(items);
       setTrainingAssignments(assignments);
+      setLeadershipDocs(docs);
     } catch (error) {
       console.error("Failed to fetch training data:", error);
     } finally {
@@ -657,11 +660,19 @@ export default function StudentDetails() {
     if (!studentId || !selectedTrainingItemId) return;
     setAssigningTraining(true);
     try {
-      const newAssignment = await trainingAssignmentsApi.assign(studentId, {
-        trainingItemId: selectedTrainingItemId,
+      const isDoc = selectedTrainingItemId.startsWith("doc-");
+      const assignData: any = {
         customMessage: assignmentCustomMessage || undefined,
         dueDate: assignmentDueDate || undefined,
-      });
+      };
+      if (isDoc) {
+        const docId = selectedTrainingItemId.replace("doc-", "");
+        const doc = leadershipDocs.find(d => d.id === docId);
+        assignData.customTitle = doc?.title || "Training Document";
+      } else {
+        assignData.trainingItemId = selectedTrainingItemId;
+      }
+      const newAssignment = await trainingAssignmentsApi.assign(studentId, assignData);
       setTrainingAssignments(prev => [newAssignment, ...prev]);
       setIsAssignTrainingOpen(false);
       setSelectedTrainingItemId("");
@@ -3291,18 +3302,30 @@ export default function StudentDetails() {
                               <SelectValue placeholder="Select training..." />
                             </SelectTrigger>
                             <SelectContent>
-                              {trainingItems.length === 0 ? (
-                                <SelectItem value="__no_items__" disabled>No training items created</SelectItem>
-                              ) : (
-                                trainingItems.map((item) => (
-                                  <SelectItem key={item.id} value={item.id}>
-                                    {item.title}
-                                  </SelectItem>
-                                ))
+                              {leadershipDocs.length > 0 && (
+                                <>
+                                  {leadershipDocs.map((doc) => (
+                                    <SelectItem key={`doc-${doc.id}`} value={`doc-${doc.id}`}>
+                                      {doc.title}
+                                    </SelectItem>
+                                  ))}
+                                </>
+                              )}
+                              {trainingItems.length > 0 && (
+                                <>
+                                  {trainingItems.map((item) => (
+                                    <SelectItem key={item.id} value={item.id}>
+                                      {item.title}
+                                    </SelectItem>
+                                  ))}
+                                </>
+                              )}
+                              {trainingItems.length === 0 && leadershipDocs.length === 0 && (
+                                <SelectItem value="__no_items__" disabled>No training available</SelectItem>
                               )}
                             </SelectContent>
                           </Select>
-                          {trainingItems.length === 0 && (
+                          {trainingItems.length === 0 && leadershipDocs.length === 0 && (
                             <p className="text-xs text-muted-foreground">
                               No training items yet.{" "}
                               <Link href="/leadership-settings" className="text-primary underline hover:no-underline" data-testid="link-training-settings">
