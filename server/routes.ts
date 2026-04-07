@@ -10891,10 +10891,10 @@ export async function registerRoutes(
 
   app.get("/api/instructor-app/lesson-plans", verifyInstructorAppToken, async (req: any, res) => {
     try {
-      const { schoolId } = req.instructorUser;
-      const plans = await storage.getClassPlans(schoolId);
+      const { schoolId, id: instructorId } = req.instructorUser;
+      const plans = await storage.getClassPlansForInstructor(schoolId, instructorId);
       res.json(plans.map(p => ({
-        id: p.id, title: p.title, description: p.description, content: p.content, category: p.category, targetInstructorId: p.targetInstructorId, createdAt: p.createdAt,
+        id: p.id, title: p.title, description: p.description, content: p.content, category: p.category, targetInstructorId: p.targetInstructorId, createdAt: p.createdAt, pushedAt: p.pushedAt,
       })));
     } catch (error) {
       res.status(500).json({ message: "Failed to load lesson plans" });
@@ -11378,6 +11378,22 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting class plan:", error);
       res.status(500).json({ message: "Failed to delete class plan" });
+    }
+  });
+
+  app.post("/api/class-plans/:id/push", protectedRoute, requirePermission("classes.manage"), requirePlanFeature("instructor_portal"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const actorId = (req.user as any)?.id || userId;
+      const { id } = req.params;
+      const plan = await storage.getClassPlan(userId, id);
+      if (!plan) return res.status(404).json({ message: "Plan not found" });
+      if (!plan.isPublished) return res.status(400).json({ message: "Only published plans can be pushed to the instructor app" });
+      const updated = await storage.updateClassPlan(userId, id, { pushedAt: new Date().toISOString(), pushedBy: actorId } as any);
+      res.json({ success: true, pushedAt: updated.pushedAt });
+    } catch (error) {
+      console.error("Error pushing class plan:", error);
+      res.status(500).json({ message: "Failed to push class plan" });
     }
   });
 

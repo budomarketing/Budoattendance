@@ -1354,6 +1354,8 @@ export const classPlans = pgTable("class_plans", {
   targetInstructors: text("target_instructors").array(), // Specific instructor IDs (null = all)
   isPublished: integer("is_published").default(1),
   publishedAt: text("published_at"),
+  pushedAt: text("pushed_at"),
+  pushedBy: varchar("pushed_by"),
   createdBy: varchar("created_by"), // Staff member who created
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),

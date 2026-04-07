@@ -74,6 +74,7 @@ interface LessonPlan {
   content: string | null;
   category: string | null;
   createdAt: string | null;
+  pushedAt: string | null;
 }
 
 interface StudentItem {
@@ -1012,6 +1013,22 @@ function PlansScreen({ slug, apiFetch, onSelectPlan }: { slug: string; apiFetch:
 
   if (loading) return <ScreenLoader />;
 
+  const isRecentlyPushed = (pushedAt: string | null) => {
+    if (!pushedAt) return false;
+    const pushed = new Date(pushedAt).getTime();
+    const threeDaysAgo = Date.now() - 3 * 24 * 60 * 60 * 1000;
+    return pushed > threeDaysAgo;
+  };
+
+  const sortedPlans = [...plans].sort((a, b) => {
+    const aPushed = a.pushedAt ? new Date(a.pushedAt).getTime() : 0;
+    const bPushed = b.pushedAt ? new Date(b.pushedAt).getTime() : 0;
+    if (aPushed !== bPushed) return bPushed - aPushed;
+    const aCreated = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const bCreated = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return bCreated - aCreated;
+  });
+
   return (
     <div className="p-5 space-y-5">
       <div>
@@ -1019,7 +1036,7 @@ function PlansScreen({ slug, apiFetch, onSelectPlan }: { slug: string; apiFetch:
         <p className="text-sm text-gray-400 mt-0.5">Your teaching guides</p>
       </div>
 
-      {plans.length === 0 ? (
+      {sortedPlans.length === 0 ? (
         <div className="bg-white rounded-3xl p-10 shadow-sm border border-gray-100 text-center">
           <div className="w-16 h-16 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-4">
             <FileText className="w-8 h-8 text-gray-300" />
@@ -1029,24 +1046,30 @@ function PlansScreen({ slug, apiFetch, onSelectPlan }: { slug: string; apiFetch:
         </div>
       ) : (
         <div className="space-y-3">
-          {plans.map(p => (
+          {sortedPlans.map(p => (
             <button
               key={p.id}
               onClick={() => onSelectPlan(p.id)}
-              className="w-full bg-white rounded-2xl p-5 shadow-sm border border-gray-100 text-left hover:shadow-md hover:border-gray-200 transition-all active:scale-[0.98]"
+              className={`w-full rounded-2xl p-5 shadow-sm text-left hover:shadow-md transition-all active:scale-[0.98] ${isRecentlyPushed(p.pushedAt) ? 'bg-blue-50 border-2 border-blue-200 hover:border-blue-300' : 'bg-white border border-gray-100 hover:border-gray-200'}`}
               data-testid={`plan-card-${p.id}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-sm text-gray-900">{p.title}</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-bold text-sm text-gray-900">{p.title}</h3>
+                    {isRecentlyPushed(p.pushedAt) && (
+                      <span className="text-[10px] font-bold bg-blue-600 text-white px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse">NEW</span>
+                    )}
+                  </div>
                   {p.description && <p className="text-xs text-gray-400 mt-1.5 line-clamp-2 leading-relaxed">{p.description}</p>}
                   <div className="flex items-center gap-2 mt-2.5">
                     {p.category && <span className="text-xs font-medium bg-blue-50 text-blue-600 px-2.5 py-0.5 rounded-full">{p.category}</span>}
-                    {p.createdAt && <span className="text-xs text-gray-300">{new Date(p.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
+                    {p.pushedAt && <span className="text-xs text-blue-500 font-medium">Shared {new Date(p.pushedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
+                    {!p.pushedAt && p.createdAt && <span className="text-xs text-gray-300">{new Date(p.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
                   </div>
                 </div>
-                <div className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center shrink-0">
-                  <ChevronRight className="w-4 h-4 text-gray-400" />
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isRecentlyPushed(p.pushedAt) ? 'bg-blue-100' : 'bg-gray-100'}`}>
+                  <ChevronRight className={`w-4 h-4 ${isRecentlyPushed(p.pushedAt) ? 'text-blue-500' : 'text-gray-400'}`} />
                 </div>
               </div>
             </button>

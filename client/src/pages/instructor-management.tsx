@@ -1180,6 +1180,27 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
     },
   });
 
+  const pushMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/class-plans/${id}/push`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        try { throw new Error(JSON.parse(text).message); } catch (e: any) { if (e.message) throw e; throw new Error("Failed to push plan"); }
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/class-plans'] });
+      toast({ title: "Pushed to Instructor App", description: "This plan is now highlighted as new in the instructor app" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
   const resetForm = () => {
     setForm({ title: '', description: '', category: 'general', content: '', targetInstructors: [], isPublished: 1, fileName: '', filePath: '', fileSize: 0, mimeType: '' });
     setSelectedFile(null);
@@ -1449,7 +1470,7 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
                   <TableHead className="hidden sm:table-cell">Category</TableHead>
                   <TableHead className="hidden md:table-cell">Target</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="hidden sm:table-cell">Updated</TableHead>
+                  <TableHead className="hidden sm:table-cell">Pushed</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -1479,11 +1500,31 @@ function ClassPlansTab({ plans, instructors, loading }: { plans: ClassPlan[]; in
                         )}
                       </Badge>
                     </TableCell>
-                    <TableCell className="hidden sm:table-cell text-muted-foreground text-sm">
-                      {plan.updatedAt ? format(new Date(plan.updatedAt), 'dd MMM yyyy') : 'N/A'}
+                    <TableCell className="hidden sm:table-cell">
+                      {plan.pushedAt ? (
+                        <Badge variant="outline" className="text-xs text-blue-600 border-blue-200 bg-blue-50">
+                          <Send className="w-3 h-3 mr-1" />
+                          {format(new Date(plan.pushedAt), 'dd MMM')}
+                        </Badge>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Not pushed</span>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
+                      <div className="flex justify-end gap-1">
+                        {plan.isPublished ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => pushMutation.mutate(plan.id)}
+                            disabled={pushMutation.isPending}
+                            title="Push to Instructor App"
+                            data-testid={`button-push-plan-${plan.id}`}
+                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                          >
+                            <Send className="w-4 h-4" />
+                          </Button>
+                        ) : null}
                         <Button variant="ghost" size="sm" onClick={() => handleEdit(plan)} data-testid={`button-edit-plan-${plan.id}`}>
                           <Pencil className="w-4 h-4" />
                         </Button>
