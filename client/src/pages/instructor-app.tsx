@@ -79,6 +79,8 @@ interface LessonPlan {
   content: string | null;
   sections: string | null;
   category: string | null;
+  fileName: string | null;
+  filePath: boolean;
   createdAt: string | null;
   pushedAt: string | null;
 }
@@ -1076,6 +1078,7 @@ function PlansScreen({ slug, apiFetch, onSelectPlan }: { slug: string; apiFetch:
                         return s.length > 0 ? <span className="text-xs font-medium bg-gray-100 text-gray-600 px-2.5 py-0.5 rounded-full">{s.length} section{s.length !== 1 ? 's' : ''}</span> : null;
                       } catch { return null; }
                     })()}
+                    {p.filePath && <span className="text-xs font-medium bg-red-50 text-red-500 px-2.5 py-0.5 rounded-full">PDF</span>}
                     {p.pushedAt && <span className="text-xs text-blue-500 font-medium">Shared {new Date(p.pushedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
                     {!p.pushedAt && p.createdAt && <span className="text-xs text-gray-300">{new Date(p.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
                   </div>
@@ -1135,6 +1138,44 @@ function PlanDetailScreen({ slug, planId, apiFetch, onBack }: { slug: string; pl
           {plan.createdAt && <span className="text-xs text-gray-400">{new Date(plan.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</span>}
         </div>
         {plan.description && <p className="text-gray-600 text-sm leading-relaxed">{plan.description}</p>}
+        {plan.filePath && plan.fileName && (
+          <button
+            onClick={() => {
+              const token = localStorage.getItem(`instructor_${slug}_token`);
+              if (token) {
+                const link = document.createElement('a');
+                link.href = `/api/instructor-app/lesson-plans/${plan.id}/download`;
+                link.setAttribute('download', plan.fileName || 'class-plan.pdf');
+                const xhr = new XMLHttpRequest();
+                xhr.open('GET', `/api/instructor-app/lesson-plans/${plan.id}/download`, true);
+                xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+                xhr.responseType = 'blob';
+                xhr.onload = () => {
+                  if (xhr.status === 200) {
+                    const url = URL.createObjectURL(xhr.response);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = plan.fileName || 'class-plan.pdf';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }
+                };
+                xhr.send();
+              }
+            }}
+            className="w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center gap-4 hover:shadow-md transition-all active:scale-[0.98]"
+            data-testid="button-download-plan-pdf"
+          >
+            <div className="w-11 h-11 rounded-xl bg-red-50 flex items-center justify-center shrink-0">
+              <FileText className="w-5 h-5 text-red-500" />
+            </div>
+            <div className="flex-1 text-left min-w-0">
+              <p className="text-sm font-semibold text-gray-900 truncate">{plan.fileName}</p>
+              <p className="text-xs text-gray-400">Tap to download PDF</p>
+            </div>
+            <Download className="w-5 h-5 text-gray-400 shrink-0" />
+          </button>
+        )}
         {(() => {
           let parsedSections: PlanSection[] = [];
           try { if (plan.sections) parsedSections = JSON.parse(plan.sections); } catch {}

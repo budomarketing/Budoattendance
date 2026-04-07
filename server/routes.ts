@@ -10894,10 +10894,48 @@ export async function registerRoutes(
       const { schoolId, id: instructorId } = req.instructorUser;
       const plans = await storage.getClassPlansForInstructor(schoolId, instructorId);
       res.json(plans.map(p => ({
-        id: p.id, title: p.title, description: p.description, content: p.content, sections: p.sections, category: p.category, targetInstructorId: p.targetInstructorId, createdAt: p.createdAt, pushedAt: p.pushedAt,
+        id: p.id, title: p.title, description: p.description, content: p.content, sections: p.sections, category: p.category, targetInstructors: p.targetInstructors, fileName: p.fileName, filePath: p.filePath ? true : false, createdAt: p.createdAt, pushedAt: p.pushedAt,
       })));
     } catch (error) {
       res.status(500).json({ message: "Failed to load lesson plans" });
+    }
+  });
+
+  app.get("/api/instructor-app/lesson-plans/:planId/download", verifyInstructorAppToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: instructorId } = req.instructorUser;
+      const { planId } = req.params;
+      const plan = await storage.getClassPlan(schoolId, planId);
+      if (!plan) return res.status(404).json({ message: "Class plan not found" });
+      if (plan.targetInstructors && plan.targetInstructors.length > 0) {
+        if (!plan.targetInstructors.includes(instructorId)) {
+          return res.status(403).json({ message: "Access denied" });
+        }
+      }
+      if (!plan.filePath) return res.status(404).json({ message: "No file attached to this plan" });
+      const { ObjectStorageService, ObjectNotFoundError, objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
+      const objectStorageService = new ObjectStorageService();
+      let objectFile;
+      if (plan.filePath.startsWith("/objects/")) {
+        objectFile = await objectStorageService.getObjectEntityFile(plan.filePath);
+      } else if (plan.filePath.startsWith("/")) {
+        const parts = plan.filePath.slice(1).split("/");
+        const bucketName = parts[0];
+        const objectName = parts.slice(1).join("/");
+        const bucket = objectStorageClient.bucket(bucketName);
+        objectFile = bucket.file(objectName);
+        const [exists] = await objectFile.exists();
+        if (!exists) throw new ObjectNotFoundError();
+      } else {
+        throw new Error("Invalid file path format");
+      }
+      res.setHeader('Content-Disposition', `inline; filename="${plan.fileName || 'class-plan.pdf'}"`);
+      res.setHeader('Content-Type', plan.mimeType || 'application/pdf');
+      await objectStorageService.downloadObject(objectFile, res);
+    } catch (error: any) {
+      console.error("Error downloading class plan file:", error);
+      if (error?.name === "ObjectNotFoundError") return res.status(404).json({ message: "File not found" });
+      res.status(500).json({ message: "Failed to download file" });
     }
   });
 
