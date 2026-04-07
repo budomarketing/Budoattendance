@@ -10971,6 +10971,35 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/admin/instructor-app/invites/:id/resend", protectedRoute, requirePermission("staff.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const [invite] = await db.select().from(instructorAppInvites).where(and(eq(instructorAppInvites.id, req.params.id), eq(instructorAppInvites.userId, userId)));
+      if (!invite) return res.status(404).json({ message: "Invite not found" });
+      if (invite.status !== "pending") return res.status(400).json({ message: "Can only resend pending invites" });
+      const newToken = crypto.randomBytes(32).toString("hex");
+      const newExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      await db.update(instructorAppInvites).set({ token: newToken, expiresAt: newExpiry }).where(eq(instructorAppInvites.id, invite.id));
+      const profile = await storage.getSchoolProfile(userId);
+      const inviteUrl = `${req.protocol}://${req.get("host")}/${profile?.slug}/instructor/invite/${newToken}`;
+      try {
+        await sendStaffCredentialsEmail(
+          invite.email,
+          invite.firstName || "Instructor",
+          `Your invite link: ${inviteUrl}`,
+          inviteUrl,
+          profile?.smtpEmail ? { smtpEmail: profile.smtpEmail, smtpPassword: profile.smtpPassword || "" } : null
+        );
+      } catch (e) {
+        console.error("Failed to resend instructor invite email:", e);
+      }
+      res.json({ success: true, inviteUrl });
+    } catch (error) {
+      console.error("Error resending invite:", error);
+      res.status(500).json({ message: "Failed to resend invite" });
+    }
+  });
+
   // =====================
   // ADMIN INSTRUCTOR MANAGEMENT API
   // (Elite plan only - instructor_portal feature)

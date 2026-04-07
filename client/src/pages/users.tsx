@@ -80,6 +80,10 @@ export default function UsersPage() {
   const [sendInvite, setSendInvite] = useState(true);
   const [inviteLinkDialog, setInviteLinkDialog] = useState<{ open: boolean; url: string; email: string }>({ open: false, url: "", email: "" });
   const [sendingAppInvite, setSendingAppInvite] = useState<string | null>(null);
+  const [appInvites, setAppInvites] = useState<any[]>([]);
+  const [showInvites, setShowInvites] = useState(false);
+  const [loadingInvites, setLoadingInvites] = useState(false);
+  const [actioningInvite, setActioningInvite] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     firstName: "",
@@ -395,6 +399,54 @@ export default function UsersPage() {
     } finally {
       setCreatingAccount(null);
     }
+  };
+
+  const fetchAppInvites = async () => {
+    setLoadingInvites(true);
+    try {
+      const res = await fetch("/api/admin/instructor-app/invites");
+      if (res.ok) setAppInvites(await res.json());
+    } catch {}
+    setLoadingInvites(false);
+  };
+
+  useEffect(() => {
+    if (showInvites) fetchAppInvites();
+  }, [showInvites]);
+
+  const handleRevokeInvite = async (id: string) => {
+    setActioningInvite(id);
+    try {
+      const res = await fetch(`/api/admin/instructor-app/invites/${id}/revoke`, { method: "POST" });
+      if (res.ok) {
+        toast({ title: "Invite Revoked", description: "The invite has been revoked." });
+        fetchAppInvites();
+      } else {
+        toast({ title: "Error", description: "Failed to revoke invite", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to revoke invite", variant: "destructive" });
+    }
+    setActioningInvite(null);
+  };
+
+  const handleResendInvite = async (id: string) => {
+    setActioningInvite(id);
+    try {
+      const res = await fetch(`/api/admin/instructor-app/invites/${id}/resend`, { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        setInviteLinkDialog({ open: true, url: data.inviteUrl, email: "" });
+        toast({ title: "Invite Resent", description: "A new invite link has been generated and emailed." });
+        fetchAppInvites();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast({ title: "Error", description: err.message || "Failed to resend invite", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to resend invite", variant: "destructive" });
+    }
+    setActioningInvite(null);
   };
 
   const handleSendAppInvite = async (user: User) => {
@@ -882,6 +934,77 @@ export default function UsersPage() {
             </div>
           )}
         </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="cursor-pointer" onClick={() => setShowInvites(!showInvites)}>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Mail className="w-5 h-5" />
+            Instructor App Invites
+            <span className="text-sm font-normal text-muted-foreground ml-auto">
+              {showInvites ? "Hide" : "Show"}
+            </span>
+          </CardTitle>
+        </CardHeader>
+        {showInvites && (
+          <CardContent>
+            {loadingInvites ? (
+              <div className="flex justify-center py-6">
+                <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : appInvites.length === 0 ? (
+              <p className="text-center text-muted-foreground py-4 text-sm">No invites sent yet. Use the dropdown menu on a staff member to send one.</p>
+            ) : (
+              <div className="space-y-3">
+                {appInvites.map((inv: any) => (
+                  <div key={inv.id} className="flex items-center justify-between border rounded-lg p-3" data-testid={`invite-row-${inv.id}`}>
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm truncate">{inv.firstName} {inv.lastName}</p>
+                      <p className="text-xs text-muted-foreground truncate">{inv.email}</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className={`text-xs px-2 py-0.5 rounded-full ${
+                          inv.status === "pending" ? "bg-yellow-100 text-yellow-700" :
+                          inv.status === "accepted" ? "bg-green-100 text-green-700" :
+                          "bg-red-100 text-red-700"
+                        }`}>
+                          {inv.status}
+                        </span>
+                        {inv.expiresAt && new Date(inv.expiresAt) < new Date() && inv.status === "pending" && (
+                          <span className="text-xs text-red-500">Expired</span>
+                        )}
+                      </div>
+                    </div>
+                    {inv.status === "pending" && (
+                      <div className="flex items-center gap-1 shrink-0 ml-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={actioningInvite === inv.id}
+                          onClick={() => handleResendInvite(inv.id)}
+                          data-testid={`button-resend-invite-${inv.id}`}
+                        >
+                          {actioningInvite === inv.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
+                          <span className="ml-1">Resend</span>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          disabled={actioningInvite === inv.id}
+                          onClick={() => handleRevokeInvite(inv.id)}
+                          data-testid={`button-revoke-invite-${inv.id}`}
+                        >
+                          <X className="w-3 h-3" />
+                          <span className="ml-1">Revoke</span>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        )}
       </Card>
 
       <Dialog open={credentialsDialog.open} onOpenChange={(open) => setCredentialsDialog(prev => ({ ...prev, open }))}>
