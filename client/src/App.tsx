@@ -327,6 +327,7 @@ function AppContent() {
 
   const knownPrefixes = ["/", "/dashboard", "/students", "/classes", "/schools", "/users", "/reports",
     "/leaderboard", "/pending-rewards", "/badges", "/testing-candidates", "/settings", "/grading",
+    "/grading-templates", "/grading-sessions",
     "/bulk-promotions", "/vault", "/vault-admin", "/prospects", "/class-bookings", "/school-calendar", "/finance",
     "/admin", "/franchise", "/parents", "/announcements", "/owner-dashboard", "/staff-leave",
     "/instructor-management", "/leadership", "/my-training", "/owner-focus", "/owner-scorecard",
