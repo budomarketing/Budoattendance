@@ -1492,7 +1492,7 @@ export async function registerRoutes(
   app.patch("/api/school-profile", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
-      const { slug, schoolName, primaryColor, secondaryColor, accentColor, sidebarStyle, logoUrl, welcomeMessage, appAccessEnabled, enabledModules, smtpEmail, smtpPassword } = req.body;
+      const { slug, schoolName, primaryColor, secondaryColor, accentColor, sidebarStyle, logoUrl, welcomeMessage, appAccessEnabled, enabledModules, smtpEmail, smtpPassword, instructorAppEnabled } = req.body;
       const updates: any = {};
       if (slug !== undefined) {
         const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9-]/g, "");
@@ -1526,6 +1526,7 @@ export async function registerRoutes(
       if (enabledModules !== undefined) updates.enabledModules = enabledModules;
       if (smtpEmail !== undefined) updates.smtpEmail = smtpEmail;
       if (smtpPassword !== undefined) updates.smtpPassword = smtpPassword;
+      if (instructorAppEnabled !== undefined) updates.instructorAppEnabled = !!instructorAppEnabled;
       if (Object.keys(updates).length > 0) {
         await db.update(schoolProfile).set(updates).where(eq(schoolProfile.userId, userId));
       }
@@ -10933,18 +10934,20 @@ export async function registerRoutes(
         expiresAt,
       }).returning();
       const inviteUrl = `${req.protocol}://${req.get("host")}/${profile.slug}/instructor/invite/${token}`;
+      let emailSent = false;
       try {
-        const emailResult = await sendStaffCredentialsEmail(
+        await sendStaffCredentialsEmail(
           email,
           firstName || "Instructor",
           `Your invite link: ${inviteUrl}`,
           inviteUrl,
           profile.smtpEmail ? { smtpEmail: profile.smtpEmail, smtpPassword: profile.smtpPassword || "" } : null
         );
+        emailSent = true;
       } catch (e) {
         console.error("Failed to send instructor invite email:", e);
       }
-      res.json({ invite, inviteUrl });
+      res.json({ invite, inviteUrl, emailSent, token });
     } catch (error) {
       console.error("Error creating instructor invite:", error);
       res.status(500).json({ message: "Failed to create invite" });
@@ -10976,12 +10979,13 @@ export async function registerRoutes(
       const userId = getUserId(req);
       const [invite] = await db.select().from(instructorAppInvites).where(and(eq(instructorAppInvites.id, req.params.id), eq(instructorAppInvites.userId, userId)));
       if (!invite) return res.status(404).json({ message: "Invite not found" });
-      if (invite.status !== "pending") return res.status(400).json({ message: "Can only resend pending invites" });
+      if (invite.status === "accepted") return res.status(400).json({ message: "Cannot resend an accepted invite" });
       const newToken = crypto.randomBytes(32).toString("hex");
       const newExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-      await db.update(instructorAppInvites).set({ token: newToken, expiresAt: newExpiry }).where(eq(instructorAppInvites.id, invite.id));
+      await db.update(instructorAppInvites).set({ token: newToken, expiresAt: newExpiry, status: "pending" }).where(eq(instructorAppInvites.id, invite.id));
       const profile = await storage.getSchoolProfile(userId);
       const inviteUrl = `${req.protocol}://${req.get("host")}/${profile?.slug}/instructor/invite/${newToken}`;
+      let emailSent = false;
       try {
         await sendStaffCredentialsEmail(
           invite.email,
@@ -10990,10 +10994,11 @@ export async function registerRoutes(
           inviteUrl,
           profile?.smtpEmail ? { smtpEmail: profile.smtpEmail, smtpPassword: profile.smtpPassword || "" } : null
         );
+        emailSent = true;
       } catch (e) {
         console.error("Failed to resend instructor invite email:", e);
       }
-      res.json({ success: true, inviteUrl });
+      res.json({ success: true, inviteUrl, emailSent, token: newToken });
     } catch (error) {
       console.error("Error resending invite:", error);
       res.status(500).json({ message: "Failed to resend invite" });

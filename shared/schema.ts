@@ -235,6 +235,7 @@ export const schoolProfile = pgTable("school_profile", {
   appAccessEnabled: boolean("app_access_enabled").notNull().default(false),
   smtpEmail: text("smtp_email"),
   smtpPassword: text("smtp_password"),
+  instructorAppEnabled: boolean("instructor_app_enabled").notNull().default(false),
 });
 
 export const insertSchoolProfileSchema = createInsertSchema(schoolProfile).omit({ id: true });
