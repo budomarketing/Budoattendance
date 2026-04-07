@@ -1,0 +1,338 @@
+You are now polishing an already-built instructor app MVP inside an existing multi-tenant martial arts platform called Budo Attendance.
+
+IMPORTANT
+- The instructor app functionality already exists
+- Do NOT rebuild logic unless needed for UI wiring
+- Do NOT change the school_id multi-tenant structure
+- Do NOT revert to admin portal styling
+- This pass is about making the instructor app feel like a premium, mobile-first installable app for real instructors using it during live classes
+
+GOAL
+Upgrade the instructor app UI/UX so it feels fast, modern, clean, premium, and action-first on phone and desktop.
+
+This should no longer feel like a generic portal.
+It should feel like a true instructor operating app.
+
+==================================================
+PART 1 — OVERALL UX DIRECTION
+==================================================
+
+The instructor app should feel:
+- mobile-first
+- fast
+- calm
+- clear
+- modern
+- practical
+- premium
+- easy to use during class
+
+It must NOT feel:
+- like a desktop admin panel squeezed onto mobile
+- cluttered
+- tab-heavy
+- document-first
+- overly technical
+- crowded with small controls
+
+Main UX principle:
+ACTION FIRST
+
+The app should guide instructors toward:
+- starting class
+- opening register
+- viewing today’s lesson plan
+- checking key alerts
+
+==================================================
+PART 2 — VISUAL STYLE
+==================================================
+
+Apply a modern app-like visual system.
+
+Style direction:
+- clean white or very light neutral background
+- soft card-based layout
+- rounded corners
+- subtle shadows
+- strong visual hierarchy
+- large readable headings
+- comfortable spacing
+- clear buttons
+- minimal visual noise
+
+Design goals:
+- premium SaaS feel
+- practical field-use feel
+- modern mobile app feel
+- avoid “old admin software” look
+
+Use:
+- larger touch targets
+- strong section spacing
+- consistent icon sizing
+- clean empty states
+- clear loading states
+
+==================================================
+PART 3 — LAYOUT IMPROVEMENTS
+==================================================
+
+Refactor layout to feel like an app shell.
+
+Requirements:
+- sticky mobile header if useful
+- bottom navigation on mobile
+- clean content width and spacing
+- avoid cramming too much into top bars
+- use cards and sections rather than dense rows
+- keep the most important actions visible early
+
+Desktop:
+- still clean and app-like
+- avoid stretching content too wide
+- use max-width containers where appropriate
+
+==================================================
+PART 4 — HOME SCREEN POLISH
+==================================================
+
+Redesign the Home screen to feel like a true instructor dashboard.
+
+Top area should include:
+- school logo
+- school name
+- welcome line with instructor name
+- today’s date
+- next class summary
+
+Then create a strong “primary actions” area with big tappable buttons:
+- Start Class
+- Take Register
+- View Lesson Plan
+- Add Notes
+
+These buttons should feel like the centre of the app.
+
+Below that:
+- today’s classes list
+- announcements / alerts
+- pending tasks if present
+
+Design priorities:
+- quick scan
+- no clutter
+- obvious next action
+- useful at a glance
+
+==================================================
+PART 5 — CLASSES SCREEN POLISH
+==================================================
+
+Improve the Classes screen.
+
+Each class should appear as a strong, readable card with:
+- class name
+- time
+- programme / age group if available
+- location if relevant
+- attendance status summary if available
+- primary CTA: Open Register
+- secondary CTA: View Plan
+
+Make class cards easy to scan fast.
+Use spacing and type hierarchy to separate primary info from secondary info.
+
+==================================================
+PART 6 — ATTENDANCE SCREEN POLISH
+==================================================
+
+This is the most important screen.
+Optimise it aggressively for speed and live class use.
+
+Requirements:
+- very clear student list
+- large tap areas
+- instant visual response when marking present/absent
+- strong use of colour/state indicators only if already supported by design system
+- clear class title and session info at top
+- sticky action area if useful
+- summary counts visible:
+  - total
+  - present
+  - absent
+- save/submit button must be obvious
+
+Design rules:
+- no cramped rows
+- no tiny controls
+- avoid buried actions
+- minimise scrolling friction where possible
+- make repeated tapping smooth and obvious
+
+If useful, add segmented toggle chips or large presence buttons per student.
+
+Make it feel like:
+“fast register tool”
+not
+“form entry system”
+
+==================================================
+PART 7 — STUDENTS SCREEN POLISH
+==================================================
+
+Refine the Students screen for quick lookup.
+
+Requirements:
+- strong search bar at top
+- clean student cards/list rows
+- show only the most useful info
+- optional quick note action
+- no unnecessary data overload
+
+This should feel lightweight and responsive.
+
+==================================================
+PART 8 — PLANS SCREEN POLISH
+==================================================
+
+Improve the Plans screen so lesson plans are easy to access and read on mobile.
+
+Requirements:
+- prioritise today’s or next lesson plan
+- use readable plan cards
+- clear labels and dates
+- easy tap target for opening a plan
+- plan detail view should have strong typography hierarchy and spacing
+
+This should not feel like a file browser.
+It should feel like “today’s teaching guide”.
+
+==================================================
+PART 9 — MORE SCREEN POLISH
+==================================================
+
+The More screen should neatly hold secondary tools:
+- documents
+- timesheets
+- profile
+- change password
+- sign out
+
+Make this clean and calm.
+Do not over-emphasise it.
+
+==================================================
+PART 10 — BRANDING UX
+==================================================
+
+Use school branding well, but avoid making the interface visually messy.
+
+Requirements:
+- school logo visible in a professional way
+- school colours integrated subtly and consistently
+- do not overuse bright colour everywhere
+- use branding to make the app feel school-specific, not loud
+
+The result should feel:
+- branded
+- professional
+- clean
+
+==================================================
+PART 11 — STATES AND FEEDBACK
+==================================================
+
+Improve all state handling visually.
+
+Add or polish:
+- loading states
+- empty states
+- success states
+- error states
+- invite/login confirmation states
+- no-classes-today state
+- no-documents/no-plans state
+
+Make these states feel polished and intentional.
+
+==================================================
+PART 12 — INSTALL / PWA UX
+==================================================
+
+Polish the PWA install experience.
+
+Requirements:
+- if install prompt is supported, present it cleanly after login or from Home
+- create a helpful install card or banner
+- support iPhone instruction fallback:
+  - Tap Share, then Add to Home Screen
+- do not make install prompts intrusive
+- make it feel like a helpful upgrade
+
+==================================================
+PART 13 — RESPONSIVENESS
+==================================================
+
+Ensure this UI works beautifully across:
+- mobile phones
+- tablets
+- desktop/laptop
+
+Priority is mobile-first, but desktop must still feel premium.
+
+Check:
+- spacing
+- card stacking
+- nav behaviour
+- button sizing
+- readable typography
+- content max width
+
+==================================================
+PART 14 — ACCESSIBILITY / USABILITY
+==================================================
+
+Improve usability with:
+- readable font sizes
+- strong contrast
+- clear button labels
+- finger-friendly targets
+- keyboard accessibility where reasonable
+- visible focus states
+- clear disabled states
+
+==================================================
+PART 15 — KEEP / AVOID
+==================================================
+
+KEEP:
+- simple flow
+- big actions
+- strong spacing
+- card layout
+- clear primary buttons
+- practical instructor-first language
+
+AVOID:
+- dense admin tables
+- tiny text
+- cluttered top tabs
+- document-browser feel
+- generic bootstrap-looking portal styling
+- overcomplicated effects
+- too many colours
+- too many competing buttons
+
+==================================================
+PART 16 — FINAL DELIVERABLE
+==================================================
+
+Please polish the instructor app UI and then clearly report:
+1. what screens were visually improved
+2. what layout/navigation changes were made
+3. what mobile-specific improvements were added
+4. what attendance screen improvements were made
+5. what branding improvements were added
+6. what install/PWA UX improvements were added
+7. any remaining UI weak spots that should be improved in a later pass

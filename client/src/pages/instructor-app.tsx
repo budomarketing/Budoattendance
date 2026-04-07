@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useLocation } from "wouter";
 import {
   Home, BookOpen, Users, ClipboardList, MoreHorizontal,
-  LogOut, ChevronRight, Check, X, Clock, Search, Loader2,
+  LogOut, ChevronRight, ChevronLeft, Check, X, Clock, Search, Loader2,
   Calendar, MapPin, User, Bell, FileText, Lock, Settings,
-  Download, Share, Plus, Minus, AlertCircle
+  Download, Share, Plus, Minus, AlertCircle, PlayCircle,
+  UserCheck, Smartphone, CheckCircle2, XCircle, Timer
 } from "lucide-react";
 
 function sanitizeHtml(html: string): string {
@@ -88,6 +89,17 @@ interface StudentItem {
 
 type AppScreen = "home" | "classes" | "students" | "plans" | "more";
 
+function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return result ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) } : null;
+}
+
+function brandBg(color: string, opacity: number = 0.08): string {
+  const rgb = hexToRgb(color);
+  if (!rgb) return `rgba(22, 163, 74, ${opacity})`;
+  return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${opacity})`;
+}
+
 export default function InstructorApp({ slug }: { slug: string }) {
   const [, navigate] = useLocation();
   const pathParts = window.location.pathname.split("/");
@@ -102,9 +114,6 @@ export default function InstructorApp({ slug }: { slug: string }) {
     const token = localStorage.getItem(`instructor_${slug}_token`);
     if (token) {
       return <InstructorAppMain slug={slug} />;
-    }
-    if (subPath === "") {
-      return <LoginPage slug={slug} />;
     }
     return <LoginPage slug={slug} />;
   }
@@ -170,12 +179,14 @@ function InvitePage({ slug, token }: { slug: string; token: string }) {
 
   if (error && !invite) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
-          <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
-          <h2 className="text-xl font-bold mb-2">Invite Not Valid</h2>
-          <p className="text-gray-500">{error}</p>
-          <p className="text-gray-400 text-sm mt-4">Please contact your school for a new invite.</p>
+      <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 flex items-center justify-center p-5">
+        <div className="bg-white rounded-3xl shadow-xl shadow-black/5 p-8 max-w-md w-full text-center">
+          <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-5">
+            <AlertCircle className="w-8 h-8 text-red-400" />
+          </div>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">Invite Not Valid</h2>
+          <p className="text-gray-500 leading-relaxed">{error}</p>
+          <p className="text-gray-400 text-sm mt-6">Please contact your school for a new invite.</p>
         </div>
       </div>
     );
@@ -183,12 +194,12 @@ function InvitePage({ slug, token }: { slug: string; token: string }) {
 
   if (done) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
-          <div className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center" style={{ backgroundColor: primaryColor }}>
-            <Check className="w-8 h-8 text-white" />
+      <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 flex items-center justify-center p-5">
+        <div className="bg-white rounded-3xl shadow-xl shadow-black/5 p-8 max-w-md w-full text-center">
+          <div className="w-20 h-20 rounded-full mx-auto mb-5 flex items-center justify-center" style={{ backgroundColor: primaryColor }}>
+            <Check className="w-10 h-10 text-white" />
           </div>
-          <h2 className="text-xl font-bold mb-2">Account Created!</h2>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">You're All Set!</h2>
           <p className="text-gray-500">Redirecting to login...</p>
         </div>
       </div>
@@ -196,44 +207,47 @@ function InvitePage({ slug, token }: { slug: string; token: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full">
-        <div className="text-center mb-6">
+    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 flex items-center justify-center p-5">
+      <div className="bg-white rounded-3xl shadow-xl shadow-black/5 p-8 max-w-md w-full">
+        <div className="text-center mb-8">
           {invite?.logoUrl && (
-            <img src={invite.logoUrl} alt={invite.schoolName} className="h-16 w-16 object-contain mx-auto mb-3 rounded-xl" />
+            <img src={invite.logoUrl} alt={invite.schoolName} className="h-16 w-16 object-contain mx-auto mb-4 rounded-2xl shadow-sm" />
           )}
-          <h1 className="text-2xl font-bold">{invite?.schoolName}</h1>
-          <p className="text-gray-500 mt-1">Set up your instructor account</p>
+          <h1 className="text-2xl font-bold text-gray-900">{invite?.schoolName}</h1>
+          <p className="text-gray-500 mt-2">Set up your instructor account</p>
         </div>
 
-        <div className="bg-gray-50 rounded-xl p-4 mb-6">
-          <p className="text-sm text-gray-600"><strong>Name:</strong> {invite?.firstName} {invite?.lastName}</p>
-          <p className="text-sm text-gray-600"><strong>Email:</strong> {invite?.email}</p>
-          <p className="text-sm text-gray-600"><strong>Role:</strong> {invite?.role}</p>
+        <div className="rounded-2xl p-4 mb-6" style={{ backgroundColor: brandBg(primaryColor, 0.06) }}>
+          <div className="space-y-1.5">
+            <p className="text-sm text-gray-700"><span className="text-gray-400 text-xs uppercase tracking-wide">Name</span><br/>{invite?.firstName} {invite?.lastName}</p>
+            <p className="text-sm text-gray-700"><span className="text-gray-400 text-xs uppercase tracking-wide">Email</span><br/>{invite?.email}</p>
+          </div>
         </div>
 
-        {error && <p className="text-red-500 text-sm mb-4 text-center">{error}</p>}
+        {error && (
+          <div className="bg-red-50 text-red-600 rounded-2xl p-4 mb-5 text-sm text-center font-medium">{error}</div>
+        )}
 
         <div className="space-y-4">
           <div>
-            <label className="text-sm font-medium text-gray-700 mb-1 block">Create Password</label>
+            <label className="text-sm font-medium text-gray-700 mb-1.5 block">Create Password</label>
             <input
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:outline-none"
-              style={{ focusRingColor: primaryColor } as any}
+              className="w-full px-4 py-3.5 rounded-2xl border border-gray-200 focus:ring-2 focus:border-transparent focus:outline-none text-base transition-shadow"
+              style={{ "--tw-ring-color": primaryColor } as any}
               placeholder="At least 6 characters"
               data-testid="input-invite-password"
             />
           </div>
           <div>
-            <label className="text-sm font-medium text-gray-700 mb-1 block">Confirm Password</label>
+            <label className="text-sm font-medium text-gray-700 mb-1.5 block">Confirm Password</label>
             <input
               type="password"
               value={confirmPassword}
               onChange={e => setConfirmPassword(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:outline-none"
+              className="w-full px-4 py-3.5 rounded-2xl border border-gray-200 focus:ring-2 focus:border-transparent focus:outline-none text-base transition-shadow"
               placeholder="Confirm your password"
               data-testid="input-invite-confirm-password"
             />
@@ -241,11 +255,13 @@ function InvitePage({ slug, token }: { slug: string; token: string }) {
           <button
             onClick={handleAccept}
             disabled={submitting}
-            className="w-full py-3 rounded-xl text-white font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="w-full py-4 rounded-2xl text-white font-semibold text-base transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-50 shadow-lg shadow-black/10"
             style={{ backgroundColor: primaryColor }}
             data-testid="button-accept-invite"
           >
-            {submitting ? "Setting up..." : "Create Account & Continue"}
+            {submitting ? (
+              <span className="flex items-center justify-center gap-2"><Loader2 className="w-5 h-5 animate-spin" /> Setting up...</span>
+            ) : "Create Account & Continue"}
           </button>
         </div>
       </div>
@@ -298,10 +314,12 @@ function LoginPage({ slug }: { slug: string }) {
 
   if (!branding) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
-          <AlertCircle className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <h2 className="text-xl font-bold mb-2">School Not Found</h2>
+      <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 flex items-center justify-center p-5">
+        <div className="bg-white rounded-3xl shadow-xl shadow-black/5 p-8 max-w-md w-full text-center">
+          <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-5">
+            <AlertCircle className="w-8 h-8 text-gray-300" />
+          </div>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">School Not Found</h2>
           <p className="text-gray-500">This school link is not valid.</p>
         </div>
       </div>
@@ -311,53 +329,61 @@ function LoginPage({ slug }: { slug: string }) {
   const primary = branding.primaryColor || "#16A34A";
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full">
+    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 flex items-center justify-center p-5">
+      <div className="bg-white rounded-3xl shadow-xl shadow-black/5 p-8 max-w-md w-full">
         <div className="text-center mb-8">
-          {branding.logoUrl && (
-            <img src={branding.logoUrl} alt={branding.schoolName} className="h-20 w-20 object-contain mx-auto mb-4 rounded-xl" />
+          {branding.logoUrl ? (
+            <img src={branding.logoUrl} alt={branding.schoolName} className="h-20 w-20 object-contain mx-auto mb-5 rounded-2xl shadow-sm" />
+          ) : (
+            <div className="w-20 h-20 rounded-2xl mx-auto mb-5 flex items-center justify-center shadow-sm" style={{ backgroundColor: brandBg(primary, 0.1) }}>
+              <BookOpen className="w-10 h-10" style={{ color: primary }} />
+            </div>
           )}
-          <h1 className="text-2xl font-bold">{branding.schoolName}</h1>
-          <p className="text-gray-500 mt-1">Instructor Login</p>
+          <h1 className="text-2xl font-bold text-gray-900">{branding.schoolName}</h1>
+          <p className="text-gray-400 mt-2 text-sm">Instructor Portal</p>
         </div>
 
         {error && (
-          <div className="bg-red-50 text-red-600 rounded-xl p-3 mb-4 text-sm text-center">{error}</div>
+          <div className="bg-red-50 text-red-600 rounded-2xl p-4 mb-5 text-sm text-center font-medium">{error}</div>
         )}
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <label className="text-sm font-medium text-gray-700 mb-1 block">Email</label>
+            <label className="text-sm font-medium text-gray-700 mb-1.5 block">Email</label>
             <input
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:outline-none"
+              className="w-full px-4 py-3.5 rounded-2xl border border-gray-200 focus:ring-2 focus:border-transparent focus:outline-none text-base transition-shadow"
               placeholder="your@email.com"
               required
+              autoComplete="email"
               data-testid="input-login-email"
             />
           </div>
           <div>
-            <label className="text-sm font-medium text-gray-700 mb-1 block">Password</label>
+            <label className="text-sm font-medium text-gray-700 mb-1.5 block">Password</label>
             <input
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:outline-none"
+              className="w-full px-4 py-3.5 rounded-2xl border border-gray-200 focus:ring-2 focus:border-transparent focus:outline-none text-base transition-shadow"
               placeholder="Your password"
               required
+              autoComplete="current-password"
               data-testid="input-login-password"
             />
           </div>
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-3 rounded-xl text-white font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="w-full py-4 rounded-2xl text-white font-semibold text-base transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-50 shadow-lg shadow-black/10"
             style={{ backgroundColor: primary }}
             data-testid="button-login"
           >
-            {submitting ? "Logging in..." : "Log In"}
+            {submitting ? (
+              <span className="flex items-center justify-center gap-2"><Loader2 className="w-5 h-5 animate-spin" /> Logging in...</span>
+            ) : "Log In"}
           </button>
         </form>
       </div>
@@ -369,6 +395,7 @@ function InstructorAppMain({ slug }: { slug: string }) {
   const [screen, setScreen] = useState<AppScreen>("home");
   const [registerClassId, setRegisterClassId] = useState<string | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [schoolBranding, setSchoolBranding] = useState<any>(null);
 
   useEffect(() => {
     const link = document.querySelector('link[rel="manifest"]');
@@ -423,47 +450,58 @@ function InstructorAppMain({ slug }: { slug: string }) {
     );
   }
 
+  const primary = schoolBranding?.primaryColor || "#16A34A";
+
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <div className="flex-1 overflow-y-auto pb-20">
-        {screen === "home" && <HomeScreen slug={slug} apiFetch={apiFetch} onOpenRegister={setRegisterClassId} />}
+    <div className="min-h-screen bg-[#f8f9fb] flex flex-col">
+      <div className="flex-1 overflow-y-auto pb-24 max-w-2xl mx-auto w-full">
+        {screen === "home" && <HomeScreen slug={slug} apiFetch={apiFetch} onOpenRegister={setRegisterClassId} onBranding={setSchoolBranding} />}
         {screen === "classes" && <ClassesScreen slug={slug} apiFetch={apiFetch} onOpenRegister={setRegisterClassId} />}
         {screen === "students" && <StudentsScreen slug={slug} apiFetch={apiFetch} />}
         {screen === "plans" && <PlansScreen slug={slug} apiFetch={apiFetch} onSelectPlan={setSelectedPlanId} />}
         {screen === "more" && <MoreScreen slug={slug} onLogout={handleLogout} />}
       </div>
 
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex items-center justify-around py-2 px-1 safe-area-bottom z-50">
-        {([
-          { key: "home", icon: Home, label: "Home" },
-          { key: "classes", icon: BookOpen, label: "Classes" },
-          { key: "students", icon: Users, label: "Students" },
-          { key: "plans", icon: ClipboardList, label: "Plans" },
-          { key: "more", icon: MoreHorizontal, label: "More" },
-        ] as const).map(item => (
-          <button
-            key={item.key}
-            onClick={() => setScreen(item.key)}
-            className={`flex flex-col items-center gap-0.5 py-1 px-3 rounded-lg transition-colors ${screen === item.key ? "text-green-600" : "text-gray-400"}`}
-            data-testid={`nav-${item.key}`}
-          >
-            <item.icon className="w-6 h-6" />
-            <span className="text-[10px] font-medium">{item.label}</span>
-          </button>
-        ))}
+      <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-lg border-t border-gray-100 z-50 safe-area-bottom">
+        <div className="max-w-2xl mx-auto flex items-center justify-around py-1.5 px-2">
+          {([
+            { key: "home", icon: Home, label: "Home" },
+            { key: "classes", icon: BookOpen, label: "Classes" },
+            { key: "students", icon: Users, label: "Students" },
+            { key: "plans", icon: ClipboardList, label: "Plans" },
+            { key: "more", icon: MoreHorizontal, label: "More" },
+          ] as const).map(item => {
+            const isActive = screen === item.key;
+            return (
+              <button
+                key={item.key}
+                onClick={() => setScreen(item.key)}
+                className={`flex flex-col items-center gap-0.5 py-2 px-4 rounded-xl transition-all ${isActive ? "scale-105" : "text-gray-400 active:scale-95"}`}
+                style={isActive ? { color: primary } : undefined}
+                data-testid={`nav-${item.key}`}
+              >
+                <item.icon className="w-6 h-6" strokeWidth={isActive ? 2.5 : 1.5} />
+                <span className={`text-[10px] ${isActive ? "font-bold" : "font-medium"}`}>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </nav>
     </div>
   );
 }
 
-function HomeScreen({ slug, apiFetch, onOpenRegister }: { slug: string; apiFetch: any; onOpenRegister: (id: string) => void }) {
+function HomeScreen({ slug, apiFetch, onOpenRegister, onBranding }: { slug: string; apiFetch: any; onOpenRegister: (id: string) => void; onBranding?: (b: any) => void }) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     apiFetch("/api/instructor-app/dashboard")
       .then((r: Response) => r.json())
-      .then(setData)
+      .then((d: any) => {
+        setData(d);
+        if (onBranding && d?.school) onBranding(d.school);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -474,6 +512,7 @@ function HomeScreen({ slug, apiFetch, onOpenRegister }: { slug: string; apiFetch
   const instructor = data?.instructor;
   const classes = data?.todaysClasses || [];
   const announcements = data?.announcements || [];
+  const primary = school?.primaryColor || "#16A34A";
   const now = new Date();
   const timeStr = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -490,73 +529,106 @@ function HomeScreen({ slug, apiFetch, onOpenRegister }: { slug: string; apiFetch
   }, null as ClassItem | null) : null;
 
   return (
-    <div className="p-4 space-y-5">
-      <div className="flex items-center gap-3">
-        {school?.logoUrl && (
-          <img src={school.logoUrl} alt={school.name} className="w-12 h-12 rounded-xl object-contain" />
+    <div className="p-5 space-y-6">
+      <div className="flex items-center gap-4">
+        {school?.logoUrl ? (
+          <img src={school.logoUrl} alt={school.name} className="w-14 h-14 rounded-2xl object-contain shadow-sm border border-gray-100" />
+        ) : (
+          <div className="w-14 h-14 rounded-2xl flex items-center justify-center shadow-sm" style={{ backgroundColor: brandBg(primary, 0.1) }}>
+            <BookOpen className="w-7 h-7" style={{ color: primary }} />
+          </div>
         )}
-        <div>
-          <h1 className="text-lg font-bold" data-testid="text-school-name">{school?.name}</h1>
-          <p className="text-sm text-gray-500">{timeStr}</p>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-lg font-bold text-gray-900 truncate" data-testid="text-school-name">{school?.name}</h1>
+          <p className="text-sm text-gray-400">{timeStr}</p>
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl p-5 shadow-sm">
-        <p className="text-gray-500 text-sm">Welcome back,</p>
-        <h2 className="text-xl font-bold" data-testid="text-instructor-name">{instructor?.firstName} {instructor?.lastName}</h2>
+      <div className="rounded-3xl p-6 shadow-sm border border-gray-100" style={{ background: `linear-gradient(135deg, ${brandBg(primary, 0.04)}, ${brandBg(primary, 0.08)})` }}>
+        <p className="text-gray-400 text-sm font-medium">Welcome back,</p>
+        <h2 className="text-2xl font-bold text-gray-900 mt-1" data-testid="text-instructor-name">{instructor?.firstName} {instructor?.lastName}</h2>
+        {nextClass && (
+          <div className="mt-4 pt-4 border-t" style={{ borderColor: brandBg(primary, 0.15) }}>
+            <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
+              <PlayCircle className="w-4 h-4" style={{ color: primary }} />
+              <span className="font-medium" style={{ color: primary }}>Next Up</span>
+            </div>
+            <p className="font-bold text-gray-900">{nextClass.name}</p>
+            <div className="flex items-center gap-3 mt-1 text-sm text-gray-500">
+              <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{nextClass.time}</span>
+              {nextClass.location && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{nextClass.location}</span>}
+              <span>{nextClass.enrolled} students</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {nextClass && (
-        <div className="bg-white rounded-2xl p-5 shadow-sm border-l-4" style={{ borderLeftColor: school?.primaryColor || "#16A34A" }}>
-          <p className="text-xs font-semibold uppercase text-gray-400 mb-2">Next Class</p>
-          <h3 className="font-bold text-lg">{nextClass.name}</h3>
-          <div className="flex items-center gap-4 mt-2 text-sm text-gray-500">
-            <span className="flex items-center gap-1"><Clock className="w-4 h-4" />{nextClass.time}</span>
-            {nextClass.location && <span className="flex items-center gap-1"><MapPin className="w-4 h-4" />{nextClass.location}</span>}
+        <button
+          onClick={() => onOpenRegister(nextClass.id)}
+          className="w-full py-4 rounded-2xl text-white font-bold text-base shadow-lg transition-all hover:opacity-90 active:scale-[0.98] flex items-center justify-center gap-2.5"
+          style={{ backgroundColor: primary, boxShadow: `0 8px 24px ${brandBg(primary, 0.35)}` }}
+          data-testid="button-start-register"
+        >
+          <UserCheck className="w-5 h-5" />
+          Take Register — {nextClass.name}
+        </button>
+      )}
+
+      {classes.length > 0 && (
+        <div>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3 px-1">Today's Classes</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {classes.map((c: ClassItem) => (
+              <button
+                key={c.id}
+                onClick={() => onOpenRegister(c.id)}
+                className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 text-left hover:shadow-md hover:border-gray-200 transition-all active:scale-[0.98] group"
+                data-testid={`card-class-${c.id}`}
+              >
+                <div className="flex items-start justify-between">
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-bold text-sm text-gray-900 truncate">{c.name}</h4>
+                    <div className="flex items-center gap-2 mt-1.5 text-xs text-gray-400">
+                      <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{c.time}</span>
+                      <span>{c.duration}m</span>
+                    </div>
+                    {c.location && <p className="text-xs text-gray-400 mt-1 truncate flex items-center gap-1"><MapPin className="w-3 h-3" />{c.location}</p>}
+                  </div>
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ml-2 transition-colors" style={{ backgroundColor: brandBg(primary, 0.08) }}>
+                    <ChevronRight className="w-4 h-4" style={{ color: primary }} />
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-gray-50">
+                  {c.level && <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-600">{c.level}</span>}
+                  <span className="text-xs text-gray-400">{c.enrolled}/{c.capacity} students</span>
+                </div>
+              </button>
+            ))}
           </div>
-          <button
-            onClick={() => onOpenRegister(nextClass.id)}
-            className="mt-4 w-full py-3 rounded-xl text-white font-semibold text-sm"
-            style={{ backgroundColor: school?.primaryColor || "#16A34A" }}
-            data-testid="button-start-register"
-          >
-            Take Register
-          </button>
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        {classes.map((c: ClassItem) => (
-          <button
-            key={c.id}
-            onClick={() => onOpenRegister(c.id)}
-            className="bg-white rounded-xl p-4 shadow-sm text-left hover:shadow-md transition-shadow"
-            data-testid={`card-class-${c.id}`}
-          >
-            <h4 className="font-semibold text-sm truncate">{c.name}</h4>
-            <p className="text-xs text-gray-500 mt-1 flex items-center gap-1"><Clock className="w-3 h-3" />{c.time}</p>
-            {c.location && <p className="text-xs text-gray-400 truncate">{c.location}</p>}
-          </button>
-        ))}
-      </div>
-
       {classes.length === 0 && (
-        <div className="bg-white rounded-2xl p-8 shadow-sm text-center">
-          <Calendar className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-          <p className="text-gray-400">No classes scheduled today</p>
+        <div className="bg-white rounded-3xl p-10 shadow-sm border border-gray-100 text-center">
+          <div className="w-16 h-16 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-4">
+            <Calendar className="w-8 h-8 text-gray-300" />
+          </div>
+          <p className="text-gray-900 font-semibold mb-1">No classes today</p>
+          <p className="text-gray-400 text-sm">Enjoy your time off!</p>
         </div>
       )}
 
       {announcements.length > 0 && (
         <div>
-          <h3 className="font-bold text-sm text-gray-500 uppercase mb-3 flex items-center gap-2">
-            <Bell className="w-4 h-4" /> Announcements
+          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3 px-1 flex items-center gap-2">
+            <Bell className="w-3.5 h-3.5" /> Announcements
           </h3>
           <div className="space-y-2">
             {announcements.slice(0, 3).map((a: Announcement) => (
-              <div key={a.id} className="bg-white rounded-xl p-4 shadow-sm" data-testid={`announcement-${a.id}`}>
-                <h4 className="font-semibold text-sm">{a.title}</h4>
-                <p className="text-xs text-gray-500 mt-1 line-clamp-2">{a.content}</p>
+              <div key={a.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100" data-testid={`announcement-${a.id}`}>
+                <h4 className="font-semibold text-sm text-gray-900">{a.title}</h4>
+                <p className="text-xs text-gray-400 mt-1.5 line-clamp-2 leading-relaxed">{a.content}</p>
               </div>
             ))}
           </div>
@@ -583,42 +655,50 @@ function ClassesScreen({ slug, apiFetch, onOpenRegister }: { slug: string; apiFe
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="p-5 space-y-5">
       <div>
-        <h1 className="text-2xl font-bold">Classes</h1>
-        <p className="text-sm text-gray-500">{today}</p>
+        <h1 className="text-2xl font-bold text-gray-900">Classes</h1>
+        <p className="text-sm text-gray-400 mt-0.5">{today}</p>
       </div>
 
       {classes.length === 0 ? (
-        <div className="bg-white rounded-2xl p-8 shadow-sm text-center">
-          <Calendar className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-          <p className="text-gray-400">No classes today</p>
+        <div className="bg-white rounded-3xl p-10 shadow-sm border border-gray-100 text-center">
+          <div className="w-16 h-16 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-4">
+            <Calendar className="w-8 h-8 text-gray-300" />
+          </div>
+          <p className="text-gray-900 font-semibold mb-1">No classes today</p>
+          <p className="text-gray-400 text-sm">Check back tomorrow</p>
         </div>
       ) : (
         <div className="space-y-3">
           {classes.map(c => (
-            <div key={c.id} className="bg-white rounded-2xl p-4 shadow-sm" data-testid={`class-card-${c.id}`}>
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
-                  <h3 className="font-bold text-base">{c.name}</h3>
-                  <div className="flex items-center gap-3 mt-1.5 text-sm text-gray-500">
-                    <span className="flex items-center gap-1"><Clock className="w-4 h-4" />{c.time}</span>
-                    <span>{c.duration}min</span>
-                  </div>
-                  {c.location && (
-                    <p className="text-sm text-gray-400 mt-1 flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{c.location}</p>
-                  )}
-                  <div className="flex items-center gap-2 mt-2">
-                    {c.level && <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{c.level}</span>}
-                    <span className="text-xs text-gray-400">{c.enrolled}/{c.capacity} enrolled</span>
+            <div key={c.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden" data-testid={`class-card-${c.id}`}>
+              <div className="p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-bold text-base text-gray-900">{c.name}</h3>
+                    <div className="flex items-center gap-3 mt-2 text-sm text-gray-400">
+                      <span className="flex items-center gap-1.5"><Clock className="w-4 h-4" />{c.time}</span>
+                      <span className="flex items-center gap-1">{c.duration}min</span>
+                    </div>
+                    {c.location && (
+                      <p className="text-sm text-gray-400 mt-1.5 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" />{c.location}</p>
+                    )}
+                    <div className="flex items-center gap-2 mt-3">
+                      {c.level && <span className="text-xs font-medium bg-gray-100 text-gray-600 px-2.5 py-1 rounded-full">{c.level}</span>}
+                      {c.classType && <span className="text-xs font-medium bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full">{c.classType}</span>}
+                      <span className="text-xs text-gray-400 ml-auto">{c.enrolled}/{c.capacity} students</span>
+                    </div>
                   </div>
                 </div>
+              </div>
+              <div className="border-t border-gray-100 px-5 py-3 bg-gray-50/50">
                 <button
                   onClick={() => onOpenRegister(c.id)}
-                  className="bg-green-600 text-white px-4 py-2 rounded-xl text-sm font-semibold ml-3 shrink-0"
+                  className="w-full py-3 rounded-xl bg-gray-900 text-white font-semibold text-sm transition-all hover:bg-gray-800 active:scale-[0.98]"
                   data-testid={`button-register-${c.id}`}
                 >
-                  Register
+                  Open Register
                 </button>
               </div>
             </div>
@@ -634,6 +714,7 @@ function RegisterScreen({ slug, classId, apiFetch, onBack }: { slug: string; cla
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const [attendance, setAttendance] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -651,16 +732,10 @@ function RegisterScreen({ slug, classId, apiFetch, onBack }: { slug: string; cla
       .finally(() => setLoading(false));
   }, [classId]);
 
-  const toggleStatus = (studentId: string) => {
-    setAttendance(prev => {
-      const current = prev[studentId];
-      if (!current) return { ...prev, [studentId]: "present" };
-      if (current === "present") return { ...prev, [studentId]: "absent" };
-      if (current === "absent") return { ...prev, [studentId]: "late" };
-      const { [studentId]: _, ...rest } = prev;
-      return rest;
-    });
+  const setStatus = (studentId: string, status: string) => {
+    setAttendance(prev => ({ ...prev, [studentId]: status }));
     setSaved(false);
+    setSaveError(false);
   };
 
   const markAll = (status: string) => {
@@ -669,94 +744,177 @@ function RegisterScreen({ slug, classId, apiFetch, onBack }: { slug: string; cla
     data.students.forEach(s => { newAttendance[s.id] = status; });
     setAttendance(newAttendance);
     setSaved(false);
+    setSaveError(false);
   };
 
   const handleSave = async () => {
     setSaving(true);
+    setSaveError(false);
     try {
       const records = Object.entries(attendance).map(([studentId, status]) => ({ studentId, status }));
-      await apiFetch(`/api/instructor-app/classes/${classId}/attendance`, {
+      const res = await apiFetch(`/api/instructor-app/classes/${classId}/attendance`, {
         method: "POST",
         body: JSON.stringify({ records }),
       });
-      setSaved(true);
+      if (res.ok) {
+        setSaved(true);
+      } else {
+        setSaveError(true);
+      }
     } catch (e) {
-      console.error("Save failed:", e);
+      setSaveError(true);
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) return <ScreenLoader />;
-  if (!data) return <div className="p-4"><p>Failed to load register</p></div>;
+  if (loading) return <FullScreenLoader />;
+
+  if (!data) {
+    return (
+      <div className="min-h-screen bg-[#f8f9fb] flex items-center justify-center p-5">
+        <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100 text-center max-w-sm w-full">
+          <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+            <AlertCircle className="w-7 h-7 text-red-400" />
+          </div>
+          <p className="text-gray-900 font-semibold mb-2">Couldn't load register</p>
+          <p className="text-gray-400 text-sm mb-4">Please try again</p>
+          <button onClick={onBack} className="text-sm font-medium text-gray-500 hover:text-gray-700">Go Back</button>
+        </div>
+      </div>
+    );
+  }
 
   const present = Object.values(attendance).filter(s => s === "present").length;
   const absent = Object.values(attendance).filter(s => s === "absent").length;
   const late = Object.values(attendance).filter(s => s === "late").length;
+  const unmarked = data.students.length - present - absent - late;
   const total = data.students.length;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <div className="bg-white border-b px-4 py-3 flex items-center gap-3 safe-area-top">
-        <button onClick={onBack} className="text-gray-500 text-sm font-medium" data-testid="button-back-register">&larr; Back</button>
-        <div className="flex-1">
-          <h1 className="font-bold text-base">{data.class.name}</h1>
-          <p className="text-xs text-gray-500">{data.class.time} &middot; {data.class.location || ""}</p>
-        </div>
-      </div>
-
-      <div className="bg-white border-b px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-4 text-sm">
-          <span className="font-semibold">{total} students</span>
-          <span className="text-green-600 font-medium">{present} ✓</span>
-          <span className="text-red-500 font-medium">{absent} ✗</span>
-          {late > 0 && <span className="text-amber-500 font-medium">{late} late</span>}
-        </div>
-        <div className="flex gap-2">
-          <button onClick={() => markAll("present")} className="text-xs bg-green-50 text-green-700 px-2 py-1 rounded-lg font-medium" data-testid="button-mark-all-present">All ✓</button>
-          <button onClick={() => markAll("absent")} className="text-xs bg-red-50 text-red-700 px-2 py-1 rounded-lg font-medium" data-testid="button-mark-all-absent">All ✗</button>
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto pb-24">
-        {data.students.map((student: StudentRegister) => {
-          const status = attendance[student.id];
-          return (
-            <button
-              key={student.id}
-              onClick={() => toggleStatus(student.id)}
-              className="w-full flex items-center gap-3 px-4 py-3.5 border-b border-gray-100 active:bg-gray-50 transition-colors"
-              data-testid={`student-row-${student.id}`}
-            >
-              {student.beltColor && (
-                <div className="w-3 h-8 rounded-sm shrink-0" style={{ backgroundColor: student.beltColor }} />
-              )}
-              <div className="flex-1 text-left">
-                <p className="font-medium text-sm">{student.firstName} {student.lastName}</p>
-                {student.rank && <p className="text-xs text-gray-400">{student.rank}</p>}
-              </div>
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style={{
-                backgroundColor: status === "present" ? "#dcfce7" : status === "absent" ? "#fee2e2" : status === "late" ? "#fef3c7" : "#f3f4f6",
-              }}>
-                {status === "present" && <Check className="w-6 h-6 text-green-600" />}
-                {status === "absent" && <X className="w-6 h-6 text-red-500" />}
-                {status === "late" && <Clock className="w-6 h-6 text-amber-500" />}
-                {!status && <div className="w-3 h-3 rounded-full bg-gray-300" />}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t p-4 safe-area-bottom">
-        <button
-          onClick={handleSave}
-          disabled={saving || Object.keys(attendance).length === 0}
-          className={`w-full py-3.5 rounded-xl font-semibold text-white transition-colors ${saved ? "bg-green-500" : "bg-green-600 hover:bg-green-700"} disabled:opacity-50`}
-          data-testid="button-save-register"
-        >
-          {saving ? "Saving..." : saved ? "✓ Saved" : `Save Register (${Object.keys(attendance).length}/${total})`}
+    <div className="min-h-screen bg-[#f8f9fb] flex flex-col">
+      <div className="bg-white/95 backdrop-blur-lg border-b border-gray-100 px-5 py-4 flex items-center gap-4 safe-area-top sticky top-0 z-40">
+        <button onClick={onBack} className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors active:scale-95" data-testid="button-back-register">
+          <ChevronLeft className="w-5 h-5 text-gray-600" />
         </button>
+        <div className="flex-1 min-w-0">
+          <h1 className="font-bold text-base text-gray-900 truncate">{data.class.name}</h1>
+          <p className="text-xs text-gray-400 mt-0.5">{data.class.time}{data.class.location ? ` · ${data.class.location}` : ""}</p>
+        </div>
+      </div>
+
+      <div className="bg-white border-b border-gray-100 px-5 py-3 sticky top-[72px] z-30">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 text-sm">
+              <div className="w-7 h-7 rounded-lg bg-green-50 flex items-center justify-center">
+                <CheckCircle2 className="w-4 h-4 text-green-600" />
+              </div>
+              <span className="font-bold text-green-700">{present}</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-sm">
+              <div className="w-7 h-7 rounded-lg bg-red-50 flex items-center justify-center">
+                <XCircle className="w-4 h-4 text-red-500" />
+              </div>
+              <span className="font-bold text-red-600">{absent}</span>
+            </div>
+            {late > 0 && (
+              <div className="flex items-center gap-1.5 text-sm">
+                <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center">
+                  <Timer className="w-4 h-4 text-amber-500" />
+                </div>
+                <span className="font-bold text-amber-600">{late}</span>
+              </div>
+            )}
+            {unmarked > 0 && (
+              <span className="text-xs text-gray-400 ml-1">{unmarked} unmarked</span>
+            )}
+          </div>
+          <div className="flex gap-1.5">
+            <button onClick={() => markAll("present")} className="text-xs font-semibold bg-green-50 text-green-700 px-3 py-1.5 rounded-lg hover:bg-green-100 transition-colors active:scale-95" data-testid="button-mark-all-present">All Present</button>
+            <button onClick={() => markAll("absent")} className="text-xs font-semibold bg-red-50 text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-100 transition-colors active:scale-95" data-testid="button-mark-all-absent">All Absent</button>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto pb-28">
+        <div className="divide-y divide-gray-100">
+          {data.students.map((student: StudentRegister) => {
+            const status = attendance[student.id];
+            return (
+              <div
+                key={student.id}
+                className="bg-white px-5 py-3"
+                data-testid={`student-row-${student.id}`}
+              >
+                <div className="flex items-center gap-3">
+                  {student.beltColor && (
+                    <div className="w-2 h-10 rounded-full shrink-0" style={{ backgroundColor: student.beltColor }} />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm text-gray-900">{student.firstName} {student.lastName}</p>
+                    {student.rank && <p className="text-xs text-gray-400 mt-0.5">{student.rank}</p>}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => setStatus(student.id, "present")}
+                      className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all active:scale-90 ${status === "present" ? "bg-green-500 text-white shadow-md shadow-green-200" : "bg-gray-100 text-gray-400 hover:bg-green-50 hover:text-green-500"}`}
+                      aria-label="Present"
+                    >
+                      <Check className="w-5 h-5" strokeWidth={2.5} />
+                    </button>
+                    <button
+                      onClick={() => setStatus(student.id, "absent")}
+                      className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all active:scale-90 ${status === "absent" ? "bg-red-500 text-white shadow-md shadow-red-200" : "bg-gray-100 text-gray-400 hover:bg-red-50 hover:text-red-500"}`}
+                      aria-label="Absent"
+                    >
+                      <X className="w-5 h-5" strokeWidth={2.5} />
+                    </button>
+                    <button
+                      onClick={() => setStatus(student.id, "late")}
+                      className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all active:scale-90 ${status === "late" ? "bg-amber-500 text-white shadow-md shadow-amber-200" : "bg-gray-100 text-gray-400 hover:bg-amber-50 hover:text-amber-500"}`}
+                      aria-label="Late"
+                    >
+                      <Clock className="w-4 h-4" strokeWidth={2.5} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {data.students.length === 0 && (
+          <div className="text-center py-16">
+            <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-4">
+              <Users className="w-7 h-7 text-gray-300" />
+            </div>
+            <p className="text-gray-900 font-semibold mb-1">No students enrolled</p>
+            <p className="text-gray-400 text-sm">This class has no students yet</p>
+          </div>
+        )}
+      </div>
+
+      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-lg border-t border-gray-100 p-4 safe-area-bottom z-40">
+        <div className="max-w-2xl mx-auto">
+          {saveError && (
+            <p className="text-red-500 text-xs text-center mb-2 font-medium">Failed to save — please try again</p>
+          )}
+          <button
+            onClick={handleSave}
+            disabled={saving || Object.keys(attendance).length === 0}
+            className={`w-full py-4 rounded-2xl font-bold text-base text-white transition-all active:scale-[0.98] disabled:opacity-40 ${saved ? "bg-green-500" : "bg-gray-900 hover:bg-gray-800"}`}
+            data-testid="button-save-register"
+          >
+            {saving ? (
+              <span className="flex items-center justify-center gap-2"><Loader2 className="w-5 h-5 animate-spin" />Saving...</span>
+            ) : saved ? (
+              <span className="flex items-center justify-center gap-2"><CheckCircle2 className="w-5 h-5" />Saved</span>
+            ) : (
+              `Save Register · ${Object.keys(attendance).length} of ${total}`
+            )}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -772,8 +930,10 @@ function StudentsScreen({ slug, apiFetch }: { slug: string; apiFetch: any }) {
     setLoading(true);
     try {
       const res = await apiFetch(`/api/instructor-app/students?q=${encodeURIComponent(q)}`);
-      const data = await res.json();
-      setStudents(data);
+      if (res.ok) {
+        const data = await res.json();
+        setStudents(data);
+      }
     } catch {} finally {
       setLoading(false);
       setInitial(false);
@@ -790,39 +950,45 @@ function StudentsScreen({ slug, apiFetch }: { slug: string; apiFetch: any }) {
   }, [query]);
 
   return (
-    <div className="p-4 space-y-4">
-      <h1 className="text-2xl font-bold">Students</h1>
+    <div className="p-5 space-y-5">
+      <h1 className="text-2xl font-bold text-gray-900">Students</h1>
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-300" />
         <input
           type="text"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="Search students..."
-          className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 bg-white focus:ring-2 focus:outline-none"
+          placeholder="Search by name or email..."
+          className="w-full pl-12 pr-4 py-3.5 rounded-2xl border border-gray-200 bg-white focus:ring-2 focus:border-transparent focus:outline-none text-base transition-shadow"
           data-testid="input-search-students"
         />
+        {loading && <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 animate-spin text-gray-300" />}
       </div>
 
-      {loading && <ScreenLoader />}
-
       {!loading && students.length === 0 && !initial && (
-        <div className="text-center py-8 text-gray-400">
-          <Users className="w-10 h-10 mx-auto mb-2 opacity-50" />
-          <p>No students found</p>
+        <div className="text-center py-12">
+          <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-4">
+            <Users className="w-7 h-7 text-gray-300" />
+          </div>
+          <p className="text-gray-900 font-semibold mb-1">No students found</p>
+          <p className="text-gray-400 text-sm">Try a different search term</p>
         </div>
       )}
 
       <div className="space-y-2">
         {students.map(s => (
-          <div key={s.id} className="bg-white rounded-xl p-4 shadow-sm flex items-center gap-3" data-testid={`student-card-${s.id}`}>
-            {s.beltColor && <div className="w-3 h-10 rounded-sm shrink-0" style={{ backgroundColor: s.beltColor }} />}
+          <div key={s.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center gap-3" data-testid={`student-card-${s.id}`}>
+            {s.beltColor ? (
+              <div className="w-2 h-12 rounded-full shrink-0" style={{ backgroundColor: s.beltColor }} />
+            ) : (
+              <div className="w-2 h-12 rounded-full shrink-0 bg-gray-200" />
+            )}
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-sm">{s.firstName} {s.lastName}</p>
-              {s.rank && <p className="text-xs text-gray-400">{s.rank}</p>}
-              {s.email && <p className="text-xs text-gray-400 truncate">{s.email}</p>}
+              <p className="font-semibold text-sm text-gray-900">{s.firstName} {s.lastName}</p>
+              {s.rank && <p className="text-xs text-gray-400 mt-0.5">{s.rank}</p>}
+              {s.email && <p className="text-xs text-gray-400 truncate mt-0.5">{s.email}</p>}
             </div>
-            <span className={`text-xs px-2 py-0.5 rounded-full ${s.status === "active" ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+            <span className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${s.status === "active" ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-500"}`}>
               {s.status}
             </span>
           </div>
@@ -847,13 +1013,19 @@ function PlansScreen({ slug, apiFetch, onSelectPlan }: { slug: string; apiFetch:
   if (loading) return <ScreenLoader />;
 
   return (
-    <div className="p-4 space-y-4">
-      <h1 className="text-2xl font-bold">Lesson Plans</h1>
+    <div className="p-5 space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Lesson Plans</h1>
+        <p className="text-sm text-gray-400 mt-0.5">Your teaching guides</p>
+      </div>
 
       {plans.length === 0 ? (
-        <div className="bg-white rounded-2xl p-8 shadow-sm text-center">
-          <FileText className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-          <p className="text-gray-400">No lesson plans available</p>
+        <div className="bg-white rounded-3xl p-10 shadow-sm border border-gray-100 text-center">
+          <div className="w-16 h-16 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-4">
+            <FileText className="w-8 h-8 text-gray-300" />
+          </div>
+          <p className="text-gray-900 font-semibold mb-1">No lesson plans yet</p>
+          <p className="text-gray-400 text-sm">Plans will appear here when added by your school</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -861,16 +1033,21 @@ function PlansScreen({ slug, apiFetch, onSelectPlan }: { slug: string; apiFetch:
             <button
               key={p.id}
               onClick={() => onSelectPlan(p.id)}
-              className="w-full bg-white rounded-xl p-4 shadow-sm text-left hover:shadow-md transition-shadow"
+              className="w-full bg-white rounded-2xl p-5 shadow-sm border border-gray-100 text-left hover:shadow-md hover:border-gray-200 transition-all active:scale-[0.98]"
               data-testid={`plan-card-${p.id}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-sm">{p.title}</h3>
-                  {p.description && <p className="text-xs text-gray-500 mt-1 line-clamp-2">{p.description}</p>}
-                  {p.category && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full mt-2 inline-block">{p.category}</span>}
+                  <h3 className="font-bold text-sm text-gray-900">{p.title}</h3>
+                  {p.description && <p className="text-xs text-gray-400 mt-1.5 line-clamp-2 leading-relaxed">{p.description}</p>}
+                  <div className="flex items-center gap-2 mt-2.5">
+                    {p.category && <span className="text-xs font-medium bg-blue-50 text-blue-600 px-2.5 py-0.5 rounded-full">{p.category}</span>}
+                    {p.createdAt && <span className="text-xs text-gray-300">{new Date(p.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
+                  </div>
                 </div>
-                <ChevronRight className="w-5 h-5 text-gray-300 shrink-0 mt-0.5" />
+                <div className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center shrink-0">
+                  <ChevronRight className="w-4 h-4 text-gray-400" />
+                </div>
               </div>
             </button>
           ))}
@@ -892,21 +1069,39 @@ function PlanDetailScreen({ slug, planId, apiFetch, onBack }: { slug: string; pl
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <ScreenLoader />;
+  if (loading) return <FullScreenLoader />;
   const plan = plans.find(p => p.id === planId);
-  if (!plan) return <div className="p-4"><button onClick={onBack} className="text-sm text-gray-500">&larr; Back</button><p className="mt-4">Plan not found</p></div>;
+
+  if (!plan) {
+    return (
+      <div className="min-h-screen bg-[#f8f9fb] flex items-center justify-center p-5">
+        <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100 text-center max-w-sm w-full">
+          <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-4">
+            <FileText className="w-7 h-7 text-gray-300" />
+          </div>
+          <p className="text-gray-900 font-semibold mb-2">Plan not found</p>
+          <button onClick={onBack} className="text-sm font-medium text-gray-500 hover:text-gray-700 mt-2">Go Back</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-white border-b px-4 py-3 flex items-center gap-3 safe-area-top">
-        <button onClick={onBack} className="text-gray-500 text-sm font-medium" data-testid="button-back-plan">&larr; Back</button>
-        <h1 className="font-bold text-base flex-1">{plan.title}</h1>
+    <div className="min-h-screen bg-[#f8f9fb]">
+      <div className="bg-white/95 backdrop-blur-lg border-b border-gray-100 px-5 py-4 flex items-center gap-4 safe-area-top sticky top-0 z-40">
+        <button onClick={onBack} className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors active:scale-95" data-testid="button-back-plan">
+          <ChevronLeft className="w-5 h-5 text-gray-600" />
+        </button>
+        <h1 className="font-bold text-base text-gray-900 flex-1 truncate">{plan.title}</h1>
       </div>
-      <div className="p-4 space-y-4">
-        {plan.category && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full">{plan.category}</span>}
-        {plan.description && <p className="text-gray-600 text-sm">{plan.description}</p>}
+      <div className="p-5 space-y-4 max-w-2xl mx-auto">
+        <div className="flex items-center gap-2 flex-wrap">
+          {plan.category && <span className="text-xs font-medium bg-blue-50 text-blue-600 px-3 py-1 rounded-full">{plan.category}</span>}
+          {plan.createdAt && <span className="text-xs text-gray-400">{new Date(plan.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</span>}
+        </div>
+        {plan.description && <p className="text-gray-600 text-sm leading-relaxed">{plan.description}</p>}
         {plan.content && (
-          <div className="bg-white rounded-xl p-4 shadow-sm prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(plan.content) }} />
+          <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 prose prose-sm max-w-none prose-headings:text-gray-900 prose-p:text-gray-600 prose-p:leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(plan.content) }} />
         )}
       </div>
     </div>
@@ -915,10 +1110,19 @@ function PlanDetailScreen({ slug, planId, apiFetch, onBack }: { slug: string; pl
 
 function MoreScreen({ slug, onLogout }: { slug: string; onLogout: () => void }) {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [isIOS, setIsIOS] = useState(false);
+  const [isInstalled, setIsInstalled] = useState(false);
 
   useEffect(() => {
     const handler = (e: any) => { e.preventDefault(); setDeferredPrompt(e); };
     window.addEventListener("beforeinstallprompt", handler);
+
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    setIsIOS(ios);
+
+    const installed = window.matchMedia('(display-mode: standalone)').matches;
+    setIsInstalled(installed);
+
     return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
 
@@ -933,42 +1137,61 @@ function MoreScreen({ slug, onLogout }: { slug: string; onLogout: () => void }) 
   const instructorData = JSON.parse(localStorage.getItem(`instructor_${slug}_data`) || "{}");
 
   return (
-    <div className="p-4 space-y-4">
-      <h1 className="text-2xl font-bold">More</h1>
+    <div className="p-5 space-y-5">
+      <h1 className="text-2xl font-bold text-gray-900">More</h1>
 
-      <div className="bg-white rounded-2xl p-5 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
-            <User className="w-6 h-6 text-green-700" />
+      <div className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100">
+        <div className="flex items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
+            <User className="w-7 h-7 text-gray-500" />
           </div>
-          <div>
-            <p className="font-semibold">{instructorData.firstName} {instructorData.lastName}</p>
-            <p className="text-sm text-gray-500">{instructorData.email}</p>
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-base text-gray-900">{instructorData.firstName} {instructorData.lastName}</p>
+            <p className="text-sm text-gray-400 truncate">{instructorData.email}</p>
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-        {deferredPrompt && (
-          <button onClick={handleInstall} className="w-full flex items-center gap-3 px-5 py-4 border-b border-gray-100 text-left" data-testid="button-install-app">
-            <Download className="w-5 h-5 text-green-600" />
-            <span className="font-medium text-sm">Install App</span>
-          </button>
-        )}
-        {!deferredPrompt && (
-          <div className="px-5 py-4 border-b border-gray-100">
-            <div className="flex items-center gap-3">
-              <Download className="w-5 h-5 text-gray-400" />
-              <div>
-                <p className="font-medium text-sm">Install App</p>
-                <p className="text-xs text-gray-400">Tap Share → Add to Home Screen</p>
+      {!isInstalled && (
+        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+          {deferredPrompt ? (
+            <button onClick={handleInstall} className="w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-gray-50 transition-colors active:bg-gray-100" data-testid="button-install-app">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
+                <Download className="w-5 h-5 text-blue-600" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-sm text-gray-900">Install App</p>
+                <p className="text-xs text-gray-400 mt-0.5">Add to your home screen for quick access</p>
+              </div>
+              <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
+            </button>
+          ) : (
+            <div className="flex items-center gap-4 px-5 py-4">
+              <div className="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center shrink-0">
+                <Smartphone className="w-5 h-5 text-gray-400" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-sm text-gray-900">Install App</p>
+                {isIOS ? (
+                  <p className="text-xs text-gray-400 mt-0.5">Tap <Share className="w-3 h-3 inline" /> Share then "Add to Home Screen"</p>
+                ) : (
+                  <p className="text-xs text-gray-400 mt-0.5">Use your browser menu to add to home screen</p>
+                )}
               </div>
             </div>
+          )}
+        </div>
+      )}
+
+      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+        <button onClick={onLogout} className="w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-red-50 transition-colors active:bg-red-100" data-testid="button-logout">
+          <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center shrink-0">
+            <LogOut className="w-5 h-5 text-red-500" />
           </div>
-        )}
-        <button onClick={onLogout} className="w-full flex items-center gap-3 px-5 py-4 text-left text-red-600" data-testid="button-logout">
-          <LogOut className="w-5 h-5" />
-          <span className="font-medium text-sm">Sign Out</span>
+          <div>
+            <p className="font-semibold text-sm text-red-600">Sign Out</p>
+            <p className="text-xs text-gray-400 mt-0.5">Log out of your account</p>
+          </div>
         </button>
       </div>
     </div>
@@ -977,16 +1200,20 @@ function MoreScreen({ slug, onLogout }: { slug: string; onLogout: () => void }) 
 
 function FullScreenLoader() {
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-      <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+    <div className="min-h-screen bg-[#f8f9fb] flex items-center justify-center">
+      <div className="flex flex-col items-center gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-gray-300" />
+        <p className="text-sm text-gray-400">Loading...</p>
+      </div>
     </div>
   );
 }
 
 function ScreenLoader() {
   return (
-    <div className="flex items-center justify-center py-12">
-      <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+    <div className="flex flex-col items-center justify-center py-16">
+      <Loader2 className="w-7 h-7 animate-spin text-gray-300" />
+      <p className="text-xs text-gray-400 mt-3">Loading...</p>
     </div>
   );
 }
