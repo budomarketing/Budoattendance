@@ -136,8 +136,12 @@ export default function InstructorManagement() {
     queryKey: ['/api/auth/user'],
   });
 
-  const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/instructor-portal` : '/instructor-portal';
-  const schoolId = authUser?.id || '';
+  const { data: schoolProfile } = useQuery<{ slug?: string }>({
+    queryKey: ['/api/school-profile'],
+    queryFn: () => fetch('/api/school-profile').then(r => r.json()),
+  });
+  const schoolSlug = schoolProfile?.slug || '';
+  const appUrl = typeof window !== 'undefined' && schoolSlug ? `${window.location.origin}/${schoolSlug}/instructor/login` : '';
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -162,51 +166,45 @@ export default function InstructorManagement() {
           <DialogTrigger asChild>
             <Button variant="outline" data-testid="button-portal-info" className="self-start">
               <Smartphone className="w-4 h-4 mr-2" />
-              <span className="hidden sm:inline">Portal Login Details</span>
-              <span className="sm:hidden">Portal Info</span>
+              <span className="hidden sm:inline">App Login Details</span>
+              <span className="sm:hidden">App Info</span>
             </Button>
           </DialogTrigger>
           <DialogContent className="w-[95vw] sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle>Instructor Portal Login Details</DialogTitle>
+              <DialogTitle>Instructor App Login Details</DialogTitle>
               <DialogDescription>
-                Share these details with your instructors so they can access their portal
+                Share these details with your instructors so they can access the instructor app
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="p-4 bg-muted rounded-lg space-y-3">
-                <div>
-                  <Label className="text-xs text-muted-foreground">Portal URL</Label>
-                  <div className="flex items-center gap-2 mt-1">
-                    <code className="flex-1 px-3 py-2 bg-background rounded border text-sm break-all">
-                      {portalUrl}
-                    </code>
-                    <Button 
-                      variant="ghost" 
-                      size="icon"
-                      onClick={() => copyToClipboard(portalUrl, 'Portal URL')}
-                    >
-                      <Copy className="w-4 h-4" />
-                    </Button>
+              {!schoolSlug ? (
+                <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                  <div className="flex items-center gap-2 text-sm font-medium text-yellow-800">
+                    <Info className="w-4 h-4" />
+                    School slug not configured
+                  </div>
+                  <p className="text-sm text-yellow-700 mt-1">Set up your school slug in Settings to enable the instructor app URL.</p>
+                </div>
+              ) : (
+                <div className="p-4 bg-muted rounded-lg space-y-3">
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Instructor App URL</Label>
+                    <div className="flex items-center gap-2 mt-1">
+                      <code className="flex-1 px-3 py-2 bg-background rounded border text-sm break-all">
+                        {appUrl}
+                      </code>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={() => copyToClipboard(appUrl, 'App URL')}
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <Label className="text-xs text-muted-foreground">School ID</Label>
-                  <div className="flex items-center gap-2 mt-1">
-                    <code className="flex-1 px-3 py-2 bg-background rounded border text-sm font-mono">
-                      {schoolId || 'Loading...'}
-                    </code>
-                    <Button 
-                      variant="ghost" 
-                      size="icon"
-                      onClick={() => copyToClipboard(schoolId, 'School ID')}
-                      disabled={!schoolId}
-                    >
-                      <Copy className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
+              )}
               
               <div className="p-4 border rounded-lg space-y-2">
                 <div className="flex items-center gap-2 text-sm font-medium">
@@ -214,26 +212,29 @@ export default function InstructorManagement() {
                   Instructions for Instructors
                 </div>
                 <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
-                  <li>Visit the Portal URL above on your phone or computer</li>
-                  <li>Enter the School ID shown above</li>
-                  <li>Enter your email address and password</li>
-                  <li>Tap "Install" to add the app to your home screen</li>
+                  <li>Send an invite from the Instructors tab below</li>
+                  <li>The instructor clicks the invite link to set up their account</li>
+                  <li>Once set up, they can log in at the App URL with their email and password</li>
+                  <li>Tap "Install" in the app to add it to their home screen</li>
                 </ol>
               </div>
               
               <div className="flex gap-2">
+                {schoolSlug && (
+                  <Button 
+                    variant="outline" 
+                    className="flex-1"
+                    onClick={() => window.open(appUrl, '_blank')}
+                  >
+                    <ExternalLink className="w-4 h-4 mr-2" />
+                    Open App
+                  </Button>
+                )}
                 <Button 
-                  variant="outline" 
                   className="flex-1"
-                  onClick={() => window.open(portalUrl, '_blank')}
-                >
-                  <ExternalLink className="w-4 h-4 mr-2" />
-                  Open Portal
-                </Button>
-                <Button 
-                  className="flex-1"
+                  disabled={!schoolSlug}
                   onClick={() => {
-                    const text = `Instructor Portal Login\n\nURL: ${portalUrl}\nSchool ID: ${schoolId}\n\nUse your email and password to log in.`;
+                    const text = `Instructor App Login\n\nURL: ${appUrl}\n\nUse your email and password to log in.`;
                     copyToClipboard(text, 'Login details');
                   }}
                 >
