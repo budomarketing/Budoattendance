@@ -331,7 +331,7 @@ function AppContent() {
     "/grading-templates", "/grading-sessions",
     "/bulk-promotions", "/vault", "/vault-admin", "/prospects", "/class-bookings", "/school-calendar", "/finance",
     "/admin", "/franchise", "/parents", "/announcements", "/owner-dashboard", "/staff-leave",
-    "/instructor-management", "/leadership", "/my-training", "/owner-focus", "/owner-scorecard",
+    "/instructor-management", "/leadership", "/leadership-settings", "/leadership-setup", "/my-training", "/owner-focus", "/owner-scorecard",
     "/owner-playbooks", "/plan-guide", "/plan-restricted", "/subscription-expired", "/login",
     "/check-in", "/permanent-check-in", "/parent-portal", "/student-portal", "/instructor-portal",
     "/reset-password", "/api"];
