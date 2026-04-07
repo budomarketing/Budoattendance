@@ -10951,6 +10951,48 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/instructor-app/messages", verifyInstructorAppToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: instructorId } = req.instructorUser;
+      const now = new Date();
+      const msgs = await storage.getInstructorMessagesForInstructor(schoolId, instructorId);
+      const active = msgs.filter(m => {
+        if (!m.publishedAt) return false;
+        if (m.expiresAt && new Date(m.expiresAt) < now) return false;
+        return true;
+      });
+      res.json(active.map(m => ({
+        id: m.id,
+        title: m.title,
+        content: m.content,
+        priority: m.priority,
+        createdAt: m.publishedAt || m.createdAt,
+        isRead: m.readBy?.includes(instructorId) || false,
+      })));
+    } catch (error) {
+      console.error("Instructor app messages error:", error);
+      res.status(500).json({ message: "Failed to load messages" });
+    }
+  });
+
+  app.post("/api/instructor-app/messages/:messageId/read", verifyInstructorAppToken, async (req: any, res) => {
+    try {
+      const { schoolId, id: instructorId } = req.instructorUser;
+      const { messageId } = req.params;
+      const msgs = await storage.getInstructorMessages(schoolId);
+      const msg = msgs.find(m => m.id === messageId);
+      if (!msg) return res.status(404).json({ message: "Message not found" });
+      const readBy = msg.readBy || [];
+      if (!readBy.includes(instructorId)) {
+        await storage.updateInstructorMessage(schoolId, messageId, { readBy: [...readBy, instructorId] } as any);
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Mark message read error:", error);
+      res.status(500).json({ message: "Failed to mark message as read" });
+    }
+  });
+
   app.post("/api/admin/instructor-app/invite", protectedRoute, requirePermission("staff.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);

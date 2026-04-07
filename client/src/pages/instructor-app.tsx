@@ -999,8 +999,18 @@ function StudentsScreen({ slug, apiFetch }: { slug: string; apiFetch: any }) {
   );
 }
 
+interface CombinedMessage {
+  id: string;
+  title: string;
+  content: string;
+  createdAt: string;
+  source: "announcement" | "message";
+  priority?: string | null;
+  isRead?: boolean;
+}
+
 function MessagesScreen({ slug, apiFetch, primary }: { slug: string; apiFetch: any; primary: string }) {
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [items, setItems] = useState<CombinedMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -1008,16 +1018,57 @@ function MessagesScreen({ slug, apiFetch, primary }: { slug: string; apiFetch: a
   const loadMessages = useCallback(() => {
     setLoading(true);
     setError(false);
-    apiFetch("/api/instructor-app/announcements")
-      .then((r: Response) => r.json())
-      .then((data: Announcement[]) => setAnnouncements(data))
+    Promise.all([
+      apiFetch("/api/instructor-app/announcements").then((r: Response) => r.json()).catch(() => []),
+      apiFetch("/api/instructor-app/messages").then((r: Response) => r.json()).catch(() => []),
+    ])
+      .then(([announcements, messages]: [any[], any[]]) => {
+        const combined: CombinedMessage[] = [
+          ...announcements.map((a: any) => ({
+            id: `ann-${a.id}`,
+            title: a.title,
+            content: a.content,
+            createdAt: a.createdAt,
+            source: "announcement" as const,
+          })),
+          ...messages.map((m: any) => ({
+            id: `msg-${m.id}`,
+            title: m.title,
+            content: m.content,
+            createdAt: m.createdAt,
+            source: "message" as const,
+            priority: m.priority,
+            isRead: m.isRead,
+          })),
+        ];
+        combined.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        setItems(combined);
+      })
       .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, [apiFetch]);
 
   useEffect(() => { loadMessages(); }, [loadMessages]);
 
+  const handleExpand = (item: CombinedMessage) => {
+    const isExpanding = expandedId !== item.id;
+    setExpandedId(isExpanding ? item.id : null);
+    if (isExpanding && item.source === "message" && !item.isRead) {
+      const realId = item.id.replace("msg-", "");
+      apiFetch(`/api/instructor-app/messages/${realId}/read`, { method: "POST" })
+        .then(() => {
+          setItems(prev => prev.map(i => i.id === item.id ? { ...i, isRead: true } : i));
+        })
+        .catch(() => {});
+    }
+  };
+
   if (loading) return <ScreenLoader />;
+
+  const priorityColors: Record<string, string> = {
+    urgent: "bg-red-100 text-red-700",
+    high: "bg-orange-100 text-orange-700",
+  };
 
   return (
     <div className="p-5 space-y-5">
@@ -1044,7 +1095,7 @@ function MessagesScreen({ slug, apiFetch, primary }: { slug: string; apiFetch: a
             Try Again
           </button>
         </div>
-      ) : announcements.length === 0 ? (
+      ) : items.length === 0 ? (
         <div className="bg-white rounded-3xl p-10 shadow-sm border border-gray-100 text-center">
           <div className="w-16 h-16 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-4">
             <Bell className="w-8 h-8 text-gray-300" />
@@ -1054,30 +1105,44 @@ function MessagesScreen({ slug, apiFetch, primary }: { slug: string; apiFetch: a
         </div>
       ) : (
         <div className="space-y-3">
-          {announcements.map((a) => {
-            const isExpanded = expandedId === a.id;
-            const dateStr = a.createdAt ? new Date(a.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+          {items.map((item) => {
+            const isExpanded = expandedId === item.id;
+            const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+            const isUnread = item.source === "message" && !item.isRead;
             return (
               <button
-                key={a.id}
-                onClick={() => setExpandedId(isExpanded ? null : a.id)}
-                className="w-full bg-white rounded-2xl p-5 shadow-sm border border-gray-100 text-left hover:shadow-md transition-all active:scale-[0.99]"
-                data-testid={`message-${a.id}`}
+                key={item.id}
+                onClick={() => handleExpand(item)}
+                className={`w-full bg-white rounded-2xl p-5 shadow-sm text-left hover:shadow-md transition-all active:scale-[0.99] ${isUnread ? "border-2" : "border border-gray-100"}`}
+                style={isUnread ? { borderColor: primary } : undefined}
+                data-testid={`message-${item.id}`}
               >
                 <div className="flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5" style={{ backgroundColor: brandBg(primary, 0.08) }}>
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5" style={{ backgroundColor: brandBg(primary, isUnread ? 0.15 : 0.08) }}>
                     <Bell className="w-4 h-4" style={{ color: primary }} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-bold text-sm text-gray-900">{a.title}</h3>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <h3 className={`text-sm text-gray-900 truncate ${isUnread ? "font-extrabold" : "font-bold"}`}>{item.title}</h3>
+                        {isUnread && (
+                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: primary }} />
+                        )}
+                      </div>
                       <ChevronRight className={`w-4 h-4 text-gray-300 shrink-0 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
                     </div>
-                    {dateStr && <p className="text-xs text-gray-400 mt-1">{dateStr}</p>}
+                    <div className="flex items-center gap-2 mt-1">
+                      {dateStr && <p className="text-xs text-gray-400">{dateStr}</p>}
+                      {item.priority && item.priority !== "normal" && item.priority !== "low" && (
+                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${priorityColors[item.priority] || "bg-gray-100 text-gray-600"}`}>
+                          {item.priority.charAt(0).toUpperCase() + item.priority.slice(1)}
+                        </span>
+                      )}
+                    </div>
                     {isExpanded ? (
-                      <div className="text-sm text-gray-600 mt-3 leading-relaxed whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: sanitizeHtml(a.content) }} />
+                      <div className="text-sm text-gray-600 mt-3 leading-relaxed whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.content) }} />
                     ) : (
-                      <p className="text-xs text-gray-500 mt-2 line-clamp-2 leading-relaxed">{a.content.replace(/<[^>]*>/g, "")}</p>
+                      <p className="text-xs text-gray-500 mt-2 line-clamp-2 leading-relaxed">{item.content.replace(/<[^>]*>/g, "")}</p>
                     )}
                   </div>
                 </div>
