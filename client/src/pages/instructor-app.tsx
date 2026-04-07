@@ -5,7 +5,7 @@ import {
   LogOut, ChevronRight, ChevronLeft, Check, X, Clock, Search, Loader2,
   Calendar, MapPin, User, Bell, FileText, Lock, Settings,
   Download, Share, Plus, Minus, AlertCircle, PlayCircle,
-  UserCheck, Smartphone, CheckCircle2, XCircle, Timer
+  UserCheck, Smartphone, CheckCircle2, XCircle, Timer, Star
 } from "lucide-react";
 import DOMPurify from "dompurify";
 
@@ -717,6 +717,41 @@ function RegisterScreen({ slug, classId, apiFetch, onBack }: { slug: string; cla
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [attendance, setAttendance] = useState<Record<string, string>>({});
+  const [awardTypes, setAwardTypes] = useState<{ id: string; name: string; pointValue: number }[]>([]);
+  const [awardMenuOpen, setAwardMenuOpen] = useState<string | null>(null);
+  const [awardSuccess, setAwardSuccess] = useState<string | null>(null);
+  const awardMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    apiFetch("/api/instructor-app/award-types")
+      .then((r: Response) => r.json())
+      .then((types: any[]) => setAwardTypes(types))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (awardMenuRef.current && !awardMenuRef.current.contains(e.target as Node)) {
+        setAwardMenuOpen(null);
+      }
+    };
+    if (awardMenuOpen) document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [awardMenuOpen]);
+
+  const handleAwardStudent = async (studentId: string, awardTypeId: string) => {
+    try {
+      const res = await apiFetch(`/api/instructor-app/students/${studentId}/awards`, {
+        method: "POST",
+        body: JSON.stringify({ awardTypeId }),
+      });
+      if (res.ok) {
+        setAwardSuccess(studentId);
+        setTimeout(() => setAwardSuccess(null), 2000);
+      }
+    } catch {}
+    setAwardMenuOpen(null);
+  };
 
   useEffect(() => {
     apiFetch(`/api/instructor-app/classes/${classId}/register`)
@@ -878,6 +913,39 @@ function RegisterScreen({ slug, classId, apiFetch, onBack }: { slug: string; cla
                     >
                       <Clock className="w-4 h-4" strokeWidth={2.5} />
                     </button>
+                    {awardTypes.length > 0 && (
+                      <div className="relative">
+                        <button
+                          onClick={() => setAwardMenuOpen(awardMenuOpen === student.id ? null : student.id)}
+                          className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all active:scale-90 ${
+                            awardSuccess === student.id
+                              ? "bg-yellow-400 text-white shadow-md shadow-yellow-200"
+                              : "bg-gray-100 text-yellow-500 hover:bg-yellow-50 hover:text-yellow-600"
+                          }`}
+                          aria-label="Award Points"
+                          data-testid={`button-award-${student.id}`}
+                        >
+                          <Star className="w-4 h-4" strokeWidth={2.5} />
+                        </button>
+                        {awardMenuOpen === student.id && (
+                          <div ref={awardMenuRef} className="absolute right-0 top-14 z-50 bg-white rounded-2xl shadow-xl border border-gray-100 py-2 min-w-[200px] animate-in fade-in slide-in-from-top-2 duration-200">
+                            <p className="px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-gray-400">Award Points</p>
+                            {awardTypes.map(awardType => (
+                              <button
+                                key={awardType.id}
+                                onClick={() => handleAwardStudent(student.id, awardType.id)}
+                                className="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-yellow-50 transition-colors text-left"
+                                data-testid={`award-option-${awardType.id}`}
+                              >
+                                <Star className="w-4 h-4 text-yellow-500 shrink-0" />
+                                <span className="text-sm font-medium text-gray-900">{awardType.name}</span>
+                                <span className="text-xs text-gray-400 ml-auto">+{awardType.pointValue}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

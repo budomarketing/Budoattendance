@@ -10873,6 +10873,50 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/instructor-app/award-types", verifyInstructorAppToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const awardTypes = await storage.getAwardTypes(schoolId);
+      res.json(awardTypes.filter((t: any) => t.isActive === 1));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch award types" });
+    }
+  });
+
+  app.post("/api/instructor-app/students/:studentId/awards", verifyInstructorAppToken, async (req: any, res) => {
+    try {
+      const { schoolId } = req.instructorUser;
+      const { awardTypeId } = req.body;
+      if (!awardTypeId) {
+        return res.status(400).json({ message: "awardTypeId is required" });
+      }
+      const student = await storage.getStudent(schoolId, req.params.studentId);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      const awardType = await storage.getAwardType(schoolId, awardTypeId);
+      if (!awardType) {
+        return res.status(404).json({ message: "Award type not found" });
+      }
+      if (awardType.isActive !== 1) {
+        return res.status(400).json({ message: "Award type is not active" });
+      }
+      const data = {
+        studentId: req.params.studentId,
+        awardTypeId: awardType.id,
+        awardTypeName: awardType.name,
+        pointsAwarded: awardType.pointValue,
+        awardedAt: new Date().toISOString(),
+        note: `Awarded by instructor via Instructor App`,
+      };
+      const award = await storage.createStudentAward(schoolId, data);
+      res.status(201).json(award);
+    } catch (error) {
+      console.error("Instructor app award error:", error);
+      res.status(500).json({ message: "Failed to award points" });
+    }
+  });
+
   app.get("/api/instructor-app/students", verifyInstructorAppToken, async (req: any, res) => {
     try {
       const { schoolId } = req.instructorUser;
