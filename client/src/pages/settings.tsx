@@ -1073,13 +1073,32 @@ function StudentAppSettings() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="p-3 rounded-lg border bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800">
-            <p className="text-sm text-blue-800 dark:text-blue-200">
-              To use Gmail, you need a Google App Password. Go to{" "}
-              <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" className="underline font-medium">
-                myaccount.google.com/apppasswords
-              </a>
-              {" "}(2-Step Verification must be enabled), create an app password, and paste it below.
+          <div className="p-4 rounded-lg border bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800 space-y-3">
+            <p className="text-sm font-semibold text-blue-900 dark:text-blue-100">How to set up Gmail (step by step):</p>
+            <ol className="text-sm text-blue-800 dark:text-blue-200 space-y-2 list-decimal list-inside">
+              <li>
+                <strong>Turn on 2-Step Verification</strong> — Go to{" "}
+                <a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" className="underline font-medium">
+                  Google Account Security
+                </a>
+                {" "}and enable "2-Step Verification" if it's not already on. You cannot create an App Password without this.
+              </li>
+              <li>
+                <strong>Create an App Password</strong> — Once 2-Step Verification is on, go to{" "}
+                <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" className="underline font-medium">
+                  myaccount.google.com/apppasswords
+                </a>
+                . Enter a name (e.g. "Budo Attendance") and click <strong>Create</strong>.
+              </li>
+              <li>
+                <strong>Copy the 16-character password</strong> — Google will show a password like <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">abcd efgh ijkl mnop</code>. Copy it.
+              </li>
+              <li>
+                <strong>Paste it below</strong> — Enter your Gmail address and paste the 16-character App Password (not your normal Gmail password).
+              </li>
+            </ol>
+            <p className="text-xs text-blue-600 dark:text-blue-300">
+              Your regular Gmail password will not work here — Google blocks it for security. You must use an App Password.
             </p>
           </div>
           <div className="space-y-2">
