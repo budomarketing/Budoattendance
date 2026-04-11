@@ -1507,7 +1507,7 @@ export default function Students() {
                 <TableHead className="hidden md:table-cell">Enrollment No.</TableHead>
                 <TableHead>Rank</TableHead>
                 <TableHead className="hidden sm:table-cell">Status</TableHead>
-                <TableHead className="hidden lg:table-cell">Location</TableHead>
+                <TableHead className="hidden lg:table-cell">Time at Grade</TableHead>
                 <TableHead className="hidden md:table-cell">Attendance</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -1558,10 +1558,32 @@ export default function Students() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden lg:table-cell">
-                      <div className="flex flex-col">
-                        <span className="text-sm">{student.school}</span>
-                        <span className="text-xs text-muted-foreground">{student.country}</span>
-                      </div>
+                      {(() => {
+                        const promoDate = student.lastPromotedAt;
+                        if (!promoDate) {
+                          const joinDate = student.joinDate;
+                          if (!joinDate) return <span className="text-xs text-muted-foreground">-</span>;
+                          const days = Math.floor((Date.now() - new Date(joinDate).getTime()) / (1000 * 60 * 60 * 24));
+                          const months = Math.floor(days / 30);
+                          const label = months >= 12 ? `${Math.floor(months / 12)}y ${months % 12}m` : months > 0 ? `${months}m` : `${days}d`;
+                          return (
+                            <div className="flex flex-col">
+                              <span className={`text-sm font-medium ${months >= 12 ? 'text-red-600' : months >= 6 ? 'text-amber-600' : 'text-foreground'}`}>{label}</span>
+                              <span className="text-[10px] text-muted-foreground">since joined</span>
+                            </div>
+                          );
+                        }
+                        const days = Math.floor((Date.now() - new Date(promoDate).getTime()) / (1000 * 60 * 60 * 24));
+                        const months = Math.floor(days / 30);
+                        const label = months >= 12 ? `${Math.floor(months / 12)}y ${months % 12}m` : months > 0 ? `${months}m` : `${days}d`;
+                        const dateStr = new Date(promoDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" });
+                        return (
+                          <div className="flex flex-col">
+                            <span className={`text-sm font-medium ${months >= 12 ? 'text-red-600' : months >= 6 ? 'text-amber-600' : 'text-foreground'}`} data-testid={`text-time-at-grade-${student.id}`}>{label}</span>
+                            <span className="text-[10px] text-muted-foreground">{dateStr}</span>
+                          </div>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       <div className="flex items-center gap-2">
