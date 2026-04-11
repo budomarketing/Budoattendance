@@ -739,7 +739,7 @@ export default function Students() {
   const [filters, setFilters] = useState({
     role: "all",
     rank: "all",
-    status: "all"
+    status: "active"
   });
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -901,7 +901,7 @@ export default function Students() {
     setFilters({
       role: "all",
       rank: "all",
-      status: "all"
+      status: "active"
     });
   };
 
