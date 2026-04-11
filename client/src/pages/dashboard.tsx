@@ -165,20 +165,42 @@ export default function Dashboard() {
     return months;
   }, [students]);
 
-  const recentActivity = useMemo(() => {
-    const sorted = [...attendance]
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-      .slice(0, 5);
-    return sorted.map(record => {
-      const student = students.find(s => s.id === record.studentId);
-      const cls = classes.find(c => c.id === record.classId);
-      return {
-        ...record,
-        studentName: student ? `${student.firstName} ${student.lastName}` : 'Unknown',
-        className: cls?.name || 'Unknown Class',
-      };
+  const todaysClasses = useMemo(() => {
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const todayRecords = attendance.filter(r => r.date === today);
+    const byClass = new Map<string, { present: number; absent: number; late: number; total: number }>();
+    todayRecords.forEach(r => {
+      const key = r.classId || 'unknown';
+      if (!byClass.has(key)) byClass.set(key, { present: 0, absent: 0, late: 0, total: 0 });
+      const c = byClass.get(key)!;
+      c.total++;
+      if (r.status === 'present') c.present++;
+      else if (r.status === 'absent') c.absent++;
+      else if (r.status === 'late') c.late++;
     });
-  }, [attendance, students, classes]);
+    return Array.from(byClass.entries()).map(([classId, counts]) => {
+      const cls = classes.find(c => c.id === classId);
+      return { classId, className: cls?.name || 'Unknown Class', ...counts };
+    });
+  }, [attendance, classes]);
+
+  const weeklyStats = useMemo(() => {
+    const now = new Date();
+    const days: { label: string; present: number; absent: number; total: number }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(d.getDate() - i);
+      const dateStr = format(d, 'yyyy-MM-dd');
+      const dayRecords = attendance.filter(r => r.date === dateStr);
+      days.push({
+        label: format(d, 'EEE'),
+        present: dayRecords.filter(r => r.status === 'present').length,
+        absent: dayRecords.filter(r => r.status === 'absent').length,
+        total: dayRecords.length,
+      });
+    }
+    return days;
+  }, [attendance]);
 
 
   // Students missing classes for more than 14 days
@@ -319,38 +341,65 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        {/* Recent Activity */}
+        {/* Today's Classes & Weekly Overview */}
         <Card className="lg:col-span-3 shadow-sm">
           <CardHeader>
-            <CardTitle>Recent Attendance</CardTitle>
-            <CardDescription>Latest attendance records</CardDescription>
+            <CardTitle>Today's Classes</CardTitle>
+            <CardDescription>{format(new Date(), 'EEEE, d MMMM yyyy')}</CardDescription>
           </CardHeader>
-          <CardContent>
-            {recentActivity.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
-                <Activity className="w-12 h-12 mb-4 opacity-50" />
-                <p className="text-sm">No attendance recorded yet</p>
-                <p className="text-xs mt-1">Records will appear here as attendance is taken</p>
+          <CardContent className="space-y-4">
+            {todaysClasses.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-6 text-center text-muted-foreground">
+                <Calendar className="w-10 h-10 mb-3 opacity-50" />
+                <p className="text-sm font-medium">No classes recorded today</p>
+                <p className="text-xs mt-1">Attendance will show here once you register a class</p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {recentActivity.map(record => (
-                  <div key={record.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-secondary/50 transition-colors" data-testid={`activity-${record.id}`}>
-                    <div className="flex items-center gap-3">
-                      <div className={`w-2 h-2 rounded-full ${record.status === 'present' ? 'bg-green-500' : record.status === 'absent' ? 'bg-red-500' : 'bg-amber-500'}`} />
+              <div className="space-y-2">
+                {todaysClasses.map(cls => {
+                  const rate = cls.total > 0 ? Math.round((cls.present / cls.total) * 100) : 0;
+                  return (
+                    <div key={cls.classId} className="flex items-center justify-between p-3 rounded-lg border bg-background" data-testid={`today-class-${cls.classId}`}>
                       <div>
-                        <p className="text-sm font-medium">{record.studentName}</p>
-                        <p className="text-xs text-muted-foreground">{record.className}</p>
+                        <p className="text-sm font-medium" data-testid={`text-class-name-${cls.classId}`}>{cls.className}</p>
+                        <div className="flex items-center gap-3 mt-1">
+                          <span className="flex items-center gap-1 text-xs text-green-600"><span className="w-1.5 h-1.5 rounded-full bg-green-500" />{cls.present} present</span>
+                          {cls.late > 0 && <span className="flex items-center gap-1 text-xs text-amber-600"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" />{cls.late} late</span>}
+                          {cls.absent > 0 && <span className="flex items-center gap-1 text-xs text-red-600"><span className="w-1.5 h-1.5 rounded-full bg-red-500" />{cls.absent} absent</span>}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className={`text-lg font-bold ${rate >= 80 ? 'text-green-600' : rate >= 60 ? 'text-amber-600' : 'text-red-600'}`} data-testid={`text-class-rate-${cls.classId}`}>{rate}%</p>
+                        <p className="text-xs text-muted-foreground">{cls.total} students</p>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className="text-xs capitalize text-muted-foreground">{record.status}</p>
-                      <p className="text-xs text-muted-foreground">{format(new Date(record.date), 'd MMM')}</p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
+
+            <div className="pt-2 border-t">
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Last 7 Days</p>
+              <div className="flex items-end gap-1 h-16">
+                {weeklyStats.map((day, i) => {
+                  const maxTotal = Math.max(...weeklyStats.map(d => d.total), 1);
+                  const barHeight = day.total > 0 ? Math.max((day.total / maxTotal) * 100, 10) : 4;
+                  const rate = day.total > 0 ? Math.round((day.present / day.total) * 100) : 0;
+                  return (
+                    <div key={i} className="flex-1 flex flex-col items-center gap-1" data-testid={`weekly-bar-${day.label}`}>
+                      <div className="w-full flex flex-col justify-end" style={{ height: '48px' }}>
+                        <div
+                          className={`w-full rounded-sm ${day.total === 0 ? 'bg-muted' : rate >= 80 ? 'bg-green-500' : rate >= 60 ? 'bg-amber-500' : 'bg-red-500'}`}
+                          style={{ height: `${barHeight}%`, minHeight: '2px' }}
+                          title={day.total > 0 ? `${day.present}/${day.total} present (${rate}%)` : 'No classes'}
+                        />
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">{day.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>
