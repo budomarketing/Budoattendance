@@ -40,7 +40,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Student, MOCK_BELTS } from "@/lib/mock-data";
-import { ArrowLeft, Search, Plus, Filter, MoreHorizontal, UserPlus, X, Upload, FileSpreadsheet, Loader2, Download, Trash2, Award, UserCheck, GraduationCap, Shield, FileText, Video, Image, File, ChevronRight, Swords, Settings, Users } from "lucide-react";
+import { ArrowLeft, Search, Plus, Filter, MoreHorizontal, UserPlus, X, Upload, FileSpreadsheet, Loader2, Download, Trash2, Award, UserCheck, GraduationCap, Shield, FileText, Video, Image, File, ChevronRight, Swords, Settings, Users, CheckSquare } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { studentAwardsApi, leadershipApi, staffApi, apiRequest, leadershipDocumentsApi, studentsApi, type LeadershipSummary, type LeadershipDocument, type Student as ApiStudent, type StaffMember as ApiStaffMember } from "@/lib/api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -657,7 +658,7 @@ const studentSchema = z.object({
 type StudentFormValues = z.infer<typeof studentSchema>;
 
 export default function Students() {
-  const { students, addStudent, deleteStudent, beltRanks, locations } = useStore();
+  const { students, addStudent, deleteStudent, refreshStudents, beltRanks, locations } = useStore();
   const searchString = useSearch();
   const urlParams = new URLSearchParams(searchString);
   const initialTab = urlParams.get("tab") === "leadership" ? "leadership" : "students";
@@ -680,6 +681,50 @@ export default function Students() {
   const [isImporting, setIsImporting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === filteredStudents.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredStudents.map(s => s.id)));
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+    setBulkDeleting(true);
+    try {
+      const res = await fetch("/api/students/bulk-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ studentIds: Array.from(selectedIds) }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast({ title: `${data.deleted} student${data.deleted !== 1 ? 's' : ''} deleted` });
+        setSelectedIds(new Set());
+        refreshStudents();
+      } else {
+        toast({ title: data.message || "Failed to delete", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Failed to delete students", variant: "destructive" });
+    }
+    setBulkDeleting(false);
+    setBulkDeleteConfirm(false);
+  };
 
   const handleDeleteStudent = async () => {
     if (!deleteConfirm) return;
@@ -894,6 +939,14 @@ export default function Students() {
 
     return matchesSearch && matchesRole && matchesRank && matchesStatus;
   });
+
+  const filteredIds = new Set(filteredStudents.map(s => s.id));
+  useEffect(() => {
+    setSelectedIds(prev => {
+      const pruned = new Set([...prev].filter(id => filteredIds.has(id)));
+      return pruned.size !== prev.size ? pruned : prev;
+    });
+  }, [searchTerm, filters.role, filters.rank, filters.status]);
 
   const activeFilterCount = Object.values(filters).filter(v => v !== "all").length;
 
@@ -1499,10 +1552,31 @@ export default function Students() {
           </div>
         </CardHeader>
         <CardContent>
+          {selectedIds.size > 0 && (
+            <div className="flex items-center gap-3 p-3 mb-4 rounded-lg border bg-destructive/5 border-destructive/20">
+              <CheckSquare className="w-4 h-4 text-destructive" />
+              <span className="text-sm font-medium">{selectedIds.size} student{selectedIds.size !== 1 ? 's' : ''} selected</span>
+              <div className="flex-1" />
+              <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())} data-testid="button-clear-selection">
+                Clear
+              </Button>
+              <Button variant="destructive" size="sm" onClick={() => setBulkDeleteConfirm(true)} data-testid="button-bulk-delete">
+                <Trash2 className="w-4 h-4 mr-1" />
+                Delete Selected
+              </Button>
+            </div>
+          )}
           <div className="overflow-x-auto -mx-6 px-6">
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10">
+                  <Checkbox
+                    checked={filteredStudents.length > 0 && selectedIds.size === filteredStudents.length}
+                    onCheckedChange={toggleSelectAll}
+                    data-testid="checkbox-select-all"
+                  />
+                </TableHead>
                 <TableHead>Student</TableHead>
                 <TableHead className="hidden md:table-cell">Enrollment No.</TableHead>
                 <TableHead>Rank</TableHead>
@@ -1520,6 +1594,13 @@ export default function Students() {
                     className="group cursor-pointer hover:bg-muted/50"
                     onClick={() => setLocation(`/students/${student.id}`)}
                   >
+                    <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        checked={selectedIds.has(student.id)}
+                        onCheckedChange={() => toggleSelect(student.id)}
+                        data-testid={`checkbox-student-${student.id}`}
+                      />
+                    </TableCell>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-9 w-9 border">
@@ -1623,7 +1704,7 @@ export default function Students() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-24 text-center">
+                  <TableCell colSpan={8} className="h-24 text-center">
                     No results found.
                   </TableCell>
                 </TableRow>
@@ -1646,6 +1727,24 @@ export default function Students() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteConfirm(null)}>Cancel</Button>
             <Button variant="destructive" onClick={handleDeleteStudent} data-testid="button-confirm-delete">Delete</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={bulkDeleteConfirm} onOpenChange={setBulkDeleteConfirm}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete {selectedIds.size} Student{selectedIds.size !== 1 ? 's' : ''}?</DialogTitle>
+            <DialogDescription>
+              This will permanently delete {selectedIds.size} student{selectedIds.size !== 1 ? 's' : ''} and all their attendance records. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBulkDeleteConfirm(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleBulkDelete} disabled={bulkDeleting} data-testid="button-confirm-bulk-delete">
+              {bulkDeleting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
+              Delete {selectedIds.size} Student{selectedIds.size !== 1 ? 's' : ''}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

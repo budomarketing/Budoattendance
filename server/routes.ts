@@ -541,6 +541,30 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/students/bulk-delete", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentIds } = req.body;
+      if (!Array.isArray(studentIds) || studentIds.length === 0) {
+        return res.status(400).json({ message: "No students selected" });
+      }
+      const uniqueIds = [...new Set(studentIds)].slice(0, 200);
+      let deleted = 0;
+      const failedIds: string[] = [];
+      for (const id of uniqueIds) {
+        try {
+          await storage.deleteStudent(userId, id);
+          deleted++;
+        } catch {
+          failedIds.push(id);
+        }
+      }
+      res.json({ deleted, failedIds });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete students" });
+    }
+  });
+
   // Admin - get student uploads
   app.get("/api/students/:id/uploads", protectedRoute, requirePermission("students.view"), async (req, res) => {
     try {

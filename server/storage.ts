@@ -1064,15 +1064,13 @@ export class DatabaseStorage implements IStorage {
     const allClasses = await db.select().from(classes).where(eq(classes.userId, userId));
     const classIds = allClasses.map(c => c.id);
     const allEnrollments = classIds.length > 0
-      ? await db.select().from(classEnrollments).where(inArray(classEnrollments.classId, classIds))
+      ? await db.select().from(classEnrollments).where(and(inArray(classEnrollments.classId, classIds), eq(classEnrollments.userId, userId)))
       : [];
     
-    return allClasses.map(cls => ({
-      ...cls,
-      studentIds: allEnrollments
-        .filter(e => e.classId === cls.id)
-        .map(e => e.studentId),
-    }));
+    return allClasses.map(cls => {
+      const ids = allEnrollments.filter(e => e.classId === cls.id).map(e => e.studentId);
+      return { ...cls, enrolled: ids.length, studentIds: ids };
+    });
   }
 
   async getClass(userId: string, id: string): Promise<(ClassSession & { studentIds: string[] }) | undefined> {
@@ -1082,13 +1080,11 @@ export class DatabaseStorage implements IStorage {
     if (!cls) return undefined;
     
     const enrollments = await db.select().from(classEnrollments).where(
-      eq(classEnrollments.classId, id)
+      and(eq(classEnrollments.classId, id), eq(classEnrollments.userId, userId))
     );
     
-    return {
-      ...cls,
-      studentIds: enrollments.map(e => e.studentId),
-    };
+    const ids = enrollments.map(e => e.studentId);
+    return { ...cls, enrolled: ids.length, studentIds: ids };
   }
 
   async getClassByPermanentQrToken(token: string): Promise<ClassSession | null> {
