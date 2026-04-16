@@ -121,8 +121,10 @@ export default function Dashboard() {
 
   const retentionRate = useMemo(() => {
     const activeCount = activeStudents.length;
-    return totalStudents > 0 ? ((activeCount / totalStudents) * 100).toFixed(1) : "0.0";
-  }, [activeStudents.length, totalStudents]);
+    const inactiveCount = students.filter(s => s.status === 'inactive').length;
+    const totalRelevant = activeCount + inactiveCount;
+    return totalRelevant > 0 ? ((activeCount / totalRelevant) * 100).toFixed(1) : "100.0";
+  }, [students, activeStudents.length]);
 
   const thisMonthAttendance = useMemo(() => {
     const now = new Date();
