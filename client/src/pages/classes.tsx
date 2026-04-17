@@ -2161,6 +2161,15 @@ export default function Classes() {
                   if (!student) return false;
                   return `${student.firstName} ${student.lastName}`.toLowerCase().includes(attendanceSearch.toLowerCase());
                 })
+                .slice()
+                .sort((a, b) => {
+                  const sa = students.find(s => s.id === a);
+                  const sb = students.find(s => s.id === b);
+                  if (!sa || !sb) return 0;
+                  const lastCmp = (sa.lastName || "").localeCompare(sb.lastName || "", undefined, { sensitivity: "base" });
+                  if (lastCmp !== 0) return lastCmp;
+                  return (sa.firstName || "").localeCompare(sb.firstName || "", undefined, { sensitivity: "base" });
+                })
                 .map((studentId) => {
                   const student = students.find(s => s.id === studentId);
                   if (!student) return null;
