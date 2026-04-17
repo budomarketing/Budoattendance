@@ -12138,6 +12138,78 @@ export async function registerRoutes(
     }
   });
 
+  // ========== Cash Payments ==========
+  app.get("/api/cash-payments", protectedRoute, requirePermission("finance.view"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const payments = await storage.getCashPayments(userId);
+      res.json(payments);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load cash payments" });
+    }
+  });
+
+  app.post("/api/cash-payments", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentIds, studentId, amountCents, dueDate, notes } = req.body;
+      if (!amountCents || amountCents <= 0) return res.status(400).json({ message: "Amount must be greater than zero" });
+      if (!dueDate) return res.status(400).json({ message: "Due date is required" });
+      const ids: string[] = Array.isArray(studentIds) ? studentIds : (studentId ? [studentId] : []);
+      if (ids.length === 0) return res.status(400).json({ message: "At least one student is required" });
+      const created = await storage.bulkCreateCashPayments(userId, ids, amountCents, dueDate, notes);
+      res.status(201).json({ created: created.length, payments: created });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to create cash payment" });
+    }
+  });
+
+  app.patch("/api/cash-payments/:id", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const updated = await storage.updateCashPayment(userId, req.params.id, req.body);
+      if (!updated) return res.status(404).json({ message: "Not found" });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to update cash payment" });
+    }
+  });
+
+  app.delete("/api/cash-payments/:id", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      await storage.deleteCashPayment(userId, req.params.id);
+      res.status(204).send();
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to delete cash payment" });
+    }
+  });
+
+  app.post("/api/cash-payments/bulk-mark-paid", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { ids, paidDate } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) return res.status(400).json({ message: "No payments selected" });
+      const date = paidDate || new Date().toISOString().split("T")[0];
+      const updated = await storage.bulkMarkCashPaymentsPaid(userId, ids, date);
+      res.json({ updated });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to mark payments paid" });
+    }
+  });
+
+  app.post("/api/cash-payments/bulk-delete", protectedRoute, requirePermission("finance.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) return res.status(400).json({ message: "No payments selected" });
+      const deleted = await storage.bulkDeleteCashPayments(userId, ids);
+      res.json({ deleted });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to delete payments" });
+    }
+  });
+
   // ========== Finance Module ==========
 
   // Finance Categories

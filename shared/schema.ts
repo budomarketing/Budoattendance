@@ -2323,3 +2323,21 @@ export const appInvites = pgTable("app_invites", {
 export const insertAppInviteSchema = createInsertSchema(appInvites).omit({ id: true, createdAt: true, acceptedAt: true });
 export type InsertAppInvite = z.infer<typeof insertAppInviteSchema>;
 export type AppInvite = typeof appInvites.$inferSelect;
+
+export const cashPayments = pgTable("cash_payments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  currency: text("currency").notNull().default("GBP"),
+  dueDate: text("due_date").notNull(),
+  paidDate: text("paid_date"),
+  status: text("status").notNull().default("pending"),
+  notes: text("notes"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+
+export const insertCashPaymentSchema = createInsertSchema(cashPayments).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertCashPayment = z.infer<typeof insertCashPaymentSchema>;
+export type CashPayment = typeof cashPayments.$inferSelect;

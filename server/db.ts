@@ -39,6 +39,26 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     await pool.query(`ALTER TABLE class_plans ADD COLUMN IF NOT EXISTS pushed_at TEXT`);
     await pool.query(`ALTER TABLE class_plans ADD COLUMN IF NOT EXISTS pushed_by VARCHAR`);
     await pool.query(`ALTER TABLE class_plans ADD COLUMN IF NOT EXISTS sections TEXT`);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS cash_payments (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id VARCHAR NOT NULL,
+        student_id VARCHAR NOT NULL,
+        amount_cents INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'GBP',
+        due_date TEXT NOT NULL,
+        paid_date TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        notes TEXT,
+        created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+        updated_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS cash_payments_user_id_idx ON cash_payments(user_id)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS cash_payments_student_id_idx ON cash_payments(student_id)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS cash_payments_status_idx ON cash_payments(status)`);
+    console.log("Cash payments table ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }

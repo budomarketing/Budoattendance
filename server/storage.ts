@@ -307,6 +307,9 @@ import {
   programmeSections,
   type ProgrammeSection,
   type InsertProgrammeSection,
+  cashPayments,
+  type CashPayment,
+  type InsertCashPayment,
 } from "@shared/schema";
 
 // Helper to strip userId from data to prevent tampering
@@ -5526,6 +5529,59 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(schoolFormSubmissions.id, id), eq(schoolFormSubmissions.userId, userId)))
       .returning();
     return sub;
+  }
+
+  // Cash Payments
+  async getCashPayments(userId: string): Promise<CashPayment[]> {
+    return await db.select().from(cashPayments).where(eq(cashPayments.userId, userId)).orderBy(desc(cashPayments.dueDate));
+  }
+
+  async createCashPayment(userId: string, data: Omit<InsertCashPayment, "userId">): Promise<CashPayment> {
+    const sanitized = sanitizeData(data as any);
+    const [created] = await db.insert(cashPayments).values({ ...sanitized, userId }).returning();
+    return created;
+  }
+
+  async bulkCreateCashPayments(userId: string, studentIds: string[], amountCents: number, dueDate: string, notes?: string): Promise<CashPayment[]> {
+    if (studentIds.length === 0) return [];
+    // Verify every studentId belongs to this tenant before inserting
+    const owned = await db.select({ id: students.id }).from(students)
+      .where(and(eq(students.userId, userId), inArray(students.id, studentIds)));
+    const ownedIds = new Set(owned.map(s => s.id));
+    const validIds = studentIds.filter(id => ownedIds.has(id));
+    if (validIds.length === 0) return [];
+    const rows = validIds.map(studentId => ({ userId, studentId, amountCents, dueDate, notes: notes || null, status: "pending" as const }));
+    return await db.insert(cashPayments).values(rows).returning();
+  }
+
+  async updateCashPayment(userId: string, id: string, data: Partial<InsertCashPayment>): Promise<CashPayment | undefined> {
+    const sanitized = sanitizeData(data as any);
+    const [updated] = await db.update(cashPayments)
+      .set({ ...sanitized, updatedAt: new Date().toISOString() })
+      .where(and(eq(cashPayments.id, id), eq(cashPayments.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteCashPayment(userId: string, id: string): Promise<void> {
+    await db.delete(cashPayments).where(and(eq(cashPayments.id, id), eq(cashPayments.userId, userId)));
+  }
+
+  async bulkMarkCashPaymentsPaid(userId: string, ids: string[], paidDate: string): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db.update(cashPayments)
+      .set({ status: "paid", paidDate, updatedAt: new Date().toISOString() })
+      .where(and(inArray(cashPayments.id, ids), eq(cashPayments.userId, userId)))
+      .returning();
+    return result.length;
+  }
+
+  async bulkDeleteCashPayments(userId: string, ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db.delete(cashPayments)
+      .where(and(inArray(cashPayments.id, ids), eq(cashPayments.userId, userId)))
+      .returning();
+    return result.length;
   }
 }
 

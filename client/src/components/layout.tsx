@@ -174,6 +174,7 @@ export default function Layout({ children }: LayoutProps) {
   const managementItems: NavItem[] = [
     { name: "Reports", href: "/reports", icon: FileText, permission: "reports.view", feature: "eligibility_report" },
     { name: "Finance", href: "/finance", icon: PoundSterling, permission: "finance.view" },
+    { name: "Cash Payments", href: "/cash-payments", icon: PoundSterling, permission: "finance.view" },
     { name: "Settings", href: "/settings", icon: Settings, permission: "settings.view" },
   ];
 

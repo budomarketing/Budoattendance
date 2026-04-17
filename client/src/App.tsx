@@ -50,6 +50,7 @@ import Prospects from "@/pages/prospects";
 import ClassBookings from "@/pages/class-bookings";
 import SchoolCalendar from "@/pages/school-calendar";
 import Finance from "@/pages/finance";
+import CashPayments from "@/pages/cash-payments";
 import FranchiseDashboard from "@/pages/franchise-dashboard";
 import PlanGuide from "@/pages/plan-guide";
 import { useSchoolFeatures } from "@/hooks/use-school-features";
@@ -227,6 +228,11 @@ function AuthenticatedRouter() {
         <Route path="/finance">
           <ProtectedRoute permission="finance.view">
             <Finance />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/cash-payments">
+          <ProtectedRoute permission="finance.view">
+            <CashPayments />
           </ProtectedRoute>
         </Route>
         <Route path="/admin">
