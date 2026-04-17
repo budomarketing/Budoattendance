@@ -2,13 +2,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { SUPPORTED_LANGUAGES } from "@/i18n";
 import { Belt, Location, LocationSchedule } from "@/lib/mock-data";
@@ -730,6 +731,229 @@ function GhlAppointmentSyncCard() {
   );
 }
 
+function BulkSendAppLink({ appUrl, appEnabled }: { appUrl: string; appEnabled: boolean }) {
+  const { toast } = useToast();
+  const { data: studentList = [], error: studentsError } = useQuery<any[]>({
+    queryKey: ["/api/students"],
+    queryFn: async () => {
+      const r = await fetch("/api/students");
+      if (!r.ok) throw new Error(`Failed to load students (${r.status})`);
+      const d = await r.json();
+      return Array.isArray(d) ? d : [];
+    },
+  });
+
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [sending, setSending] = useState(false);
+
+  const studentsWithEmail = useMemo(
+    () => studentList.filter((s: any) => s.email && s.email.trim() !== ""),
+    [studentList]
+  );
+  const studentsNoEmail = studentList.length - studentsWithEmail.length;
+
+  const filteredStudents = useMemo(() => {
+    return studentsWithEmail.filter((s: any) => {
+      if (statusFilter !== "all" && s.status !== statusFilter) return false;
+      if (search) {
+        const term = search.toLowerCase();
+        const fullName = `${s.firstName || ""} ${s.lastName || ""}`.toLowerCase();
+        const email = (s.email || "").toLowerCase();
+        if (!fullName.includes(term) && !email.includes(term)) return false;
+      }
+      return true;
+    });
+  }, [studentsWithEmail, search, statusFilter]);
+
+  const allFilteredSelected =
+    filteredStudents.length > 0 && filteredStudents.every((s: any) => selectedIds.has(s.id));
+
+  const toggle = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAllVisible = () => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        filteredStudents.forEach((s: any) => next.delete(s.id));
+      } else {
+        filteredStudents.forEach((s: any) => next.add(s.id));
+      }
+      return next;
+    });
+  };
+
+  const handleSend = async () => {
+    if (selectedIds.size === 0) {
+      toast({ title: "No students selected", variant: "destructive" });
+      return;
+    }
+    setSending(true);
+    try {
+      const res = await fetch("/api/students/bulk-send-app-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ studentIds: Array.from(selectedIds) }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || "Failed to send");
+      }
+      const data = await res.json();
+      const parts: string[] = [];
+      if (data.sent > 0) parts.push(`${data.sent} sent`);
+      if (data.failed > 0) parts.push(`${data.failed} failed`);
+      if (data.skippedNoEmail > 0) parts.push(`${data.skippedNoEmail} had no email`);
+      toast({
+        title: data.sent > 0 ? "App links sent" : "Send completed",
+        description: parts.join(" · ") || "No emails sent",
+        variant: data.failed > 0 && data.sent === 0 ? "destructive" : undefined,
+      });
+      if (data.sent > 0) {
+        setSelectedIds(new Set());
+        setOpen(false);
+      }
+    } catch (e: any) {
+      toast({ title: "Failed", description: e?.message, variant: "destructive" });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Send className="w-4 h-4" />
+              Send App Links to Students
+            </CardTitle>
+            <CardDescription>Email the student app link to many students at once.</CardDescription>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {!appEnabled || !appUrl ? (
+          <div className="flex items-center gap-2 p-3 rounded-md border border-yellow-300 bg-yellow-50 dark:bg-yellow-950/40 text-sm text-yellow-800 dark:text-yellow-200">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>Set up your school slug above and enable the student app first.</span>
+          </div>
+        ) : (
+          <div className="text-xs text-muted-foreground p-2 rounded bg-muted/40 break-all">
+            Will send link: <span className="font-mono">{appUrl}</span>
+          </div>
+        )}
+        {studentsError && (
+          <div className="flex items-center gap-2 p-3 rounded-md border border-red-300 bg-red-50 dark:bg-red-950/40 text-sm text-red-700 dark:text-red-300">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>Could not load students. {(studentsError as Error).message}</span>
+          </div>
+        )}
+        {studentsNoEmail > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {studentsNoEmail} student{studentsNoEmail !== 1 ? "s" : ""} hidden because they have no email address.
+          </p>
+        )}
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            onClick={() => setOpen(o => !o)}
+            disabled={!appEnabled || !appUrl || studentsWithEmail.length === 0}
+            data-testid="button-toggle-bulk-send"
+          >
+            <ChevronDown className={`w-4 h-4 mr-2 transition-transform ${open ? "rotate-180" : ""}`} />
+            {selectedIds.size > 0 ? `${selectedIds.size} student${selectedIds.size !== 1 ? "s" : ""} selected` : "Choose students"}
+          </Button>
+          <Button
+            onClick={handleSend}
+            disabled={sending || selectedIds.size === 0 || !appEnabled || !appUrl}
+            data-testid="button-bulk-send-app-link"
+          >
+            {sending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
+            Send App Link {selectedIds.size > 0 ? `to ${selectedIds.size}` : ""}
+          </Button>
+          {selectedIds.size > 0 && (
+            <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
+              Clear
+            </Button>
+          )}
+        </div>
+
+        {open && (
+          <div className="border rounded-lg overflow-hidden">
+            <div className="p-3 border-b bg-muted/30 flex flex-col sm:flex-row gap-2">
+              <Input
+                placeholder="Search by name or email..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="flex-1"
+                data-testid="input-search-students-bulk"
+              />
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-full sm:w-40" data-testid="select-status-filter">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="active">Active only</SelectItem>
+                  <SelectItem value="inactive">Inactive</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button variant="outline" size="sm" onClick={toggleAllVisible} data-testid="button-select-all-visible">
+                {allFilteredSelected ? "Deselect" : "Select"} all ({filteredStudents.length})
+              </Button>
+            </div>
+            <div className="max-h-72 overflow-y-auto divide-y">
+              {filteredStudents.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-6">No students match</p>
+              ) : (
+                filteredStudents.map((s: any) => {
+                  const checked = selectedIds.has(s.id);
+                  return (
+                    <label
+                      key={s.id}
+                      htmlFor={`bulk-${s.id}`}
+                      className="flex items-center gap-3 px-3 py-2 hover:bg-muted/50 cursor-pointer"
+                      data-testid={`row-bulk-student-${s.id}`}
+                    >
+                      <Checkbox
+                        id={`bulk-${s.id}`}
+                        checked={checked}
+                        onCheckedChange={() => toggle(s.id)}
+                        data-testid={`checkbox-bulk-student-${s.id}`}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium truncate">
+                          {s.firstName} {s.lastName}
+                          {s.status === "inactive" && (
+                            <span className="ml-2 text-xs text-muted-foreground">(inactive)</span>
+                          )}
+                        </div>
+                        <div className="text-xs text-muted-foreground truncate">{s.email}</div>
+                      </div>
+                    </label>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function StudentAppSettings() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -1314,6 +1538,8 @@ function StudentAppSettings() {
           )}
         </CardContent>
       </Card>
+
+      <BulkSendAppLink appUrl={appUrl} appEnabled={appEnabled} />
 
       {appUsers.length > 0 && (
         <Card>

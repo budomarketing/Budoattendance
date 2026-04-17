@@ -14491,6 +14491,53 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/students/bulk-send-app-link", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentIds } = req.body;
+      if (!Array.isArray(studentIds) || studentIds.length === 0) {
+        return res.status(400).json({ message: "No students selected" });
+      }
+      const uniqueIds = Array.from(new Set(studentIds)).slice(0, 500);
+      const [profile] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, userId));
+      if (!profile?.slug) {
+        return res.status(400).json({ message: "Please set up your Student App URL slug first" });
+      }
+      const baseUrl = process.env.REPLIT_DEPLOYMENT_URL || `${req.protocol}://${req.get("host")}`;
+      const appUrl = `${baseUrl}/${profile.slug}`;
+      const smtpConfig = { smtpEmail: profile.smtpEmail || '', smtpPassword: profile.smtpPassword || '' };
+
+      const targets = await db.select().from(students)
+        .where(and(eq(students.userId, userId), inArray(students.id, uniqueIds)));
+
+      let sent = 0;
+      let failed = 0;
+      let skippedNoEmail = 0;
+      const failedNames: string[] = [];
+
+      for (const s of targets) {
+        if (!s.email) { skippedNoEmail++; continue; }
+        try {
+          const ok = await sendAppLinkEmail(
+            s.email,
+            s.firstName || "",
+            profile.schoolName || "Our School",
+            appUrl,
+            smtpConfig,
+          );
+          if (ok) { sent++; } else { failed++; failedNames.push(`${s.firstName} ${s.lastName}`); }
+        } catch (e) {
+          failed++;
+          failedNames.push(`${s.firstName} ${s.lastName}`);
+        }
+      }
+      res.json({ sent, failed, skippedNoEmail, total: targets.length, failedNames });
+    } catch (error) {
+      console.error("Bulk send app link error:", error);
+      res.status(500).json({ message: "Failed to send app links" });
+    }
+  });
+
   app.post("/api/test-smtp", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
     try {
       const { smtpEmail, smtpPassword } = req.body;
