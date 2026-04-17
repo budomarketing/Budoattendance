@@ -784,7 +784,8 @@ export default function Students() {
   const [filters, setFilters] = useState({
     role: "all",
     rank: "all",
-    status: "active"
+    status: "active",
+    location: "all",
   });
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -936,8 +937,13 @@ export default function Students() {
     const matchesRole = filters.role === "all" || student.role === filters.role;
     const matchesRank = filters.rank === "all" || student.rank === filters.rank;
     const matchesStatus = filters.status === "all" || student.status === filters.status;
+    const matchesLocation = filters.location === "all" || student.school === filters.location;
 
-    return matchesSearch && matchesRole && matchesRank && matchesStatus;
+    return matchesSearch && matchesRole && matchesRank && matchesStatus && matchesLocation;
+  }).sort((a, b) => {
+    const lastCmp = (a.lastName || "").localeCompare(b.lastName || "", undefined, { sensitivity: "base" });
+    if (lastCmp !== 0) return lastCmp;
+    return (a.firstName || "").localeCompare(b.firstName || "", undefined, { sensitivity: "base" });
   });
 
   const filteredIds = new Set(filteredStudents.map(s => s.id));
@@ -946,7 +952,7 @@ export default function Students() {
       const pruned = new Set([...prev].filter(id => filteredIds.has(id)));
       return pruned.size !== prev.size ? pruned : prev;
     });
-  }, [searchTerm, filters.role, filters.rank, filters.status]);
+  }, [searchTerm, filters.role, filters.rank, filters.status, filters.location]);
 
   const activeFilterCount = Object.values(filters).filter(v => v !== "all").length;
 
@@ -954,7 +960,8 @@ export default function Students() {
     setFilters({
       role: "all",
       rank: "all",
-      status: "active"
+      status: "active",
+      location: "all",
     });
   };
 
@@ -1545,6 +1552,18 @@ export default function Students() {
                     <SelectItem value="active">Active</SelectItem>
                     <SelectItem value="inactive">Inactive</SelectItem>
                     <SelectItem value="suspended">Suspended</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={filters.location} onValueChange={(val) => setFilters({...filters, location: val})}>
+                  <SelectTrigger className="w-full md:w-[160px] h-9 text-xs" data-testid="select-filter-location">
+                    <SelectValue placeholder="Filter Location" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Locations</SelectItem>
+                    {locations.map((loc) => (
+                      <SelectItem key={loc.id} value={loc.name}>{loc.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
