@@ -4665,6 +4665,7 @@ export async function registerRoutes(
       const uniqRows = uniqResult.rows || uniqResult || [];
 
       const dupesArr = duplicateIds;
+      const dupesInList = sql.join(dupesArr.map(id => sql`${id}`), sql`, `);
       const updateCounts: Record<string, number> = {};
       const dedupedCounts: Record<string, number> = {};
 
@@ -4711,7 +4712,7 @@ export async function registerRoutes(
 
           const r: any = await tx.execute(sql`
             DELETE FROM ${sql.identifier(tableName)} AS t
-            WHERE t.student_id = ANY(${dupesArr}::text[])
+            WHERE t.student_id IN (${dupesInList})
               AND EXISTS (
                 SELECT 1 FROM ${sql.identifier(tableName)} AS p
                 WHERE p.student_id = ${primaryId}
@@ -4730,7 +4731,7 @@ export async function registerRoutes(
             const r: any = await tx.execute(sql`
               UPDATE ${sql.identifier(tableName)}
               SET student_id = ${primaryId}
-              WHERE student_id = ANY(${dupesArr}::text[])
+              WHERE student_id IN (${dupesInList})
                 AND user_id = ${userId}
             `);
             const c = r.rowCount ?? 0;
@@ -4740,11 +4741,11 @@ export async function registerRoutes(
               UPDATE ${sql.identifier(tableName)}
               SET related_student_ids = (
                 SELECT ARRAY(
-                  SELECT DISTINCT CASE WHEN x = ANY(${dupesArr}::text[]) THEN ${primaryId} ELSE x END
+                  SELECT DISTINCT CASE WHEN x IN (${dupesInList}) THEN ${primaryId} ELSE x END
                   FROM unnest(related_student_ids) AS x
                 )
               )
-              WHERE related_student_ids && ${dupesArr}::text[]
+              WHERE EXISTS (SELECT 1 FROM unnest(related_student_ids) AS x WHERE x IN (${dupesInList}))
                 AND user_id = ${userId}
             `);
             const c = r.rowCount ?? 0;
