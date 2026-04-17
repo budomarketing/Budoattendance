@@ -273,6 +273,23 @@ export default function Finance() {
     onError: (e: any) => { toast({ title: "Error", description: e.message || "Failed to backfill", variant: "destructive" }); },
   });
 
+  const gocardlessBackfillMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/finance/gocardless/backfill-students");
+      return r.json();
+    },
+    onSuccess: (data: any) => {
+      toast({
+        title: "GoCardless mapping updated",
+        description: data.message || `Mapped ${data.mapped || 0} payment(s) to students.`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/unmapped"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/unmapped-count"] });
+    },
+    onError: (e: any) => { toast({ title: "Error", description: e.message || "Failed to backfill GoCardless mapping", variant: "destructive" }); },
+  });
+
   const filteredMappingStudents = useMemo(() => {
     if (!mappingStudentSearch) return allStudents.slice(0, 20);
     const search = mappingStudentSearch.toLowerCase();
@@ -751,17 +768,31 @@ export default function Finance() {
 
           {unmappedCount > 0 && (
             <div
-              className="flex items-center gap-3 p-3 mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-950/50 transition-colors"
-              onClick={() => setActiveTab("mapping")}
+              className="flex items-center gap-3 p-3 mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-950/50 transition-colors"
               data-testid="banner-unmapped-payments"
             >
               <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
-              <div className="flex-1">
+              <div
+                className="flex-1 cursor-pointer"
+                onClick={() => setActiveTab("mapping")}
+              >
                 <span className="text-sm font-medium text-amber-800 dark:text-amber-200">
                   {unmappedCount} payment{unmappedCount !== 1 ? "s" : ""} need student mapping
                 </span>
                 <span className="text-xs text-amber-600 dark:text-amber-400 ml-2">Click to open Mapping Inbox</span>
               </div>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={gocardlessBackfillMutation.isPending}
+                onClick={(e) => { e.stopPropagation(); gocardlessBackfillMutation.mutate(); }}
+                data-testid="button-gocardless-backfill"
+              >
+                {gocardlessBackfillMutation.isPending ? (
+                  <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                ) : null}
+                Auto-link GoCardless
+              </Button>
             </div>
           )}
 

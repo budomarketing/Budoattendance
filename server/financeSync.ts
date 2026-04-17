@@ -213,26 +213,48 @@ export async function syncGoCardlessForSchool(userId: string): Promise<SyncResul
     id: string; amount: number; charge_date: string;
     description: string | null; status: string;
     reference: string | null; currency: string;
+    links?: { mandate?: string; subscription?: string };
+  };
+  type GCMandate = { id: string; links?: { customer?: string } };
+  type GCCustomer = {
+    id: string; email: string | null; phone_number: string | null;
+    given_name: string | null; family_name: string | null;
+    company_name: string | null;
   };
 
-  const allPayments: GCPayment[] = [];
-  let cursor: string | null = null;
+  const fetchAll = async <T>(path: string, key: string, extra: Record<string, string> = {}): Promise<T[]> => {
+    const out: T[] = [];
+    let c: string | null = null;
+    do {
+      const params: Record<string, string> = { limit: "500", ...extra };
+      if (c) params["after"] = c;
+      const r = await fetch(`https://api.gocardless.com/${path}?${new URLSearchParams(params)}`, { headers: gcHeaders });
+      if (!r.ok) throw new Error(`GoCardless ${path} ${r.status}: ${await r.text()}`);
+      const d = await r.json() as any;
+      out.push(...(d[key] || []));
+      c = d.meta?.cursors?.after || null;
+    } while (c && out.length < 10000);
+    return out;
+  };
 
-  do {
-    const params: Record<string, string> = { limit: "500" };
-    if (conn.lastSyncedAt) params["charge_date[gte]"] = conn.lastSyncedAt.split("T")[0];
-    if (cursor) params["after"] = cursor;
+  const extraPayments: Record<string, string> = {};
+  if (conn.lastSyncedAt) extraPayments["charge_date[gte]"] = conn.lastSyncedAt.split("T")[0];
+  const allPayments = await fetchAll<GCPayment>("payments", "payments", extraPayments);
 
-    const res = await fetch(`https://api.gocardless.com/payments?${new URLSearchParams(params)}`, { headers: gcHeaders });
-    if (!res.ok) throw new Error(`GoCardless API ${res.status}: ${await res.text()}`);
-
-    const data = await res.json() as {
-      payments: GCPayment[];
-      meta: { cursors: { after: string | null } };
-    };
-    allPayments.push(...data.payments);
-    cursor = data.meta?.cursors?.after || null;
-  } while (cursor && allPayments.length < 5000);
+  // Build mandate -> customer map and customer info map so we can attach
+  // a student to each payment. Customers are usually a small set per school.
+  const mandateToCustomer = new Map<string, string>();
+  const customerInfo = new Map<string, GCCustomer>();
+  try {
+    const mandates = await fetchAll<GCMandate>("mandates", "mandates");
+    for (const m of mandates) {
+      if (m.links?.customer) mandateToCustomer.set(m.id, m.links.customer);
+    }
+    const customers = await fetchAll<GCCustomer>("customers", "customers");
+    for (const c of customers) customerInfo.set(c.id, c);
+  } catch (e) {
+    console.warn("[financeSync] GoCardless mandate/customer fetch failed (will sync without student mapping):", e);
+  }
 
   const validStatuses = ["confirmed", "paid_out"];
   const payments = allPayments.filter(p => validStatuses.includes(p.status));
@@ -246,13 +268,27 @@ export async function syncGoCardlessForSchool(userId: string): Promise<SyncResul
     if (await isDuplicateTransaction(provTxnId)) { skipped++; continue; }
 
     const isFailed = payment.status === "failed";
+    const mandateId = payment.links?.mandate || null;
+    const subscriptionId = payment.links?.subscription || null;
+    const customerId = mandateId ? mandateToCustomer.get(mandateId) || null : null;
+    const customer = customerId ? customerInfo.get(customerId) || null : null;
+    const customerEmail = customer?.email || null;
+    const customerPhone = customer?.phone_number || null;
+    const customerName = customer
+      ? [customer.given_name, customer.family_name].filter(Boolean).join(" ").trim() ||
+        customer.company_name || null
+      : null;
+
+    const baseDescription = payment.description || payment.reference || "GoCardless Payment";
+    const description = customerName ? `${baseDescription} — ${customerName}` : baseDescription;
+
     const txn = await storage.createFinanceTransaction(userId, {
       type: "income",
       categoryId: category.id,
       date: payment.charge_date,
       amountCents: payment.amount,
-      description: payment.description || payment.reference || "GoCardless Payment",
-      vendor: "GoCardless",
+      description,
+      vendor: customerName || "GoCardless",
       notes: provTxnId,
       provider: "gocardless",
       providerTransactionId: provTxnId,
@@ -261,13 +297,13 @@ export async function syncGoCardlessForSchool(userId: string): Promise<SyncResul
       locationId: null,
       isRecurringInstance: 0,
       recurringRuleId: null,
-      providerCustomerId: null,
-      providerSubscriptionId: null,
+      providerCustomerId: customerId,
+      providerSubscriptionId: subscriptionId,
     });
 
     if (txn) {
       try {
-        await tryAutoMapNewTransaction(userId, txn.id, null, null, null, null);
+        await tryAutoMapNewTransaction(userId, txn.id, customerId, subscriptionId, customerEmail, customerPhone);
       } catch (e) {
         console.error("[financeSync] Auto-map error for GC txn", txn.id, e);
       }
@@ -292,6 +328,102 @@ export async function syncGoCardlessForSchool(userId: string): Promise<SyncResul
 
   await updateConnection(userId, "gocardless", "OK", null);
   return { synced, skipped, total: allPayments.length, subscriptionsSynced };
+}
+
+export async function backfillGoCardlessStudentMapping(userId: string): Promise<{ updated: number; mapped: number; total: number; error?: string }> {
+  const integration = await storage.getIntegration(userId, "gocardless");
+  if (!integration?.isConfigured || !integration.apiKey) {
+    return { updated: 0, mapped: 0, total: 0, error: "GoCardless not configured" };
+  }
+  const headers = {
+    "Authorization": `Bearer ${integration.apiKey}`,
+    "GoCardless-Version": "2015-07-06",
+    "Content-Type": "application/json",
+  };
+
+  type GCMandate = { id: string; links?: { customer?: string } };
+  type GCCustomer = {
+    id: string; email: string | null; phone_number: string | null;
+    given_name: string | null; family_name: string | null; company_name: string | null;
+  };
+  type GCPayment = { id: string; links?: { mandate?: string; subscription?: string } };
+
+  const fetchAll = async <T>(path: string, key: string): Promise<T[]> => {
+    const out: T[] = [];
+    let c: string | null = null;
+    do {
+      const params: Record<string, string> = { limit: "500" };
+      if (c) params["after"] = c;
+      const r = await fetch(`https://api.gocardless.com/${path}?${new URLSearchParams(params)}`, { headers });
+      if (!r.ok) throw new Error(`GoCardless ${path} ${r.status}`);
+      const d = await r.json() as any;
+      out.push(...(d[key] || []));
+      c = d.meta?.cursors?.after || null;
+    } while (c && out.length < 10000);
+    return out;
+  };
+
+  const mandates = await fetchAll<GCMandate>("mandates", "mandates");
+  const mandateToCustomer = new Map<string, string>();
+  for (const m of mandates) if (m.links?.customer) mandateToCustomer.set(m.id, m.links.customer);
+
+  const customers = await fetchAll<GCCustomer>("customers", "customers");
+  const customerInfo = new Map<string, GCCustomer>();
+  for (const c of customers) customerInfo.set(c.id, c);
+
+  // Fetch all GC payments to get the mandate links (we don't store them)
+  const payments = await fetchAll<GCPayment>("payments", "payments");
+  const paymentToCustomer = new Map<string, { customerId: string | null; subscriptionId: string | null }>();
+  for (const p of payments) {
+    const mandateId = p.links?.mandate;
+    const customerId = mandateId ? mandateToCustomer.get(mandateId) || null : null;
+    paymentToCustomer.set(`gc:${p.id}`, { customerId, subscriptionId: p.links?.subscription || null });
+  }
+
+  // Get all GC transactions for this user that need mapping or have no customer info
+  const txns = await db.select().from(financeTransactions).where(and(
+    eq(financeTransactions.userId, userId),
+    eq(financeTransactions.provider, "gocardless"),
+  ));
+
+  let updated = 0, mapped = 0;
+  for (const t of txns) {
+    if (!t.providerTransactionId) continue;
+    const link = paymentToCustomer.get(t.providerTransactionId);
+    if (!link?.customerId) continue;
+    const c = customerInfo.get(link.customerId);
+    const customerName = c
+      ? [c.given_name, c.family_name].filter(Boolean).join(" ").trim() || c.company_name || null
+      : null;
+
+    const updates: Record<string, any> = {};
+    if (!t.providerCustomerId) updates.providerCustomerId = link.customerId;
+    if (!t.providerSubscriptionId && link.subscriptionId) updates.providerSubscriptionId = link.subscriptionId;
+    if (customerName && (t.vendor === "GoCardless" || !t.vendor)) {
+      updates.vendor = customerName;
+      const baseDesc = (t.description || "").replace(/ — .+$/, "");
+      updates.description = `${baseDesc} — ${customerName}`;
+    }
+    if (Object.keys(updates).length > 0) {
+      updates.updatedAt = new Date().toISOString();
+      await db.update(financeTransactions).set(updates).where(eq(financeTransactions.id, t.id));
+      updated++;
+    }
+
+    if (!t.studentId) {
+      try {
+        const ok = await tryAutoMapNewTransaction(
+          userId, t.id, link.customerId, link.subscriptionId,
+          c?.email || null, c?.phone_number || null,
+        );
+        if (ok) mapped++;
+      } catch (e) {
+        console.error("[backfillGC] auto-map error", t.id, e);
+      }
+    }
+  }
+
+  return { updated, mapped, total: txns.length };
 }
 
 async function syncGoCardlessSubscriptions(userId: string, headers: Record<string, string>): Promise<number> {

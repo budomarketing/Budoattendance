@@ -12954,6 +12954,22 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/finance/gocardless/backfill-students", protectedRoute, requirePermission("finance.manage"), async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const { backfillGoCardlessStudentMapping } = await import("./financeSync");
+      const result = await backfillGoCardlessStudentMapping(userId);
+      if (result.error) return res.status(400).json({ message: result.error });
+      res.json({
+        message: `Updated ${result.updated} payment(s) with customer info. Mapped ${result.mapped} payment(s) to students.`,
+        ...result,
+      });
+    } catch (error: any) {
+      console.error("GoCardless backfill error:", error);
+      res.status(500).json({ message: error?.message || "Failed to backfill GoCardless mapping" });
+    }
+  });
+
   app.get("/api/finance/subscriptions", protectedRoute, requirePermission("finance.view"), async (req: any, res) => {
     try {
       const userId = getUserId(req);
