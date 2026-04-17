@@ -27,7 +27,7 @@ import {
   type FinanceDashboard,
   type TaxSummary,
 } from "@/lib/api";
-import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Loader2, FileSpreadsheet, Calculator, CheckCircle2, AlertCircle, XCircle, CreditCard, Zap, Users, Target, Info, Lock, ArrowLeft } from "lucide-react";
+import { Plus, Edit, Trash2, TrendingUp, TrendingDown, PoundSterling, RefreshCw, Loader2, FileSpreadsheet, Calculator, CheckCircle2, AlertCircle, XCircle, CreditCard, Zap, Users, Target, Info, Lock, ArrowLeft, ExternalLink } from "lucide-react";
 
 import { usePlanFeatures } from "@/hooks/use-plan-features";
 import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -1774,19 +1774,57 @@ export default function Finance() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {unmappedTransactions.map(txn => (
+                  {unmappedTransactions.map(txn => {
+                    const gcPaymentId = txn.provider === "gocardless" && txn.notes?.startsWith("gc:")
+                      ? txn.notes.slice(3)
+                      : null;
+                    const gcLink = gcPaymentId
+                      ? `https://manage.gocardless.com/payments/${gcPaymentId}`
+                      : null;
+                    const gcCustomerLink = txn.provider === "gocardless" && txn.providerCustomerId
+                      ? `https://manage.gocardless.com/customers/${txn.providerCustomerId}`
+                      : null;
+                    return (
                     <div key={txn.id} className="border rounded-lg p-4 flex flex-col sm:flex-row sm:items-center gap-3" data-testid={`row-unmapped-${txn.id}`}>
                       <div className="flex-1 space-y-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-medium">{txn.description}</span>
                           <Badge variant="outline" className="text-xs capitalize">{txn.provider}</Badge>
                           {txn.status === "failed" && <Badge variant="destructive" className="text-xs">Failed</Badge>}
+                          {txn.vendor && txn.vendor !== "GoCardless" && txn.vendor !== "Stripe" && (
+                            <Badge variant="secondary" className="text-xs" data-testid={`badge-payer-${txn.id}`}>
+                              Payer: {txn.vendor}
+                            </Badge>
+                          )}
                         </div>
                         <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
                           <span>{txn.date}</span>
                           <span className="font-semibold text-foreground">{formatGBP(txn.amountCents)}</span>
-                          {txn.providerCustomerId && <span>Customer: {txn.providerCustomerId}</span>}
+                          {gcCustomerLink ? (
+                            <a
+                              href={gcCustomerLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:underline inline-flex items-center gap-1"
+                              data-testid={`link-gc-customer-${txn.id}`}
+                            >
+                              Customer: {txn.providerCustomerId} <ExternalLink className="w-3 h-3" />
+                            </a>
+                          ) : txn.providerCustomerId ? (
+                            <span>Customer: {txn.providerCustomerId}</span>
+                          ) : null}
                           {txn.providerSubscriptionId && <span>Sub: {txn.providerSubscriptionId}</span>}
+                          {gcLink && (
+                            <a
+                              href={gcLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:underline inline-flex items-center gap-1"
+                              data-testid={`link-gc-payment-${txn.id}`}
+                            >
+                              View in GoCardless <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1841,7 +1879,8 @@ export default function Finance() {
                         </div>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </CardContent>
