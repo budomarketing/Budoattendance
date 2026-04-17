@@ -659,6 +659,7 @@ type StudentFormValues = z.infer<typeof studentSchema>;
 
 export default function Students() {
   const { students, addStudent, deleteStudent, refreshStudents, beltRanks, locations } = useStore();
+  const queryClient = useQueryClient();
   const searchString = useSearch();
   const urlParams = new URLSearchParams(searchString);
   const initialTab = urlParams.get("tab") === "leadership" ? "leadership" : "students";
