@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -78,7 +79,7 @@ export default function StudentDetails() {
   const [match, params] = useRoute("/students/:id");
   const [, setLocation] = useLocation();
   const studentId = params?.id;
-  const { students, attendance, classes, updateStudent, enrollStudent, beltRanks, locations } = useStore();
+  const { students, attendance, classes, updateStudent, enrollStudent, refreshClasses, beltRanks, locations } = useStore();
   
   // Use saved belt ranks if available, otherwise fall back to defaults
   const availableBelts = beltRanks.length > 0 ? beltRanks : MOCK_BELTS;
@@ -86,6 +87,9 @@ export default function StudentDetails() {
   const { toast } = useToast();
   const { isLeadershipEnabled } = useSchoolFeatures();
   const [isEnrollOpen, setIsEnrollOpen] = useState(false);
+  const [isBulkEnrollOpen, setIsBulkEnrollOpen] = useState(false);
+  const [bulkEnrollLocations, setBulkEnrollLocations] = useState<string[]>([]);
+  const [bulkEnrolling, setBulkEnrolling] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [sendingAppInvite, setSendingAppInvite] = useState(false);
   const [sendingAppLink, setSendingAppLink] = useState(false);
@@ -1482,6 +1486,35 @@ export default function StudentDetails() {
     }
   };
 
+  const handleBulkEnrollAllClasses = async () => {
+    if (!studentId) return;
+    setBulkEnrolling(true);
+    try {
+      const res = await fetch(`/api/students/${studentId}/enroll-all-classes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ locationNames: bulkEnrollLocations }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast({
+          title: "Bulk Enrollment Complete",
+          description: `Enrolled in ${data.enrolled} class${data.enrolled !== 1 ? 'es' : ''}. ${data.alreadyEnrolled > 0 ? `${data.alreadyEnrolled} already enrolled. ` : ''}${data.failed?.length > 0 ? `${data.failed.length} failed (likely full).` : ''}`,
+        });
+        setIsBulkEnrollOpen(false);
+        setBulkEnrollLocations([]);
+        await refreshClasses?.();
+      } else {
+        toast({ title: "Bulk Enrollment Failed", description: data.message, variant: "destructive" });
+      }
+    } catch (e: any) {
+      toast({ title: "Bulk Enrollment Failed", description: e?.message || "Unknown error", variant: "destructive" });
+    } finally {
+      setBulkEnrolling(false);
+    }
+  };
+
   const handleSendAppInvite = async () => {
     if (!student?.email) {
       toast({ title: "No email address", description: "This student doesn't have an email address on file.", variant: "destructive" });
@@ -2296,7 +2329,7 @@ export default function StudentDetails() {
               <div className="space-y-2">
                 <Dialog open={isEnrollOpen} onOpenChange={setIsEnrollOpen}>
                   <DialogTrigger asChild>
-                    <Button className="w-full bg-primary hover:bg-primary/90 text-white">
+                    <Button className="w-full bg-primary hover:bg-primary/90 text-white" data-testid="button-add-to-class">
                       <PlusCircle className="w-4 h-4 mr-2" />
                       Add to Class
                     </Button>
@@ -2328,6 +2361,64 @@ export default function StudentDetails() {
                     <DialogFooter>
                       <Button variant="outline" onClick={() => setIsEnrollOpen(false)}>Cancel</Button>
                       <Button onClick={handleEnroll} disabled={!selectedClassId}>Confirm Enrollment</Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+
+                <Dialog open={isBulkEnrollOpen} onOpenChange={setIsBulkEnrollOpen}>
+                  <DialogTrigger asChild>
+                    <Button className="w-full" variant="outline" data-testid="button-add-to-all-classes">
+                      <PlusCircle className="w-4 h-4 mr-2" />
+                      Add to All Classes
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-[95vw] sm:max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle>Enroll in All Classes</DialogTitle>
+                      <DialogDescription>
+                        Enroll {student.firstName} in every class. Optionally limit to specific locations — leave all unchecked to enroll across every location.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-3 py-4">
+                      <Label>Locations</Label>
+                      <div className="border rounded-md p-3 max-h-64 overflow-y-auto space-y-2">
+                        {locations.length === 0 && (
+                          <p className="text-sm text-muted-foreground">No locations configured. Will enroll in every class.</p>
+                        )}
+                        {locations.map((loc) => {
+                          const checked = bulkEnrollLocations.includes(loc.name);
+                          const classCount = classes.filter(c => c.location === loc.name).length;
+                          return (
+                            <div key={loc.id} className="flex items-center gap-2">
+                              <Checkbox
+                                id={`loc-${loc.id}`}
+                                checked={checked}
+                                onCheckedChange={() => {
+                                  setBulkEnrollLocations(prev =>
+                                    prev.includes(loc.name) ? prev.filter(n => n !== loc.name) : [...prev, loc.name]
+                                  );
+                                }}
+                                data-testid={`checkbox-bulk-location-${loc.id}`}
+                              />
+                              <Label htmlFor={`loc-${loc.id}`} className="text-sm cursor-pointer flex-1">
+                                {loc.name} <span className="text-xs text-muted-foreground">({classCount} class{classCount !== 1 ? 'es' : ''})</span>
+                              </Label>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {bulkEnrollLocations.length === 0
+                          ? `Will enroll in all ${classes.length} class${classes.length !== 1 ? 'es' : ''}.`
+                          : `Will enroll in ${classes.filter(c => bulkEnrollLocations.includes(c.location)).length} class${classes.filter(c => bulkEnrollLocations.includes(c.location)).length !== 1 ? 'es' : ''} at the selected location${bulkEnrollLocations.length !== 1 ? 's' : ''}.`}
+                      </p>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsBulkEnrollOpen(false)} disabled={bulkEnrolling}>Cancel</Button>
+                      <Button onClick={handleBulkEnrollAllClasses} disabled={bulkEnrolling} data-testid="button-confirm-bulk-enroll">
+                        {bulkEnrolling ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <PlusCircle className="w-4 h-4 mr-2" />}
+                        Enroll
+                      </Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>

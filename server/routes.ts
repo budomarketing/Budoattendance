@@ -869,6 +869,36 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/students/:id/enroll-all-classes", protectedRoute, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const studentId = req.params.id;
+      const { locationNames } = req.body as { locationNames?: string[] };
+      const allClasses = await storage.getClasses(userId);
+      const targetClasses = (Array.isArray(locationNames) && locationNames.length > 0)
+        ? allClasses.filter(c => locationNames.includes(c.location))
+        : allClasses;
+      let enrolled = 0;
+      let alreadyEnrolled = 0;
+      const failed: { classId: string; reason: string }[] = [];
+      for (const cls of targetClasses) {
+        if (cls.studentIds.includes(studentId)) {
+          alreadyEnrolled++;
+          continue;
+        }
+        try {
+          await storage.enrollStudent(userId, cls.id, studentId);
+          enrolled++;
+        } catch (e: any) {
+          failed.push({ classId: cls.id, reason: e?.message || "unknown" });
+        }
+      }
+      res.json({ enrolled, alreadyEnrolled, failed, totalConsidered: targetClasses.length });
+    } catch (error: any) {
+      res.status(500).json({ message: error?.message || "Failed to enroll student in all classes" });
+    }
+  });
+
   app.delete("/api/classes/:classId/enroll/:studentId", protectedRoute, requirePermission("classes.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
