@@ -168,7 +168,8 @@ export async function setupAuth(app: Express) {
         accessStatus: "active",
         accessStartAt: today.toISOString().split('T')[0],
       };
-      if (freeTrial) {
+      // Free trial is only available on the Elite plan
+      if (freeTrial && selectedPlan === "elite") {
         const trialEnd = new Date(today);
         trialEnd.setDate(trialEnd.getDate() + 14);
         settingsData.accessMode = "trial";

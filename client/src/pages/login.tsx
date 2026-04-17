@@ -46,8 +46,12 @@ export default function Login() {
     firstName: "", 
     lastName: "" 
   });
-  const [selectedPlan, setSelectedPlan] = useState("starter");
+  const [selectedPlan, setSelectedPlan] = useState("elite");
   const [freeTrial, setFreeTrial] = useState(true);
+
+  // Free trial is only available on the Elite plan
+  const trialEligible = selectedPlan === "elite";
+  const effectiveFreeTrial = trialEligible && freeTrial;
   const [plans, setPlans] = useState<Plan[]>([]);
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState("");
@@ -106,16 +110,16 @@ export default function Login() {
         firstName: registerForm.firstName || undefined,
         lastName: registerForm.lastName || undefined,
         plan: selectedPlan,
-        freeTrial,
+        freeTrial: effectiveFreeTrial,
       });
       const chosenPlan = plans.find(p => p.slug === selectedPlan);
-      if (!freeTrial && chosenPlan?.paymentLink) {
+      if (!effectiveFreeTrial && chosenPlan?.paymentLink) {
         toast({ title: "Account Created!", description: "Redirecting you to complete payment..." });
         setTimeout(() => {
           window.location.href = chosenPlan.paymentLink!;
         }, 1500);
-      } else if (freeTrial) {
-        toast({ title: "Welcome!", description: "Your 14-day free trial has started. Enjoy full access!" });
+      } else if (effectiveFreeTrial) {
+        toast({ title: "Welcome!", description: "Your 14-day Elite free trial has started. Enjoy full access!" });
       } else {
         toast({ title: "Welcome!", description: "Your account has been created successfully." });
       }
@@ -188,7 +192,7 @@ export default function Login() {
         </div>
 
         <Card className="border-zinc-800 bg-zinc-900/90 backdrop-blur-xl shadow-2xl">
-          <Tabs defaultValue="login" className="w-full">
+          <Tabs defaultValue="register" className="w-full">
             <CardHeader className="pb-2">
               <TabsList className="grid w-full grid-cols-2 bg-zinc-800/50">
                 <TabsTrigger value="login" className="data-[state=active]:bg-primary" data-testid="tab-login">Sign In</TabsTrigger>
@@ -413,19 +417,25 @@ export default function Login() {
                           );
                         })}
                       </div>
-                      <div className="flex items-center gap-2 p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5">
-                        <Checkbox
-                          id="free-trial"
-                          data-testid="checkbox-free-trial"
-                          checked={freeTrial}
-                          onCheckedChange={(checked) => setFreeTrial(checked === true)}
-                          className="border-emerald-500 data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500"
-                        />
-                        <label htmlFor="free-trial" className="text-sm text-zinc-300 cursor-pointer select-none flex-1">
-                          Start with a <span className="font-semibold text-emerald-400">free 14-day trial</span>
-                          <span className="block text-[10px] text-zinc-500 mt-0.5">No payment required. Full access to your chosen plan.</span>
-                        </label>
-                      </div>
+                      {trialEligible ? (
+                        <div className="flex items-center gap-2 p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5">
+                          <Checkbox
+                            id="free-trial"
+                            data-testid="checkbox-free-trial"
+                            checked={freeTrial}
+                            onCheckedChange={(checked) => setFreeTrial(checked === true)}
+                            className="border-emerald-500 data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500"
+                          />
+                          <label htmlFor="free-trial" className="text-sm text-zinc-300 cursor-pointer select-none flex-1">
+                            Start with a <span className="font-semibold text-emerald-400">free 14-day Elite trial</span>
+                            <span className="block text-[10px] text-zinc-500 mt-0.5">No payment required. Full access to every Elite feature.</span>
+                          </label>
+                        </div>
+                      ) : (
+                        <div className="p-3 rounded-lg border border-zinc-700/50 bg-zinc-800/30 text-xs text-zinc-400" data-testid="text-trial-info">
+                          The <span className="font-semibold text-emerald-400">14-day free trial</span> is only available on the Elite plan. Select Elite above to try it free.
+                        </div>
+                      )}
                       <p className="text-[11px] text-zinc-600 text-center">You can change your plan at any time.</p>
                     </div>
                   )}
@@ -444,7 +454,7 @@ export default function Login() {
                       </>
                     ) : (
                       <>
-                        {freeTrial ? "START FREE TRIAL" : "CREATE ACCOUNT"} <ArrowRight className="ml-2 w-4 h-4" />
+                        {effectiveFreeTrial ? "START FREE TRIAL" : "CREATE ACCOUNT"} <ArrowRight className="ml-2 w-4 h-4" />
                       </>
                     )}
                   </Button>
