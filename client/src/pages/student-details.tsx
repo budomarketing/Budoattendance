@@ -1344,7 +1344,7 @@ export default function StudentDetails() {
   };
 
   const formatAmount = (amount: number, currency: string) => {
-    const symbols: Record<string, string> = { GBP: "£", USD: "$", EUR: "€" };
+    const symbols: Record<string, string> = { GBP: "£", USD: "$", EUR: "€", JPY: "¥", AUD: "A$", CAD: "C$", NZD: "NZ$", NOK: "kr ", DKK: "kr ", SEK: "kr ", CZK: "Kč ", PLN: "zł ", HUF: "Ft ", RON: "lei ", CHF: "Fr " };
     return `${symbols[currency] || currency}${(amount / 100).toFixed(2)}`;
   };
 

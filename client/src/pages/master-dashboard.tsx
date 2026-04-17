@@ -3525,6 +3525,16 @@ export default function MasterDashboard() {
                   <SelectItem value="EUR">EUR (€)</SelectItem>
                   <SelectItem value="AUD">AUD ($)</SelectItem>
                   <SelectItem value="CAD">CAD ($)</SelectItem>
+                  <SelectItem value="NZD">NZD ($)</SelectItem>
+                  <SelectItem value="JPY">JPY (¥)</SelectItem>
+                  <SelectItem value="NOK">NOK (kr)</SelectItem>
+                  <SelectItem value="DKK">DKK (kr)</SelectItem>
+                  <SelectItem value="SEK">SEK (kr)</SelectItem>
+                  <SelectItem value="CZK">CZK (Kč)</SelectItem>
+                  <SelectItem value="PLN">PLN (zł)</SelectItem>
+                  <SelectItem value="HUF">HUF (Ft)</SelectItem>
+                  <SelectItem value="RON">RON (lei)</SelectItem>
+                  <SelectItem value="CHF">CHF (Fr)</SelectItem>
                 </SelectContent>
               </Select>
             </div>

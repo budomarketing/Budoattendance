@@ -3809,7 +3809,7 @@ export default function Settings() {
   };
 
   const formatAmount = (amount: number, currency: string) => {
-    const symbols: Record<string, string> = { GBP: "£", USD: "$", EUR: "€", NOK: "kr ", DKK: "kr ", SEK: "kr " };
+    const symbols: Record<string, string> = { GBP: "£", USD: "$", EUR: "€", NOK: "kr ", DKK: "kr ", SEK: "kr ", CZK: "Kč ", PLN: "zł ", HUF: "Ft ", RON: "lei ", CHF: "Fr ", JPY: "¥", AUD: "A$", CAD: "C$", NZD: "NZ$" };
     return `${symbols[currency] || currency}${(amount / 100).toFixed(2)}`;
   };
 
@@ -4679,6 +4679,12 @@ export default function Settings() {
                     <SelectItem value="NOK">NOK (kr)</SelectItem>
                     <SelectItem value="DKK">DKK (kr)</SelectItem>
                     <SelectItem value="SEK">SEK (kr)</SelectItem>
+                    <SelectItem value="CZK">CZK (Kč)</SelectItem>
+                    <SelectItem value="PLN">PLN (zł)</SelectItem>
+                    <SelectItem value="HUF">HUF (Ft)</SelectItem>
+                    <SelectItem value="RON">RON (lei)</SelectItem>
+                    <SelectItem value="CHF">CHF (Fr)</SelectItem>
+                    <SelectItem value="NZD">NZD ($)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -4886,6 +4892,11 @@ export default function Settings() {
                             <SelectItem value="NOK">NOK (kr)</SelectItem>
                             <SelectItem value="DKK">DKK (kr)</SelectItem>
                             <SelectItem value="SEK">SEK (kr)</SelectItem>
+                            <SelectItem value="CZK">CZK (Kč)</SelectItem>
+                            <SelectItem value="PLN">PLN (zł)</SelectItem>
+                            <SelectItem value="HUF">HUF (Ft)</SelectItem>
+                            <SelectItem value="RON">RON (lei)</SelectItem>
+                            <SelectItem value="CHF">CHF (Fr)</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
