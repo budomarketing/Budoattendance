@@ -4691,12 +4691,15 @@ export async function registerRoutes(
       }
 
       let deleted = 0;
+      let failContext = "init";
       // Run everything in a single transaction — fail-fast on any error.
+      try {
       await db.transaction(async (tx) => {
         // 1. For each unique constraint involving student_id, delete duplicate-owned
         //    rows that would collide with the primary's existing rows on the other key cols.
         for (const u of uniqRows) {
           const tableName: string = u.table_name;
+          failContext = `dedup ${tableName}`;
           let rawCols: any = u.cols;
           if (typeof rawCols === 'string') {
             // Postgres array literal like "{a,b,c}"
@@ -4727,6 +4730,7 @@ export async function registerRoutes(
         for (const row of cols) {
           const tableName: string = row.table_name;
           const columnName: string = row.column_name;
+          failContext = `update ${tableName}.${columnName}`;
           if (columnName === 'student_id') {
             const r: any = await tx.execute(sql`
               UPDATE ${sql.identifier(tableName)}
@@ -4753,6 +4757,7 @@ export async function registerRoutes(
           }
         }
 
+        failContext = "profile fill";
         // 3. Fill missing profile fields on primary
         if (Object.keys(profileUpdates).length > 0) {
           const setExprs = Object.entries(profileUpdates).map(([k, v]) => {
@@ -4766,14 +4771,19 @@ export async function registerRoutes(
           `);
         }
 
+        failContext = "delete duplicates";
         // 4. Delete duplicate student rows directly (FKs already reassigned/deduped)
         const delResult: any = await tx.execute(sql`
           DELETE FROM students
-          WHERE id = ANY(${dupesArr}::text[])
+          WHERE id IN (${dupesInList})
             AND user_id = ${userId}
         `);
         deleted = delResult.rowCount ?? 0;
       });
+      } catch (txErr: any) {
+        console.error(`[merge students] transaction failed at "${failContext}":`, txErr.message, txErr.code);
+        return res.status(500).json({ message: `Merge failed at ${failContext}: ${txErr.message}` });
+      }
 
       res.json({
         primaryId,
