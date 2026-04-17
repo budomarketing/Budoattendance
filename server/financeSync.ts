@@ -245,6 +245,7 @@ export async function syncGoCardlessForSchool(userId: string): Promise<SyncResul
   // a student to each payment. Customers are usually a small set per school.
   const mandateToCustomer = new Map<string, string>();
   const customerInfo = new Map<string, GCCustomer>();
+  let customerFetchError: string | null = null;
   try {
     const mandates = await fetchAll<GCMandate>("mandates", "mandates");
     for (const m of mandates) {
@@ -252,8 +253,10 @@ export async function syncGoCardlessForSchool(userId: string): Promise<SyncResul
     }
     const customers = await fetchAll<GCCustomer>("customers", "customers");
     for (const c of customers) customerInfo.set(c.id, c);
-  } catch (e) {
-    console.warn("[financeSync] GoCardless mandate/customer fetch failed (will sync without student mapping):", e);
+    console.log(`[financeSync] GoCardless: fetched ${mandates.length} mandate(s), ${customers.length} customer(s)`);
+  } catch (e: any) {
+    customerFetchError = e?.message || String(e);
+    console.error("[financeSync] GoCardless mandate/customer fetch failed:", e);
   }
 
   const validStatuses = ["confirmed", "paid_out"];
@@ -327,7 +330,13 @@ export async function syncGoCardlessForSchool(userId: string): Promise<SyncResul
   }
 
   await updateConnection(userId, "gocardless", "OK", null);
-  return { synced, skipped, total: allPayments.length, subscriptionsSynced };
+  return {
+    synced,
+    skipped,
+    total: allPayments.length,
+    subscriptionsSynced,
+    error: customerFetchError ? `Payments synced, but customer info couldn't be fetched: ${customerFetchError}` : undefined,
+  };
 }
 
 export async function backfillGoCardlessStudentMapping(userId: string): Promise<{ updated: number; mapped: number; total: number; error?: string }> {
@@ -363,16 +372,24 @@ export async function backfillGoCardlessStudentMapping(userId: string): Promise<
     return out;
   };
 
-  const mandates = await fetchAll<GCMandate>("mandates", "mandates");
+  let mandates: GCMandate[] = [];
+  let customers: GCCustomer[] = [];
+  let payments: GCPayment[] = [];
+  try {
+    mandates = await fetchAll<GCMandate>("mandates", "mandates");
+    customers = await fetchAll<GCCustomer>("customers", "customers");
+    payments = await fetchAll<GCPayment>("payments", "payments");
+  } catch (e: any) {
+    console.error("[backfillGC] GoCardless API error:", e);
+    return { updated: 0, mapped: 0, total: 0, error: `GoCardless API error: ${e?.message || e}` };
+  }
+  console.log(`[backfillGC] Fetched ${mandates.length} mandate(s), ${customers.length} customer(s), ${payments.length} payment(s)`);
+
   const mandateToCustomer = new Map<string, string>();
   for (const m of mandates) if (m.links?.customer) mandateToCustomer.set(m.id, m.links.customer);
 
-  const customers = await fetchAll<GCCustomer>("customers", "customers");
   const customerInfo = new Map<string, GCCustomer>();
   for (const c of customers) customerInfo.set(c.id, c);
-
-  // Fetch all GC payments to get the mandate links (we don't store them)
-  const payments = await fetchAll<GCPayment>("payments", "payments");
   const paymentToCustomer = new Map<string, { customerId: string | null; subscriptionId: string | null }>();
   for (const p of payments) {
     const mandateId = p.links?.mandate;
