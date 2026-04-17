@@ -4696,7 +4696,13 @@ export async function registerRoutes(
         //    rows that would collide with the primary's existing rows on the other key cols.
         for (const u of uniqRows) {
           const tableName: string = u.table_name;
-          const otherCols: string[] = (u.cols || []).filter((c: string) => c !== 'student_id');
+          let rawCols: any = u.cols;
+          if (typeof rawCols === 'string') {
+            // Postgres array literal like "{a,b,c}"
+            rawCols = rawCols.replace(/^\{|\}$/g, '').split(',').map((s: string) => s.replace(/^"|"$/g, ''));
+          }
+          const colsArr: string[] = Array.isArray(rawCols) ? rawCols : [];
+          const otherCols: string[] = colsArr.filter((c: string) => c && c !== 'student_id');
           if (otherCols.length === 0) continue; // unique on student_id alone — handled by reassignment
 
           // Build join condition on the "other" columns
