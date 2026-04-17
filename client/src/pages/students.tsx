@@ -683,6 +683,13 @@ export default function Students() {
     queryFn: classesApi.getAll,
   });
   const [isEmailDialogOpen, setIsEmailDialogOpen] = useState(false);
+  const [isGhlDialogOpen, setIsGhlDialogOpen] = useState(false);
+  const [ghlSelectedTags, setGhlSelectedTags] = useState<Set<string>>(new Set());
+  const [ghlAvailableTags, setGhlAvailableTags] = useState<string[]>([]);
+  const [ghlTagsLoading, setGhlTagsLoading] = useState(false);
+  const [ghlTagInput, setGhlTagInput] = useState("");
+  const [ghlSyncAll, setGhlSyncAll] = useState(false);
+  const [ghlSyncing, setGhlSyncing] = useState(false);
   const [emailClassId, setEmailClassId] = useState<string>("");
   const [emailRecipientIds, setEmailRecipientIds] = useState<Set<string>>(new Set());
   const [emailSubject, setEmailSubject] = useState("");
@@ -1046,6 +1053,19 @@ export default function Students() {
             <Mail className="w-4 h-4 mr-2" />
             Email Class
           </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setIsGhlDialogOpen(true);
+              setGhlSelectedTags(new Set());
+              setGhlTagInput("");
+              setGhlSyncAll(false);
+            }}
+            data-testid="button-ghl-import-students"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            Import from GHL
+          </Button>
           <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
             <DialogTrigger asChild>
               <Button variant="outline" data-testid="button-import-csv">
@@ -1305,6 +1325,145 @@ export default function Students() {
                 >
                   {emailSending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Mail className="w-4 h-4 mr-2" />}
                   Send to {emailRecipientIds.size} {emailRecipientIds.size === 1 ? "student" : "students"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={isGhlDialogOpen} onOpenChange={(open) => { if (!ghlSyncing) setIsGhlDialogOpen(open); }}>
+            <DialogContent className="max-w-[95vw] sm:max-w-[640px] max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Import Students from GoHighLevel</DialogTitle>
+                <DialogDescription>
+                  Pulls contacts from your connected GHL location and creates student records. Existing students (matched by email or phone) are updated rather than duplicated.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-2">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Filter by tags (leave empty to import everyone)</Label>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={async () => {
+                        setGhlTagsLoading(true);
+                        try {
+                          const resp = await fetch("/api/ghl/tags", { credentials: "include" });
+                          if (!resp.ok) throw new Error(await resp.text());
+                          const data = await resp.json();
+                          const list = Array.isArray(data) ? data : (data.tags || []);
+                          const names: string[] = list.map((t: any) => typeof t === "string" ? t : (t?.name || "")).filter(Boolean);
+                          setGhlAvailableTags(Array.from(new Set(names)));
+                        } catch (e: any) {
+                          toast({ title: "Failed to load tags", description: e.message, variant: "destructive" });
+                        } finally {
+                          setGhlTagsLoading(false);
+                        }
+                      }}
+                      disabled={ghlTagsLoading}
+                      data-testid="button-load-ghl-tags"
+                    >
+                      {ghlTagsLoading ? <Loader2 className="w-3 h-3 mr-2 animate-spin" /> : null}
+                      Load my GHL tags
+                    </Button>
+                  </div>
+                  {ghlAvailableTags.length > 0 && (
+                    <div className="flex flex-wrap gap-1 p-2 border rounded-md bg-muted/30 max-h-40 overflow-y-auto">
+                      {ghlAvailableTags.map((tag) => {
+                        const selected = ghlSelectedTags.has(tag);
+                        return (
+                          <Badge
+                            key={tag}
+                            variant={selected ? "default" : "outline"}
+                            className="cursor-pointer"
+                            onClick={() => {
+                              const next = new Set(ghlSelectedTags);
+                              if (selected) next.delete(tag); else next.add(tag);
+                              setGhlSelectedTags(next);
+                            }}
+                            data-testid={`chip-ghl-tag-${tag}`}
+                          >
+                            {tag}
+                          </Badge>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Type a tag and press Enter"
+                      value={ghlTagInput}
+                      onChange={(e) => setGhlTagInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && ghlTagInput.trim()) {
+                          e.preventDefault();
+                          const next = new Set(ghlSelectedTags);
+                          next.add(ghlTagInput.trim());
+                          setGhlSelectedTags(next);
+                          setGhlTagInput("");
+                        }
+                      }}
+                      data-testid="input-ghl-tag"
+                    />
+                  </div>
+                  {ghlSelectedTags.size > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {Array.from(ghlSelectedTags).map((tag) => (
+                        <Badge key={tag} variant="default" className="cursor-pointer" onClick={() => {
+                          const next = new Set(ghlSelectedTags);
+                          next.delete(tag);
+                          setGhlSelectedTags(next);
+                        }}>
+                          {tag} ×
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={ghlSyncAll} onCheckedChange={(v) => setGhlSyncAll(!!v)} data-testid="checkbox-ghl-sync-all" />
+                  Import all contacts (ignore tag filter)
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  New students get a default belt rank, today's join date, and your school's default location/country. You can edit these after import.
+                </p>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsGhlDialogOpen(false)} disabled={ghlSyncing}>Cancel</Button>
+                <Button
+                  onClick={async () => {
+                    if (!ghlSyncAll && ghlSelectedTags.size === 0) {
+                      toast({ title: "Pick at least one tag", description: "Or check 'Import all contacts'.", variant: "destructive" });
+                      return;
+                    }
+                    setGhlSyncing(true);
+                    try {
+                      const resp = await fetch("/api/ghl/sync-students", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        credentials: "include",
+                        body: JSON.stringify({ selectedTags: ghlSyncAll ? [] : Array.from(ghlSelectedTags) }),
+                      });
+                      const data = await resp.json();
+                      if (!resp.ok) throw new Error(data.message || "Sync failed");
+                      toast({
+                        title: "GHL import complete",
+                        description: `${data.synced} new, ${data.merged} updated, ${data.unchanged} unchanged, ${data.skipped} skipped (of ${data.matchedTags} matched / ${data.totalFetched} total).`,
+                      });
+                      queryClient.invalidateQueries({ queryKey: ["students"] });
+                      setIsGhlDialogOpen(false);
+                    } catch (e: any) {
+                      toast({ title: "Import failed", description: e.message, variant: "destructive" });
+                    } finally {
+                      setGhlSyncing(false);
+                    }
+                  }}
+                  disabled={ghlSyncing}
+                  data-testid="button-ghl-sync-students-confirm"
+                >
+                  {ghlSyncing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
+                  {ghlSyncAll ? "Import all" : `Import ${ghlSelectedTags.size} tag${ghlSelectedTags.size === 1 ? "" : "s"}`}
                 </Button>
               </DialogFooter>
             </DialogContent>

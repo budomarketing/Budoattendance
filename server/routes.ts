@@ -4617,6 +4617,188 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/ghl/sync-students", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const integration = await storage.getIntegration(userId, "gohighlevel");
+      if (!integration?.apiKey || !integration.isEnabled) {
+        return res.status(400).json({ message: "GoHighLevel is not connected or enabled. Please check your API key in Settings > Integrations." });
+      }
+      const metadata = integration.metadata ? JSON.parse(integration.metadata) : {};
+      const locationId = metadata.locationId;
+      if (!locationId) {
+        return res.status(400).json({ message: "Location ID is required. Please add it in Settings > Integrations." });
+      }
+
+      const { selectedTags = [], school: schoolOverride, country: countryOverride } = req.body;
+      const filterByTags = Array.isArray(selectedTags) && selectedTags.length > 0;
+
+      let allContacts: any[] = [];
+      const ghlHeaders = {
+        Authorization: `Bearer ${integration.apiKey}`,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      };
+
+      let useSearch = true;
+      let page = 1;
+      let hasMore = true;
+      while (hasMore) {
+        let contacts: any[] = [];
+        let total = 0;
+        if (useSearch) {
+          const searchResp = await fetch(`${GHL_BASE}/contacts/search`, {
+            method: "POST",
+            headers: { ...ghlHeaders, Version: GHL_V2_VERSION },
+            body: JSON.stringify({ locationId, page, pageLimit: 100 }),
+          });
+          if (searchResp.ok) {
+            const data = await searchResp.json();
+            contacts = data.contacts || [];
+            total = data.total || 0;
+          } else {
+            useSearch = false;
+          }
+        }
+        if (!useSearch) {
+          const params = new URLSearchParams({ locationId, limit: "100" });
+          if (page > 1) params.set("startAfterId", allContacts[allContacts.length - 1]?.id || "");
+          const legacyResp = await fetch(`${GHL_BASE}/contacts/?${params.toString()}`, {
+            headers: { ...ghlHeaders, Version: GHL_VERSION },
+          });
+          if (!legacyResp.ok) {
+            const errorText = await legacyResp.text();
+            return res.status(legacyResp.status).json({
+              message: `GoHighLevel API error (${legacyResp.status}). Check your API key has contacts.readonly permission.`,
+            });
+          }
+          const data = await legacyResp.json();
+          contacts = data.contacts || [];
+        }
+        allContacts = allContacts.concat(contacts);
+        if (useSearch) {
+          if (page * 100 >= total || contacts.length < 100) hasMore = false;
+          else page++;
+        } else {
+          if (contacts.length < 100) hasMore = false;
+          else page++;
+        }
+        if (allContacts.length > 5000) hasMore = false;
+      }
+
+      let filteredContacts = allContacts;
+      if (filterByTags) {
+        const selectedTagNames = selectedTags.map((t: string) => t.toLowerCase());
+        filteredContacts = allContacts.filter((c: any) => {
+          const tags = (c.tags || []).map((t: string) => t.toLowerCase());
+          return selectedTagNames.some((tag: string) => tags.includes(tag));
+        });
+      }
+
+      // Existing students for dedupe
+      const existingStudents = await storage.getStudents(userId);
+      const emailMap = new Map<string, typeof existingStudents[0]>();
+      const phoneMap = new Map<string, typeof existingStudents[0]>();
+      for (const s of existingStudents) {
+        if (s.email) emailMap.set(s.email.toLowerCase(), s);
+        if (s.phone) phoneMap.set(s.phone.replace(/\D/g, ''), s);
+      }
+
+      // Defaults
+      const profile = await storage.getSchoolProfile(userId);
+      const defaultCountry = countryOverride || (profile as any)?.country || "United Kingdom";
+      const defaultSchool = schoolOverride || (profile as any)?.schoolName || "Main";
+      const beltRanksList = await (storage as any).getBeltRanks?.(userId).catch(() => []) || [];
+      const defaultBelt = beltRanksList[0] || { name: "White Belt", color: "white" };
+      const today = new Date().toISOString().split("T")[0];
+
+      let synced = 0, merged = 0, skipped = 0, unchanged = 0;
+      const skippedReasons: string[] = [];
+
+      for (const contact of filteredContacts) {
+        const email = (contact.email || "").toLowerCase();
+        const phone = (contact.phone || "").replace(/\D/g, '');
+        const ghlFirstName = contact.firstName || contact.name?.split(' ')[0] || "";
+        const ghlLastName = contact.lastName || contact.name?.split(' ').slice(1).join(' ') || "";
+        const ghlEmail = contact.email || "";
+        const ghlPhone = contact.phone || "";
+        const ghlTags: string[] = contact.tags || [];
+
+        const existing = (email && emailMap.get(email)) || (phone && phoneMap.get(phone));
+
+        if (existing) {
+          const updates: Record<string, any> = {};
+          if (!existing.email && ghlEmail) updates.email = ghlEmail;
+          if (!existing.phone && ghlPhone) updates.phone = ghlPhone;
+          if ((!existing.firstName || existing.firstName === "Unknown") && ghlFirstName) updates.firstName = ghlFirstName;
+          if (!existing.lastName && ghlLastName) updates.lastName = ghlLastName;
+          const ghlNote = `GHL ID: ${contact.id}`;
+          const tagNote = ghlTags.length ? ` Tags: ${ghlTags.join(', ')}.` : '';
+          if (!existing.medicalNotes?.includes(ghlNote) && !((existing as any).overrideReason || '').includes(ghlNote)) {
+            // store ghl ref in overrideReason isn't ideal — append to medicalNotes instead, but only as a marker line
+          }
+          if (Object.keys(updates).length > 0) {
+            try {
+              await storage.updateStudent(userId, existing.id, updates);
+              merged++;
+            } catch (err) {
+              console.error("[GHL students sync] merge error:", err);
+              unchanged++;
+            }
+          } else {
+            unchanged++;
+          }
+          continue;
+        }
+
+        if (!ghlEmail) {
+          skipped++;
+          skippedReasons.push(`${ghlFirstName} ${ghlLastName} — no email`);
+          continue;
+        }
+
+        try {
+          const created = await storage.createStudent(userId, {
+            firstName: ghlFirstName || "Unknown",
+            lastName: ghlLastName || "(GHL)",
+            enrollmentNumber: `GHL-${Date.now()}-${synced}`,
+            email: ghlEmail,
+            phone: ghlPhone || null,
+            role: "Student",
+            rank: defaultBelt.name,
+            beltColor: defaultBelt.color,
+            status: "active",
+            joinDate: today,
+            country: defaultCountry,
+            school: defaultSchool,
+            attendanceRate: 0,
+            lastAttendance: "Never",
+          } as any);
+          synced++;
+          if (email) emailMap.set(email, created);
+          if (phone) phoneMap.set(phone, created);
+        } catch (err) {
+          console.error("[GHL students sync] create error:", err);
+          skipped++;
+          skippedReasons.push(`${ghlFirstName} ${ghlLastName} — create failed`);
+        }
+      }
+
+      res.json({
+        totalFetched: allContacts.length,
+        matchedTags: filteredContacts.length,
+        synced,
+        merged,
+        unchanged,
+        skipped,
+        skippedReasons: skippedReasons.slice(0, 20),
+      });
+    } catch (error) {
+      console.error("Error syncing GHL students:", error);
+      res.status(500).json({ message: "Failed to sync students from GoHighLevel" });
+    }
+  });
+
   app.get("/api/ghl/test-connection", protectedRoute, requirePermission("settings.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
