@@ -175,11 +175,6 @@ function LeadershipTab() {
     queryFn: staffApi.getAll,
   });
 
-  const { data: classesList = [] } = useQuery<ClassSession[]>({
-    queryKey: ["classes"],
-    queryFn: classesApi.getAll,
-  });
-
   const { data: leadershipSettings, isLoading: settingsLoading } = useQuery<LeadershipSettings>({
     queryKey: ["leadership-settings"],
     queryFn: async () => {
@@ -683,6 +678,10 @@ export default function Students() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const { data: classesList = [] } = useQuery<ClassSession[]>({
+    queryKey: ["classes"],
+    queryFn: classesApi.getAll,
+  });
   const [isEmailDialogOpen, setIsEmailDialogOpen] = useState(false);
   const [emailClassId, setEmailClassId] = useState<string>("");
   const [emailRecipientIds, setEmailRecipientIds] = useState<Set<string>>(new Set());
