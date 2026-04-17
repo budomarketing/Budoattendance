@@ -691,6 +691,9 @@ export default function Students() {
   const [ghlTagInput, setGhlTagInput] = useState("");
   const [ghlSyncAll, setGhlSyncAll] = useState(false);
   const [ghlSyncing, setGhlSyncing] = useState(false);
+  const [isMergeDialogOpen, setIsMergeDialogOpen] = useState(false);
+  const [mergePrimaryId, setMergePrimaryId] = useState<string>("");
+  const [merging, setMerging] = useState(false);
   const [emailClassId, setEmailClassId] = useState<string>("");
   const [emailRecipientIds, setEmailRecipientIds] = useState<Set<string>>(new Set());
   const [emailSubject, setEmailSubject] = useState("");
@@ -1331,6 +1334,88 @@ export default function Students() {
             </DialogContent>
           </Dialog>
 
+          <Dialog open={isMergeDialogOpen} onOpenChange={(open) => { if (!merging) setIsMergeDialogOpen(open); }}>
+            <DialogContent className="max-w-[95vw] sm:max-w-[640px] max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Merge {selectedIds.size} Students</DialogTitle>
+                <DialogDescription>
+                  Pick the student to keep. All attendance, payments, enrollments, awards, badges, messages, and other records from the others will be transferred to the kept student. The other student records will then be deleted. This cannot be undone.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2 py-2 max-h-[50vh] overflow-y-auto">
+                {Array.from(selectedIds).map((id) => {
+                  const s = students.find((st) => st.id === id);
+                  if (!s) return null;
+                  const isPrimary = id === mergePrimaryId;
+                  return (
+                    <label
+                      key={id}
+                      className={`flex items-center gap-3 p-3 border rounded-md cursor-pointer ${isPrimary ? "border-primary bg-primary/5" : "hover:bg-muted/50"}`}
+                      data-testid={`merge-option-${id}`}
+                    >
+                      <input
+                        type="radio"
+                        name="merge-primary"
+                        checked={isPrimary}
+                        onChange={() => setMergePrimaryId(id)}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium">{s.firstName} {s.lastName}</div>
+                        <div className="text-xs text-muted-foreground truncate">
+                          {s.email || "no email"} · {s.phone || "no phone"} · {s.enrollmentNumber || "no enrolment"}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {s.rank} · {s.school} · joined {s.joinDate}
+                        </div>
+                      </div>
+                      {isPrimary ? (
+                        <Badge variant="default">Keep</Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-destructive border-destructive/40">Will be deleted</Badge>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsMergeDialogOpen(false)} disabled={merging}>Cancel</Button>
+                <Button
+                  variant="destructive"
+                  disabled={merging || !mergePrimaryId || selectedIds.size < 2}
+                  onClick={async () => {
+                    setMerging(true);
+                    try {
+                      const duplicateIds = Array.from(selectedIds).filter(id => id !== mergePrimaryId);
+                      const resp = await fetch("/api/students/merge", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        credentials: "include",
+                        body: JSON.stringify({ primaryId: mergePrimaryId, duplicateIds }),
+                      });
+                      const data = await resp.json();
+                      if (!resp.ok) throw new Error(data.message || "Merge failed");
+                      const fields = data.profileFieldsFilled?.length ? ` Filled: ${data.profileFieldsFilled.join(", ")}.` : "";
+                      toast({ title: "Merge complete", description: `Merged ${data.merged} student${data.merged === 1 ? "" : "s"} into 1.${fields}` });
+                      setIsMergeDialogOpen(false);
+                      setSelectedIds(new Set());
+                      setMergePrimaryId("");
+                      await refreshStudents();
+                      queryClient.invalidateQueries({ queryKey: ["students"] });
+                    } catch (e: any) {
+                      toast({ title: "Merge failed", description: e.message, variant: "destructive" });
+                    } finally {
+                      setMerging(false);
+                    }
+                  }}
+                  data-testid="button-confirm-merge"
+                >
+                  {merging ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Users className="w-4 h-4 mr-2" />}
+                  Merge into selected
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
           <Dialog open={isGhlDialogOpen} onOpenChange={(open) => { if (!ghlSyncing) setIsGhlDialogOpen(open); }}>
             <DialogContent className="max-w-[95vw] sm:max-w-[640px] max-h-[90vh] overflow-y-auto">
               <DialogHeader>
@@ -1943,6 +2028,20 @@ export default function Students() {
               <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())} data-testid="button-clear-selection">
                 Clear
               </Button>
+              {selectedIds.size >= 2 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setMergePrimaryId(Array.from(selectedIds)[0]);
+                    setIsMergeDialogOpen(true);
+                  }}
+                  data-testid="button-bulk-merge"
+                >
+                  <Users className="w-4 h-4 mr-1" />
+                  Merge Selected
+                </Button>
+              )}
               <Button variant="destructive" size="sm" onClick={() => setBulkDeleteConfirm(true)} data-testid="button-bulk-delete">
                 <Trash2 className="w-4 h-4 mr-1" />
                 Delete Selected

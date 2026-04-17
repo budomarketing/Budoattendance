@@ -4617,6 +4617,170 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/students/merge", protectedRoute, requirePermission("students.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { primaryId, duplicateIds } = req.body as { primaryId?: string; duplicateIds?: string[] };
+      if (!primaryId || !Array.isArray(duplicateIds) || duplicateIds.length === 0) {
+        return res.status(400).json({ message: "primaryId and at least one duplicateId are required" });
+      }
+      if (duplicateIds.includes(primaryId)) {
+        return res.status(400).json({ message: "primaryId cannot also be in duplicateIds" });
+      }
+
+      // Verify all students belong to this tenant
+      const all = await storage.getStudents(userId);
+      const ids = new Set(all.map(s => s.id));
+      if (!ids.has(primaryId) || duplicateIds.some(id => !ids.has(id))) {
+        return res.status(403).json({ message: "One or more students do not belong to your account" });
+      }
+
+      const primary = all.find(s => s.id === primaryId)!;
+      const dupes = duplicateIds.map(id => all.find(s => s.id === id)!);
+
+      // Discover all tables that have a student_id column (except students itself)
+      const colsResult: any = await db.execute(sql`
+        SELECT table_name, column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND column_name IN ('student_id', 'related_student_ids')
+          AND table_name <> 'students'
+      `);
+      const cols = colsResult.rows || colsResult || [];
+
+      // Discover unique constraints involving student_id so we can pre-dedupe
+      // rows that would otherwise collide when reassigned to the primary.
+      const uniqResult: any = await db.execute(sql`
+        SELECT tc.table_name, kcu.constraint_name,
+               array_agg(kcu.column_name ORDER BY kcu.ordinal_position) AS cols
+        FROM information_schema.table_constraints tc
+        JOIN information_schema.key_column_usage kcu
+          ON kcu.constraint_name = tc.constraint_name
+         AND kcu.table_schema = tc.table_schema
+        WHERE tc.constraint_type IN ('UNIQUE', 'PRIMARY KEY')
+          AND tc.table_schema = 'public'
+        GROUP BY tc.table_name, kcu.constraint_name
+        HAVING 'student_id' = ANY(array_agg(kcu.column_name))
+      `);
+      const uniqRows = uniqResult.rows || uniqResult || [];
+
+      const dupesArr = duplicateIds;
+      const updateCounts: Record<string, number> = {};
+      const dedupedCounts: Record<string, number> = {};
+
+      // Profile field merge calc
+      const fillable: (keyof typeof primary)[] = [
+        "secondaryEmail", "phone", "dateOfBirth", "nationality",
+        "photoUrl", "address", "city", "postalCode",
+        "emergencyContactName", "emergencyContactPhone", "emergencyContactRelation",
+        "medicalConditions", "allergies", "medications", "medicalNotes",
+        "physicianName", "physicianPhone",
+        "billingEmail", "billingPhone", "stripeCustomerId", "stripeSubscriptionId",
+      ];
+      const profileUpdates: Record<string, any> = {};
+      for (const field of fillable) {
+        if (!primary[field]) {
+          for (const d of dupes) {
+            if (d[field]) {
+              profileUpdates[field as string] = d[field];
+              break;
+            }
+          }
+        }
+      }
+
+      let deleted = 0;
+      // Run everything in a single transaction — fail-fast on any error.
+      await db.transaction(async (tx) => {
+        // 1. For each unique constraint involving student_id, delete duplicate-owned
+        //    rows that would collide with the primary's existing rows on the other key cols.
+        for (const u of uniqRows) {
+          const tableName: string = u.table_name;
+          const otherCols: string[] = (u.cols || []).filter((c: string) => c !== 'student_id');
+          if (otherCols.length === 0) continue; // unique on student_id alone — handled by reassignment
+
+          // Build join condition on the "other" columns
+          const joinChunks = otherCols.map(c => sql`t.${sql.identifier(c)} = p.${sql.identifier(c)}`);
+          const joinExpr = sql.join(joinChunks, sql` AND `);
+
+          const r: any = await tx.execute(sql`
+            DELETE FROM ${sql.identifier(tableName)} AS t
+            WHERE t.student_id = ANY(${dupesArr}::text[])
+              AND EXISTS (
+                SELECT 1 FROM ${sql.identifier(tableName)} AS p
+                WHERE p.student_id = ${primaryId}
+                  AND ${joinExpr}
+              )
+          `);
+          const c = r.rowCount ?? 0;
+          if (c > 0) dedupedCounts[`${tableName}`] = c;
+        }
+
+        // 2. Reassign all student_id and related_student_ids references
+        for (const row of cols) {
+          const tableName: string = row.table_name;
+          const columnName: string = row.column_name;
+          if (columnName === 'student_id') {
+            const r: any = await tx.execute(sql`
+              UPDATE ${sql.identifier(tableName)}
+              SET student_id = ${primaryId}
+              WHERE student_id = ANY(${dupesArr}::text[])
+                AND user_id = ${userId}
+            `);
+            const c = r.rowCount ?? 0;
+            if (c > 0) updateCounts[`${tableName}.student_id`] = c;
+          } else if (columnName === 'related_student_ids') {
+            const r: any = await tx.execute(sql`
+              UPDATE ${sql.identifier(tableName)}
+              SET related_student_ids = (
+                SELECT ARRAY(
+                  SELECT DISTINCT CASE WHEN x = ANY(${dupesArr}::text[]) THEN ${primaryId} ELSE x END
+                  FROM unnest(related_student_ids) AS x
+                )
+              )
+              WHERE related_student_ids && ${dupesArr}::text[]
+                AND user_id = ${userId}
+            `);
+            const c = r.rowCount ?? 0;
+            if (c > 0) updateCounts[`${tableName}.related_student_ids`] = c;
+          }
+        }
+
+        // 3. Fill missing profile fields on primary
+        if (Object.keys(profileUpdates).length > 0) {
+          const setExprs = Object.entries(profileUpdates).map(([k, v]) => {
+            // snake_case the camelCase key
+            const col = k.replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());
+            return sql`${sql.identifier(col)} = ${v}`;
+          });
+          await tx.execute(sql`
+            UPDATE students SET ${sql.join(setExprs, sql`, `)}
+            WHERE id = ${primaryId} AND user_id = ${userId}
+          `);
+        }
+
+        // 4. Delete duplicate student rows directly (FKs already reassigned/deduped)
+        const delResult: any = await tx.execute(sql`
+          DELETE FROM students
+          WHERE id = ANY(${dupesArr}::text[])
+            AND user_id = ${userId}
+        `);
+        deleted = delResult.rowCount ?? 0;
+      });
+
+      res.json({
+        primaryId,
+        merged: deleted,
+        profileFieldsFilled: Object.keys(profileUpdates),
+        updateCounts,
+        dedupedCounts,
+      });
+    } catch (error: any) {
+      console.error("Error merging students:", error);
+      res.status(500).json({ message: error?.message || "Failed to merge students" });
+    }
+  });
+
   app.post("/api/ghl/sync-students", protectedRoute, requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
