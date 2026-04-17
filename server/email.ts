@@ -201,6 +201,36 @@ export async function sendAppLinkEmail(
   );
 }
 
+export async function sendCustomEmail(
+  toEmail: string,
+  firstName: string | null,
+  schoolName: string,
+  subject: string,
+  message: string,
+  smtpConfig?: SmtpConfig | null
+): Promise<boolean> {
+  const greeting = firstName ? `Hello ${firstName},` : 'Hello,';
+  const escapedMessage = message
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br>');
+  return sendEmail(
+    smtpConfig || null,
+    toEmail,
+    subject,
+    `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <h2 style="color: #DC2626; margin-bottom: 16px;">${schoolName}</h2>
+        <p style="margin-bottom: 16px;">${greeting}</p>
+        <div style="font-size: 15px; line-height: 1.6; color: #222;">${escapedMessage}</div>
+        <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;" />
+        <p style="color: #999; font-size: 12px;">This message was sent by ${schoolName} via Budo Attendance.</p>
+      </div>
+    `
+  );
+}
+
 export async function sendPasswordResetEmail(
   toEmail: string,
   firstName: string | null,

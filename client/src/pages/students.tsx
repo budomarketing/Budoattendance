@@ -40,10 +40,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Student, MOCK_BELTS } from "@/lib/mock-data";
-import { ArrowLeft, Search, Plus, Filter, MoreHorizontal, UserPlus, X, Upload, FileSpreadsheet, Loader2, Download, Trash2, Award, UserCheck, GraduationCap, Shield, FileText, Video, Image, File, ChevronRight, Swords, Settings, Users, CheckSquare } from "lucide-react";
+import { ArrowLeft, Search, Plus, Filter, MoreHorizontal, UserPlus, X, Upload, FileSpreadsheet, Loader2, Download, Trash2, Award, UserCheck, GraduationCap, Shield, FileText, Video, Image, File, ChevronRight, Swords, Settings, Users, CheckSquare, Mail } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { studentAwardsApi, leadershipApi, staffApi, apiRequest, leadershipDocumentsApi, studentsApi, type LeadershipSummary, type LeadershipDocument, type Student as ApiStudent, type StaffMember as ApiStaffMember } from "@/lib/api";
+import { studentAwardsApi, leadershipApi, staffApi, apiRequest, leadershipDocumentsApi, studentsApi, classesApi, type LeadershipSummary, type LeadershipDocument, type Student as ApiStudent, type StaffMember as ApiStaffMember, type ClassSession } from "@/lib/api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
@@ -173,6 +173,11 @@ function LeadershipTab() {
   const { data: staff = [] } = useQuery<ApiStaffMember[]>({
     queryKey: ["staff"],
     queryFn: staffApi.getAll,
+  });
+
+  const { data: classesList = [] } = useQuery<ClassSession[]>({
+    queryKey: ["classes"],
+    queryFn: classesApi.getAll,
   });
 
   const { data: leadershipSettings, isLoading: settingsLoading } = useQuery<LeadershipSettings>({
@@ -678,6 +683,12 @@ export default function Students() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [isEmailDialogOpen, setIsEmailDialogOpen] = useState(false);
+  const [emailClassId, setEmailClassId] = useState<string>("");
+  const [emailRecipientIds, setEmailRecipientIds] = useState<Set<string>>(new Set());
+  const [emailSubject, setEmailSubject] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
+  const [emailSending, setEmailSending] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
@@ -1022,6 +1033,20 @@ export default function Students() {
             )}
             Download CSV
           </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setIsEmailDialogOpen(true);
+              setEmailClassId("");
+              setEmailRecipientIds(new Set());
+              setEmailSubject("");
+              setEmailMessage("");
+            }}
+            data-testid="button-email-class"
+          >
+            <Mail className="w-4 h-4 mr-2" />
+            Email Class
+          </Button>
           <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
             <DialogTrigger asChild>
               <Button variant="outline" data-testid="button-import-csv">
@@ -1101,6 +1126,186 @@ export default function Students() {
               <DialogFooter>
                 <Button variant="outline" onClick={() => setIsImportDialogOpen(false)}>
                   Close
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={isEmailDialogOpen} onOpenChange={(open) => { if (!emailSending) setIsEmailDialogOpen(open); }}>
+            <DialogContent className="max-w-[95vw] sm:max-w-[640px] max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Email a Class</DialogTitle>
+                <DialogDescription>
+                  Choose a class, pick which students to include, then write your message.
+                </DialogDescription>
+              </DialogHeader>
+              {(() => {
+                const selectedClass = classesList.find(c => c.id === emailClassId);
+                const roster = selectedClass
+                  ? students.filter(s => selectedClass.studentIds?.includes(s.id))
+                  : [];
+                const rosterWithEmail = roster.filter(s => !!(s.email || (s as any).billingEmail || (s as any).secondaryEmail));
+                const allChecked = rosterWithEmail.length > 0 && rosterWithEmail.every(s => emailRecipientIds.has(s.id));
+                const toggleAll = () => {
+                  if (allChecked) {
+                    setEmailRecipientIds(new Set());
+                  } else {
+                    setEmailRecipientIds(new Set(rosterWithEmail.map(s => s.id)));
+                  }
+                };
+                const toggleOne = (id: string) => {
+                  const next = new Set(emailRecipientIds);
+                  if (next.has(id)) next.delete(id); else next.add(id);
+                  setEmailRecipientIds(next);
+                };
+                return (
+                  <div className="space-y-4 py-2">
+                    <div>
+                      <Label className="mb-1 block">Class</Label>
+                      <Select
+                        value={emailClassId}
+                        onValueChange={(v) => {
+                          setEmailClassId(v);
+                          const cls = classesList.find(c => c.id === v);
+                          const ids = cls ? students
+                            .filter(s => cls.studentIds?.includes(s.id))
+                            .filter(s => !!(s.email || (s as any).billingEmail || (s as any).secondaryEmail))
+                            .map(s => s.id) : [];
+                          setEmailRecipientIds(new Set(ids));
+                        }}
+                      >
+                        <SelectTrigger data-testid="select-email-class">
+                          <SelectValue placeholder="Select a class..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {classesList.map(c => (
+                            <SelectItem key={c.id} value={c.id} data-testid={`option-email-class-${c.id}`}>
+                              {c.name} — {c.day} {c.time}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {selectedClass && (
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <Label>Recipients ({emailRecipientIds.size} selected)</Label>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={toggleAll}
+                            disabled={rosterWithEmail.length === 0}
+                            data-testid="button-email-toggle-all"
+                          >
+                            {allChecked ? "Deselect all" : "Select all"}
+                          </Button>
+                        </div>
+                        <div className="border rounded-md max-h-56 overflow-y-auto divide-y">
+                          {roster.length === 0 ? (
+                            <p className="p-4 text-sm text-muted-foreground">No students in this class.</p>
+                          ) : (
+                            roster.map(s => {
+                              const recipientEmail = s.email || (s as any).billingEmail || (s as any).secondaryEmail;
+                              const hasEmail = !!recipientEmail;
+                              return (
+                                <label
+                                  key={s.id}
+                                  className={`flex items-center gap-3 px-3 py-2 ${hasEmail ? "cursor-pointer hover-elevate" : "opacity-60"}`}
+                                  data-testid={`row-email-recipient-${s.id}`}
+                                >
+                                  <Checkbox
+                                    checked={emailRecipientIds.has(s.id)}
+                                    onCheckedChange={() => hasEmail && toggleOne(s.id)}
+                                    disabled={!hasEmail}
+                                    data-testid={`checkbox-email-recipient-${s.id}`}
+                                  />
+                                  <div className="flex-1 min-w-0">
+                                    <div className="text-sm font-medium truncate">{s.firstName} {s.lastName}</div>
+                                    <div className="text-xs text-muted-foreground truncate">
+                                      {hasEmail ? recipientEmail : "No email on file"}
+                                    </div>
+                                  </div>
+                                </label>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <div>
+                      <Label htmlFor="email-subject" className="mb-1 block">Subject</Label>
+                      <Input
+                        id="email-subject"
+                        value={emailSubject}
+                        onChange={(e) => setEmailSubject(e.target.value)}
+                        placeholder="e.g. Class cancelled this Friday"
+                        data-testid="input-email-subject"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="email-message" className="mb-1 block">Message</Label>
+                      <Textarea
+                        id="email-message"
+                        value={emailMessage}
+                        onChange={(e) => setEmailMessage(e.target.value)}
+                        placeholder="Write your message to the class..."
+                        rows={8}
+                        data-testid="textarea-email-message"
+                      />
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Each student will receive a personal greeting at the top.
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  onClick={() => setIsEmailDialogOpen(false)}
+                  disabled={emailSending}
+                  data-testid="button-email-cancel"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={async () => {
+                    if (!emailSubject.trim() || !emailMessage.trim() || emailRecipientIds.size === 0) {
+                      toast({ title: "Missing info", description: "Pick at least one student and fill in the subject and message.", variant: "destructive" });
+                      return;
+                    }
+                    setEmailSending(true);
+                    try {
+                      const res = await apiRequest("POST", "/api/students/email-bulk", {
+                        studentIds: Array.from(emailRecipientIds),
+                        subject: emailSubject.trim(),
+                        message: emailMessage,
+                      });
+                      const data = await res.json();
+                      const parts = [`${data.sent} sent`];
+                      if (data.failed) parts.push(`${data.failed} failed`);
+                      if (data.skippedNoEmail) parts.push(`${data.skippedNoEmail} no email`);
+                      toast({
+                        title: data.sent > 0 ? "Emails sent" : "No emails sent",
+                        description: parts.join(" · "),
+                        variant: data.sent > 0 ? "default" : "destructive",
+                      });
+                      if (data.sent > 0) setIsEmailDialogOpen(false);
+                    } catch (e: any) {
+                      toast({ title: "Failed to send", description: e?.message || "Could not send emails.", variant: "destructive" });
+                    } finally {
+                      setEmailSending(false);
+                    }
+                  }}
+                  disabled={emailSending || emailRecipientIds.size === 0 || !emailSubject.trim() || !emailMessage.trim()}
+                  data-testid="button-email-send"
+                >
+                  {emailSending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Mail className="w-4 h-4 mr-2" />}
+                  Send to {emailRecipientIds.size} {emailRecipientIds.size === 1 ? "student" : "students"}
                 </Button>
               </DialogFooter>
             </DialogContent>

@@ -69,7 +69,7 @@ import { requirePermission, requireAnyPermission } from "./middleware/permission
 import { requireSchoolFeature } from "./middleware/schoolFeatures";
 import { requirePlanFeature } from "./middleware/planGating";
 import { requireActiveAccess } from "./middleware/accessControl";
-import { sendStaffCredentialsEmail, sendAppInviteEmail, sendAppLinkEmail } from "./email";
+import { sendStaffCredentialsEmail, sendAppInviteEmail, sendAppLinkEmail, sendCustomEmail } from "./email";
 
 // Helper to get userId from authenticated request
 // For staff members, returns the ownerId (the owner whose data they should access)
@@ -14551,6 +14551,57 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Bulk send app link error:", error);
       res.status(500).json({ message: "Failed to send app links" });
+    }
+  });
+
+  app.post("/api/students/email-bulk", protectedRoute, requirePermission("students.write"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const { studentIds, subject, message } = req.body;
+      if (!Array.isArray(studentIds) || studentIds.length === 0) {
+        return res.status(400).json({ message: "No students selected" });
+      }
+      if (!subject || typeof subject !== "string" || !subject.trim()) {
+        return res.status(400).json({ message: "Subject is required" });
+      }
+      if (!message || typeof message !== "string" || !message.trim()) {
+        return res.status(400).json({ message: "Message is required" });
+      }
+      const uniqueIds = Array.from(new Set(studentIds)).slice(0, 500);
+      const [profile] = await db.select().from(schoolProfile).where(eq(schoolProfile.userId, userId));
+      const smtpConfig = { smtpEmail: profile?.smtpEmail || '', smtpPassword: profile?.smtpPassword || '' };
+      const schoolName = profile?.schoolName || "Our School";
+
+      const targets = await db.select().from(students)
+        .where(and(eq(students.userId, userId), inArray(students.id, uniqueIds)));
+
+      let sent = 0;
+      let failed = 0;
+      let skippedNoEmail = 0;
+      const failedNames: string[] = [];
+
+      for (const s of targets) {
+        const recipient = s.email || s.billingEmail || s.secondaryEmail;
+        if (!recipient) { skippedNoEmail++; continue; }
+        try {
+          const ok = await sendCustomEmail(
+            recipient,
+            s.firstName || null,
+            schoolName,
+            subject.trim(),
+            message,
+            smtpConfig,
+          );
+          if (ok) { sent++; } else { failed++; failedNames.push(`${s.firstName} ${s.lastName}`); }
+        } catch (e) {
+          failed++;
+          failedNames.push(`${s.firstName} ${s.lastName}`);
+        }
+      }
+      res.json({ sent, failed, skippedNoEmail, total: targets.length, failedNames });
+    } catch (error) {
+      console.error("Bulk email error:", error);
+      res.status(500).json({ message: "Failed to send emails" });
     }
   });
 
