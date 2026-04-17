@@ -149,6 +149,8 @@ export default function Prospects() {
   const [draggedProspect, setDraggedProspect] = useState<Prospect | null>(null);
   const [showGhlSyncDialog, setShowGhlSyncDialog] = useState(false);
   const [ghlSelectedTags, setGhlSelectedTags] = useState<Set<string>>(new Set());
+  const [ghlAvailableTags, setGhlAvailableTags] = useState<string[]>([]);
+  const [ghlTagsLoading, setGhlTagsLoading] = useState(false);
   const [ghlSyncStage, setGhlSyncStage] = useState("NEW_LEAD");
   const [ghlTagInput, setGhlTagInput] = useState("");
   const [ghlSyncAll, setGhlSyncAll] = useState(true);
@@ -1673,7 +1675,7 @@ export default function Prospects() {
 
               {!ghlSyncAll && (
                 <div className="space-y-2 pl-6">
-                  <Label className="text-sm">Filter by tags (type and press Enter)</Label>
+                  <Label className="text-sm">Filter by tags from GoHighLevel</Label>
                   <div className="flex gap-2">
                     <Input
                       value={ghlTagInput}
@@ -1687,7 +1689,7 @@ export default function Prospects() {
                           setGhlTagInput("");
                         }
                       }}
-                      placeholder="e.g. Trial, New Lead..."
+                      placeholder="Type any tag (e.g. ladies, kickboxing)..."
                       data-testid="input-ghl-tag"
                     />
                     <Button
@@ -1707,22 +1709,78 @@ export default function Prospects() {
                       Add
                     </Button>
                   </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={ghlTagsLoading}
+                      onClick={async () => {
+                        setGhlTagsLoading(true);
+                        try {
+                          const res = await fetch("/api/ghl/tags", { credentials: "include" });
+                          if (!res.ok) {
+                            const err = await res.json().catch(() => ({}));
+                            toast({ title: "Couldn't load tags", description: err.message || "Check your GoHighLevel connection in Settings.", variant: "destructive" });
+                            return;
+                          }
+                          const data = await res.json();
+                          setGhlAvailableTags(Array.isArray(data) ? data.map((t: any) => t.name).sort() : []);
+                        } catch (e: any) {
+                          toast({ title: "Couldn't load tags", description: e?.message || "Network error", variant: "destructive" });
+                        } finally {
+                          setGhlTagsLoading(false);
+                        }
+                      }}
+                      data-testid="button-load-ghl-tags"
+                    >
+                      {ghlTagsLoading ? "Loading..." : ghlAvailableTags.length > 0 ? "Reload my GHL tags" : "Load my GHL tags"}
+                    </Button>
+                    {ghlAvailableTags.length > 0 && (
+                      <span className="text-xs text-muted-foreground">{ghlAvailableTags.length} tag{ghlAvailableTags.length === 1 ? "" : "s"} found — click to add</span>
+                    )}
+                  </div>
+                  {ghlAvailableTags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto border rounded-md p-2 bg-muted/30">
+                      {ghlAvailableTags.map((tag) => {
+                        const selected = ghlSelectedTags.has(tag);
+                        return (
+                          <Badge
+                            key={tag}
+                            variant={selected ? "default" : "outline"}
+                            className="cursor-pointer"
+                            onClick={() => {
+                              const next = new Set(ghlSelectedTags);
+                              if (selected) next.delete(tag); else next.add(tag);
+                              setGhlSelectedTags(next);
+                            }}
+                            data-testid={`badge-available-tag-${tag}`}
+                          >
+                            {tag}
+                          </Badge>
+                        );
+                      })}
+                    </div>
+                  )}
                   {ghlSelectedTags.size > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {Array.from(ghlSelectedTags).map((tag) => (
-                        <Badge key={tag} variant="secondary" className="gap-1 cursor-pointer" onClick={() => {
-                          const next = new Set(ghlSelectedTags);
-                          next.delete(tag);
-                          setGhlSelectedTags(next);
-                        }}>
-                          {tag}
-                          <X className="w-3 h-3" />
-                        </Badge>
-                      ))}
+                    <div>
+                      <p className="text-xs font-medium mb-1">Selected:</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {Array.from(ghlSelectedTags).map((tag) => (
+                          <Badge key={tag} variant="secondary" className="gap-1 cursor-pointer" onClick={() => {
+                            const next = new Set(ghlSelectedTags);
+                            next.delete(tag);
+                            setGhlSelectedTags(next);
+                          }}>
+                            {tag}
+                            <X className="w-3 h-3" />
+                          </Badge>
+                        ))}
+                      </div>
                     </div>
                   )}
                   {ghlSelectedTags.size === 0 && (
-                    <p className="text-xs text-muted-foreground">Add at least one tag to filter, or switch to "Sync all contacts".</p>
+                    <p className="text-xs text-muted-foreground">Type a tag (any name from your GHL — including "ladies" or "kickboxing"), or click "Load my GHL tags" to pick from a list.</p>
                   )}
                 </div>
               )}
