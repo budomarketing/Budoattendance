@@ -14554,7 +14554,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/students/email-bulk", protectedRoute, requirePermission("students.write"), async (req, res) => {
+  app.post("/api/students/email-bulk", protectedRoute, requirePermission("students.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);
       const { studentIds, subject, message } = req.body;
