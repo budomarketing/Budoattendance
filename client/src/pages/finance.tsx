@@ -1778,11 +1778,23 @@ export default function Finance() {
                     const gcPaymentId = txn.provider === "gocardless" && txn.notes?.startsWith("gc:")
                       ? txn.notes.slice(3)
                       : null;
-                    const gcLink = gcPaymentId
-                      ? `https://manage.gocardless.com/payments/${gcPaymentId}`
+                    const stripePaymentId = txn.provider === "stripe" && txn.notes?.startsWith("stripe:")
+                      ? txn.notes.slice(7)
                       : null;
-                    const gcCustomerLink = txn.provider === "gocardless" && txn.providerCustomerId
+                    const paymentLink = gcPaymentId
+                      ? `https://manage.gocardless.com/payments/${gcPaymentId}`
+                      : stripePaymentId
+                      ? `https://dashboard.stripe.com/payments/${stripePaymentId}`
+                      : null;
+                    const paymentLinkLabel = gcPaymentId
+                      ? "View in GoCardless"
+                      : stripePaymentId
+                      ? "View in Stripe"
+                      : null;
+                    const customerLink = txn.provider === "gocardless" && txn.providerCustomerId
                       ? `https://manage.gocardless.com/customers/${txn.providerCustomerId}`
+                      : txn.provider === "stripe" && txn.providerCustomerId
+                      ? `https://dashboard.stripe.com/customers/${txn.providerCustomerId}`
                       : null;
                     return (
                     <div key={txn.id} className="border rounded-lg p-4 flex flex-col sm:flex-row sm:items-center gap-3" data-testid={`row-unmapped-${txn.id}`}>
@@ -1800,13 +1812,13 @@ export default function Finance() {
                         <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
                           <span>{txn.date}</span>
                           <span className="font-semibold text-foreground">{formatGBP(txn.amountCents)}</span>
-                          {gcCustomerLink ? (
+                          {customerLink ? (
                             <a
-                              href={gcCustomerLink}
+                              href={customerLink}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-blue-600 hover:underline inline-flex items-center gap-1"
-                              data-testid={`link-gc-customer-${txn.id}`}
+                              data-testid={`link-customer-${txn.id}`}
                             >
                               Customer: {txn.providerCustomerId} <ExternalLink className="w-3 h-3" />
                             </a>
@@ -1814,15 +1826,15 @@ export default function Finance() {
                             <span>Customer: {txn.providerCustomerId}</span>
                           ) : null}
                           {txn.providerSubscriptionId && <span>Sub: {txn.providerSubscriptionId}</span>}
-                          {gcLink && (
+                          {paymentLink && (
                             <a
-                              href={gcLink}
+                              href={paymentLink}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-blue-600 hover:underline inline-flex items-center gap-1"
-                              data-testid={`link-gc-payment-${txn.id}`}
+                              data-testid={`link-payment-${txn.id}`}
                             >
-                              View in GoCardless <ExternalLink className="w-3 h-3" />
+                              {paymentLinkLabel} <ExternalLink className="w-3 h-3" />
                             </a>
                           )}
                         </div>
