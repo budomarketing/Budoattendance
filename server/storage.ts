@@ -483,6 +483,7 @@ export interface IStorage {
   updateTenantStatus(id: string, status: 'active' | 'suspended'): Promise<void>;
   deleteTenant(id: string): Promise<void>;
   setUserSuperadmin(id: string, isSuperadmin: boolean): Promise<void>;
+  transferUserToSchool(userId: string, newOwnerId: string): Promise<void>;
 
   // Role Labels
   getRoleLabels(userId: string): Promise<RoleLabel[]>;
@@ -2241,6 +2242,10 @@ export class DatabaseStorage implements IStorage {
 
   async setUserSuperadmin(id: string, isSuperadmin: boolean): Promise<void> {
     await db.update(users).set({ isSuperadmin }).where(eq(users.id, id));
+  }
+
+  async transferUserToSchool(userId: string, newOwnerId: string): Promise<void> {
+    await db.update(users).set({ ownerId: newOwnerId, updatedAt: new Date() }).where(eq(users.id, userId));
   }
 
   // Role Labels

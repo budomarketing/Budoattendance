@@ -704,6 +704,9 @@ export default function MasterDashboard() {
   const [superadminAction, setSuperadminAction] = useState<{ user: UserInfo; newStatus: boolean } | null>(null);
   const [resetPasswordUser, setResetPasswordUser] = useState<UserInfo | null>(null);
   const [newPasswordValue, setNewPasswordValue] = useState("");
+  const [transferUser, setTransferUser] = useState<UserInfo | null>(null);
+  const [transferToOwnerId, setTransferToOwnerId] = useState<string>("");
+  const [isTransferring, setIsTransferring] = useState(false);
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>("");
   const [featureSearchTerm, setFeatureSearchTerm] = useState("");
   const [featureToggleConfirm, setFeatureToggleConfirm] = useState<{ featureKey: string; featureLabel: string; newState: boolean } | null>(null);
@@ -2906,6 +2909,16 @@ export default function MasterDashboard() {
                             <KeyRound className="h-3 w-3 mr-1" />
                             Reset Password
                           </Button>
+                          {user.role !== 'owner' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => { setTransferUser(user); setTransferToOwnerId(""); }}
+                              data-testid={`button-transfer-school-${user.id}`}
+                            >
+                              Move to School
+                            </Button>
+                          )}
                           <span className="text-sm text-muted-foreground">
                             {user.isSuperadmin ? 'Superadmin' : 'Regular User'}
                           </span>
@@ -3360,6 +3373,63 @@ export default function MasterDashboard() {
               data-testid="button-confirm-reset-password"
             >
               Reset Password
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!transferUser} onOpenChange={(open) => { if (!open && !isTransferring) { setTransferUser(null); setTransferToOwnerId(""); } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Move User to Another School</AlertDialogTitle>
+            <AlertDialogDescription>
+              Move <strong>{transferUser?.firstName} {transferUser?.lastName}</strong> ({transferUser?.email}) to a different school. They will lose access to their current school and gain access to the destination school as a {transferUser?.role}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="py-4">
+            <Label htmlFor="transfer-school-select">Destination School</Label>
+            <Select value={transferToOwnerId} onValueChange={setTransferToOwnerId}>
+              <SelectTrigger id="transfer-school-select" className="mt-2" data-testid="select-transfer-school">
+                <SelectValue placeholder="Choose a school..." />
+              </SelectTrigger>
+              <SelectContent>
+                {tenants
+                  .slice()
+                  .sort((a, b) => (a.schoolName || a.email || '').localeCompare(b.schoolName || b.email || ''))
+                  .map((t) => (
+                    <SelectItem key={t.id} value={t.id} data-testid={`option-school-${t.id}`}>
+                      {t.schoolName || t.email} ({t.email})
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isTransferring}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!transferToOwnerId || isTransferring}
+              onClick={async (e) => {
+                e.preventDefault();
+                if (transferUser && transferToOwnerId) {
+                  setIsTransferring(true);
+                  try {
+                    const res = await apiRequest("PATCH", `/api/admin/users/${transferUser.id}/transfer-school`, { newOwnerId: transferToOwnerId });
+                    const data = await res.json();
+                    toast({ title: "User Moved", description: data.message || "User has been transferred." });
+                    queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+                    setTransferUser(null);
+                    setTransferToOwnerId("");
+                  } catch (error: any) {
+                    toast({ title: "Error", description: error?.message || "Failed to move user", variant: "destructive" });
+                  } finally {
+                    setIsTransferring(false);
+                  }
+                }
+              }}
+              data-testid="button-confirm-transfer"
+            >
+              {isTransferring && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Move User
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -5484,6 +5484,40 @@ export async function registerRoutes(
     }
   });
 
+  // Transfer a sub-user (admin/instructor/etc.) to a different school owner
+  app.patch("/api/admin/users/:id/transfer-school", protectedRoute, requireSuperadmin, async (req, res) => {
+    try {
+      const targetUserId = req.params.id;
+      const { newOwnerId } = req.body;
+
+      if (!newOwnerId || typeof newOwnerId !== 'string') {
+        return res.status(400).json({ message: "newOwnerId is required" });
+      }
+
+      const [targetUser] = await db.select().from(users).where(eq(users.id, targetUserId));
+      if (!targetUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      if (targetUser.role === 'owner') {
+        return res.status(400).json({ message: "Cannot transfer a school owner. Owners ARE the school." });
+      }
+
+      const [newOwner] = await db.select().from(users).where(eq(users.id, newOwnerId));
+      if (!newOwner) {
+        return res.status(404).json({ message: "Destination owner not found" });
+      }
+      if (newOwner.role !== 'owner') {
+        return res.status(400).json({ message: "Destination user is not a school owner" });
+      }
+
+      await storage.transferUserToSchool(targetUserId, newOwnerId);
+      res.json({ success: true, message: `${targetUser.email} has been moved to ${newOwner.email}'s school.` });
+    } catch (error) {
+      console.error("Transfer user error:", error);
+      res.status(500).json({ message: "Failed to transfer user" });
+    }
+  });
+
   // Set/unset superadmin status for a user
   app.patch("/api/admin/users/:id/superadmin", protectedRoute, requireSuperadmin, async (req, res) => {
     try {
