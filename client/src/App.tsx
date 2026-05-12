@@ -26,6 +26,7 @@ import ResetPassword from "@/pages/reset-password";
 import CheckIn from "@/pages/check-in";
 import PermanentCheckIn from "@/pages/permanent-check-in";
 import MasterDashboard from "@/pages/master-dashboard";
+import StudentPulseAI from "@/pages/student-pulse-ai";
 import Parents from "@/pages/parents";
 import Announcements from "@/pages/announcements";
 import ParentPortal from "@/pages/parent-portal";
@@ -126,6 +127,11 @@ function AuthenticatedRouter() {
         <Route path="/dashboard">
           <ProtectedRoute permission="dashboard.view" feature="dashboard.basic">
             <Dashboard />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/student-pulse-ai">
+          <ProtectedRoute permission="dashboard.view">
+            <StudentPulseAI />
           </ProtectedRoute>
         </Route>
         <Route path="/students">

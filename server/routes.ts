@@ -58,6 +58,10 @@ import {
   insertPartnerBusinessSchema,
   studentMessages,
   insertStudentMessageSchema,
+  aiSettings,
+  aiStudentInsights,
+  aiActionSuggestions,
+  aiActivityLog,
 } from "@shared/schema";
 import type { FranchiseGroup } from "@shared/schema";
 import { z } from "zod";
@@ -70,6 +74,7 @@ import { requireSchoolFeature } from "./middleware/schoolFeatures";
 import { requirePlanFeature } from "./middleware/planGating";
 import { requireActiveAccess } from "./middleware/accessControl";
 import { sendStaffCredentialsEmail, sendAppInviteEmail, sendAppLinkEmail, sendCustomEmail } from "./email";
+import { runScanForOwner } from "./aiPulse";
 
 // Helper to get userId from authenticated request
 // For staff members, returns the ownerId (the owner whose data they should access)
@@ -15028,6 +15033,220 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("SMTP test failed:", error?.message);
       res.status(400).json({ message: error?.message?.includes("Invalid login") ? "Invalid Gmail credentials. Make sure you're using an App Password, not your regular Gmail password." : `Failed to send: ${error?.message}` });
+    }
+  });
+
+  // ===== Student Pulse AI =====
+  // Helper: get or create AI settings row for tenant
+  async function getOrCreateAiSettings(ownerUserId: string) {
+    const [existing] = await db.select().from(aiSettings).where(eq(aiSettings.userId, ownerUserId));
+    if (existing) return existing;
+    const [created] = await db.insert(aiSettings).values({ userId: ownerUserId, mode: "off" }).returning();
+    return created;
+  }
+
+  app.get("/api/ai-pulse/settings", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      res.json(settings);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load AI settings" });
+    }
+  });
+
+  app.patch("/api/ai-pulse/settings", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const body = req.body || {};
+      const allowedModes = ["off", "watch", "suggest"];
+      const update: any = { updatedAt: new Date().toISOString() };
+      if (body.mode !== undefined) {
+        if (!allowedModes.includes(body.mode)) return res.status(400).json({ message: "Invalid mode" });
+        update.mode = body.mode;
+      }
+      for (const key of ["allowSmsActions", "allowEmailActions", "allowTaskActions", "allowPipelineActions"]) {
+        if (body[key] !== undefined) update[key] = body[key] ? 1 : 0;
+      }
+      await getOrCreateAiSettings(ownerUserId);
+      const [updated] = await db.update(aiSettings).set(update).where(eq(aiSettings.userId, ownerUserId)).returning();
+      if (update.mode) {
+        await db.insert(aiActivityLog).values({
+          userId: ownerUserId,
+          action: "mode_changed",
+          details: `Mode set to ${update.mode}`,
+          createdBy: user?.id || null,
+        });
+      }
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to update AI settings" });
+    }
+  });
+
+  app.post("/api/ai-pulse/scan", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      if (settings.mode === "off") {
+        return res.status(400).json({ message: "AI is currently OFF. Switch to Watch or Suggest mode to run a scan." });
+      }
+      const result = await runScanForOwner(ownerUserId);
+      await db.update(aiSettings).set({ lastScanAt: new Date().toISOString() }).where(eq(aiSettings.userId, ownerUserId));
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        action: "scan_run",
+        details: `Scanned ${result.scanned} students, created ${result.createdInsightIds.length} new insight(s) from ${result.hits} potential hit(s).`,
+        createdBy: user?.id || null,
+      });
+      res.json(result);
+    } catch (e: any) {
+      console.error("AI scan failed:", e);
+      res.status(500).json({ message: e?.message || "Failed to run AI scan" });
+    }
+  });
+
+  app.get("/api/ai-pulse/insights", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const status = (req.query.status as string) || undefined;
+      const conditions: any[] = [eq(aiStudentInsights.userId, ownerUserId)];
+      if (status && ["new", "approved", "ignored", "completed"].includes(status)) {
+        conditions.push(eq(aiStudentInsights.status, status));
+      }
+      const rows = await db
+        .select({
+          insight: aiStudentInsights,
+          studentFirstName: students.firstName,
+          studentLastName: students.lastName,
+        })
+        .from(aiStudentInsights)
+        .leftJoin(students, eq(students.id, aiStudentInsights.studentId))
+        .where(and(...conditions))
+        .orderBy(descOrder(aiStudentInsights.createdAt));
+      res.json(rows.map((r) => ({
+        ...r.insight,
+        studentName: `${r.studentFirstName || ""} ${r.studentLastName || ""}`.trim() || "Unknown student",
+      })));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load insights" });
+    }
+  });
+
+  app.patch("/api/ai-pulse/insights/:id", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const { status } = req.body || {};
+      if (!["new", "approved", "ignored", "completed"].includes(status)) {
+        return res.status(400).json({ message: "Invalid status" });
+      }
+      const [existing] = await db.select().from(aiStudentInsights).where(and(eq(aiStudentInsights.id, req.params.id), eq(aiStudentInsights.userId, ownerUserId)));
+      if (!existing) return res.status(404).json({ message: "Insight not found" });
+      const [updated] = await db.update(aiStudentInsights).set({ status, updatedAt: new Date().toISOString() }).where(and(eq(aiStudentInsights.id, req.params.id), eq(aiStudentInsights.userId, ownerUserId))).returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: existing.studentId,
+        insightId: existing.id,
+        action: `insight_${status}`,
+        details: `Status changed from ${existing.status} → ${status}`,
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to update insight" });
+    }
+  });
+
+  app.get("/api/ai-pulse/dashboard", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      const all = await db
+        .select()
+        .from(aiStudentInsights)
+        .where(and(eq(aiStudentInsights.userId, ownerUserId), sql`${aiStudentInsights.status} IN ('new','approved')`));
+      const totalActive = all.length;
+      const highPriority = all.filter((i) => i.priority === "high" || i.priority === "urgent").length;
+      const studentsAtRisk = new Set(all.filter((i) => i.insightType === "attendance_risk" || i.insightType === "missed_class_warning").map((i) => i.studentId)).size;
+      const upgradeOpportunities = all.filter((i) => i.insightType === "upgrade_opportunity").length;
+      const celebrationMoments = all.filter((i) => i.insightType === "celebration_moment").length;
+      const gradingReady = all.filter((i) => i.insightType === "grading_ready").length;
+      res.json({
+        mode: settings.mode,
+        lastScanAt: settings.lastScanAt,
+        totalActive,
+        highPriority,
+        studentsAtRisk,
+        upgradeOpportunities,
+        celebrationMoments,
+        gradingReady,
+      });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load dashboard" });
+    }
+  });
+
+  app.get("/api/ai-pulse/activity-log", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const limit = Math.min(parseInt((req.query.limit as string) || "100", 10), 500);
+      const rows = await db
+        .select()
+        .from(aiActivityLog)
+        .where(eq(aiActivityLog.userId, ownerUserId))
+        .orderBy(descOrder(aiActivityLog.createdAt))
+        .limit(limit);
+      res.json(rows);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load activity log" });
+    }
+  });
+
+  app.get("/api/ai-pulse/suggestions", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const rows = await db.select().from(aiActionSuggestions).where(eq(aiActionSuggestions.userId, ownerUserId)).orderBy(descOrder(aiActionSuggestions.createdAt));
+      res.json(rows);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load suggestions" });
+    }
+  });
+
+  app.patch("/api/ai-pulse/suggestions/:id", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const { approvalStatus, suggestedMessage, internalNote } = req.body || {};
+      if (approvalStatus && !["pending", "approved", "edited", "rejected"].includes(approvalStatus)) {
+        return res.status(400).json({ message: "Invalid approvalStatus" });
+      }
+      const [existing] = await db.select().from(aiActionSuggestions).where(and(eq(aiActionSuggestions.id, req.params.id), eq(aiActionSuggestions.userId, ownerUserId)));
+      if (!existing) return res.status(404).json({ message: "Suggestion not found" });
+      const update: any = { updatedAt: new Date().toISOString() };
+      if (approvalStatus) {
+        update.approvalStatus = approvalStatus;
+        if (approvalStatus === "approved" || approvalStatus === "edited") {
+          update.approvedBy = user?.id;
+          update.approvedAt = new Date().toISOString();
+        }
+      }
+      if (suggestedMessage !== undefined) update.suggestedMessage = suggestedMessage;
+      if (internalNote !== undefined) update.internalNote = internalNote;
+      const [updated] = await db.update(aiActionSuggestions).set(update).where(and(eq(aiActionSuggestions.id, req.params.id), eq(aiActionSuggestions.userId, ownerUserId))).returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: existing.studentId,
+        insightId: existing.insightId,
+        action: `suggestion_${approvalStatus || "updated"}`,
+        details: `Suggestion ${existing.actionType} → ${approvalStatus || "updated"}`,
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to update suggestion" });
     }
   });
 

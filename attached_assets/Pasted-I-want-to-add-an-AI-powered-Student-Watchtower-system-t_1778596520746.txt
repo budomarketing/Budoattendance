@@ -1,0 +1,192 @@
+I want to add an AI-powered Student Watchtower system to my existing martial arts attendance app.
+
+The purpose is to monitor student behaviour inside the attendance system and help school owners protect retention, spot risk early, and trigger the right follow-up actions.
+
+IMPORTANT:
+Do not make the AI fully automatic yet. Build this as a safe MVP with school-owner control.
+
+Please add a new module called:
+
+Student Pulse AI
+
+This module should include three operating modes for each school:
+
+1. OFF MODE
+- AI system is disabled.
+- No AI insights are shown.
+- No automations are triggered.
+
+2. WATCH MODE
+- AI watches attendance data only.
+- It creates insights and risk flags.
+- It does NOT send messages.
+- It does NOT trigger external automations.
+- It only displays recommendations on the dashboard.
+
+3. SUGGEST MODE
+- AI creates suggested actions.
+- The school owner can Approve, Edit, or Ignore each suggestion.
+- Nothing should be sent automatically unless approved by the owner.
+
+Please create the database structure needed for this feature.
+
+Suggested tables:
+
+1. ai_settings
+Fields:
+- id
+- school_id
+- mode: off, watch, suggest
+- allow_sms_actions: boolean
+- allow_email_actions: boolean
+- allow_task_actions: boolean
+- allow_pipeline_actions: boolean
+- created_at
+- updated_at
+
+2. ai_student_insights
+Fields:
+- id
+- school_id
+- student_id
+- insight_type
+Examples:
+  - attendance_risk
+  - missed_class_warning
+  - grading_ready
+  - upgrade_opportunity
+  - payment_risk
+  - celebration_moment
+  - parent_engagement_needed
+- priority: low, medium, high, urgent
+- confidence_score: number from 0 to 100
+- title
+- explanation
+- recommended_action
+- status: new, approved, ignored, completed
+- created_at
+- updated_at
+
+3. ai_action_suggestions
+Fields:
+- id
+- school_id
+- student_id
+- insight_id
+- action_type
+Examples:
+  - create_task
+  - send_sms
+  - send_email
+  - apply_tag
+  - move_pipeline
+  - notify_instructor
+- suggested_message
+- internal_note
+- approval_status: pending, approved, edited, rejected
+- approved_by
+- approved_at
+- created_at
+- updated_at
+
+Now build the first version of the logic using simple rule-based intelligence before adding real AI.
+
+Rules to include:
+
+Rule 1: Missed Class Warning
+If a student has missed 2 classes in the last 14 days, create an insight:
+- insight_type: missed_class_warning
+- priority: medium
+- confidence_score: 70
+- recommended_action: Send a friendly check-in message to the parent or student.
+
+Rule 2: High Attendance Risk
+If a student has not attended for 21 days, create an insight:
+- insight_type: attendance_risk
+- priority: high
+- confidence_score: 90
+- recommended_action: Create an urgent instructor follow-up task.
+
+Rule 3: Celebration Moment
+If a student has attended 4 classes in a row, create an insight:
+- insight_type: celebration_moment
+- priority: low
+- confidence_score: 85
+- recommended_action: Send a positive progress message.
+
+Rule 4: Grading Readiness
+If a student has reached the required attendance count for their belt or programme, create an insight:
+- insight_type: grading_ready
+- priority: medium
+- confidence_score: 80
+- recommended_action: Notify instructor to review grading readiness.
+
+Rule 5: Upgrade Opportunity
+If a student has high attendance, good progress, and is near the end of a Discovery or starter programme, create an insight:
+- insight_type: upgrade_opportunity
+- priority: medium
+- confidence_score: 75
+- recommended_action: Suggest a programme upgrade conversation.
+
+Please add a Student Pulse AI dashboard page.
+
+Dashboard should show:
+- Current AI mode
+- Toggle/change mode: Off, Watch, Suggest
+- Total active insights
+- High priority insights
+- Students at risk
+- Upgrade opportunities
+- Celebration moments
+
+Create an insights table with:
+- Student name
+- Insight type
+- Priority
+- Confidence score
+- Explanation
+- Recommended action
+- Status
+- Buttons: Approve, Ignore, Mark Complete
+
+In WATCH MODE:
+- Show insights only.
+- Disable approve automation buttons.
+- Show text: “Watch Mode: AI is observing and recommending only.”
+
+In SUGGEST MODE:
+- Allow owner to approve, edit, or ignore suggested actions.
+- Still do not connect to SMS/email yet.
+- For now, approving should simply change the suggestion status to approved and create an internal log entry.
+
+Please also create an AI activity log table or audit log so every AI-generated insight and owner action is recorded.
+
+Suggested table:
+
+ai_activity_log
+Fields:
+- id
+- school_id
+- student_id
+- insight_id
+- action
+- details
+- created_by
+- created_at
+
+Important design requirements:
+- Multi-tenant safe: every query must be filtered by school_id.
+- Do not allow one school to see another school’s AI insights.
+- Keep all AI actions explainable.
+- Every insight should include a simple “Why this was flagged” explanation.
+- Do not send any external messages yet.
+- Do not connect to GHL/Budo Pulse yet.
+- Build the foundation first.
+
+Please implement this cleanly using the existing app structure, database style, UI components, authentication, and school ownership model already in the app.
+
+After building, show me:
+1. What files were changed
+2. What database tables were added
+3. How to test it
+4. Any assumptions you made

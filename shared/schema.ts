@@ -2341,3 +2341,72 @@ export const cashPayments = pgTable("cash_payments", {
 export const insertCashPaymentSchema = createInsertSchema(cashPayments).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertCashPayment = z.infer<typeof insertCashPaymentSchema>;
 export type CashPayment = typeof cashPayments.$inferSelect;
+
+// ===== Student Pulse AI =====
+export const aiSettings = pgTable("ai_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(), // Owner (tenant)
+  mode: text("mode").notNull().default("off"), // off | watch | suggest
+  allowSmsActions: integer("allow_sms_actions").notNull().default(0),
+  allowEmailActions: integer("allow_email_actions").notNull().default(0),
+  allowTaskActions: integer("allow_task_actions").notNull().default(0),
+  allowPipelineActions: integer("allow_pipeline_actions").notNull().default(0),
+  lastScanAt: text("last_scan_at"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertAiSettingsSchema = createInsertSchema(aiSettings).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiSettings = z.infer<typeof insertAiSettingsSchema>;
+export type AiSettings = typeof aiSettings.$inferSelect;
+
+export const aiStudentInsights = pgTable("ai_student_insights", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  studentId: varchar("student_id").notNull(),
+  insightType: text("insight_type").notNull(), // attendance_risk | missed_class_warning | grading_ready | upgrade_opportunity | payment_risk | celebration_moment | parent_engagement_needed
+  priority: text("priority").notNull().default("medium"), // low | medium | high | urgent
+  confidenceScore: integer("confidence_score").notNull().default(50), // 0-100
+  title: text("title").notNull(),
+  explanation: text("explanation").notNull(),
+  recommendedAction: text("recommended_action").notNull(),
+  status: text("status").notNull().default("new"), // new | approved | ignored | completed
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+}, (table) => [
+  unique("ai_insights_unique_open").on(table.userId, table.studentId, table.insightType, table.status),
+]);
+export const insertAiStudentInsightSchema = createInsertSchema(aiStudentInsights).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiStudentInsight = z.infer<typeof insertAiStudentInsightSchema>;
+export type AiStudentInsight = typeof aiStudentInsights.$inferSelect;
+
+export const aiActionSuggestions = pgTable("ai_action_suggestions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  studentId: varchar("student_id").notNull(),
+  insightId: varchar("insight_id").notNull(),
+  actionType: text("action_type").notNull(), // create_task | send_sms | send_email | apply_tag | move_pipeline | notify_instructor
+  suggestedMessage: text("suggested_message"),
+  internalNote: text("internal_note"),
+  approvalStatus: text("approval_status").notNull().default("pending"), // pending | approved | edited | rejected
+  approvedBy: varchar("approved_by"),
+  approvedAt: text("approved_at"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertAiActionSuggestionSchema = createInsertSchema(aiActionSuggestions).omit({ id: true, createdAt: true, updatedAt: true, approvedAt: true });
+export type InsertAiActionSuggestion = z.infer<typeof insertAiActionSuggestionSchema>;
+export type AiActionSuggestion = typeof aiActionSuggestions.$inferSelect;
+
+export const aiActivityLog = pgTable("ai_activity_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant)
+  studentId: varchar("student_id"),
+  insightId: varchar("insight_id"),
+  action: text("action").notNull(), // insight_created | insight_approved | insight_ignored | insight_completed | suggestion_approved | suggestion_rejected | mode_changed | scan_run
+  details: text("details"),
+  createdBy: varchar("created_by"), // null = system/AI
+  createdAt: text("created_at").default(sql`now()`),
+});
+export const insertAiActivityLogSchema = createInsertSchema(aiActivityLog).omit({ id: true, createdAt: true });
+export type InsertAiActivityLog = z.infer<typeof insertAiActivityLogSchema>;
+export type AiActivityLog = typeof aiActivityLog.$inferSelect;
