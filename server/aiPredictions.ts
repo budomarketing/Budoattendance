@@ -15,6 +15,7 @@ import {
   aiActivityLog,
   aiStudentTimelineEvents,
   studentTasks,
+  programmes,
 } from "@shared/schema";
 
 export type PredictionType =
@@ -212,8 +213,9 @@ async function gatherSignals(schoolId: string): Promise<StudentSignals[]> {
 
   // Programme name (most recent active)
   const prog = await db
-    .select({ sid: studentProgrammes.studentId, name: studentProgrammes.programmeName, status: studentProgrammes.status })
+    .select({ sid: studentProgrammes.studentId, name: programmes.name, status: studentProgrammes.status })
     .from(studentProgrammes)
+    .leftJoin(programmes, eq(programmes.id, studentProgrammes.programmeId))
     .where(and(eq(studentProgrammes.userId, schoolId), inArray(studentProgrammes.studentId, ids)));
   const progBy = new Map<string, string>();
   for (const p of prog) {
