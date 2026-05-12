@@ -17586,7 +17586,8 @@ export async function registerRoutes(
       const result = await generatePredictionsForOwner({ schoolId: ownerUserId });
       res.json(result);
     } catch (e: any) {
-      res.status(500).json({ message: e?.message || "Failed" });
+      console.error("[predictions/generate] error:", e?.stack || e?.message || e);
+      res.status(500).json({ message: e?.message || "Failed", detail: e?.stack?.split("\n").slice(0, 3).join(" | ") });
     }
   });
 

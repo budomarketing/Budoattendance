@@ -440,6 +440,7 @@ export async function generatePredictionsForOwner(opts: { schoolId: string; useA
 
   for (const s of signals) {
     for (const t of types) {
+      try {
       const scored = SCORERS[t](s);
       if (scored.score < threshold) { skipped++; continue; }
       let summary = buildSummary(t, s.studentName, scored.score, scored.factors);
@@ -501,6 +502,10 @@ export async function generatePredictionsForOwner(opts: { schoolId: string; useA
             } as any);
           } catch {}
         } catch { /* unique violation safe */ }
+      }
+      } catch (err: any) {
+        console.error(`[aiPredictions] failed for student=${s.studentId} type=${t}:`, err?.stack || err?.message || err);
+        skipped++;
       }
     }
   }
