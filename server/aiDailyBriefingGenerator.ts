@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, inArray } from "drizzle-orm";
 import {
   aiSettings,
   aiStudentScores,
@@ -55,7 +55,7 @@ async function buildTopPriorities(ownerUserId: string): Promise<BriefingPriority
     ? await db
         .select({ id: students.id, firstName: students.firstName, lastName: students.lastName })
         .from(students)
-        .where(and(eq(students.userId, ownerUserId), sql`${students.id} = ANY(${studentIds})`))
+        .where(and(eq(students.userId, ownerUserId), inArray(students.id, studentIds)))
     : [];
   const studentMap = new Map(studentRows.map((s) => [s.id, `${s.firstName} ${s.lastName}`.trim()]));
 
