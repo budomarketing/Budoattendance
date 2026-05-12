@@ -441,7 +441,7 @@ function AppContent() {
     "/admin", "/franchise", "/parents", "/announcements", "/owner-dashboard", "/staff-leave",
     "/instructor-management", "/leadership", "/leadership-settings", "/leadership-setup", "/my-training", "/owner-focus", "/owner-scorecard",
     "/owner-playbooks", "/plan-guide", "/plan-restricted", "/subscription-expired", "/login",
-    "/student-pulse-ai",
+    "/student-pulse-ai", "/instructor-command-centre", "/parent-engagement-intelligence", "/cash-payments",
     "/check-in", "/permanent-check-in", "/parent-portal", "/student-portal", "/instructor-portal",
     "/reset-password", "/api"];
   const firstSegment = "/" + (location.split("/")[1] || "");
