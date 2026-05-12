@@ -2568,6 +2568,24 @@ export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ i
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
 
+// Phase 12 — Instructor Command Centre notes
+export const aiInstructorNotes = pgTable("ai_instructor_notes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  instructorId: varchar("instructor_id").notNull(),
+  noteType: text("note_type").notNull(), // encouragement | attendance_follow_up | skill_review | confidence_progress | behaviour_note | owner_review_needed | check_in | post_class
+  noteBody: text("note_body"),
+  visibility: text("visibility").notNull().default("instructor"), // instructor | owner
+  relatedInsightId: varchar("related_insight_id"),
+  relatedTaskId: varchar("related_task_id"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertAiInstructorNoteSchema = createInsertSchema(aiInstructorNotes).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiInstructorNote = z.infer<typeof insertAiInstructorNoteSchema>;
+export type AiInstructorNote = typeof aiInstructorNotes.$inferSelect;
+
 // Phase 11 — AI Outcome Tracking & Learning
 export const aiOutcomeTracking = pgTable("ai_outcome_tracking", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

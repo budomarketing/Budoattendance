@@ -77,10 +77,12 @@ import {
   aiStudentScores,
   aiOutcomeTracking,
   aiLearningMetrics,
+  aiInstructorNotes,
 } from "@shared/schema";
 import { generateDailyBriefing, parseBriefingPriorities, parseBriefingActions } from "./aiDailyBriefingGenerator";
 import { getStudentTimeline, addManualTimelineNote } from "./aiTimeline";
 import { evaluateOutcomesForOwner, recalculateLearningMetrics, generateSchoolInsights, getOutcomeDashboard } from "./aiOutcomes";
+import { buildCommandCentre } from "./aiInstructorCenter";
 import {
   generateMessageForSuggestion,
   VALID_MESSAGE_TONES,
@@ -17106,6 +17108,149 @@ export async function registerRoutes(
       res.json({ mode: settings.mode, observations });
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to generate observations" });
+    }
+  });
+
+  // ===================================================================
+  // Phase 12 — Instructor Command Centre
+  // ===================================================================
+
+  app.get("/api/ai-pulse/instructor/command-centre", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      const data = await buildCommandCentre({
+        ownerUserId,
+        mode: settings.mode as any,
+        filters: {
+          classId: req.query.classId as string,
+          date: req.query.date as string,
+          programmeId: req.query.programmeId as string,
+          ageGroup: req.query.ageGroup as string,
+          beltId: req.query.beltId as string,
+          priority: req.query.priority as string,
+          badge: req.query.badge as string,
+        },
+      });
+      res.json(data);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load command centre" });
+    }
+  });
+
+  app.get("/api/ai-pulse/instructor/notes", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const role = String(user?.role || "").toLowerCase();
+      const conds: any[] = [eq(aiInstructorNotes.schoolId, ownerUserId)];
+      if (req.query.studentId) conds.push(eq(aiInstructorNotes.studentId, req.query.studentId as string));
+      if (req.query.noteType) conds.push(eq(aiInstructorNotes.noteType, req.query.noteType as string));
+      // Instructors only see instructor-visible notes; owners/admins see everything
+      if (role !== "owner" && role !== "superadmin" && role !== "admin" && role !== "manager") {
+        conds.push(eq(aiInstructorNotes.visibility, "instructor"));
+      }
+      const rows = await db.select().from(aiInstructorNotes)
+        .where(and(...conds))
+        .orderBy(descOrder(aiInstructorNotes.createdAt))
+        .limit(200);
+      res.json(rows);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load notes" });
+    }
+  });
+
+  app.post("/api/ai-pulse/instructor/notes", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const role = String(user?.role || "").toLowerCase();
+      const isInstructorRole = !(role === "owner" || role === "superadmin" || role === "admin" || role === "manager");
+
+      const { studentId, noteType, noteBody, relatedInsightId, relatedTaskId, visibility } = req.body || {};
+      if (!studentId || !noteType) return res.status(400).json({ message: "studentId and noteType are required" });
+      const validTypes = ["encouragement", "attendance_follow_up", "skill_review", "confidence_progress", "behaviour_note", "owner_review_needed", "check_in", "post_class"];
+      if (!validTypes.includes(noteType)) return res.status(400).json({ message: "Invalid noteType" });
+
+      // Tenant check on student
+      const [stu] = await db.select().from(students).where(and(eq(students.id, studentId), eq(students.userId, ownerUserId)));
+      if (!stu) return res.status(404).json({ message: "Student not found" });
+
+      // owner_review_needed → always escalates to owner visibility
+      let finalVisibility: "instructor" | "owner" = visibility === "owner" ? "owner" : "instructor";
+      if (noteType === "owner_review_needed") finalVisibility = "owner";
+      // Instructors cannot create owner-visibility notes (other than the explicit escalation flow above)
+      if (isInstructorRole && finalVisibility === "owner" && noteType !== "owner_review_needed") {
+        finalVisibility = "instructor";
+      }
+
+      const [row] = await db.insert(aiInstructorNotes).values({
+        schoolId: ownerUserId,
+        studentId,
+        instructorId: user?.id || userId,
+        noteType,
+        noteBody: noteBody || null,
+        visibility: finalVisibility,
+        relatedInsightId: relatedInsightId || null,
+        relatedTaskId: relatedTaskId || null,
+      }).returning();
+
+      // Mirror into activity log + timeline
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId,
+        insightId: relatedInsightId || null,
+        action: "instructor_note_added",
+        details: `${noteType.replace(/_/g, " ")}${noteBody ? ` — ${String(noteBody).slice(0, 200)}` : ""}`,
+        createdBy: user?.id || null,
+      });
+      await db.insert(aiStudentTimelineEvents).values({
+        schoolId: ownerUserId,
+        studentId,
+        eventType: "instructor_note",
+        eventTitle: noteType === "owner_review_needed" ? "Instructor flagged for owner review" : `Instructor note: ${noteType.replace(/_/g, " ")}`,
+        eventDescription: noteBody || null,
+        relatedInsightId: relatedInsightId || null,
+        relatedTaskId: relatedTaskId || null,
+        priority: noteType === "owner_review_needed" ? "high" : "medium",
+        visibility: finalVisibility,
+        source: "manual",
+        createdBy: user?.id || null,
+        eventDate: new Date().toISOString(),
+      });
+
+      res.json(row);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to create note" });
+    }
+  });
+
+  app.post("/api/ai-pulse/instructor/tasks/:id/complete", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const [task] = await db.select().from(studentTasks).where(and(eq(studentTasks.id, req.params.id), eq(studentTasks.userId, ownerUserId)));
+      if (!task) return res.status(404).json({ message: "Task not found" });
+      const [updated] = await db.update(studentTasks)
+        .set({ status: "completed", updatedAt: new Date().toISOString() })
+        .where(eq(studentTasks.id, req.params.id))
+        .returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: task.studentId,
+        insightId: task.insightId,
+        action: "task_completed",
+        details: `Task "${task.title}" completed by instructor.`,
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to complete task" });
     }
   });
 

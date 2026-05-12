@@ -33,6 +33,7 @@ import StudentPulseAIWorkflowMappings from "@/pages/student-pulse-ai-workflow-ma
 import StudentPulseAISuggestedMessages from "@/pages/student-pulse-ai-suggested-messages";
 import StudentPulseAIDailyBriefing from "@/pages/student-pulse-ai-daily-briefing";
 import StudentPulseAIOutcomes from "@/pages/student-pulse-ai-outcomes";
+import InstructorCommandCentre from "@/pages/instructor-command-centre";
 import Parents from "@/pages/parents";
 import Announcements from "@/pages/announcements";
 import ParentPortal from "@/pages/parent-portal";
@@ -168,6 +169,11 @@ function AuthenticatedRouter() {
         <Route path="/student-pulse-ai/outcomes">
           <ProtectedRoute permission="dashboard.view">
             <StudentPulseAIOutcomes />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/instructor-command-centre">
+          <ProtectedRoute permission="dashboard.view">
+            <InstructorCommandCentre />
           </ProtectedRoute>
         </Route>
         <Route path="/students">

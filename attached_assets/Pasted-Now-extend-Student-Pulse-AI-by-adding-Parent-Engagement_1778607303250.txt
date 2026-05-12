@@ -1,0 +1,202 @@
+Now extend Student Pulse AI by adding Parent Engagement Intelligence.
+
+The goal is to help school owners understand parent engagement patterns and identify opportunities to improve retention, communication, and student support.
+
+IMPORTANT:
+Do not expose internal risk scores or AI logic to parents.
+This phase is internal intelligence only.
+
+1. Create Parent Engagement Profile
+
+Create:
+
+ai_parent_engagement_profiles
+
+Fields:
+- id
+- school_id
+- parent_id
+- primary_student_id
+- engagement_score: 0–100
+- communication_score: 0–100
+- attendance_support_score: 0–100
+- positivity_score: 0–100
+- responsiveness_score: 0–100
+- engagement_level:
+  - low
+  - medium
+  - high
+- summary
+- last_interaction_date
+- created_at
+- updated_at
+
+2. Parent engagement scoring logic
+
+Use available data such as:
+
+- attendance consistency of child
+- response to messages
+- booking behaviour
+- event attendance
+- workshop participation
+- grading participation
+- positive interactions
+- missed communication
+- re-engagement after outreach
+
+Example scoring:
+
++15 parent replies to communication
++20 attends grading/event
++15 books workshops or extra programmes
++10 student attendance consistency
+-20 no response after repeated outreach
+-30 long-term student absence without response
+
+3. Parent Engagement Insights
+
+Create insight types:
+
+- parent_disengaged
+- highly_supportive_parent
+- needs_progress_update
+- likely_referral_opportunity
+- event_engagement_opportunity
+- parent_follow_up_recommended
+
+Add these into:
+- ai_student_insights
+- ai_activity_log
+- ai_student_timeline_events
+
+4. Parent Engagement Dashboard
+
+Create page:
+
+Parent Engagement Intelligence
+
+Show:
+
+- Highly engaged parents
+- Parents needing follow-up
+- Likely referral opportunities
+- Parents who respond well to encouragement
+- Parents at risk of disengagement
+
+5. Parent opportunity cards
+
+Each card should show:
+
+- parent name
+- linked student(s)
+- engagement level
+- last interaction
+- recommended action
+
+Examples:
+- “Send positive progress update.”
+- “Invite to workshop/event.”
+- “Possible referral conversation.”
+- “Parent may need reassurance after absence.”
+
+6. Referral opportunity detection
+
+If:
+- engagement high
+- attendance strong
+- positive interactions exist
+- student progressing well
+
+Create:
+likely_referral_opportunity insight.
+
+Recommended actions:
+- invite review/testimonial
+- invite friend/referral
+- invite event participation
+
+7. Progress update opportunities
+
+If:
+- student improving
+- confidence increasing
+- attendance consistent
+- parent engagement medium/low
+
+Create:
+needs_progress_update insight.
+
+Goal:
+Increase emotional buy-in from parents.
+
+8. Add Parent Engagement Timeline
+
+Add parent-related events into Student Pulse Timeline:
+
+Examples:
+- Parent responded positively
+- Progress update recommended
+- Referral opportunity identified
+- Parent follow-up suggested
+- Parent engagement improved
+
+9. AI-generated owner suggestions
+
+Generate internal suggestions like:
+
+- “This parent responds well to encouragement.”
+- “This family may benefit from more progress updates.”
+- “This parent could become a strong advocate/referral source.”
+
+If OpenAI exists:
+- generate natural-language observations.
+
+If no OpenAI key exists:
+- use safe templates.
+
+10. Permission rules
+
+Instructor-safe:
+- progress update opportunities
+- positive parent interactions
+- follow-up reminders
+
+Owner/admin only:
+- engagement scoring details
+- referral opportunities
+- communication analytics
+- business-related recommendations
+
+11. AI mode behaviour
+
+OFF mode:
+- no new parent engagement analysis
+
+WATCH mode:
+- analyse and display insights only
+
+SUGGEST mode:
+- generate suggested actions/messages/tasks
+
+12. Dashboard updates
+
+Add cards:
+- Parent Engagement Opportunities
+- Referral Opportunities
+- Progress Updates Recommended
+- Disengaged Parents Needing Attention
+
+13. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables were added
+3. How parent engagement scores are calculated
+4. How referral opportunities are detected
+5. How progress update opportunities are created
+6. How instructor permissions work
+7. How owner/admin permissions work
+8. How timeline events are created
+9. What happens in OFF, WATCH, and SUGGEST modes

@@ -1,0 +1,208 @@
+Now extend Student Pulse AI by adding an Instructor Command Centre.
+
+The goal is to give instructors a simple, safe, action-focused view of students who need attention before, during, and after classes.
+
+IMPORTANT:
+This should not expose owner-only business data.
+Do not show payment risks, webhook logs, automation payloads, upgrade sales logic, or internal AI settings to instructors.
+
+1. Create page:
+
+Instructor Command Centre
+
+This should show instructor-safe Student Pulse AI information.
+
+2. Instructor dashboard sections
+
+Add:
+
+Today’s Class Focus
+- students attending today
+- students with recent attendance concerns
+- students needing encouragement
+- students close to grading readiness
+- students with celebration moments
+
+Students Needing Attention
+- missed class warnings
+- low momentum students
+- students recently returned after absence
+- students with open instructor tasks
+
+Grading Watch
+- students close to grading readiness
+- students needing skill review
+- students with attendance count complete but technique check pending
+
+Positive Moments
+- attendance streaks
+- recent achievements
+- confidence improvement notes
+- students worth praising publicly in class
+
+3. Instructor-safe student cards
+
+Each card should show:
+
+- student name
+- age group/programme
+- belt/rank
+- last attended date
+- simple status badge:
+  - Keep Encouraging
+  - Needs Check-In
+  - Grading Watch
+  - Celebrate
+  - Recently Returned
+- recommended instructor action
+
+Examples:
+“Give a confidence boost during warm-up.”
+“Check technique before grading invite.”
+“Welcome back and avoid making them feel awkward.”
+“Praise consistency at the end of class.”
+
+4. Instructor action buttons
+
+Allow instructors to:
+
+- Mark checked in
+- Add coaching note
+- Mark task complete
+- Flag for owner review
+- Mark skill reviewed
+- Add confidence/progress note
+
+5. Instructor notes
+
+Create or reuse a table for instructor notes.
+
+If needed, create:
+
+ai_instructor_notes
+
+Fields:
+- id
+- school_id
+- student_id
+- instructor_id
+- note_type:
+  - encouragement
+  - attendance_follow_up
+  - skill_review
+  - confidence_progress
+  - behaviour_note
+  - owner_review_needed
+- note_body
+- visibility: instructor, owner
+- related_insight_id
+- related_task_id
+- created_at
+- updated_at
+
+6. Timeline integration
+
+When instructor actions happen, create:
+
+- ai_activity_log entry
+- ai_student_timeline_event
+
+Examples:
+- Instructor checked in with student
+- Confidence progress note added
+- Skill reviewed for grading
+- Owner review requested
+- Instructor task completed
+
+7. Permission rules
+
+Instructor role can view:
+- students assigned to their classes/school
+- instructor-safe AI insights
+- open instructor tasks
+- grading watch
+- celebration moments
+- coaching notes
+
+Instructor role cannot view:
+- payment risk
+- upgrade opportunity sales logic
+- webhook logs
+- automation queue payloads
+- school AI settings
+- external connection settings
+- owner-only analytics
+- confidence threshold settings
+
+Owner/admin can view everything.
+
+8. Class-based filtering
+
+Allow filtering by:
+
+- class
+- date
+- programme
+- age group
+- belt/rank
+- priority
+- status badge
+
+9. Pre-class briefing
+
+Add a pre-class briefing section:
+
+“Before Class, Watch For…”
+
+Examples:
+- “Jake is returning after 3 missed classes. Welcome him warmly.”
+- “Mia has strong momentum. Praise her focus today.”
+- “Sam may be grading ready. Check stance and pad control.”
+
+10. Post-class follow-up
+
+After class, instructors should be able to quickly record:
+
+- student attended and looked confident
+- student struggled today
+- student showed improvement
+- parent conversation needed
+- grading skill checked
+- owner follow-up needed
+
+11. AI mode behaviour
+
+OFF mode:
+- show basic tasks/notes only
+- no new AI recommendations
+
+WATCH mode:
+- show AI insights but no action approvals
+
+SUGGEST mode:
+- show instructor-safe suggested actions and task completion options
+
+12. UX requirements
+
+Keep it extremely simple.
+
+This is for instructors who may only have 2 minutes before class.
+
+Use clear sections:
+- Who needs attention?
+- Who should I praise?
+- Who needs grading review?
+- Who needs owner follow-up?
+
+13. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables were added
+3. How to access Instructor Command Centre
+4. How instructor permissions are enforced
+5. How to add a coaching note
+6. How to complete an instructor task
+7. How timeline events are created
+8. How owner-only data is hidden from instructors

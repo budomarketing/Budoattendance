@@ -174,6 +174,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const managementItems: NavItem[] = [
     { name: "Student Pulse AI", href: "/student-pulse-ai", icon: Sparkles, permission: "dashboard.view" },
+    { name: "Instructor Command Centre", href: "/instructor-command-centre", icon: Sparkles, permission: "dashboard.view" },
     { name: "Reports", href: "/reports", icon: FileText, permission: "reports.view", feature: "eligibility_report" },
     { name: "Finance", href: "/finance", icon: PoundSterling, permission: "finance.view" },
     { name: "Cash Payments", href: "/cash-payments", icon: PoundSterling, permission: "finance.view" },

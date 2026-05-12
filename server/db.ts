@@ -198,6 +198,27 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     `);
     await pool.query(`CREATE INDEX IF NOT EXISTS ai_learning_metrics_school_idx ON ai_learning_metrics(school_id)`);
     console.log("AI Pulse phase 11 tables ensured");
+
+    // Phase 12 — Instructor Command Centre notes
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_instructor_notes (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        student_id VARCHAR NOT NULL,
+        instructor_id VARCHAR NOT NULL,
+        note_type TEXT NOT NULL,
+        note_body TEXT,
+        visibility TEXT NOT NULL DEFAULT 'instructor',
+        related_insight_id VARCHAR,
+        related_task_id VARCHAR,
+        created_at TEXT DEFAULT now(),
+        updated_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_instructor_notes_school_idx ON ai_instructor_notes(school_id)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_instructor_notes_student_idx ON ai_instructor_notes(student_id)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_instructor_notes_instructor_idx ON ai_instructor_notes(instructor_id)`);
+    console.log("AI Pulse phase 12 tables ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }
