@@ -40,6 +40,7 @@ import StudentPulseAINetwork from "@/pages/student-pulse-ai-network";
 import StudentPulseAIPredictions from "@/pages/student-pulse-ai-predictions";
 import StudentPulseAIAutopilotReadiness from "@/pages/student-pulse-ai-autopilot-readiness";
 import StudentPulseAIAutopilot from "@/pages/student-pulse-ai-autopilot";
+import StudentPulseAIQuality from "@/pages/student-pulse-ai-quality";
 import Parents from "@/pages/parents";
 import Announcements from "@/pages/announcements";
 import ParentPortal from "@/pages/parent-portal";
@@ -210,6 +211,11 @@ function AuthenticatedRouter() {
         <Route path="/student-pulse-ai/autopilot">
           <ProtectedRoute permission="dashboard.view">
             <StudentPulseAIAutopilot />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/student-pulse-ai/quality">
+          <ProtectedRoute permission="dashboard.view">
+            <StudentPulseAIQuality />
           </ProtectedRoute>
         </Route>
         <Route path="/students">

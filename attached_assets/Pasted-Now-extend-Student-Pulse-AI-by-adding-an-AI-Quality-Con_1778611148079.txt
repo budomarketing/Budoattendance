@@ -1,0 +1,232 @@
+Now extend Student Pulse AI by adding an AI Quality Control and Safety Review Centre.
+
+The goal is to help school owners monitor AI recommendations, message quality, automation safety, false positives, and possible over-automation before problems happen.
+
+IMPORTANT:
+This is a safety and quality layer.
+Do not increase automation permissions.
+Do not allow full autopilot.
+Do not allow AI to change settings automatically.
+
+1. Create page:
+
+Student Pulse AI Quality Control
+
+This page should be owner/admin only.
+
+2. Create quality review table
+
+Create:
+
+ai_quality_reviews
+
+Fields:
+- id
+- school_id
+- related_insight_id
+- related_action_suggestion_id
+- related_message_version_id
+- related_automation_event_id
+- review_type:
+  - message_quality
+  - false_positive
+  - false_negative
+  - automation_safety
+  - owner_feedback
+  - outcome_mismatch
+- rating:
+  - excellent
+  - good
+  - needs_review
+  - poor
+- issue_category:
+  - too_many_alerts
+  - weak_message
+  - wrong_tone
+  - unnecessary_action
+  - missed_risk
+  - wrong_priority
+  - unsafe_automation
+  - poor_timing
+  - irrelevant_recommendation
+- owner_feedback
+- improvement_suggestion
+- reviewed_by
+- reviewed_at
+- created_at
+- updated_at
+
+3. Add quality review buttons
+
+Across AI insights, suggested actions, message drafts, predictions, and automation events, add:
+
+- Mark Helpful
+- Mark Not Helpful
+- Flag for Review
+- Wrong Tone
+- Too Many Alerts
+- Missed Something Important
+- Unsafe Recommendation
+
+Each button should create an ai_quality_reviews record and an ai_activity_log entry.
+
+4. Quality Control dashboard sections
+
+Show:
+
+- Helpful recommendations %
+- Not helpful recommendations %
+- Messages edited before approval %
+- Rejected action rate
+- False positive reports
+- False negative reports
+- Unsafe recommendation flags
+- Most common quality issue
+- Alert volume trend
+- Owner trust trend
+
+5. Message quality review
+
+For AI-generated messages, allow owner to rate:
+
+- tone
+- clarity
+- relevance
+- safety
+- usefulness
+
+Add quick labels:
+
+- Too pushy
+- Too robotic
+- Too generic
+- Too long
+- Too short
+- Wrong audience
+- Good as written
+
+6. False positive tracking
+
+If owner marks an alert as unnecessary:
+
+Create review:
+review_type: false_positive
+
+Example:
+“AI flagged this student as at risk, but parent already told us they are on holiday.”
+
+7. False negative tracking
+
+Allow owner to manually report:
+
+“AI missed this student.”
+
+Fields:
+- student_id
+- what was missed
+- what should have happened
+- urgency
+- owner notes
+
+Create review:
+review_type: false_negative
+
+8. Quality insights
+
+Generate owner-facing observations:
+
+Examples:
+- “Attendance risk alerts are being rejected frequently. Consider increasing the confidence threshold.”
+- “Celebration messages are rarely edited, suggesting they are working well.”
+- “Upgrade opportunity suggestions are often marked not helpful. Keep these manual for now.”
+- “Message tone feedback shows parents respond better to friendly supportive wording.”
+
+If OpenAI exists:
+- generate natural-language insights.
+
+If no OpenAI key exists:
+- use template-based insights.
+
+9. Safety warning rules
+
+Create warnings if:
+
+- too many alerts are generated in 7 days
+- rejected action rate is high
+- message edit rate is high
+- unsafe recommendation flags exist
+- webhook failure rate increases
+- autopilot blocked events increase
+- false positives rise
+
+10. Add safety status badge
+
+On main Student Pulse AI dashboard, add:
+
+AI Safety Status
+
+Options:
+- Healthy
+- Needs Review
+- Caution
+- Paused
+
+This should be calculated from:
+- quality reviews
+- webhook failures
+- rejected actions
+- unsafe flags
+- autopilot pause state
+
+11. Recommended fixes
+
+Quality Control page should suggest fixes:
+
+Examples:
+- Raise confidence thresholds
+- Switch safety level to Conservative
+- Keep upgrade opportunities manual
+- Disable SMS suggestions temporarily
+- Review message tone settings
+- Keep autopilot off for attendance risk
+
+Important:
+Do not apply fixes automatically.
+Only show suggestions.
+
+12. Permissions
+
+Owner/admin only.
+
+Instructors should not see:
+- quality control dashboard
+- automation safety reports
+- AI trust metrics
+- webhook issues
+- false positive/negative analytics
+
+13. Activity and timeline logging
+
+Create ai_activity_log entries for:
+
+- quality review submitted
+- false positive marked
+- false negative reported
+- safety warning created
+- AI safety status changed
+
+Add timeline events only when student-specific.
+
+14. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables were added
+3. How to mark a recommendation helpful or not helpful
+4. How to flag a false positive
+5. How to report a false negative
+6. How AI Safety Status is calculated
+7. How quality insights are generated
+8. How owner-only permissions are enforced
+9. How recommended fixes are shown without being applied automatically

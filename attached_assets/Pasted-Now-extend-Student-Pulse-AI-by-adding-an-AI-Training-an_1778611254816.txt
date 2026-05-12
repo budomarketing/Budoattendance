@@ -1,0 +1,209 @@
+Now extend Student Pulse AI by adding an AI Training and School Preference System.
+
+The goal is to let each school owner train Student Pulse AI to better match their school’s communication style, retention approach, and comfort level.
+
+IMPORTANT:
+Do not allow the AI to change automations automatically.
+Do not allow the AI to change thresholds automatically.
+This phase should collect preferences and use them to improve future suggestions.
+
+1. Create table:
+
+ai_school_preferences
+
+Fields:
+- id
+- school_id
+- preferred_message_tone
+- preferred_follow_up_style:
+  - soft_supportive
+  - balanced
+  - direct
+- preferred_parent_language_style:
+  - warm_family_focused
+  - professional
+  - motivational
+  - simple_plain_english
+- preferred_student_language_style:
+  - encouraging
+  - disciplined
+  - fun
+  - leadership_focused
+- avoid_phrases_json
+- preferred_phrases_json
+- preferred_call_to_action_style:
+  - question_based
+  - direct_booking
+  - reassurance_first
+  - instructor_led
+- sensitivity_level:
+  - conservative
+  - balanced
+  - proactive
+- owner_notes
+- created_at
+- updated_at
+
+2. Create page:
+
+Student Pulse AI Training
+
+Owner/admin only.
+
+Sections:
+
+- Communication Preferences
+- Follow-Up Style
+- Parent Message Style
+- Student Message Style
+- Words/Phrases to Avoid
+- Words/Phrases to Use
+- Preferred Call-to-Action Style
+- School-Specific Notes
+
+3. Add feedback training
+
+When owner edits an AI message, compare:
+
+- original AI message
+- edited owner version
+
+Save learning data.
+
+Create table:
+
+ai_message_training_examples
+
+Fields:
+- id
+- school_id
+- original_message
+- edited_message
+- insight_type
+- action_type
+- message_tone
+- channel
+- training_summary
+- created_by
+- created_at
+
+4. Use preferences in message generation
+
+Update AI message generation so it uses:
+
+- school preferred tone
+- preferred follow-up style
+- avoid phrases
+- preferred phrases
+- call-to-action style
+- owner notes
+
+Example:
+If preferred_follow_up_style = soft_supportive:
+messages should sound reassuring and low-pressure.
+
+If preferred_call_to_action_style = question_based:
+messages should end with a question rather than a direct command.
+
+5. Add “Train From This Edit” button
+
+When owner edits a message, add checkbox/button:
+
+Train AI from this edit
+
+If selected:
+- save the before/after example
+- create ai_activity_log entry:
+  “AI trained from owner message edit”
+
+6. Add preference suggestions
+
+On AI Training page, show observations such as:
+
+- “You often soften attendance messages.”
+- “You usually remove direct booking language.”
+- “You prefer shorter SMS messages.”
+- “You often add reassurance before the call to action.”
+
+If OpenAI exists:
+- generate preference summaries.
+
+If no OpenAI key exists:
+- use basic comparison/template summaries.
+
+7. Add school AI style profile
+
+Generate a readable profile:
+
+Example:
+“Your school prefers warm, supportive parent communication with gentle encouragement and question-based calls to action.”
+
+Store in:
+
+ai_school_preferences.school_style_summary
+
+Add field if needed:
+- school_style_summary
+
+8. Use preferences in recommendations
+
+When creating action suggestions, adjust recommendations based on school preferences.
+
+Examples:
+
+Conservative school:
+- recommend instructor task before SMS
+- avoid aggressive recovery messages
+
+Proactive school:
+- recommend earlier outreach
+- show more opportunities
+
+Warm family-focused style:
+- use relationship-based language
+
+Professional style:
+- use shorter direct updates
+
+9. Safety rules
+
+Preferences must not override safety rules.
+
+Do not allow owner preferences to create:
+- aggressive pressure tactics
+- shame-based messaging
+- guaranteed outcomes
+- inappropriate claims
+- unsafe automation behaviour
+
+10. Permissions
+
+Owner/admin only can edit AI training preferences.
+
+Instructors may optionally view school communication guidelines if appropriate, but cannot edit them.
+
+11. Dashboard update
+
+Add card:
+
+AI School Style
+
+Show:
+- preferred tone
+- follow-up style
+- sensitivity level
+- link to AI Training page
+
+12. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables/fields were added
+3. How to set school preferences
+4. How message generation uses preferences
+5. How “Train From This Edit” works
+6. How before/after message examples are stored
+7. How school style summary is generated
+8. How preferences affect recommendations
+9. How safety rules override unsafe preferences

@@ -91,7 +91,8 @@ import { generatePredictionsForOwner, expirePredictionsForOwner, getPredictionDa
 import { aiStudentPredictions } from "@shared/schema";
 import { calculateReadinessForOwner, getReadinessForOwner, LOW_RISK_AUTOMATION_CATEGORIES, HIGHER_RISK_AUTOMATION_CATEGORIES } from "./aiAutopilotReadiness";
 import { evaluateAutopilotEligibility, evaluateAndLogQueue, getAutopilotQueue, manualOverride as autopilotManualOverride, resumeAutopilot, checkAndApplySafetyPause, DEFAULT_ALLOWED_AUTOPILOT_EVENT_TYPES, PERMANENTLY_DISALLOWED_EVENT_TYPES } from "./aiAutopilot";
-import { aiAutopilotLogs, aiSettings as aiSettingsTable } from "@shared/schema";
+import { aiAutopilotLogs, aiSettings as aiSettingsTable, aiQualityReviews } from "@shared/schema";
+import { createQualityReview, getQualityDashboard, getSafetyStatusBadge, listQualityReviews, REVIEW_TYPES, RATINGS, ISSUE_CATEGORIES } from "./aiQualityControl";
 import { aiSchoolHealthScores, aiNetworkAlerts } from "@shared/schema";
 import {
   generateMessageForSuggestion,
@@ -17852,6 +17853,65 @@ export async function registerRoutes(
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed" });
     }
+  });
+
+  // ===================================================================
+  // Phase 19 — AI Quality Control & Safety Review Centre (owner/admin only)
+  // ===================================================================
+  app.get("/api/ai-pulse/quality/dashboard", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const data = await getQualityDashboard(ownerUserId);
+      res.json(data);
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.get("/api/ai-pulse/quality/safety-status", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      res.json(await getSafetyStatusBadge(ownerUserId));
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.get("/api/ai-pulse/quality/reviews", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const limit = Math.min(500, Number(req.query.limit) || 100);
+      res.json({ reviews: await listQualityReviews(ownerUserId, limit) });
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.post("/api/ai-pulse/quality/reviews", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const result = await createQualityReview({ schoolId: ownerUserId, reviewedBy: (req.user as any)?.id || null, data: req.body || {} });
+      res.json(result);
+    } catch (e: any) { res.status(400).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.post("/api/ai-pulse/quality/false-negative", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const { studentId, whatWasMissed, whatShouldHaveHappened, urgency, ownerNotes } = req.body || {};
+      if (!studentId || !whatWasMissed) return res.status(400).json({ message: "studentId and whatWasMissed required" });
+      const feedback = `Missed: ${whatWasMissed}\nExpected: ${whatShouldHaveHappened || "—"}\nUrgency: ${urgency || "—"}\nNotes: ${ownerNotes || "—"}`;
+      const result = await createQualityReview({
+        schoolId: ownerUserId,
+        reviewedBy: (req.user as any)?.id || null,
+        data: { reviewType: "false_negative", rating: "poor", issueCategory: "missed_risk", ownerFeedback: feedback, studentId } as any,
+      });
+      res.json(result);
+    } catch (e: any) { res.status(400).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.get("/api/ai-pulse/quality/options", protectedRoute, async (req, res) => {
+    if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+    res.json({ reviewTypes: REVIEW_TYPES, ratings: RATINGS, issueCategories: ISSUE_CATEGORIES });
   });
 
   app.patch("/api/ai-pulse/suggestions/:id", protectedRoute, async (req, res) => {

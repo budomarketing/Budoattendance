@@ -385,6 +385,31 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     `);
     await pool.query(`CREATE INDEX IF NOT EXISTS ai_autopilot_logs_school_idx ON ai_autopilot_logs(school_id, created_at)`);
     console.log("AI Pulse phase 18 tables ensured");
+
+    // Phase 19 — AI Quality Control & Safety Review Centre
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_quality_reviews (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        student_id VARCHAR,
+        related_insight_id VARCHAR,
+        related_action_suggestion_id VARCHAR,
+        related_message_version_id VARCHAR,
+        related_automation_event_id VARCHAR,
+        review_type TEXT NOT NULL,
+        rating TEXT,
+        issue_category TEXT,
+        owner_feedback TEXT,
+        improvement_suggestion TEXT,
+        reviewed_by VARCHAR,
+        reviewed_at TEXT,
+        created_at TEXT DEFAULT now(),
+        updated_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_quality_reviews_school_idx ON ai_quality_reviews(school_id, created_at)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_quality_reviews_type_idx ON ai_quality_reviews(school_id, review_type)`);
+    console.log("AI Pulse phase 19 tables ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }

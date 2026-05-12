@@ -2585,6 +2585,29 @@ export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ i
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
 
+// Phase 19 — AI Quality Control & Safety Review Centre
+export const aiQualityReviews = pgTable("ai_quality_reviews", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  studentId: varchar("student_id"),
+  relatedInsightId: varchar("related_insight_id"),
+  relatedActionSuggestionId: varchar("related_action_suggestion_id"),
+  relatedMessageVersionId: varchar("related_message_version_id"),
+  relatedAutomationEventId: varchar("related_automation_event_id"),
+  reviewType: text("review_type").notNull(), // message_quality | false_positive | false_negative | automation_safety | owner_feedback | outcome_mismatch
+  rating: text("rating"), // excellent | good | needs_review | poor
+  issueCategory: text("issue_category"), // too_many_alerts | weak_message | wrong_tone | unnecessary_action | missed_risk | wrong_priority | unsafe_automation | poor_timing | irrelevant_recommendation
+  ownerFeedback: text("owner_feedback"),
+  improvementSuggestion: text("improvement_suggestion"),
+  reviewedBy: varchar("reviewed_by"),
+  reviewedAt: text("reviewed_at"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertAiQualityReviewSchema = createInsertSchema(aiQualityReviews).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiQualityReview = z.infer<typeof insertAiQualityReviewSchema>;
+export type AiQualityReview = typeof aiQualityReviews.$inferSelect;
+
 // Phase 18 — Controlled Limited Autopilot Logs
 export const aiAutopilotLogs = pgTable("ai_autopilot_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
