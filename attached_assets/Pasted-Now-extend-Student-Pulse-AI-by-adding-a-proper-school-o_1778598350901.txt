@@ -1,0 +1,198 @@
+Now extend Student Pulse AI by adding a proper school-owner control centre.
+
+The goal is to let each school owner decide how much control the AI has before automations are allowed.
+
+IMPORTANT:
+Still do not send real SMS, email, GHL/Budo Pulse webhooks, or external automations yet.
+
+Please create a new page:
+
+Student Pulse AI Settings
+
+This page should be school-specific and multi-tenant safe.
+
+It should allow the school owner to control:
+
+1. AI Operating Mode
+
+Options:
+- OFF
+- WATCH
+- SUGGEST
+
+Display short descriptions:
+
+OFF:
+Student Pulse AI is disabled. No new insights or scores are generated.
+
+WATCH:
+Student Pulse AI watches student behaviour and shows insights only. No actions can be approved or triggered.
+
+SUGGEST:
+Student Pulse AI creates suggested actions. The school owner can approve, edit, ignore, or complete them manually.
+
+2. Action Permissions
+
+Add toggles for:
+
+- Allow internal task suggestions
+- Allow instructor notification suggestions
+- Allow SMS suggestions
+- Allow email suggestions
+- Allow pipeline/tag suggestions
+- Allow upgrade opportunity suggestions
+- Allow payment risk suggestions
+- Allow grading readiness suggestions
+- Allow celebration message suggestions
+
+Important:
+These are only permission settings for suggestions at this stage.
+They should not send anything externally yet.
+
+3. Confidence Thresholds
+
+Allow the school owner to set minimum confidence levels before insights appear.
+
+Default values:
+
+- Attendance risk: 70
+- Missed class warning: 65
+- Grading readiness: 75
+- Upgrade opportunity: 75
+- Payment risk: 80
+- Celebration moment: 70
+- Parent engagement needed: 70
+
+If an insight is below the school’s threshold, do not show it on the active insights dashboard.
+Either do not create it, or create it as hidden/low confidence depending on the existing architecture.
+
+4. Automation Safety Level
+
+Add a safety setting:
+
+- Conservative
+- Balanced
+- Proactive
+
+Descriptions:
+
+Conservative:
+Only creates high-confidence insights. Best for schools testing the system.
+
+Balanced:
+Creates normal insight recommendations using standard thresholds.
+
+Proactive:
+Creates more opportunities and early-warning alerts. Best for schools that want more active coaching prompts.
+
+Safety level should adjust confidence thresholds:
+
+Conservative:
+Add +10 to all thresholds.
+
+Balanced:
+Use the school’s saved thresholds.
+
+Proactive:
+Subtract -10 from thresholds, but never below 50.
+
+5. Dry Run Preview
+
+Add a section called:
+
+“What Student Pulse AI Would Have Done This Week”
+
+This should show a dry-run summary based on current data:
+
+- number of students that would have been flagged at risk
+- number of missed class warnings
+- number of upgrade opportunities
+- number of grading readiness notices
+- number of celebration moments
+- number of internal tasks that would have been suggested
+
+Important:
+Dry Run should not create live actions.
+It is just a preview to help the school owner trust the system.
+
+6. Settings Database
+
+Update the ai_settings table if needed.
+
+Suggested fields to add:
+
+- allow_internal_task_suggestions
+- allow_instructor_notification_suggestions
+- allow_sms_suggestions
+- allow_email_suggestions
+- allow_pipeline_tag_suggestions
+- allow_upgrade_suggestions
+- allow_payment_risk_suggestions
+- allow_grading_readiness_suggestions
+- allow_celebration_suggestions
+- attendance_risk_threshold
+- missed_class_threshold
+- grading_readiness_threshold
+- upgrade_opportunity_threshold
+- payment_risk_threshold
+- celebration_threshold
+- parent_engagement_threshold
+- safety_level: conservative, balanced, proactive
+- dry_run_enabled: boolean
+
+7. Settings Audit Log
+
+Every time settings are changed, create an ai_activity_log entry.
+
+Example:
+Action:
+AI settings updated
+
+Details:
+Mode changed from WATCH to SUGGEST. Safety level changed from Conservative to Balanced.
+
+8. Dashboard Connection
+
+Update the Student Pulse AI dashboard so it respects the settings:
+
+- OFF mode: show disabled state and link to settings
+- WATCH mode: show insights only
+- SUGGEST mode: allow approval workflow
+- Apply confidence thresholds
+- Apply safety level adjustments
+- Hide disabled insight types
+- Respect all action permission toggles
+
+9. UX Requirements
+
+Make the settings page easy to understand for non-technical martial arts school owners.
+
+Use plain language.
+
+Avoid technical terms where possible.
+
+For each setting, include a short helper text explaining what it does.
+
+Examples:
+
+Allow SMS suggestions:
+“Student Pulse AI can recommend SMS messages, but nothing will be sent unless you approve it in a future automation phase.”
+
+Confidence threshold:
+“Higher numbers mean fewer alerts, but they will usually be more reliable.”
+
+Dry Run:
+“Preview what the AI would have recommended without creating real actions.”
+
+10. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database fields were added
+3. How to test OFF mode
+4. How to test WATCH mode
+5. How to test SUGGEST mode
+6. How to test Conservative, Balanced, and Proactive safety levels
+7. How to confirm disabled insight types are hidden
+8. How to confirm the settings audit log works

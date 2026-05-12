@@ -15068,27 +15068,86 @@ export async function registerRoutes(
       const user = req.user as any;
       const body = req.body || {};
       const allowedModes = ["off", "watch", "suggest"];
+      const allowedSafety = ["conservative", "balanced", "proactive"];
+      const before = await getOrCreateAiSettings(ownerUserId);
       const update: any = { updatedAt: new Date().toISOString() };
+      const changes: string[] = [];
+
       if (body.mode !== undefined) {
         if (!allowedModes.includes(body.mode)) return res.status(400).json({ message: "Invalid mode" });
+        if (body.mode !== before.mode) changes.push(`Mode changed from ${String(before.mode).toUpperCase()} to ${String(body.mode).toUpperCase()}`);
         update.mode = body.mode;
       }
-      for (const key of ["allowSmsActions", "allowEmailActions", "allowTaskActions", "allowPipelineActions"]) {
-        if (body[key] !== undefined) update[key] = body[key] ? 1 : 0;
+      if (body.safetyLevel !== undefined) {
+        if (!allowedSafety.includes(body.safetyLevel)) return res.status(400).json({ message: "Invalid safetyLevel" });
+        if (body.safetyLevel !== (before as any).safetyLevel) changes.push(`Safety level changed from ${(before as any).safetyLevel} to ${body.safetyLevel}`);
+        update.safetyLevel = body.safetyLevel;
       }
-      await getOrCreateAiSettings(ownerUserId);
+
+      const boolKeys = [
+        "allowSmsActions", "allowEmailActions", "allowTaskActions", "allowPipelineActions",
+        "allowInternalTaskSuggestions", "allowInstructorNotificationSuggestions",
+        "allowSmsSuggestions", "allowEmailSuggestions", "allowPipelineTagSuggestions",
+        "allowUpgradeSuggestions", "allowPaymentRiskSuggestions",
+        "allowGradingReadinessSuggestions", "allowCelebrationSuggestions",
+        "dryRunEnabled",
+      ];
+      for (const key of boolKeys) {
+        if (body[key] !== undefined) {
+          const next = body[key] ? 1 : 0;
+          if ((before as any)[key] !== next) changes.push(`${key}: ${(before as any)[key]} → ${next}`);
+          update[key] = next;
+        }
+      }
+      const numKeys = [
+        "attendanceRiskThreshold", "missedClassThreshold", "gradingReadinessThreshold",
+        "upgradeOpportunityThreshold", "paymentRiskThreshold", "celebrationThreshold",
+        "parentEngagementThreshold",
+      ];
+      for (const key of numKeys) {
+        if (body[key] !== undefined) {
+          const v = parseInt(body[key], 10);
+          if (isNaN(v) || v < 0 || v > 100) return res.status(400).json({ message: `${key} must be 0-100` });
+          if ((before as any)[key] !== v) changes.push(`${key}: ${(before as any)[key]} → ${v}`);
+          update[key] = v;
+        }
+      }
+
       const [updated] = await db.update(aiSettings).set(update).where(eq(aiSettings.userId, ownerUserId)).returning();
-      if (update.mode) {
+      if (changes.length > 0) {
         await db.insert(aiActivityLog).values({
           userId: ownerUserId,
-          action: "mode_changed",
-          details: `Mode set to ${update.mode}`,
+          action: "settings_updated",
+          details: `AI settings updated. ${changes.join(". ")}.`,
           createdBy: user?.id || null,
         });
+        if (update.mode) {
+          await db.insert(aiActivityLog).values({
+            userId: ownerUserId,
+            action: "mode_changed",
+            details: `Mode set to ${update.mode}`,
+            createdBy: user?.id || null,
+          });
+        }
       }
       res.json(updated);
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to update AI settings" });
+    }
+  });
+
+  // POST /api/ai-pulse/dry-run — preview what a scan would do without writing anything
+  app.post("/api/ai-pulse/dry-run", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      if (settings.mode === "off") {
+        return res.status(403).json({ message: "AI is OFF. Switch to Watch or Suggest mode to preview." });
+      }
+      const summary = await runScanForOwner(ownerUserId, { dryRun: true });
+      res.json(summary);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Dry run failed" });
     }
   });
 

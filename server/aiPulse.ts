@@ -6,13 +6,50 @@ import {
   programmes,
   beltRanks,
   beltRequirements,
+  aiSettings,
   aiStudentInsights,
   aiActionSuggestions,
   aiActivityLog,
   type AiStudentInsight,
+  type AiSettings,
 } from "@shared/schema";
 import { and, eq, gte, sql, desc } from "drizzle-orm";
 import { getTemplate } from "./aiTemplates";
+
+const ACTION_PERMISSION_MAP: Record<string, keyof AiSettings> = {
+  create_task: "allowInternalTaskSuggestions",
+  notify_instructor: "allowInstructorNotificationSuggestions",
+  send_sms: "allowSmsSuggestions",
+  send_email: "allowEmailSuggestions",
+  apply_tag: "allowPipelineTagSuggestions",
+  move_pipeline: "allowPipelineTagSuggestions",
+};
+
+const INSIGHT_PERMISSION_MAP: Record<string, keyof AiSettings | null> = {
+  upgrade_opportunity: "allowUpgradeSuggestions",
+  payment_risk: "allowPaymentRiskSuggestions",
+  grading_ready: "allowGradingReadinessSuggestions",
+  celebration_moment: "allowCelebrationSuggestions",
+  attendance_risk: null, // always allowed (core safety signal)
+  missed_class_warning: null,
+  parent_engagement_needed: null,
+};
+
+export function getEffectiveThreshold(insightType: string, settings: AiSettings): number {
+  const base: Record<string, number> = {
+    attendance_risk: settings.attendanceRiskThreshold,
+    missed_class_warning: settings.missedClassThreshold,
+    grading_ready: settings.gradingReadinessThreshold,
+    upgrade_opportunity: settings.upgradeOpportunityThreshold,
+    payment_risk: settings.paymentRiskThreshold,
+    celebration_moment: settings.celebrationThreshold,
+    parent_engagement_needed: settings.parentEngagementThreshold,
+  };
+  let threshold = base[insightType] ?? 70;
+  if (settings.safetyLevel === "conservative") threshold += 10;
+  else if (settings.safetyLevel === "proactive") threshold = Math.max(50, threshold - 10);
+  return Math.max(0, Math.min(100, threshold));
+}
 
 type RuleHit = {
   studentId: string;
@@ -34,18 +71,34 @@ function daysAgo(n: number): string {
  * Run all rule-based insights for a single tenant (school owner).
  * Returns a summary of how many insights were created/updated.
  */
-export async function runScanForOwner(ownerUserId: string): Promise<{
+export async function runScanForOwner(ownerUserId: string, options: { dryRun?: boolean } = {}): Promise<{
   scanned: number;
   hits: number;
   createdInsightIds: string[];
+  suppressed: { belowThreshold: number; insightTypeDisabled: number };
+  byType: Record<string, number>;
+  byActionType: Record<string, number>;
+  dryRun: boolean;
 }> {
+  const [settings] = await db.select().from(aiSettings).where(eq(aiSettings.userId, ownerUserId));
+  const effectiveSettings: AiSettings = settings || ({
+    mode: "off", safetyLevel: "balanced", dryRunEnabled: 0,
+    attendanceRiskThreshold: 70, missedClassThreshold: 65, gradingReadinessThreshold: 75,
+    upgradeOpportunityThreshold: 75, paymentRiskThreshold: 80, celebrationThreshold: 70,
+    parentEngagementThreshold: 70,
+    allowInternalTaskSuggestions: 1, allowInstructorNotificationSuggestions: 1,
+    allowSmsSuggestions: 0, allowEmailSuggestions: 0, allowPipelineTagSuggestions: 0,
+    allowUpgradeSuggestions: 1, allowPaymentRiskSuggestions: 1,
+    allowGradingReadinessSuggestions: 1, allowCelebrationSuggestions: 1,
+  } as any);
+  const isDryRun = options.dryRun === true;
   const tenantStudents = await db
     .select()
     .from(students)
     .where(and(eq(students.userId, ownerUserId), eq(students.status, "active")));
 
   if (tenantStudents.length === 0) {
-    return { scanned: 0, hits: 0, createdInsightIds: [] };
+    return { scanned: 0, hits: 0, createdInsightIds: [], suppressed: { belowThreshold: 0, insightTypeDisabled: 0 }, byType: {}, byActionType: {}, dryRun: isDryRun };
   }
 
   // Pull recent attendance for the tenant in one shot (last 30 days)
@@ -213,9 +266,52 @@ export async function runScanForOwner(ownerUserId: string): Promise<{
     }
   }
 
+  // Filter hits by confidence threshold + insight-type permission toggles
+  const suppressed = { belowThreshold: 0, insightTypeDisabled: 0 };
+  const byType: Record<string, number> = {};
+  const byActionType: Record<string, number> = {};
+  const filteredHits = hits.filter((hit) => {
+    const insightToggleKey = INSIGHT_PERMISSION_MAP[hit.insightType];
+    if (insightToggleKey && (effectiveSettings as any)[insightToggleKey] === 0) {
+      suppressed.insightTypeDisabled++;
+      return false;
+    }
+    const minConfidence = getEffectiveThreshold(hit.insightType, effectiveSettings);
+    if (hit.confidenceScore < minConfidence) {
+      suppressed.belowThreshold++;
+      return false;
+    }
+    return true;
+  });
+  for (const hit of filteredHits) {
+    byType[hit.insightType] = (byType[hit.insightType] || 0) + 1;
+  }
+
+  // Dry run: count and return without inserting anything
+  if (isDryRun) {
+    for (const hit of filteredHits) {
+      const student = tenantStudents.find((s) => s.id === hit.studentId);
+      const studentName = student ? `${student.firstName} ${student.lastName}` : "the student";
+      const tpl = getTemplate(hit.insightType, { studentName, parentName: "there" });
+      const actionToggleKey = ACTION_PERMISSION_MAP[tpl.actionType];
+      if (!actionToggleKey || (effectiveSettings as any)[actionToggleKey] === 1) {
+        byActionType[tpl.actionType] = (byActionType[tpl.actionType] || 0) + 1;
+      }
+    }
+    return {
+      scanned: tenantStudents.length,
+      hits: filteredHits.length,
+      createdInsightIds: [],
+      suppressed,
+      byType,
+      byActionType,
+      dryRun: true,
+    };
+  }
+
   // Insert hits, skipping any that already have an open (status='new'|'approved') matching insight
   const createdIds: string[] = [];
-  for (const hit of hits) {
+  for (const hit of filteredHits) {
     const existing = await db
       .select({ id: aiStudentInsights.id })
       .from(aiStudentInsights)
@@ -254,15 +350,21 @@ export async function runScanForOwner(ownerUserId: string): Promise<{
     const parentName = (student as any)?.parentName || "there";
     const tpl = getTemplate(hit.insightType, { studentName, parentName });
 
-    await db.insert(aiActionSuggestions).values({
-      userId: ownerUserId,
-      studentId: hit.studentId,
-      insightId: inserted.id,
-      actionType: tpl.actionType,
-      suggestedMessage: tpl.suggestedMessage,
-      internalNote: tpl.internalNote,
-      approvalStatus: "pending",
-    });
+    // Only create the suggestion row if the action_type is permitted by the school settings.
+    const actionToggleKey = ACTION_PERMISSION_MAP[tpl.actionType];
+    const actionAllowed = !actionToggleKey || (effectiveSettings as any)[actionToggleKey] === 1;
+    if (actionAllowed) {
+      byActionType[tpl.actionType] = (byActionType[tpl.actionType] || 0) + 1;
+      await db.insert(aiActionSuggestions).values({
+        userId: ownerUserId,
+        studentId: hit.studentId,
+        insightId: inserted.id,
+        actionType: tpl.actionType,
+        suggestedMessage: tpl.suggestedMessage,
+        internalNote: tpl.internalNote,
+        approvalStatus: "pending",
+      });
+    }
 
     await db.insert(aiActivityLog).values({
       userId: ownerUserId,
@@ -284,7 +386,11 @@ export async function runScanForOwner(ownerUserId: string): Promise<{
 
   return {
     scanned: tenantStudents.length,
-    hits: hits.length,
+    hits: filteredHits.length,
     createdInsightIds: createdIds,
+    suppressed,
+    byType,
+    byActionType,
+    dryRun: false,
   };
 }

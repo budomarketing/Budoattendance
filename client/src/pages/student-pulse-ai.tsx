@@ -22,6 +22,8 @@ import { Progress } from "@/components/ui/progress";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+import { Link } from "wouter";
+import { Settings as SettingsIcon } from "lucide-react";
 
 interface AiSettings {
   id: string;
@@ -288,6 +290,11 @@ export default function StudentPulseAI() {
               {scanMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ScanSearch className="h-4 w-4 mr-2" />}
               Run Scan
             </Button>
+            <Link href="/student-pulse-ai/settings">
+              <Button variant="outline" data-testid="button-go-to-settings">
+                <SettingsIcon className="h-4 w-4 mr-2" /> Settings
+              </Button>
+            </Link>
           </div>
         </div>
 
