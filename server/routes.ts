@@ -85,6 +85,7 @@ import { getStudentTimeline, addManualTimelineNote } from "./aiTimeline";
 import { evaluateOutcomesForOwner, recalculateLearningMetrics, generateSchoolInsights, getOutcomeDashboard } from "./aiOutcomes";
 import { buildCommandCentre } from "./aiInstructorCenter";
 import { calculateParentEngagement, getParentEngagementDashboard } from "./aiParentEngagement";
+import { getDashboard as getAnalyticsDashboard, buildCsv as buildAnalyticsCsv } from "./aiAnalytics";
 import {
   generateMessageForSuggestion,
   VALID_MESSAGE_TONES,
@@ -17309,6 +17310,65 @@ export async function registerRoutes(
       res.json(rows);
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load profiles" });
+    }
+  });
+
+  // ===================================================================
+  // Phase 14 — Retention Analytics & BI Dashboard
+  // ===================================================================
+
+  function isOwnerOrAdminRole(role: string): boolean {
+    return role === "owner" || role === "superadmin" || role === "admin" || role === "manager";
+  }
+
+  app.get("/api/ai-pulse/analytics/dashboard", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const role = String(user?.role || "").toLowerCase();
+      if (!isOwnerOrAdminRole(role)) {
+        return res.status(403).json({ message: "Analytics dashboard is owner/admin only. Instructors should use the Instructor Command Centre." });
+      }
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      const data = await getAnalyticsDashboard({ ownerUserId, mode: settings.mode as any, forceRefresh: req.query.refresh === "true" });
+      res.json(data);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load analytics dashboard" });
+    }
+  });
+
+  app.post("/api/ai-pulse/analytics/refresh", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const role = String(user?.role || "").toLowerCase();
+      if (!isOwnerOrAdminRole(role)) return res.status(403).json({ message: "Owner/admin only." });
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      const data = await getAnalyticsDashboard({ ownerUserId, mode: settings.mode as any, forceRefresh: true });
+      res.json(data);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to refresh" });
+    }
+  });
+
+  app.get("/api/ai-pulse/analytics/export", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const role = String(user?.role || "").toLowerCase();
+      if (!isOwnerOrAdminRole(role)) return res.status(403).json({ message: "Owner/admin only." });
+      const type = String(req.query.type || "retention");
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      const data = await getAnalyticsDashboard({ ownerUserId, mode: settings.mode as any });
+      const { filename, csv } = buildAnalyticsCsv(type, data);
+      res.setHeader("Content-Type", "text/csv");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.send(csv);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to export" });
     }
   });
 

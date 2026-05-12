@@ -2568,6 +2568,20 @@ export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ i
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
 
+// Phase 14 — Retention Analytics & BI cache
+export const aiAnalyticsSnapshots = pgTable("ai_analytics_snapshots", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  snapshotKey: text("snapshot_key").notNull().default("dashboard"),
+  payload: text("payload").notNull(), // JSON string
+  computedAt: text("computed_at").default(sql`now()`),
+}, (table) => [
+  unique("ai_analytics_snapshot_unique").on(table.schoolId, table.snapshotKey),
+]);
+export const insertAiAnalyticsSnapshotSchema = createInsertSchema(aiAnalyticsSnapshots).omit({ id: true, computedAt: true });
+export type InsertAiAnalyticsSnapshot = z.infer<typeof insertAiAnalyticsSnapshotSchema>;
+export type AiAnalyticsSnapshot = typeof aiAnalyticsSnapshots.$inferSelect;
+
 // Phase 13 — Parent Engagement Intelligence
 export const aiParentEngagementProfiles = pgTable("ai_parent_engagement_profiles", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

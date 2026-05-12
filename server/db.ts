@@ -242,6 +242,19 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ai_parent_engagement_unique ON ai_parent_engagement_profiles(school_id, parent_id)`);
     await pool.query(`CREATE INDEX IF NOT EXISTS ai_parent_engagement_school_idx ON ai_parent_engagement_profiles(school_id)`);
     console.log("AI Pulse phase 13 tables ensured");
+
+    // Phase 14 — Retention Analytics snapshot cache
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_analytics_snapshots (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        snapshot_key TEXT NOT NULL DEFAULT 'dashboard',
+        payload TEXT NOT NULL,
+        computed_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ai_analytics_snapshot_unique ON ai_analytics_snapshots(school_id, snapshot_key)`);
+    console.log("AI Pulse phase 14 tables ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }

@@ -35,6 +35,7 @@ import StudentPulseAIDailyBriefing from "@/pages/student-pulse-ai-daily-briefing
 import StudentPulseAIOutcomes from "@/pages/student-pulse-ai-outcomes";
 import InstructorCommandCentre from "@/pages/instructor-command-centre";
 import ParentEngagementIntelligence from "@/pages/parent-engagement-intelligence";
+import StudentPulseAIAnalytics from "@/pages/student-pulse-ai-analytics";
 import Parents from "@/pages/parents";
 import Announcements from "@/pages/announcements";
 import ParentPortal from "@/pages/parent-portal";
@@ -180,6 +181,11 @@ function AuthenticatedRouter() {
         <Route path="/parent-engagement-intelligence">
           <ProtectedRoute permission="dashboard.view">
             <ParentEngagementIntelligence />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/student-pulse-ai/analytics">
+          <ProtectedRoute permission="dashboard.view">
+            <StudentPulseAIAnalytics />
           </ProtectedRoute>
         </Route>
         <Route path="/students">

@@ -1,0 +1,263 @@
+Now extend Student Pulse AI by adding a Network Intelligence layer for franchise owners, association heads, and multi-school operators.
+
+The goal is to allow authorised network owners to view retention, attendance, risk, and intervention performance across multiple schools.
+
+IMPORTANT:
+This must be permission-based.
+Single-school owners must only see their own school.
+Network owners must only see schools assigned to their network.
+Do not expose one network’s data to another network.
+
+1. Create network structure if not already present
+
+If the app already has networks/franchises/organisations, reuse the existing structure.
+
+If not, create:
+
+ai_networks
+
+Fields:
+- id
+- network_name
+- owner_user_id
+- created_at
+- updated_at
+
+ai_network_schools
+
+Fields:
+- id
+- network_id
+- school_id
+- created_at
+- updated_at
+
+2. Create page:
+
+Student Pulse Network Intelligence
+
+This page should only be visible to authorised network owners/admins.
+
+3. Network overview dashboard
+
+Show:
+
+- total schools
+- total active students
+- network retention rate
+- total red risk students
+- total amber risk students
+- students recovered this month
+- network upgrade opportunities
+- average attendance frequency
+- intervention success rate
+- schools needing support
+
+4. School comparison table
+
+Show each school with:
+
+- school name
+- active students
+- retention rate
+- red risk students
+- amber risk students
+- recovery rate
+- upgrade opportunities
+- open AI recommendations
+- intervention success rate
+- last briefing date
+- status badge:
+  - Healthy
+  - Watch
+  - Needs Support
+  - Urgent
+
+5. School health scoring
+
+Create a school health score from 0–100.
+
+Suggested scoring:
+
+Start at 100.
+
+Subtract:
+- high red risk percentage
+- declining attendance trend
+- low recovery rate
+- high missed class warnings
+- low engagement score
+- many unresolved AI recommendations
+
+Add:
+- high attendance consistency
+- strong recovery rate
+- good upgrade conversion
+- high parent engagement
+- regular use of AI recommendations
+
+Create or update table:
+
+ai_school_health_scores
+
+Fields:
+- id
+- school_id
+- network_id
+- health_score
+- health_status: healthy, watch, needs_support, urgent
+- red_risk_count
+- amber_risk_count
+- retention_rate
+- recovery_rate
+- upgrade_conversion_rate
+- open_recommendations_count
+- summary
+- calculated_at
+- created_at
+- updated_at
+
+6. Network alerts
+
+Create network-level alerts:
+
+ai_network_alerts
+
+Fields:
+- id
+- network_id
+- school_id
+- alert_type
+Examples:
+  - school_retention_drop
+  - high_risk_students_spike
+  - low_ai_usage
+  - unresolved_recommendations
+  - strong_school_performance
+  - upgrade_conversion_opportunity
+- priority: low, medium, high, urgent
+- title
+- description
+- recommended_action
+- status: new, acknowledged, resolved
+- created_at
+- updated_at
+
+7. Network insights
+
+Generate insights such as:
+
+- “School A has a higher recovery rate than the network average.”
+- “School B has 14 unresolved AI recommendations.”
+- “Discovery retention is strongest at School C.”
+- “Attendance risk increased across 3 schools this month.”
+- “Instructor follow-up tasks outperform SMS-only interventions across the network.”
+
+If OpenAI exists:
+- generate natural-language network insights.
+
+If no OpenAI key exists:
+- use safe template-based insights.
+
+8. Drill-down view
+
+Network owner should be able to click a school and view:
+
+- school health summary
+- retention analytics
+- risk trends
+- AI usage
+- intervention performance
+- open recommendations
+- recent daily briefings
+
+Important:
+Network owner should not automatically get access to private student notes unless role permissions allow it.
+
+9. Network permissions
+
+Roles:
+
+single_school_owner:
+- sees own school only
+
+network_owner:
+- sees assigned schools only
+- sees aggregate student data
+- sees school performance
+- sees school-level alerts
+- limited student detail unless allowed
+
+super_admin:
+- sees all networks and schools
+
+instructor:
+- no network dashboard access
+
+10. Network benchmarking
+
+Add comparison metrics:
+
+- school vs network average retention
+- school vs network average recovery rate
+- school vs network average engagement
+- school vs network average upgrade conversion
+- school vs network average AI recommendation completion
+
+11. Network export
+
+Allow network owners to export:
+
+- school comparison report
+- network retention report
+- risk summary report
+- AI intervention performance report
+
+Formats:
+- CSV
+- PDF if PDF utilities already exist
+
+12. Dashboard cards
+
+Add cards:
+
+- Best Performing School
+- School Needing Most Support
+- Highest Recovery Rate
+- Most At-Risk Students
+- Most Open Recommendations
+- Strongest Upgrade Conversion
+
+13. Activity logging
+
+Create ai_activity_log entries for:
+
+- school health score calculated
+- network alert created
+- network alert acknowledged
+- network report exported
+
+14. Performance
+
+Network dashboards may involve a lot of data.
+
+Please:
+- use aggregated metrics where possible
+- avoid loading all individual student data by default
+- filter by date range
+- cache calculated school health scores if appropriate
+
+15. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables were added
+3. How network permissions work
+4. How to assign schools to a network
+5. How school health score is calculated
+6. How network alerts are created
+7. How school comparison works
+8. How drill-down works
+9. How exports work
+10. How data isolation is enforced
