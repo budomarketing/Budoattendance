@@ -2845,6 +2845,35 @@ export const insertAiOutcomeTrackingSchema = createInsertSchema(aiOutcomeTrackin
 export type InsertAiOutcomeTracking = z.infer<typeof insertAiOutcomeTrackingSchema>;
 export type AiOutcomeTracking = typeof aiOutcomeTracking.$inferSelect;
 
+// Phase 22 — Instructor Intervention Coaching Engine
+export const aiInterventionGuidance = pgTable("ai_intervention_guidance", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  relatedInsightId: varchar("related_insight_id"),
+  relatedPredictionId: varchar("related_prediction_id"),
+  interventionType: text("intervention_type").notNull(),
+  coachingPriority: text("coaching_priority").notNull().default("medium"),
+  recommendedApproach: text("recommended_approach"),
+  inClassStrategy: text("in_class_strategy"),
+  suggestedLanguage: text("suggested_language"),
+  avoidLanguage: text("avoid_language"),
+  instructorFocus: text("instructor_focus"),
+  parentGuidance: text("parent_guidance"),
+  emotionalContext: text("emotional_context"),
+  recommendedNextStep: text("recommended_next_step"),
+  confidenceScore: integer("confidence_score").notNull().default(70),
+  visibility: text("visibility").notNull().default("instructor"),
+  status: text("status").notNull().default("active"),
+  ageGroup: text("age_group"),
+  createdBy: varchar("created_by"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertAiInterventionGuidanceSchema = createInsertSchema(aiInterventionGuidance).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiInterventionGuidance = z.infer<typeof insertAiInterventionGuidanceSchema>;
+export type AiInterventionGuidance = typeof aiInterventionGuidance.$inferSelect;
+
 export const aiLearningMetrics = pgTable("ai_learning_metrics", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   schoolId: varchar("school_id").notNull(),

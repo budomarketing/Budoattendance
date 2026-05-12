@@ -184,6 +184,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: "Quality Control", href: "/student-pulse-ai/quality", icon: Sparkles, permission: "dashboard.view" },
     { name: "AI Training", href: "/student-pulse-ai/training", icon: Sparkles, permission: "dashboard.view" },
     { name: "AI Setup Wizard", href: "/student-pulse-ai/setup", icon: Sparkles, permission: "dashboard.view" },
+    { name: "Instructor Coaching", href: "/student-pulse-ai/coaching", icon: Sparkles, permission: "dashboard.view" },
     { name: "Reports", href: "/reports", icon: FileText, permission: "reports.view", feature: "eligibility_report" },
     { name: "Finance", href: "/finance", icon: PoundSterling, permission: "finance.view" },
     { name: "Cash Payments", href: "/cash-payments", icon: PoundSterling, permission: "finance.view" },

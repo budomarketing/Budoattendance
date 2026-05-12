@@ -17994,6 +17994,102 @@ export async function registerRoutes(
     } catch (e: any) { res.status(400).json({ message: e?.message || "Failed" }); }
   });
 
+  // ===================================================================
+  // Phase 22 — Instructor Intervention Coaching Engine
+  // ===================================================================
+  app.get("/api/ai-pulse/coaching/dashboard", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const role = String(user?.role || "");
+      const { getCoachingDashboard } = await import("./aiInterventionCoaching");
+      const data = await getCoachingDashboard(ownerUserId, role);
+      res.json(data);
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.get("/api/ai-pulse/coaching/list", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const role = String(user?.role || "");
+      const { listGuidance } = await import("./aiInterventionCoaching");
+      const rows = await listGuidance({
+        ownerUserId, role,
+        studentId: req.query.studentId as string,
+        status: req.query.status as string,
+        interventionType: req.query.interventionType as string,
+        priority: req.query.priority as string,
+      });
+      res.json(rows);
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.get("/api/ai-pulse/coaching/before-class", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const role = String(user?.role || "");
+      const { getBeforeClassGuidance } = await import("./aiInterventionCoaching");
+      const rows = await getBeforeClassGuidance({ ownerUserId, role, classId: req.query.classId as string, date: req.query.date as string });
+      res.json(rows);
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.post("/api/ai-pulse/coaching/generate-from-insights", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req) && !isInstructorRole(req)) return res.status(403).json({ message: "Not allowed" });
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const { generateGuidanceFromInsights } = await import("./aiInterventionCoaching");
+      const limit = Math.min(50, Math.max(1, parseInt(req.body?.limit) || 25));
+      const result = await generateGuidanceFromInsights(ownerUserId, limit);
+      res.json(result);
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.post("/api/ai-pulse/coaching/generate-for-student", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const { studentId, insightId, predictionId, insightType, predictionType } = req.body || {};
+      if (!studentId) return res.status(400).json({ message: "studentId required" });
+      const { generateGuidanceForStudent } = await import("./aiInterventionCoaching");
+      const row = await generateGuidanceForStudent({ ownerUserId, studentId, insightId, predictionId, insightType, predictionType, createdBy: user?.id || null });
+      res.json(row);
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.post("/api/ai-pulse/coaching/:id/outcome", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const { outcome, notes } = req.body || {};
+      if (!outcome) return res.status(400).json({ message: "outcome required" });
+      const { recordOutcome } = await import("./aiInterventionCoaching");
+      const result = await recordOutcome({ ownerUserId, guidanceId: req.params.id, outcome, notes, createdBy: user?.id || null });
+      res.json(result);
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.get("/api/ai-pulse/coaching/student/:studentId", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const role = String(user?.role || "");
+      const { listGuidance } = await import("./aiInterventionCoaching");
+      const rows = await listGuidance({ ownerUserId, role, studentId: req.params.studentId, status: "active" });
+      res.json(rows);
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
   app.post("/api/ai-pulse/setup/first-briefing", protectedRoute, async (req, res) => {
     try {
       if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });

@@ -1,0 +1,294 @@
+Now extend Student Pulse AI by adding an Instructor Intervention Coaching Engine.
+
+The goal is to help instructors know HOW to support, coach, motivate, reconnect with, and retain students based on behaviour patterns and AI insights.
+
+IMPORTANT:
+This is instructor coaching support.
+Do not expose internal business analytics.
+Do not expose payment risk details to instructors.
+Do not expose AI scoring mechanics to parents/students.
+This system should provide practical human coaching guidance.
+
+1. Create Intervention Coaching Engine
+
+Create a new module/service:
+
+Instructor Intervention Coaching Engine
+
+This engine should generate instructor coaching recommendations based on:
+
+- student age group
+- programme
+- belt/rank
+- attendance behaviour
+- AI insight type
+- momentum score
+- engagement score
+- prediction type
+- instructor notes
+- parent engagement level if appropriate
+- recent attendance history
+- previous intervention outcomes
+
+2. Create intervention coaching table
+
+Create:
+
+ai_intervention_guidance
+
+Fields:
+- id
+- school_id
+- student_id
+- related_insight_id
+- related_prediction_id
+- intervention_type
+Examples:
+  - attendance_recovery
+  - confidence_boost
+  - grading_encouragement
+  - leadership_encouragement
+  - re_engagement
+  - motivation_support
+  - shy_student_support
+  - teen_retention_support
+  - parent_reassurance
+  - celebration_reinforcement
+
+- coaching_priority:
+  - low
+  - medium
+  - high
+  - urgent
+
+- recommended_approach
+- in_class_strategy
+- suggested_language
+- avoid_language
+- instructor_focus
+- parent_guidance
+- emotional_context
+- recommended_next_step
+- confidence_score
+- visibility:
+  - instructor
+  - owner
+  - admin
+
+- status:
+  - active
+  - completed
+  - ignored
+
+- created_at
+- updated_at
+
+3. Coaching generation logic
+
+Generate coaching guidance depending on situation.
+
+Examples:
+
+Missed class warning:
+- warm reconnection
+- avoid guilt
+- welcome back positively
+- create quick win in class
+
+High attendance risk:
+- personal instructor interaction
+- encourage belonging
+- avoid pressure
+- ask simple supportive questions
+
+Shy child:
+- praise effort not outcome
+- avoid public pressure
+- pair with supportive partner
+- use playful encouragement
+
+Teen disengagement:
+- give responsibility
+- avoid talking down
+- involve leadership/challenge
+- increase ownership
+
+Leadership potential:
+- give assistant role
+- public praise for effort
+- encourage mentoring behaviour
+
+Grading readiness:
+- reinforce confidence
+- clarify next step
+- reduce fear of testing
+
+4. Add intervention guidance to student profile
+
+On Student Pulse section of student profile, add:
+
+Instructor Coaching Guidance
+
+Show:
+- recommended approach
+- what to focus on
+- what to avoid
+- suggested language
+- parent guidance
+- emotional context
+- recommended next step
+
+5. Add “Before Class Guidance”
+
+On Instructor Command Centre, add section:
+
+Before Class, Watch For…
+
+Examples:
+- “Jake is returning after absence. Welcome warmly and avoid drawing attention to missed classes.”
+- “Mia is showing leadership traits. Give her a small helping role.”
+- “Tom may be frustrated with grading progress. Reinforce progress, not perfection.”
+
+6. Add “Suggested Instructor Language”
+
+Provide quick examples instructors can use.
+
+Examples:
+- “Great to have you back.”
+- “You’re improving more than you think.”
+- “Your consistency is making a difference.”
+- “Let’s focus on one small win today.”
+- “You handled that really well.”
+
+7. Add “Avoid Language” section
+
+Examples:
+- avoid guilt language
+- avoid public embarrassment
+- avoid over-correcting shy students
+- avoid pressure-heavy grading language
+- avoid comparing students publicly
+
+8. Emotional context engine
+
+Add internal interpretation examples:
+
+Examples:
+- possible confidence dip
+- possible overwhelm
+- possible boredom
+- fear of failure
+- social discomfort
+- frustration plateau
+- leadership readiness
+- positive momentum
+
+IMPORTANT:
+These are internal coaching interpretations only.
+Do not present them as diagnoses.
+Do not use medical or psychological language.
+
+9. Add intervention outcome tracking
+
+Allow instructors/owners to mark guidance as:
+
+- helpful
+- not helpful
+- student improved
+- student disengaged further
+- confidence improved
+- attendance improved
+- grading confidence improved
+
+Create:
+- ai_activity_log entry
+- ai_outcome_tracking entry if appropriate
+
+10. Add intervention templates by age group
+
+Tailor guidance for:
+
+- Ninjas (4–6)
+- Juniors (7–9)
+- Teens (10–15)
+- Adults (16+)
+
+Examples:
+
+Ninjas:
+- playful
+- visual
+- encouragement-based
+
+Juniors:
+- confidence + achievement
+
+Teens:
+- autonomy + respect + challenge
+
+Adults:
+- progress + belonging + personal goals
+
+11. Add OpenAI support if available
+
+If OpenAI exists:
+- generate more natural coaching guidance.
+
+If no OpenAI key exists:
+- use structured template logic.
+
+Do not break if no OpenAI key exists.
+
+12. Permissions
+
+Instructor:
+- can view intervention guidance
+- can mark outcomes
+- can add coaching notes
+
+Owner/admin:
+- full visibility
+- analytics
+- intervention performance
+- coaching effectiveness
+
+Parents/students:
+- no direct access
+
+13. Dashboard updates
+
+Add cards:
+- Students Needing Instructor Attention
+- Confidence Support Opportunities
+- Leadership Opportunities
+- Re-Engagement Priorities
+- Grading Confidence Watch
+
+14. Safety rules
+
+Do NOT:
+- make psychological diagnoses
+- shame students
+- encourage manipulative tactics
+- expose internal AI reasoning to students/parents
+- replace instructor judgement
+
+Every recommendation should:
+- support positive coaching
+- support retention
+- support confidence
+- support healthy instructor behaviour
+
+15. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables were added
+3. How coaching guidance is generated
+4. How age-group guidance differs
+5. How instructor-safe permissions work
+6. How intervention outcomes are tracked
+7. How “Before Class Guidance” works
+8. How “Avoid Language” guidance works
+9. What happens if no OpenAI key exists

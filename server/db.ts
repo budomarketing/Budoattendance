@@ -454,6 +454,38 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS setup_completed_at TEXT`);
     await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS setup_completed_by VARCHAR`);
     console.log("AI Pulse phase 21 columns ensured");
+
+    // Phase 22 — Instructor Intervention Coaching Engine
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_intervention_guidance (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        student_id VARCHAR NOT NULL,
+        related_insight_id VARCHAR,
+        related_prediction_id VARCHAR,
+        intervention_type TEXT NOT NULL,
+        coaching_priority TEXT NOT NULL DEFAULT 'medium',
+        recommended_approach TEXT,
+        in_class_strategy TEXT,
+        suggested_language TEXT,
+        avoid_language TEXT,
+        instructor_focus TEXT,
+        parent_guidance TEXT,
+        emotional_context TEXT,
+        recommended_next_step TEXT,
+        confidence_score INTEGER NOT NULL DEFAULT 70,
+        visibility TEXT NOT NULL DEFAULT 'instructor',
+        status TEXT NOT NULL DEFAULT 'active',
+        age_group TEXT,
+        created_by VARCHAR,
+        created_at TEXT DEFAULT now(),
+        updated_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_intervention_school_idx ON ai_intervention_guidance(school_id, status)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_intervention_student_idx ON ai_intervention_guidance(school_id, student_id)`);
+    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ai_intervention_active_insight_uniq ON ai_intervention_guidance(school_id, related_insight_id) WHERE status = 'active' AND related_insight_id IS NOT NULL`);
+    console.log("AI Pulse phase 22 tables ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }
