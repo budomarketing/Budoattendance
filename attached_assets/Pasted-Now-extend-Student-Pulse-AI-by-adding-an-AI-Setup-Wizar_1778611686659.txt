@@ -1,0 +1,232 @@
+Now extend Student Pulse AI by adding an AI Setup Wizard for school owners.
+
+The goal is to make Student Pulse AI easy to activate, configure, understand, and trust.
+
+IMPORTANT:
+This wizard should guide the school owner safely.
+Do not turn on live automations automatically.
+Do not enable autopilot automatically.
+The wizard should recommend settings, but the owner must confirm.
+
+1. Create page:
+
+Student Pulse AI Setup Wizard
+
+Owner/admin only.
+
+2. Wizard steps
+
+Step 1: Welcome
+Explain:
+- Student Pulse AI watches student behaviour
+- helps spot retention risks
+- suggests follow-ups
+- can later connect to automations safely
+
+Button:
+Start Setup
+
+Step 2: Choose Starting Mode
+Options:
+- WATCH mode recommended
+- SUGGEST mode optional
+- OFF mode
+
+Default recommendation:
+WATCH mode
+
+Helper:
+“Start in Watch Mode first so you can see what the AI notices before approving actions.”
+
+Step 3: Choose Safety Level
+Options:
+- Conservative
+- Balanced
+- Proactive
+
+Default:
+Conservative
+
+Helper:
+“Conservative creates fewer alerts while you test the system.”
+
+Step 4: Choose Communication Style
+Options:
+- Friendly supportive
+- Professional direct
+- Motivational
+- Parent focused
+- Student focused
+
+Default:
+Friendly supportive
+
+Step 5: Choose Allowed Suggestions
+
+Checkboxes:
+- Internal instructor tasks
+- Celebration messages
+- Grading readiness reminders
+- Missed class check-ins
+- Attendance risk alerts
+- Parent progress updates
+- Upgrade opportunity alerts
+- Payment risk alerts
+
+Default enabled:
+- Internal instructor tasks
+- Celebration messages
+- Grading readiness reminders
+- Missed class check-ins
+
+Default disabled:
+- Payment risk alerts
+- Upgrade opportunity alerts
+
+Step 6: Confidence Threshold Preset
+
+Options:
+- Safe Start
+- Balanced
+- More Active
+
+Safe Start:
+higher thresholds
+
+Balanced:
+standard thresholds
+
+More Active:
+lower thresholds but never below 50
+
+Step 7: Dry Run Preview
+
+Show:
+“What Student Pulse AI would have flagged using these settings.”
+
+Preview:
+- number of students at risk
+- missed class warnings
+- grading ready students
+- celebration moments
+- upgrade opportunities
+- suggested tasks
+
+No records should be created yet unless owner clicks Finish Setup.
+
+Step 8: Confirm Setup
+
+Show summary:
+- mode
+- safety level
+- message tone
+- enabled suggestions
+- threshold preset
+- live webhook sending: OFF
+- autopilot: OFF
+
+Owner must click:
+Finish Setup
+
+3. Save settings
+
+When Finish Setup is clicked:
+
+- update ai_settings
+- update ai_school_preferences
+- create ai_activity_log entry:
+  “Student Pulse AI setup completed”
+- mark onboarding completed
+
+Add to ai_settings:
+- setup_completed: boolean
+- setup_completed_at
+- setup_completed_by
+
+4. First briefing prompt
+
+After setup is complete, show:
+
+“Would you like to generate your first Student Pulse AI briefing?”
+
+Button:
+Generate First Briefing
+
+If clicked:
+- run existing Daily Briefing generator
+- do not send externally
+
+5. First score calculation
+
+After setup completion, allow:
+
+Button:
+Calculate First Student Scores
+
+If clicked:
+- run score calculation for school
+- create activity log
+
+6. Wizard access rules
+
+If setup_completed is false:
+- show setup prompt on Student Pulse AI dashboard
+
+If setup_completed is true:
+- show link:
+“Revisit Setup Wizard”
+
+Do not force completed schools through setup again.
+
+7. Recommended defaults
+
+For new schools, use:
+
+mode: WATCH
+safety_level: conservative
+message_tone: friendly_supportive
+dry_run_enabled: true
+allow_live_webhook_sending: false
+autopilot_enabled: false
+autopilot_mode: disabled
+
+8. UX requirements
+
+Use simple language for non-technical school owners.
+
+Avoid terms like:
+- model
+- inference
+- payload
+- webhook
+- threshold engineering
+
+Use language like:
+- “how careful should the AI be?”
+- “what should the AI suggest?”
+- “how should messages sound?”
+- “preview before switching on”
+
+9. Safety reminders
+
+Throughout the wizard, make clear:
+
+- nothing is sent automatically
+- live automations are off
+- autopilot is off
+- owner remains in control
+- AI is assisting, not replacing judgement
+
+10. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database fields were added
+3. How to open the setup wizard
+4. How settings are saved
+5. How dry run preview works
+6. How first briefing generation works
+7. How first score calculation works
+8. How setup_completed is handled
+9. How live automations and autopilot remain off by default

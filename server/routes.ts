@@ -93,6 +93,7 @@ import { calculateReadinessForOwner, getReadinessForOwner, LOW_RISK_AUTOMATION_C
 import { evaluateAutopilotEligibility, evaluateAndLogQueue, getAutopilotQueue, manualOverride as autopilotManualOverride, resumeAutopilot, checkAndApplySafetyPause, DEFAULT_ALLOWED_AUTOPILOT_EVENT_TYPES, PERMANENTLY_DISALLOWED_EVENT_TYPES } from "./aiAutopilot";
 import { aiAutopilotLogs, aiSettings as aiSettingsTable, aiQualityReviews } from "@shared/schema";
 import { createQualityReview, getQualityDashboard, getSafetyStatusBadge, listQualityReviews, REVIEW_TYPES, RATINGS, ISSUE_CATEGORIES } from "./aiQualityControl";
+import { getPreferences, upsertPreferences, saveTrainingExample, getTrainingObservations, listTrainingExamples, regenerateStyleSummary, FOLLOW_UP_STYLES, PARENT_LANGUAGE_STYLES, STUDENT_LANGUAGE_STYLES, CALL_TO_ACTION_STYLES, SENSITIVITY_LEVELS } from "./aiTraining";
 import { aiSchoolHealthScores, aiNetworkAlerts } from "@shared/schema";
 import {
   generateMessageForSuggestion,
@@ -17912,6 +17913,63 @@ export async function registerRoutes(
   app.get("/api/ai-pulse/quality/options", protectedRoute, async (req, res) => {
     if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
     res.json({ reviewTypes: REVIEW_TYPES, ratings: RATINGS, issueCategories: ISSUE_CATEGORIES });
+  });
+
+  // ===================================================================
+  // Phase 20 — AI Training & School Preference System (owner/admin only)
+  // ===================================================================
+  app.get("/api/ai-pulse/training/preferences", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const prefs = await getPreferences(ownerUserId);
+      res.json({ preferences: prefs, options: { followUpStyles: FOLLOW_UP_STYLES, parentLanguageStyles: PARENT_LANGUAGE_STYLES, studentLanguageStyles: STUDENT_LANGUAGE_STYLES, callToActionStyles: CALL_TO_ACTION_STYLES, sensitivityLevels: SENSITIVITY_LEVELS } });
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.patch("/api/ai-pulse/training/preferences", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const prefs = await upsertPreferences({ schoolId: ownerUserId, reviewedBy: (req.user as any)?.id || null, data: req.body || {} });
+      res.json({ preferences: prefs });
+    } catch (e: any) { res.status(400).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.post("/api/ai-pulse/training/style-summary/regenerate", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const summary = await regenerateStyleSummary(ownerUserId);
+      res.json({ schoolStyleSummary: summary });
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.post("/api/ai-pulse/training/examples", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const { originalMessage, editedMessage, insightType, actionType, messageTone, channel } = req.body || {};
+      const result = await saveTrainingExample({ schoolId: ownerUserId, createdBy: (req.user as any)?.id || null, originalMessage, editedMessage, insightType, actionType, messageTone, channel });
+      res.json(result);
+    } catch (e: any) { res.status(400).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.get("/api/ai-pulse/training/examples", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const limit = Math.min(500, Number(req.query.limit) || 100);
+      res.json({ examples: await listTrainingExamples(ownerUserId, limit) });
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.get("/api/ai-pulse/training/observations", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      res.json({ observations: await getTrainingObservations(ownerUserId) });
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
   });
 
   app.patch("/api/ai-pulse/suggestions/:id", protectedRoute, async (req, res) => {

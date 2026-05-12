@@ -303,11 +303,20 @@ export async function generateMessageForSuggestion(opts: {
 
   const ctx = await buildContextForSuggestion(ownerUserId, insight);
 
+  // Phase 20 — apply school AI training preferences as a post-process step
+  const { getPreferences, applyPreferencesToMessage } = await import("./aiTraining");
+  const prefs = await getPreferences(ownerUserId);
+
   if (process.env.OPENAI_API_KEY) {
     try {
       const aiMessage = await tryOpenAIGenerate(ctx, channel, tone);
       if (aiMessage) {
-        return { ...aiMessage, channel, tone };
+        return {
+          ...aiMessage,
+          body: applyPreferencesToMessage(aiMessage.body, prefs),
+          channel,
+          tone,
+        };
       }
     } catch {
       // fall through to template — never break the app
@@ -315,7 +324,7 @@ export async function generateMessageForSuggestion(opts: {
   }
 
   const tpl = generateTemplateMessage(ctx, channel, tone);
-  return { ...tpl, channel, tone };
+  return { ...tpl, body: applyPreferencesToMessage(tpl.body, prefs), channel, tone };
 }
 
 function defaultChannelFor(insightType: string): MessageChannel {

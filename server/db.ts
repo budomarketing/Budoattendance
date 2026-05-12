@@ -410,6 +410,44 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     await pool.query(`CREATE INDEX IF NOT EXISTS ai_quality_reviews_school_idx ON ai_quality_reviews(school_id, created_at)`);
     await pool.query(`CREATE INDEX IF NOT EXISTS ai_quality_reviews_type_idx ON ai_quality_reviews(school_id, review_type)`);
     console.log("AI Pulse phase 19 tables ensured");
+
+    // Phase 20 — AI Training & School Preference System
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_school_preferences (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL UNIQUE,
+        preferred_message_tone TEXT DEFAULT 'friendly_supportive',
+        preferred_follow_up_style TEXT DEFAULT 'balanced',
+        preferred_parent_language_style TEXT DEFAULT 'warm_family_focused',
+        preferred_student_language_style TEXT DEFAULT 'encouraging',
+        avoid_phrases_json TEXT,
+        preferred_phrases_json TEXT,
+        preferred_call_to_action_style TEXT DEFAULT 'reassurance_first',
+        sensitivity_level TEXT DEFAULT 'balanced',
+        owner_notes TEXT,
+        school_style_summary TEXT,
+        created_at TEXT DEFAULT now(),
+        updated_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`ALTER TABLE ai_school_preferences ADD COLUMN IF NOT EXISTS school_style_summary TEXT`);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_message_training_examples (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        original_message TEXT NOT NULL,
+        edited_message TEXT NOT NULL,
+        insight_type TEXT,
+        action_type TEXT,
+        message_tone TEXT,
+        channel TEXT,
+        training_summary TEXT,
+        created_by VARCHAR,
+        created_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_msg_training_school_idx ON ai_message_training_examples(school_id, created_at)`);
+    console.log("AI Pulse phase 20 tables ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }

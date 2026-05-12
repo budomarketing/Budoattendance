@@ -2585,6 +2585,44 @@ export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ i
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
 
+// Phase 20 — AI Training & School Preference System
+export const aiSchoolPreferences = pgTable("ai_school_preferences", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull().unique(),
+  preferredMessageTone: text("preferred_message_tone").default("friendly_supportive"),
+  preferredFollowUpStyle: text("preferred_follow_up_style").default("balanced"), // soft_supportive | balanced | direct
+  preferredParentLanguageStyle: text("preferred_parent_language_style").default("warm_family_focused"), // warm_family_focused | professional | motivational | simple_plain_english
+  preferredStudentLanguageStyle: text("preferred_student_language_style").default("encouraging"), // encouraging | disciplined | fun | leadership_focused
+  avoidPhrasesJson: text("avoid_phrases_json"),
+  preferredPhrasesJson: text("preferred_phrases_json"),
+  preferredCallToActionStyle: text("preferred_call_to_action_style").default("reassurance_first"), // question_based | direct_booking | reassurance_first | instructor_led
+  sensitivityLevel: text("sensitivity_level").default("balanced"), // conservative | balanced | proactive
+  ownerNotes: text("owner_notes"),
+  schoolStyleSummary: text("school_style_summary"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertAiSchoolPreferencesSchema = createInsertSchema(aiSchoolPreferences).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiSchoolPreferences = z.infer<typeof insertAiSchoolPreferencesSchema>;
+export type AiSchoolPreferences = typeof aiSchoolPreferences.$inferSelect;
+
+export const aiMessageTrainingExamples = pgTable("ai_message_training_examples", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  originalMessage: text("original_message").notNull(),
+  editedMessage: text("edited_message").notNull(),
+  insightType: text("insight_type"),
+  actionType: text("action_type"),
+  messageTone: text("message_tone"),
+  channel: text("channel"),
+  trainingSummary: text("training_summary"),
+  createdBy: varchar("created_by"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+export const insertAiMessageTrainingExampleSchema = createInsertSchema(aiMessageTrainingExamples).omit({ id: true, createdAt: true });
+export type InsertAiMessageTrainingExample = z.infer<typeof insertAiMessageTrainingExampleSchema>;
+export type AiMessageTrainingExample = typeof aiMessageTrainingExamples.$inferSelect;
+
 // Phase 19 — AI Quality Control & Safety Review Centre
 export const aiQualityReviews = pgTable("ai_quality_reviews", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
