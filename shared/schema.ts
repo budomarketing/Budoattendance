@@ -2568,6 +2568,40 @@ export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ i
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
 
+// Phase 9 — AI Daily Briefing for school owners
+export const aiDailyBriefings = pgTable("ai_daily_briefings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  briefingDate: text("briefing_date").notNull(), // YYYY-MM-DD
+  totalStudentsChecked: integer("total_students_checked").notNull().default(0),
+  redRiskCount: integer("red_risk_count").notNull().default(0),
+  amberRiskCount: integer("amber_risk_count").notNull().default(0),
+  greenCount: integer("green_count").notNull().default(0),
+  missedClassWarnings: integer("missed_class_warnings").notNull().default(0),
+  attendanceRiskAlerts: integer("attendance_risk_alerts").notNull().default(0),
+  upgradeOpportunities: integer("upgrade_opportunities").notNull().default(0),
+  gradingReadyStudents: integer("grading_ready_students").notNull().default(0),
+  celebrationMoments: integer("celebration_moments").notNull().default(0),
+  paymentRiskAlerts: integer("payment_risk_alerts").notNull().default(0),
+  parentEngagementAlerts: integer("parent_engagement_alerts").notNull().default(0),
+  automationEventsAwaiting: integer("automation_events_awaiting").notNull().default(0),
+  failedEventsCount: integer("failed_events_count").notNull().default(0),
+  suggestionsAwaitingApproval: integer("suggestions_awaiting_approval").notNull().default(0),
+  summaryText: text("summary_text"),
+  summaryGenerator: text("summary_generator").notNull().default("template"), // template | openai
+  topPrioritiesJson: text("top_priorities_json"), // JSON: array of priority objects
+  recommendedActionsJson: text("recommended_actions_json"), // JSON: array of action strings
+  mode: text("mode").notNull().default("watch"), // mode at time of generation
+  generatedBy: varchar("generated_by"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+}, (table) => [
+  unique("ai_daily_briefings_unique_per_day").on(table.schoolId, table.briefingDate),
+]);
+export const insertAiDailyBriefingSchema = createInsertSchema(aiDailyBriefings).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiDailyBriefing = z.infer<typeof insertAiDailyBriefingSchema>;
+export type AiDailyBriefing = typeof aiDailyBriefings.$inferSelect;
+
 export const aiStudentScores = pgTable("ai_student_scores", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(), // Owner (tenant) — equivalent to school_id

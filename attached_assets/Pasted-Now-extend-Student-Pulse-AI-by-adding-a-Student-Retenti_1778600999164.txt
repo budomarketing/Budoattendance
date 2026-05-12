@@ -1,0 +1,184 @@
+Now extend Student Pulse AI by adding a Student Retention Timeline.
+
+The goal is to give school owners and instructors a clear student-by-student history of attendance, risk, progress, messages, and AI recommendations.
+
+IMPORTANT:
+Do not send external messages from this phase.
+This is visibility and intelligence only.
+
+1. Create Student Retention Timeline
+
+Add a section to each student profile called:
+
+Student Pulse Timeline
+
+This should show a chronological timeline of:
+
+- attendance events
+- missed class warnings
+- AI insights created
+- AI score changes
+- suggested actions
+- owner approvals
+- ignored actions
+- internal tasks created
+- internal tasks completed
+- grading readiness
+- upgrade opportunities
+- celebration moments
+- webhook events prepared
+- webhook events sent or failed
+- message drafts generated
+- message drafts approved
+
+2. Create timeline table if needed
+
+Create:
+
+ai_student_timeline_events
+
+Fields:
+- id
+- school_id
+- student_id
+- event_type
+- event_title
+- event_description
+- related_insight_id
+- related_action_suggestion_id
+- related_automation_event_id
+- related_task_id
+- related_score_id
+- priority
+- visibility: owner, instructor, admin
+- created_by
+- event_date
+- created_at
+
+3. Auto-create timeline events
+
+Whenever any of these happen, add a timeline event:
+
+- AI insight created
+- AI score calculated
+- suggested action created
+- action approved
+- action edited
+- action ignored
+- task created
+- task completed
+- message generated
+- message edited
+- message approved
+- automation event prepared
+- webhook sent
+- webhook failed
+- daily briefing priority created
+
+4. Timeline UI
+
+Display:
+
+- newest first
+- filter by event type
+- filter by priority
+- filter by date range
+- filter by visibility
+
+Each timeline item should show:
+
+- date/time
+- event title
+- short description
+- priority badge
+- related action button if available
+
+Example:
+
+High Risk Alert Created  
+Jake has not attended for 21 days. Instructor follow-up recommended.  
+Priority: High  
+Button: View Insight
+
+5. Student profile summary card
+
+On the student profile, add:
+
+Student Pulse Summary
+
+Show:
+
+- Retention Risk Score
+- Risk Level
+- Momentum Score
+- Upgrade Opportunity Score
+- Engagement Score
+- Last AI Insight
+- Last Recommended Action
+- Last Attendance Date
+- Current AI Status
+
+6. Instructor-safe view
+
+Some timeline items should be visible to instructors, but not all.
+
+Instructor visible:
+- attendance concerns
+- tasks
+- grading readiness
+- celebration moments
+- student progress notes
+
+Owner/admin only:
+- payment risk
+- webhook logs
+- automation payloads
+- business upgrade opportunities
+- internal AI settings
+- confidence logic details
+
+7. Add manual timeline notes
+
+Allow owner/instructor to add a manual note to the Student Pulse Timeline.
+
+Fields:
+- note title
+- note body
+- visibility
+- priority
+- created_by
+
+This should also create an ai_activity_log entry.
+
+8. Timeline from activity log
+
+If possible, reuse ai_activity_log data to populate existing history.
+
+If not, create timeline events going forward only.
+
+Do not duplicate timeline events if the same activity is logged multiple times.
+
+9. AI mode rules
+
+OFF mode:
+- do not create new AI-generated timeline events
+- still show existing timeline history
+
+WATCH mode:
+- create insight and score timeline events only
+
+SUGGEST mode:
+- create full timeline events including actions, approvals, messages, and automation queue activity
+
+10. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables were added
+3. How to view a student timeline
+4. How to confirm timeline events are created
+5. How to add a manual timeline note
+6. How instructor visibility works
+7. How owner/admin visibility works
+8. How OFF, WATCH, and SUGGEST modes affect timeline creation

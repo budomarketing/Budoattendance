@@ -17,6 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import {
   Sparkles, AlertTriangle, TrendingUp, Trophy, GraduationCap, Activity,
   Loader2, Eye, ScanSearch, Power, Filter, X, ClipboardList, Gauge, RefreshCw,
+  Newspaper,
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { apiRequest } from "@/lib/queryClient";
@@ -435,6 +436,18 @@ export default function StudentPulseAI() {
                 <Gauge className="h-6 w-6 text-amber-500" />
               </div>
               <p className="text-xs text-amber-600 mt-2">View in Queue →</p>
+            </div>
+          </Link>
+          <Link href="/student-pulse-ai/daily-briefing" className="block">
+            <div className="border rounded-lg p-4 hover:bg-muted/40 transition-colors cursor-pointer h-full" data-testid="card-daily-briefing">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Today's Daily Briefing</p>
+                  <p className="text-sm font-semibold mt-1" data-testid="text-briefing-status">Open daily summary</p>
+                </div>
+                <Newspaper className="h-6 w-6 text-purple-500" />
+              </div>
+              <p className="text-xs text-purple-600 mt-2">Generate &amp; view →</p>
             </div>
           </Link>
           <Link href="/student-pulse-ai/suggested-messages" className="block">

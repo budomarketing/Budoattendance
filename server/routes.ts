@@ -72,7 +72,9 @@ import {
   aiWebhookLogs,
   aiWorkflowMappings,
   aiMessageVersions,
+  aiDailyBriefings,
 } from "@shared/schema";
+import { generateDailyBriefing, parseBriefingPriorities, parseBriefingActions } from "./aiDailyBriefingGenerator";
 import {
   generateMessageForSuggestion,
   VALID_MESSAGE_TONES,
@@ -16788,6 +16790,93 @@ export async function registerRoutes(
       res.json(versions.map((v) => ({ ...v, messageExplanation: isOwner ? v.messageExplanation : null })));
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load versions" });
+    }
+  });
+
+  // ===== Phase 9: AI Daily Briefing =====
+
+  function todayDate(): string { return new Date().toISOString().slice(0, 10); }
+
+  function serializeBriefing(b: any) {
+    if (!b) return null;
+    return {
+      ...b,
+      topPriorities: parseBriefingPriorities(b),
+      recommendedActions: parseBriefingActions(b),
+    };
+  }
+
+  // POST /api/ai-pulse/daily-briefing/generate — generates today's briefing
+  app.post("/api/ai-pulse/daily-briefing/generate", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      if (settings.mode === "off") {
+        return res.status(400).json({
+          message: "Student Pulse AI is currently turned off. Turn on Watch or Suggest mode to generate a briefing.",
+          mode: "off",
+        });
+      }
+      // If not OFF, refresh latest scores so the briefing reflects current state
+      try {
+        const scoring = await import("./aiScoring");
+        if (typeof scoring.calculateScoresForOwner === "function") {
+          await scoring.calculateScoresForOwner(ownerUserId);
+        }
+      } catch {
+        // scoring is best-effort — never fail the briefing
+      }
+      const result = await generateDailyBriefing({ ownerUserId, generatedBy: user?.id || null });
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        action: "daily_briefing_generated",
+        details: `Daily briefing generated (mode=${settings.mode}, generator=${result.briefing.summaryGenerator}, students=${result.briefing.totalStudentsChecked}).`,
+        createdBy: user?.id || null,
+      });
+      res.json(serializeBriefing(result.briefing));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to generate briefing" });
+    }
+  });
+
+  // GET /api/ai-pulse/daily-briefing/today — today's briefing if it exists
+  app.get("/api/ai-pulse/daily-briefing/today", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const [briefing] = await db.select().from(aiDailyBriefings)
+        .where(and(eq(aiDailyBriefings.schoolId, ownerUserId), eq(aiDailyBriefings.briefingDate, todayDate())));
+      res.json(serializeBriefing(briefing));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load briefing" });
+    }
+  });
+
+  // GET /api/ai-pulse/daily-briefing/history — list briefings (most recent first)
+  app.get("/api/ai-pulse/daily-briefing/history", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const limit = Math.min(parseInt((req.query.limit as string) || "30", 10) || 30, 100);
+      const rows = await db.select().from(aiDailyBriefings)
+        .where(eq(aiDailyBriefings.schoolId, ownerUserId))
+        .orderBy(descOrder(aiDailyBriefings.briefingDate))
+        .limit(limit);
+      res.json(rows.map(serializeBriefing));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load briefing history" });
+    }
+  });
+
+  // GET /api/ai-pulse/daily-briefing/:id — single briefing (tenant-scoped)
+  app.get("/api/ai-pulse/daily-briefing/:id", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const [briefing] = await db.select().from(aiDailyBriefings)
+        .where(and(eq(aiDailyBriefings.id, req.params.id), eq(aiDailyBriefings.schoolId, ownerUserId)));
+      if (!briefing) return res.status(404).json({ message: "Briefing not found" });
+      res.json(serializeBriefing(briefing));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load briefing" });
     }
   });
 

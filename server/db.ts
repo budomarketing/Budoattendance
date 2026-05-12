@@ -59,6 +59,72 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     await pool.query(`CREATE INDEX IF NOT EXISTS cash_payments_student_id_idx ON cash_payments(student_id)`);
     await pool.query(`CREATE INDEX IF NOT EXISTS cash_payments_status_idx ON cash_payments(status)`);
     console.log("Cash payments table ensured");
+
+    // Phase 8 — AI message personalisation columns
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS message_tone TEXT NOT NULL DEFAULT 'friendly_supportive'`);
+    await pool.query(`ALTER TABLE ai_action_suggestions ADD COLUMN IF NOT EXISTS message_tone TEXT`);
+    await pool.query(`ALTER TABLE ai_action_suggestions ADD COLUMN IF NOT EXISTS message_channel TEXT`);
+    await pool.query(`ALTER TABLE ai_action_suggestions ADD COLUMN IF NOT EXISTS ai_generated_message TEXT`);
+    await pool.query(`ALTER TABLE ai_action_suggestions ADD COLUMN IF NOT EXISTS edited_message TEXT`);
+    await pool.query(`ALTER TABLE ai_action_suggestions ADD COLUMN IF NOT EXISTS final_message TEXT`);
+    await pool.query(`ALTER TABLE ai_action_suggestions ADD COLUMN IF NOT EXISTS message_status TEXT NOT NULL DEFAULT 'draft'`);
+    await pool.query(`ALTER TABLE ai_action_suggestions ADD COLUMN IF NOT EXISTS message_explanation TEXT`);
+    await pool.query(`ALTER TABLE ai_action_suggestions ADD COLUMN IF NOT EXISTS message_generator TEXT`);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_message_versions (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        student_id VARCHAR,
+        action_suggestion_id VARCHAR NOT NULL,
+        insight_id VARCHAR,
+        message_channel TEXT,
+        message_tone TEXT,
+        message_body TEXT NOT NULL,
+        message_explanation TEXT,
+        version_number INTEGER NOT NULL DEFAULT 1,
+        generated_by TEXT NOT NULL DEFAULT 'ai',
+        generator TEXT,
+        created_by VARCHAR,
+        created_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_message_versions_school_idx ON ai_message_versions(school_id)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_message_versions_suggestion_idx ON ai_message_versions(action_suggestion_id)`);
+
+    // Phase 9 — AI Daily Briefings
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_daily_briefings (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        briefing_date TEXT NOT NULL,
+        total_students_checked INTEGER NOT NULL DEFAULT 0,
+        red_risk_count INTEGER NOT NULL DEFAULT 0,
+        amber_risk_count INTEGER NOT NULL DEFAULT 0,
+        green_count INTEGER NOT NULL DEFAULT 0,
+        missed_class_warnings INTEGER NOT NULL DEFAULT 0,
+        attendance_risk_alerts INTEGER NOT NULL DEFAULT 0,
+        upgrade_opportunities INTEGER NOT NULL DEFAULT 0,
+        grading_ready_students INTEGER NOT NULL DEFAULT 0,
+        celebration_moments INTEGER NOT NULL DEFAULT 0,
+        payment_risk_alerts INTEGER NOT NULL DEFAULT 0,
+        parent_engagement_alerts INTEGER NOT NULL DEFAULT 0,
+        automation_events_awaiting INTEGER NOT NULL DEFAULT 0,
+        failed_events_count INTEGER NOT NULL DEFAULT 0,
+        suggestions_awaiting_approval INTEGER NOT NULL DEFAULT 0,
+        summary_text TEXT,
+        summary_generator TEXT NOT NULL DEFAULT 'template',
+        top_priorities_json TEXT,
+        recommended_actions_json TEXT,
+        mode TEXT NOT NULL DEFAULT 'watch',
+        generated_by VARCHAR,
+        created_at TEXT DEFAULT now(),
+        updated_at TEXT DEFAULT now(),
+        CONSTRAINT ai_daily_briefings_unique_per_day UNIQUE (school_id, briefing_date)
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_daily_briefings_school_idx ON ai_daily_briefings(school_id)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_daily_briefings_date_idx ON ai_daily_briefings(briefing_date)`);
+    console.log("AI Pulse phase 8/9 tables ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }
