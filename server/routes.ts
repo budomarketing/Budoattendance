@@ -69,6 +69,7 @@ import {
   aiStudentScores,
   aiExternalConnections,
   aiAutomationEvents,
+  aiWebhookLogs,
 } from "@shared/schema";
 import { calculateScoreForStudent, calculateScoresForOwner } from "./aiScoring";
 import type { FranchiseGroup } from "@shared/schema";
@@ -84,7 +85,7 @@ import { requireActiveAccess } from "./middleware/accessControl";
 import { sendStaffCredentialsEmail, sendAppInviteEmail, sendAppLinkEmail, sendCustomEmail } from "./email";
 import { runScanForOwner } from "./aiPulse";
 import { getTemplate as getAiTemplate } from "./aiTemplates";
-import { encryptApiKey, decryptApiKey, maskApiKey, buildEventPayload, createDraftAutomationEvent } from "./aiAutomation";
+import { encryptApiKey, decryptApiKey, maskApiKey, maskWebhookUrl, formatPayloadForProvider, buildEventPayload, createDraftAutomationEvent } from "./aiAutomation";
 
 // Helper to get userId from authenticated request
 // For staff members, returns the ownerId (the owner whose data they should access)
@@ -15094,6 +15095,7 @@ export async function registerRoutes(
         "allowUpgradeSuggestions", "allowPaymentRiskSuggestions",
         "allowGradingReadinessSuggestions", "allowCelebrationSuggestions",
         "dryRunEnabled",
+        "allowLiveWebhookSending",
       ];
       for (const key of boolKeys) {
         if (body[key] !== undefined) {
@@ -15804,10 +15806,14 @@ export async function registerRoutes(
       const ownerUserId = getUserId(req);
       const { status, providerName } = req.query as Record<string, string>;
       const conditions: any[] = [eq(aiAutomationEvents.schoolId, ownerUserId)];
-      if (status && ["draft", "queued", "test_sent", "failed", "cancelled"].includes(status)) {
+      const { eventType, fromDate, toDate } = req.query as Record<string, string>;
+      if (status && ["draft", "queued", "ready_to_send", "test_sent", "sent", "failed", "live_failed", "cancelled"].includes(status)) {
         conditions.push(eq(aiAutomationEvents.status, status));
       }
       if (providerName) conditions.push(eq(aiAutomationEvents.providerName, providerName));
+      if (eventType) conditions.push(eq(aiAutomationEvents.eventType, eventType));
+      if (fromDate) conditions.push(sql`${aiAutomationEvents.createdAt} >= ${fromDate}`);
+      if (toDate) conditions.push(sql`${aiAutomationEvents.createdAt} <= ${toDate}`);
       const rows = await db.select({
         event: aiAutomationEvents,
         studentFirstName: students.firstName,
@@ -15839,6 +15845,216 @@ export async function registerRoutes(
       res.json({ ...event, payload });
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load event" });
+    }
+  });
+
+  // POST /api/ai-pulse/automation-events/:id/mark-ready — draft → ready_to_send
+  app.post("/api/ai-pulse/automation-events/:id/mark-ready", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      if (settings.mode !== "suggest") return res.status(403).json({ message: "Only available in SUGGEST mode." });
+
+      const [event] = await db.select().from(aiAutomationEvents)
+        .where(and(eq(aiAutomationEvents.id, req.params.id), eq(aiAutomationEvents.schoolId, ownerUserId)));
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      if (event.status !== "draft") return res.status(400).json({ message: `Cannot mark ${event.status} event as ready.` });
+
+      // Require enabled connection with test_mode = false
+      const enabledConns = await db.select().from(aiExternalConnections)
+        .where(and(eq(aiExternalConnections.schoolId, ownerUserId), eq(aiExternalConnections.isEnabled, 1)));
+      const liveConn = enabledConns.find((c) => c.providerName === event.providerName && c.testMode === 0)
+        || enabledConns.find((c) => c.testMode === 0);
+      if (!liveConn) return res.status(400).json({ message: "An enabled live connection (test_mode OFF) is required." });
+
+      // Require approved suggestion (strict: must exist and be approved)
+      if (!event.actionSuggestionId) {
+        return res.status(400).json({ message: "This event has no linked action suggestion to approve." });
+      }
+      const [sugg] = await db.select().from(aiActionSuggestions)
+        .where(and(eq(aiActionSuggestions.id, event.actionSuggestionId), eq(aiActionSuggestions.userId, ownerUserId)));
+      if (!sugg || sugg.approvalStatus !== "approved") {
+        return res.status(400).json({ message: "Related action must be approved first." });
+      }
+
+      const [updated] = await db.update(aiAutomationEvents)
+        .set({ status: "ready_to_send", updatedAt: new Date().toISOString() })
+        .where(and(eq(aiAutomationEvents.id, event.id), eq(aiAutomationEvents.schoolId, ownerUserId)))
+        .returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: event.studentId,
+        insightId: event.insightId,
+        action: "automation_event_marked_ready",
+        details: `Automation event marked ready to send (${event.eventType} → ${event.providerName}).`,
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to mark ready" });
+    }
+  });
+
+  // Internal helper for sending live webhooks (used by send-live + retry)
+  async function sendLiveWebhookForEvent(opts: {
+    ownerUserId: string;
+    user: any;
+    eventId: string;
+    isRetry: boolean;
+  }): Promise<{ status: number; body: any }> {
+    const { ownerUserId, user, eventId, isRetry } = opts;
+    const settings = await getOrCreateAiSettings(ownerUserId);
+    if (settings.mode !== "suggest") return { status: 403, body: { message: "Only available in SUGGEST mode." } };
+    if (settings.allowLiveWebhookSending !== 1) {
+      return { status: 403, body: { message: "Live webhook sending is disabled in AI Settings." } };
+    }
+
+    const [event] = await db.select().from(aiAutomationEvents)
+      .where(and(eq(aiAutomationEvents.id, eventId), eq(aiAutomationEvents.schoolId, ownerUserId)));
+    if (!event) return { status: 404, body: { message: "Event not found" } };
+
+    // Duplicate-send protection
+    if (event.status === "sent") {
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: event.studentId,
+        insightId: event.insightId,
+        action: "automation_send_blocked",
+        details: `Blocked duplicate send attempt for already-sent event (${event.eventType} → ${event.providerName}).`,
+        createdBy: user?.id || null,
+      });
+      return { status: 409, body: { message: "This event has already been sent and cannot be sent again." } };
+    }
+
+    if (isRetry) {
+      if (event.status !== "live_failed") return { status: 400, body: { message: "Retry is only available for live_failed events." } };
+    } else {
+      if (event.status !== "ready_to_send") return { status: 400, body: { message: `Cannot send event in status "${event.status}".` } };
+    }
+
+    // Find live connection
+    const enabledConns = await db.select().from(aiExternalConnections)
+      .where(and(eq(aiExternalConnections.schoolId, ownerUserId), eq(aiExternalConnections.isEnabled, 1)));
+    const conn = enabledConns.find((c) => c.providerName === event.providerName && c.testMode === 0)
+      || enabledConns.find((c) => c.testMode === 0);
+    if (!conn) return { status: 400, body: { message: "No enabled live connection (test_mode OFF) for this event." } };
+    if (!conn.webhookUrl) return { status: 400, body: { message: "Connection has no webhook URL configured." } };
+
+    // Approval check (strict: must have linked, approved suggestion)
+    if (!event.actionSuggestionId) {
+      return { status: 400, body: { message: "This event has no linked action suggestion to approve." } };
+    }
+    const [sugg] = await db.select().from(aiActionSuggestions)
+      .where(and(eq(aiActionSuggestions.id, event.actionSuggestionId), eq(aiActionSuggestions.userId, ownerUserId)));
+    if (!sugg || sugg.approvalStatus !== "approved") {
+      return { status: 400, body: { message: "Related action must be approved first." } };
+    }
+
+    // Build provider-specific payload
+    let rawPayload: Record<string, any> = {};
+    try { rawPayload = JSON.parse(event.payloadJson); } catch { rawPayload = {}; }
+    const formatted = formatPayloadForProvider(conn.providerName, rawPayload);
+
+    // Auth header
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const apiKey = decryptApiKey(conn.apiKeyEncrypted);
+    if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
+
+    let success = false;
+    let responseStatus: number | null = null;
+    let responseBody: string | null = null;
+    let errorMessage: string | null = null;
+
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      const resp = await fetch(conn.webhookUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(formatted),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      responseStatus = resp.status;
+      try {
+        const text = await resp.text();
+        responseBody = text.slice(0, 4000);
+      } catch { responseBody = null; }
+      success = resp.ok;
+      if (!success) errorMessage = `HTTP ${resp.status}`;
+    } catch (e: any) {
+      errorMessage = e?.message || "Network error";
+    }
+
+    const newStatus = success ? "sent" : "live_failed";
+    const [updated] = await db.update(aiAutomationEvents)
+      .set({ status: newStatus, errorMessage, updatedAt: new Date().toISOString() })
+      .where(and(eq(aiAutomationEvents.id, event.id), eq(aiAutomationEvents.schoolId, ownerUserId)))
+      .returning();
+
+    await db.insert(aiWebhookLogs).values({
+      schoolId: ownerUserId,
+      automationEventId: event.id,
+      providerName: conn.providerName,
+      webhookUrlMasked: maskWebhookUrl(conn.webhookUrl),
+      requestPayload: JSON.stringify(formatted).slice(0, 8000),
+      responseStatus: responseStatus ?? undefined,
+      responseBody,
+      success: success ? 1 : 0,
+      errorMessage,
+      sentBy: user?.id || null,
+      sentAt: new Date().toISOString(),
+    });
+
+    await db.insert(aiActivityLog).values({
+      userId: ownerUserId,
+      studentId: event.studentId,
+      insightId: event.insightId,
+      action: success ? (isRetry ? "automation_retry_sent" : "automation_sent_live") : (isRetry ? "automation_retry_failed" : "automation_send_failed"),
+      details: success
+        ? `Webhook ${isRetry ? "retry " : ""}sent successfully to ${conn.providerName} (${maskWebhookUrl(conn.webhookUrl)})${responseStatus ? ` — HTTP ${responseStatus}` : ""}.`
+        : `Webhook ${isRetry ? "retry " : ""}failed for ${conn.providerName}: ${errorMessage}`,
+      createdBy: user?.id || null,
+    });
+
+    return { status: 200, body: { event: updated, success, responseStatus, errorMessage } };
+  }
+
+  app.post("/api/ai-pulse/automation-events/:id/send-live", protectedRoute, async (req, res) => {
+    const result = await sendLiveWebhookForEvent({
+      ownerUserId: getUserId(req),
+      user: req.user as any,
+      eventId: req.params.id,
+      isRetry: false,
+    });
+    res.status(result.status).json(result.body);
+  });
+
+  app.post("/api/ai-pulse/automation-events/:id/retry", protectedRoute, async (req, res) => {
+    const result = await sendLiveWebhookForEvent({
+      ownerUserId: getUserId(req),
+      user: req.user as any,
+      eventId: req.params.id,
+      isRetry: true,
+    });
+    res.status(result.status).json(result.body);
+  });
+
+  // GET /api/ai-pulse/webhook-logs?eventId=...
+  app.get("/api/ai-pulse/webhook-logs", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const { eventId } = req.query as Record<string, string>;
+      const conditions: any[] = [eq(aiWebhookLogs.schoolId, ownerUserId)];
+      if (eventId) conditions.push(eq(aiWebhookLogs.automationEventId, eventId));
+      const rows = await db.select().from(aiWebhookLogs)
+        .where(and(...conditions))
+        .orderBy(descOrder(aiWebhookLogs.sentAt));
+      // Never return secrets — webhookUrlMasked already masked, no api keys stored here
+      res.json(rows);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load webhook logs" });
     }
   });
 

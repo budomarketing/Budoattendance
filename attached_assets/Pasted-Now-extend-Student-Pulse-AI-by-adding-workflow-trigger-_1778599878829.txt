@@ -1,0 +1,180 @@
+Now extend Student Pulse AI by adding workflow trigger mapping for Budo Pulse/GHL.
+
+The goal is to let a school owner map each Student Pulse AI event type to a specific external workflow or webhook route.
+
+IMPORTANT:
+Do not auto-send events yet unless the existing live webhook safety controls are enabled.
+Respect all current safety settings.
+
+1. Create workflow mapping table
+
+Create a new table:
+
+ai_workflow_mappings
+
+Fields:
+- id
+- school_id
+- provider_name: budo_pulse, ghl, make, zapier, webhook
+- event_type
+Examples:
+  - missed_class_warning
+  - attendance_risk
+  - grading_ready
+  - upgrade_opportunity
+  - celebration_moment
+  - payment_risk
+  - parent_engagement_needed
+- workflow_name
+- workflow_key
+- webhook_url_override
+- is_enabled: boolean
+- requires_manual_approval: boolean default true
+- minimum_confidence_score: number default 70
+- created_at
+- updated_at
+
+2. Add Workflow Mapping Settings page
+
+Create a new page:
+
+Student Pulse AI Workflow Mappings
+
+Show a table with:
+
+- Event type
+- Provider
+- Workflow name
+- Minimum confidence score
+- Manual approval required
+- Enabled/Disabled
+- Edit button
+- Test mapping button
+
+3. Add edit mapping modal
+
+Allow school owner to set:
+
+- provider_name
+- event_type
+- workflow_name
+- workflow_key
+- webhook_url_override
+- minimum_confidence_score
+- requires_manual_approval
+- is_enabled
+
+Helper text:
+
+Workflow Key:
+“Use this to identify the external workflow inside Budo Pulse, GHL, Make, Zapier, or your webhook system.”
+
+Webhook URL Override:
+“Optional. Use this only if this event type should go to a different webhook from your main connection.”
+
+4. Update automation event creation
+
+When an approved action creates an ai_automation_events record:
+
+- check if a mapping exists for the event_type
+- if mapping exists and is_enabled is true:
+  - attach workflow_name
+  - attach workflow_key
+  - use webhook_url_override if provided
+  - include mapping_id in the event if useful
+- if no mapping exists:
+  - still create the event as draft
+  - add note: “No workflow mapping configured”
+
+Add fields to ai_automation_events if needed:
+- workflow_mapping_id
+- workflow_name
+- workflow_key
+- webhook_url_override
+- mapping_status: mapped, not_configured, disabled, below_confidence_threshold
+
+5. Apply confidence rules
+
+If event confidence_score is below the mapping minimum_confidence_score:
+
+- do not allow Send Live
+- set mapping_status to below_confidence_threshold
+- show message:
+  “This event is below the minimum confidence level for this workflow.”
+
+6. Manual approval rules
+
+If requires_manual_approval is true:
+
+- event must stay as draft until the owner marks it ready to send
+
+If requires_manual_approval is false:
+
+- do NOT send automatically yet
+- set status to queued
+- show it in queue as “Auto-ready pending global safety settings”
+
+Important:
+Even if manual approval is false, still respect:
+- AI mode
+- live webhook safety switch
+- external connection enabled
+- duplicate-send prevention
+
+7. Payload update
+
+Add workflow data into the webhook payload:
+
+{
+  "workflow": {
+    "name": "...",
+    "key": "...",
+    "mapping_id": "..."
+  }
+}
+
+8. Test Mapping button
+
+When owner clicks Test Mapping:
+
+- create a test ai_automation_events record
+- include sample student and sample insight data
+- include workflow mapping data
+- do not send live unless test mode is enabled
+- log the test in ai_activity_log
+
+9. Dashboard updates
+
+Add cards:
+
+- Active workflow mappings
+- Disabled mappings
+- Events below confidence threshold
+- Events with no mapping configured
+
+Add links to:
+- Workflow Mappings
+- Automation Queue
+- External Connections
+
+10. Safety rules
+
+- Every mapping must be school_id scoped
+- One school must not see another school’s mappings
+- Do not expose full webhook URLs publicly if they include secret tokens
+- Live sending still requires existing confirmation modal
+- Sent events cannot be sent again
+- Log every mapping create/update/test
+
+11. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database fields/tables were added
+3. How to create a workflow mapping
+4. How to approve an action and confirm the mapping is attached
+5. How to test a mapping
+6. How to confirm confidence thresholds block low-confidence events
+7. How to confirm manual approval is respected
+8. How to confirm the payload includes workflow data

@@ -1,0 +1,219 @@
+Now extend Student Pulse AI by adding controlled live webhook sending.
+
+IMPORTANT:
+This is the first phase where external webhook sending may happen, but it must be controlled, safe, logged, and school-owner approved.
+
+Do not send direct SMS or email from the app.
+The app should only send webhook payloads to the school’s configured external automation provider, such as Budo Pulse/GHL, Make, Zapier, or custom webhook.
+
+1. Update ai_automation_events status options
+
+Add:
+
+- ready_to_send
+- sent
+- live_failed
+
+Final status options should include:
+- draft
+- queued
+- ready_to_send
+- test_sent
+- sent
+- failed
+- live_failed
+- cancelled
+
+2. Add live sending controls
+
+On the Student Pulse AI Automation Queue page, add a button:
+
+“Mark Ready to Send”
+
+This should only appear if:
+
+- school AI mode is SUGGEST
+- event status is draft
+- school has an enabled external connection
+- connection test_mode is false
+- owner has approved the related action
+
+When clicked:
+
+- change event status to ready_to_send
+- create ai_activity_log entry:
+  “Automation event marked ready to send”
+
+3. Add Send Live button
+
+Add a second button:
+
+“Send Live Webhook”
+
+This should only appear if:
+
+- event status is ready_to_send
+- school AI mode is SUGGEST
+- external connection is enabled
+- connection test_mode is false
+- action has been approved
+- event has not already been sent
+
+When clicked:
+
+- send the payload_json to the configured webhook_url
+- use POST request
+- include Content-Type: application/json
+- include authorization header only if api_key_encrypted exists
+- update status to sent if successful
+- update status to live_failed if failed
+- save error_message if failed
+- create ai_activity_log entry for success or failure
+
+4. Add confirmation modal
+
+Before sending live webhook, show a confirmation modal:
+
+Title:
+Send Live Automation?
+
+Message:
+This will send this approved Student Pulse AI event to your connected automation system. It may trigger messages, tasks, tags, or workflows depending on your external setup.
+
+Buttons:
+- Cancel
+- Yes, Send Live Webhook
+
+5. Add global safety switch
+
+In Student Pulse AI Settings, add:
+
+Allow Live Webhook Sending: true/false
+
+Default:
+false
+
+Live webhook buttons should not appear unless this is enabled.
+
+Add helper text:
+“This allows approved AI events to be sent to your connected automation system. Keep this off until you have tested your workflows.”
+
+Update ai_settings with:
+
+- allow_live_webhook_sending: boolean default false
+
+6. Add provider-specific payload mapping
+
+Create a basic mapping system so payloads can be formatted differently based on provider_name.
+
+For now support:
+
+- budo_pulse
+- ghl
+- make
+- zapier
+- webhook
+
+Default payload should include:
+
+{
+  "event_source": "student_pulse_ai",
+  "event_type": "...",
+  "school_id": "...",
+  "student": {
+    "id": "...",
+    "name": "...",
+    "programme": "...",
+    "belt_rank": "..."
+  },
+  "insight": {
+    "type": "...",
+    "priority": "...",
+    "confidence_score": 0,
+    "explanation": "...",
+    "recommended_action": "..."
+  },
+  "action": {
+    "type": "...",
+    "suggested_message": "...",
+    "internal_note": "..."
+  },
+  "created_at": "..."
+}
+
+7. Add webhook response logging
+
+Create or update table:
+
+ai_webhook_logs
+
+Fields:
+- id
+- school_id
+- automation_event_id
+- provider_name
+- webhook_url_masked
+- request_payload
+- response_status
+- response_body
+- success: boolean
+- error_message
+- sent_by
+- sent_at
+- created_at
+
+Important:
+Mask webhook_url in UI logs.
+Do not expose secret tokens/API keys.
+
+8. Add retry failed webhook
+
+For live_failed events, add:
+
+“Retry Webhook”
+
+This should:
+
+- only appear if live webhook sending is enabled
+- only appear for live_failed status
+- require confirmation
+- create a new webhook log entry
+- update status to sent if successful
+- leave as live_failed if still failing
+
+9. Prevent duplicate sends
+
+Add protection:
+
+- A sent event cannot be sent again.
+- If retry is needed, only allow retry for live_failed.
+- Log attempted duplicate sends as blocked.
+- Show user-friendly message:
+  “This event has already been sent and cannot be sent again.”
+
+10. Update Automation Queue filters
+
+Add filters:
+
+- Draft
+- Ready to Send
+- Sent
+- Failed
+- Cancelled
+- Provider
+- Event Type
+- Date Range
+
+11. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database fields/tables were added
+3. How to enable live webhook sending
+4. How to create a draft event
+5. How to mark an event ready to send
+6. How to send a live webhook
+7. How to confirm the webhook log recorded the request
+8. How duplicate sending is prevented
+9. How to test retry after failure

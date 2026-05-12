@@ -2371,6 +2371,8 @@ export const aiSettings = pgTable("ai_settings", {
   parentEngagementThreshold: integer("parent_engagement_threshold").notNull().default(70),
   safetyLevel: text("safety_level").notNull().default("balanced"), // conservative | balanced | proactive
   dryRunEnabled: integer("dry_run_enabled").notNull().default(0),
+  // Phase 6 — global safety switch for live webhook sending
+  allowLiveWebhookSending: integer("allow_live_webhook_sending").notNull().default(0),
   lastScanAt: text("last_scan_at"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
@@ -2416,6 +2418,26 @@ export const aiAutomationEvents = pgTable("ai_automation_events", {
 export const insertAiAutomationEventSchema = createInsertSchema(aiAutomationEvents).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertAiAutomationEvent = z.infer<typeof insertAiAutomationEventSchema>;
 export type AiAutomationEvent = typeof aiAutomationEvents.$inferSelect;
+
+// Phase 6 — webhook delivery audit log
+export const aiWebhookLogs = pgTable("ai_webhook_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  automationEventId: varchar("automation_event_id"),
+  providerName: text("provider_name").notNull(),
+  webhookUrlMasked: text("webhook_url_masked"),
+  requestPayload: text("request_payload"),
+  responseStatus: integer("response_status"),
+  responseBody: text("response_body"),
+  success: integer("success").notNull().default(0),
+  errorMessage: text("error_message"),
+  sentBy: varchar("sent_by"),
+  sentAt: text("sent_at").default(sql`now()`),
+  createdAt: text("created_at").default(sql`now()`),
+});
+export const insertAiWebhookLogSchema = createInsertSchema(aiWebhookLogs).omit({ id: true, createdAt: true });
+export type InsertAiWebhookLog = z.infer<typeof insertAiWebhookLogSchema>;
+export type AiWebhookLog = typeof aiWebhookLogs.$inferSelect;
 
 export const aiStudentInsights = pgTable("ai_student_insights", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

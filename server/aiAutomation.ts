@@ -49,6 +49,79 @@ export function maskApiKey(payload: string | null): string | null {
 }
 
 /**
+ * Mask a webhook URL for safe display in logs.
+ * Keeps protocol + host, masks the path.
+ */
+export function maskWebhookUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    const path = u.pathname && u.pathname !== "/" ? `/••••${u.pathname.slice(-4)}` : "";
+    return `${u.protocol}//${u.host}${path}`;
+  } catch {
+    return url.length > 12 ? `${url.slice(0, 8)}••••${url.slice(-4)}` : "••••";
+  }
+}
+
+/**
+ * Format a payload for the target provider. Currently all providers receive
+ * the same canonical structure, but provider-specific shaping happens here.
+ */
+export function formatPayloadForProvider(providerName: string, raw: Record<string, any>): Record<string, any> {
+  const canonical = {
+    event_source: "student_pulse_ai",
+    event_type: raw.insight_type || raw.event_type || "unknown",
+    school_id: raw.school_id,
+    student: {
+      id: raw.student_id,
+      name: raw.student_name,
+      parent_name: raw.parent_name,
+      programme: raw.programme,
+      belt_rank: raw.belt_rank,
+    },
+    insight: {
+      type: raw.insight_type,
+      priority: raw.priority,
+      confidence_score: raw.confidence_score,
+      explanation: raw.explanation,
+      recommended_action: raw.recommended_action,
+    },
+    action: {
+      type: raw.action_type,
+      suggested_message: raw.suggested_message,
+      internal_note: raw.internal_note || null,
+    },
+    created_at: raw.created_at,
+  };
+
+  switch (providerName) {
+    case "ghl":
+      // GHL custom workflows expect flat top-level fields too
+      return {
+        ...canonical,
+        contact: {
+          firstName: (raw.student_name || "").split(" ")[0] || null,
+          lastName: (raw.student_name || "").split(" ").slice(1).join(" ") || null,
+          customField: { programme: raw.programme, belt: raw.belt_rank },
+        },
+      };
+    case "make":
+    case "zapier":
+      // Flat keys are easier to map in no-code tools
+      return {
+        ...canonical,
+        flat_student_name: raw.student_name,
+        flat_event_type: raw.insight_type,
+        flat_priority: raw.priority,
+      };
+    case "budo_pulse":
+    case "webhook":
+    default:
+      return canonical;
+  }
+}
+
+/**
  * Build a complete payload for an automation event from an insight + suggestion.
  */
 export async function buildEventPayload(opts: {

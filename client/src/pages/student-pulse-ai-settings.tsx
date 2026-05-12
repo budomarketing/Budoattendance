@@ -35,6 +35,7 @@ interface AiSettings {
   paymentRiskThreshold: number;
   celebrationThreshold: number;
   parentEngagementThreshold: number;
+  allowLiveWebhookSending: number;
 }
 
 interface DryRunResult {
@@ -128,6 +129,7 @@ export default function StudentPulseAISettings() {
       mode: draft.mode,
       safetyLevel: draft.safetyLevel,
       dryRunEnabled: draft.dryRunEnabled,
+      allowLiveWebhookSending: draft.allowLiveWebhookSending,
     };
     PERMISSION_TOGGLES.forEach((t) => { payload[t.key] = (draft as any)[t.key]; });
     THRESHOLDS.forEach((t) => { payload[t.key] = (draft as any)[t.key]; });
@@ -339,6 +341,29 @@ export default function StudentPulseAISettings() {
                 <p className="text-xs text-muted-foreground italic">No data was written. This is a preview only.</p>
               </div>
             )}
+          </CardContent>
+        </Card>
+
+        {/* Phase 6 — Global live webhook safety switch */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2"><Shield className="h-5 w-5" /> Live Webhook Safety</CardTitle>
+            <CardDescription>Master switch that controls whether approved AI events can ever be sent to your external automation system.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-start justify-between gap-4 border rounded-lg p-4">
+              <div className="flex-1">
+                <Label className="text-base font-semibold">Allow Live Webhook Sending</Label>
+                <p className="text-sm text-muted-foreground mt-1">
+                  This allows approved AI events to be sent to your connected automation system. Keep this off until you have tested your workflows.
+                </p>
+              </div>
+              <Switch
+                checked={draft.allowLiveWebhookSending === 1}
+                onCheckedChange={(v) => setField("allowLiveWebhookSending", (v ? 1 : 0) as any)}
+                data-testid="switch-allow-live-webhook"
+              />
+            </div>
           </CardContent>
         </Card>
 
