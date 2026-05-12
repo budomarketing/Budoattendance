@@ -66,7 +66,9 @@ import {
   programmes,
   studentProgrammes,
   beltRanks,
+  aiStudentScores,
 } from "@shared/schema";
+import { calculateScoreForStudent, calculateScoresForOwner } from "./aiScoring";
 import type { FranchiseGroup } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -15550,6 +15552,143 @@ export async function registerRoutes(
       });
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load dashboard" });
+    }
+  });
+
+  // ===== Scoring =====
+  app.post("/api/ai-pulse/scores/recalculate", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      if (settings.mode === "off") {
+        return res.status(403).json({ message: "AI is OFF. Switch to Watch or Suggest mode to calculate scores." });
+      }
+      const { studentId } = req.body || {};
+      if (studentId) {
+        const result = await calculateScoreForStudent(ownerUserId, String(studentId));
+        if (!result) return res.status(404).json({ message: "Student not found" });
+        return res.json({ scanned: 1, scores: result });
+      }
+      const summary = await calculateScoresForOwner(ownerUserId);
+      res.json(summary);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to recalculate scores" });
+    }
+  });
+
+  app.get("/api/ai-pulse/scores", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const { riskLevel, sortBy } = req.query as { riskLevel?: string; sortBy?: string };
+      const conditions: any[] = [eq(aiStudentScores.userId, ownerUserId)];
+      if (riskLevel && ["green", "amber", "red"].includes(riskLevel)) {
+        conditions.push(eq(aiStudentScores.riskLevel, riskLevel));
+      }
+      const rows = await db
+        .select({
+          id: aiStudentScores.id,
+          studentId: aiStudentScores.studentId,
+          studentName: sql<string>`concat(${students.firstName}, ' ', ${students.lastName})`,
+          retentionRiskScore: aiStudentScores.retentionRiskScore,
+          momentumScore: aiStudentScores.momentumScore,
+          upgradeOpportunityScore: aiStudentScores.upgradeOpportunityScore,
+          engagementScore: aiStudentScores.engagementScore,
+          riskLevel: aiStudentScores.riskLevel,
+          summary: aiStudentScores.summary,
+          calculatedAt: aiStudentScores.calculatedAt,
+        })
+        .from(aiStudentScores)
+        .innerJoin(students, and(eq(students.id, aiStudentScores.studentId), eq(students.userId, ownerUserId)))
+        .where(and(...conditions))
+        .orderBy(descOrder(aiStudentScores.retentionRiskScore));
+
+      let result = rows;
+      if (sortBy === "momentum") result = [...rows].sort((a, b) => b.momentumScore - a.momentumScore);
+      else if (sortBy === "upgrade") result = [...rows].sort((a, b) => b.upgradeOpportunityScore - a.upgradeOpportunityScore);
+      else if (sortBy === "engagement") result = [...rows].sort((a, b) => b.engagementScore - a.engagementScore);
+      res.json(result);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load scores" });
+    }
+  });
+
+  app.get("/api/ai-pulse/scores/summary", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const rows = await db
+        .select({
+          id: aiStudentScores.id,
+          studentId: aiStudentScores.studentId,
+          studentName: sql<string>`concat(${students.firstName}, ' ', ${students.lastName})`,
+          retentionRiskScore: aiStudentScores.retentionRiskScore,
+          momentumScore: aiStudentScores.momentumScore,
+          upgradeOpportunityScore: aiStudentScores.upgradeOpportunityScore,
+          engagementScore: aiStudentScores.engagementScore,
+          riskLevel: aiStudentScores.riskLevel,
+        })
+        .from(aiStudentScores)
+        .innerJoin(students, and(eq(students.id, aiStudentScores.studentId), eq(students.userId, ownerUserId)));
+
+      const red = rows.filter((r) => r.riskLevel === "red").length;
+      const amber = rows.filter((r) => r.riskLevel === "amber").length;
+      const green = rows.filter((r) => r.riskLevel === "green").length;
+      const topUpgrade = [...rows].sort((a, b) => b.upgradeOpportunityScore - a.upgradeOpportunityScore).slice(0, 5);
+      const topMomentum = [...rows].sort((a, b) => b.momentumScore - a.momentumScore).slice(0, 5);
+      res.json({ totalScored: rows.length, red, amber, green, topUpgrade, topMomentum });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load score summary" });
+    }
+  });
+
+  app.get("/api/ai-pulse/scores/:studentId", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const { studentId } = req.params;
+      const [score] = await db
+        .select()
+        .from(aiStudentScores)
+        .where(and(eq(aiStudentScores.userId, ownerUserId), eq(aiStudentScores.studentId, studentId)));
+      if (!score) return res.status(404).json({ message: "No score yet for this student. Recalculate to generate one." });
+      const [student] = await db
+        .select()
+        .from(students)
+        .where(and(eq(students.id, studentId), eq(students.userId, ownerUserId)));
+      if (!student) return res.status(404).json({ message: "Student not found" });
+      const since30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+      const recent = await db
+        .select()
+        .from(attendanceRecords)
+        .where(and(
+          eq(attendanceRecords.userId, ownerUserId),
+          eq(attendanceRecords.studentId, studentId),
+          gte(attendanceRecords.date, since30),
+        ));
+      const present = recent.filter((r) => r.status === "present");
+      const insights = await db
+        .select()
+        .from(aiStudentInsights)
+        .where(and(
+          eq(aiStudentInsights.userId, ownerUserId),
+          eq(aiStudentInsights.studentId, studentId),
+          sql`${aiStudentInsights.status} IN ('new','approved')`,
+        ));
+
+      let recommendedAction = "Keep monitoring — no urgent action required.";
+      if (score.riskLevel === "red") recommendedAction = "Reach out to the family this week — high churn risk.";
+      else if (score.riskLevel === "amber") recommendedAction = "Friendly check-in — student is showing early warning signs.";
+      else if (score.upgradeOpportunityScore >= 50) recommendedAction = "Strong upgrade candidate — invite to next programme.";
+      else if (score.momentumScore >= 60) recommendedAction = "Celebrate this student — they're on a great streak.";
+
+      res.json({
+        score,
+        student: { id: student.id, firstName: student.firstName, lastName: student.lastName, status: student.status },
+        attendanceLast30Days: present.length,
+        recentAttendance: recent.slice(0, 10).map((r) => ({ date: r.date, status: r.status })),
+        recommendedAction,
+        relatedInsights: insights,
+      });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load score detail" });
     }
   });
 

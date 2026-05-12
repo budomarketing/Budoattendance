@@ -2430,3 +2430,23 @@ export const studentTasks = pgTable("student_tasks", {
 export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
+
+export const aiStudentScores = pgTable("ai_student_scores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant) — equivalent to school_id
+  studentId: varchar("student_id").notNull(),
+  retentionRiskScore: integer("retention_risk_score").notNull().default(0),
+  momentumScore: integer("momentum_score").notNull().default(0),
+  upgradeOpportunityScore: integer("upgrade_opportunity_score").notNull().default(0),
+  engagementScore: integer("engagement_score").notNull().default(0),
+  riskLevel: text("risk_level").notNull().default("green"), // green | amber | red
+  summary: text("summary"),
+  calculatedAt: text("calculated_at").default(sql`now()`),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+}, (table) => [
+  unique("ai_scores_unique_student").on(table.userId, table.studentId),
+]);
+export const insertAiStudentScoreSchema = createInsertSchema(aiStudentScores).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiStudentScore = z.infer<typeof insertAiStudentScoreSchema>;
+export type AiStudentScore = typeof aiStudentScores.$inferSelect;

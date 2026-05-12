@@ -16,8 +16,9 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import {
   Sparkles, AlertTriangle, TrendingUp, Trophy, GraduationCap, Activity,
-  Loader2, Eye, ScanSearch, Power, Filter, X, ClipboardList,
+  Loader2, Eye, ScanSearch, Power, Filter, X, ClipboardList, Gauge, RefreshCw,
 } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -96,6 +97,43 @@ interface StudentTask {
 }
 
 interface Programme { id: string; name: string }
+
+interface ScoreRow {
+  id: string;
+  studentId: string;
+  studentName: string;
+  retentionRiskScore: number;
+  momentumScore: number;
+  upgradeOpportunityScore: number;
+  engagementScore: number;
+  riskLevel: "green" | "amber" | "red";
+  summary: string | null;
+  calculatedAt: string | null;
+}
+
+interface ScoreSummary {
+  totalScored: number;
+  red: number;
+  amber: number;
+  green: number;
+  topUpgrade: ScoreRow[];
+  topMomentum: ScoreRow[];
+}
+
+interface ScoreDetail {
+  score: ScoreRow & { summary: string | null };
+  student: { id: string; firstName: string; lastName: string; status: string };
+  attendanceLast30Days: number;
+  recentAttendance: { date: string; status: string }[];
+  recommendedAction: string;
+  relatedInsights: { id: string; title: string; insightType: string; priority: string; status: string }[];
+}
+
+const RISK_BADGE: Record<string, string> = {
+  red: "bg-red-600 text-white",
+  amber: "bg-amber-500 text-white",
+  green: "bg-emerald-600 text-white",
+};
 
 const PRIORITY_STYLES: Record<string, string> = {
   urgent: "bg-red-600 text-white",
@@ -303,6 +341,7 @@ export default function StudentPulseAI() {
         <Tabs defaultValue="insights">
           <TabsList>
             <TabsTrigger value="insights" data-testid="tab-insights">Insights</TabsTrigger>
+            <TabsTrigger value="scores" data-testid="tab-scores">Scores</TabsTrigger>
             <TabsTrigger value="tasks" data-testid="tab-tasks">Tasks ({tasks.filter((t) => t.status !== "completed").length})</TabsTrigger>
             <TabsTrigger value="activity" data-testid="tab-activity">Activity Log</TabsTrigger>
           </TabsList>
@@ -420,6 +459,10 @@ export default function StudentPulseAI() {
             </Card>
           </TabsContent>
 
+          <TabsContent value="scores" className="mt-4">
+            <ScoresPanel mode={mode} />
+          </TabsContent>
+
           <TabsContent value="tasks" className="mt-4">
             <TasksPanel tasks={tasks} onChanged={invalidateAll} />
           </TabsContent>
@@ -478,6 +521,269 @@ function StatCard({ label, value, icon: Icon, testid, colorClass }: { label: str
           </div>
           <Icon className={`h-5 w-5 ${colorClass || "text-muted-foreground"}`} />
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ScoresPanel({ mode }: { mode: "off" | "watch" | "suggest" }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [riskFilter, setRiskFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<string>("retention");
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const isOff = mode === "off";
+
+  const queryKey = useMemo(() => {
+    const p = new URLSearchParams();
+    if (riskFilter !== "all") p.set("riskLevel", riskFilter);
+    if (sortBy !== "retention") p.set("sortBy", sortBy);
+    return ["/api/ai-pulse/scores", p.toString()];
+  }, [riskFilter, sortBy]);
+
+  const { data: scores = [], isLoading } = useQuery<ScoreRow[]>({
+    queryKey,
+    queryFn: async () => (await apiRequest("GET", `/api/ai-pulse/scores?${queryKey[1]}`)).json(),
+  });
+
+  const { data: summary } = useQuery<ScoreSummary>({
+    queryKey: ["/api/ai-pulse/scores/summary"],
+    queryFn: async () => (await apiRequest("GET", "/api/ai-pulse/scores/summary")).json(),
+  });
+
+  const recalcMutation = useMutation({
+    mutationFn: async () => (await apiRequest("POST", "/api/ai-pulse/scores/recalculate")).json(),
+    onSuccess: (data) => {
+      toast({
+        title: "Scores Updated",
+        description: `Recalculated ${data.scanned} student(s). Red: ${data.byRisk?.red ?? 0}, Amber: ${data.byRisk?.amber ?? 0}, Green: ${data.byRisk?.green ?? 0}.`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/scores"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/scores/summary"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/activity-log"] });
+    },
+    onError: (e: any) => toast({ title: "Recalc Failed", description: e?.message, variant: "destructive" }),
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 flex-1">
+          <StatCard label="Red Risk" value={summary?.red ?? 0} icon={AlertTriangle} testid="stat-score-red" colorClass="text-red-600" />
+          <StatCard label="Amber Risk" value={summary?.amber ?? 0} icon={AlertTriangle} testid="stat-score-amber" colorClass="text-amber-500" />
+          <StatCard label="Green" value={summary?.green ?? 0} icon={Activity} testid="stat-score-green" colorClass="text-emerald-600" />
+          <StatCard label="Top Upgrade Opps" value={summary?.topUpgrade?.length ?? 0} icon={TrendingUp} testid="stat-score-upgrade" colorClass="text-blue-500" />
+          <StatCard label="Top Momentum" value={summary?.topMomentum?.length ?? 0} icon={Trophy} testid="stat-score-momentum" colorClass="text-yellow-500" />
+        </div>
+        <Button onClick={() => recalcMutation.mutate()} disabled={isOff || recalcMutation.isPending} data-testid="button-recalculate-scores">
+          {recalcMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+          Recalculate Scores
+        </Button>
+      </div>
+
+      {summary && (summary.topUpgrade.length > 0 || summary.topMomentum.length > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><TrendingUp className="h-4 w-4 text-blue-500" /> Top Upgrade Opportunities</CardTitle></CardHeader>
+            <CardContent>
+              {summary.topUpgrade.length === 0 ? <p className="text-xs text-muted-foreground">None yet.</p> : (
+                <ul className="space-y-1 text-sm">
+                  {summary.topUpgrade.map((s) => (
+                    <li key={s.id} className="flex items-center justify-between" data-testid={`top-upgrade-${s.studentId}`}>
+                      <button className="hover:underline text-left" onClick={() => setSelectedStudentId(s.studentId)}>{s.studentName}</button>
+                      <Badge className="bg-blue-500 text-white">{s.upgradeOpportunityScore}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Trophy className="h-4 w-4 text-yellow-500" /> Strongest Momentum</CardTitle></CardHeader>
+            <CardContent>
+              {summary.topMomentum.length === 0 ? <p className="text-xs text-muted-foreground">None yet.</p> : (
+                <ul className="space-y-1 text-sm">
+                  {summary.topMomentum.map((s) => (
+                    <li key={s.id} className="flex items-center justify-between" data-testid={`top-momentum-${s.studentId}`}>
+                      <button className="hover:underline text-left" onClick={() => setSelectedStudentId(s.studentId)}>{s.studentName}</button>
+                      <Badge className="bg-yellow-500 text-white">{s.momentumScore}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2"><Gauge className="h-4 w-4" /> Student Scores</CardTitle>
+          <CardDescription>Sorted by highest retention risk first.</CardDescription>
+          <div className="flex flex-wrap gap-2 mt-2">
+            <Select value={riskFilter} onValueChange={setRiskFilter}>
+              <SelectTrigger className="w-40" data-testid="filter-risk-level"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All risk levels</SelectItem>
+                <SelectItem value="red">Red only</SelectItem>
+                <SelectItem value="amber">Amber only</SelectItem>
+                <SelectItem value="green">Green only</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={sortBy} onValueChange={setSortBy}>
+              <SelectTrigger className="w-44" data-testid="filter-sort-by"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="retention">Sort: Retention Risk</SelectItem>
+                <SelectItem value="momentum">Sort: Momentum</SelectItem>
+                <SelectItem value="upgrade">Sort: Upgrade</SelectItem>
+                <SelectItem value="engagement">Sort: Engagement</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
+          ) : scores.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-8" data-testid="text-no-scores">
+              No scores yet. {isOff ? "Switch on the AI to enable scoring." : "Click 'Recalculate Scores' to generate."}
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Student</TableHead>
+                  <TableHead>Retention Risk</TableHead>
+                  <TableHead>Risk Level</TableHead>
+                  <TableHead>Momentum</TableHead>
+                  <TableHead>Upgrade</TableHead>
+                  <TableHead>Engagement</TableHead>
+                  <TableHead>Last Calculated</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {scores.map((s) => (
+                  <TableRow key={s.id} data-testid={`row-score-${s.studentId}`} className="cursor-pointer hover:bg-muted/40" onClick={() => setSelectedStudentId(s.studentId)}>
+                    <TableCell className="font-medium">{s.studentName}</TableCell>
+                    <TableCell data-testid={`text-retention-${s.studentId}`}>{s.retentionRiskScore}</TableCell>
+                    <TableCell><Badge className={RISK_BADGE[s.riskLevel]} data-testid={`badge-risk-${s.studentId}`}>{s.riskLevel}</Badge></TableCell>
+                    <TableCell>{s.momentumScore}</TableCell>
+                    <TableCell>{s.upgradeOpportunityScore}</TableCell>
+                    <TableCell>{s.engagementScore}</TableCell>
+                    <TableCell className="text-xs">{s.calculatedAt ? format(new Date(s.calculatedAt), "PP p") : "—"}</TableCell>
+                    <TableCell className="text-right">
+                      <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setSelectedStudentId(s.studentId); }} data-testid={`button-view-score-${s.studentId}`}>View</Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {selectedStudentId && (
+        <ScoreDetailDialog studentId={selectedStudentId} onClose={() => setSelectedStudentId(null)} />
+      )}
+    </div>
+  );
+}
+
+function ScoreDetailDialog({ studentId, onClose }: { studentId: string; onClose: () => void }) {
+  const { data: detail, isLoading } = useQuery<ScoreDetail>({
+    queryKey: ["/api/ai-pulse/scores", studentId],
+    queryFn: async () => (await apiRequest("GET", `/api/ai-pulse/scores/${studentId}`)).json(),
+  });
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto" data-testid="dialog-score-detail">
+        {isLoading || !detail ? (
+          <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin" /></div>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle data-testid="text-score-detail-name">{detail.student.firstName} {detail.student.lastName}</DialogTitle>
+              <DialogDescription>
+                <Badge className={RISK_BADGE[detail.score.riskLevel]} data-testid="badge-detail-risk">{detail.score.riskLevel}</Badge>
+                <span className="ml-2 text-xs">Last calculated: {detail.score.calculatedAt ? format(new Date(detail.score.calculatedAt), "PPp") : "—"}</span>
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <ScoreTile label="Retention Risk" value={detail.score.retentionRiskScore} colorClass="text-red-600" testid="tile-retention" />
+                <ScoreTile label="Momentum" value={detail.score.momentumScore} colorClass="text-yellow-600" testid="tile-momentum" />
+                <ScoreTile label="Upgrade Opp" value={detail.score.upgradeOpportunityScore} colorClass="text-blue-600" testid="tile-upgrade" />
+                <ScoreTile label="Engagement" value={detail.score.engagementScore} colorClass="text-emerald-600" testid="tile-engagement" />
+              </div>
+
+              <Card>
+                <CardHeader className="pb-2"><CardTitle className="text-sm">Score Explanation</CardTitle></CardHeader>
+                <CardContent>
+                  <p className="text-sm" data-testid="text-score-summary">{detail.score.summary || "No summary available."}</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2"><CardTitle className="text-sm">Recommended Next Action</CardTitle></CardHeader>
+                <CardContent>
+                  <p className="text-sm" data-testid="text-recommended-action">{detail.recommendedAction}</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2"><CardTitle className="text-sm">Recent Attendance (last 30 days)</CardTitle></CardHeader>
+                <CardContent>
+                  <p className="text-sm mb-2" data-testid="text-attendance-30d">{detail.attendanceLast30Days} class(es) attended.</p>
+                  {detail.recentAttendance.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No attendance records.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1">
+                      {detail.recentAttendance.map((r, i) => (
+                        <Badge key={i} variant={r.status === "present" ? "default" : "outline"} data-testid={`attendance-${i}`}>
+                          {r.date} · {r.status}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {detail.relatedInsights.length > 0 && (
+                <Card>
+                  <CardHeader className="pb-2"><CardTitle className="text-sm">Related AI Insights</CardTitle></CardHeader>
+                  <CardContent>
+                    <ul className="space-y-1 text-sm">
+                      {detail.relatedInsights.map((i) => (
+                        <li key={i.id} className="flex items-center justify-between border-b pb-1 last:border-0" data-testid={`related-insight-${i.id}`}>
+                          <span>{i.title}</span>
+                          <span className="flex gap-2">
+                            <Badge variant="outline">{i.insightType.replace(/_/g, " ")}</Badge>
+                            <Badge className={PRIORITY_STYLES[i.priority] || "bg-gray-500"}>{i.priority}</Badge>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ScoreTile({ label, value, colorClass, testid }: { label: string; value: number; colorClass: string; testid: string }) {
+  return (
+    <Card>
+      <CardContent className="pt-4">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className={`text-3xl font-bold ${colorClass}`} data-testid={testid}>{value}</p>
+        <Progress value={value} className="mt-2 h-1.5" />
       </CardContent>
     </Card>
   );
