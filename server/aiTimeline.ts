@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { and, eq, sql, gte, lte } from "drizzle-orm";
+import { and, eq, sql, gte, lte, inArray } from "drizzle-orm";
 import {
   aiActivityLog,
   aiStudentTimelineEvents,
@@ -199,7 +199,7 @@ export async function getStudentTimeline(opts: {
     const insRows = await db
       .select({ id: aiStudentInsights.id, type: aiStudentInsights.insightType })
       .from(aiStudentInsights)
-      .where(and(eq(aiStudentInsights.userId, ownerUserId), sql`${aiStudentInsights.id} = ANY(${insightIds})`));
+      .where(and(eq(aiStudentInsights.userId, ownerUserId), inArray(aiStudentInsights.id, insightIds)));
     for (const r of insRows) insightTypeById.set(r.id, r.type);
   }
 
