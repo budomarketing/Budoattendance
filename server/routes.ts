@@ -67,6 +67,8 @@ import {
   studentProgrammes,
   beltRanks,
   aiStudentScores,
+  aiExternalConnections,
+  aiAutomationEvents,
 } from "@shared/schema";
 import { calculateScoreForStudent, calculateScoresForOwner } from "./aiScoring";
 import type { FranchiseGroup } from "@shared/schema";
@@ -82,6 +84,7 @@ import { requireActiveAccess } from "./middleware/accessControl";
 import { sendStaffCredentialsEmail, sendAppInviteEmail, sendAppLinkEmail, sendCustomEmail } from "./email";
 import { runScanForOwner } from "./aiPulse";
 import { getTemplate as getAiTemplate } from "./aiTemplates";
+import { encryptApiKey, decryptApiKey, maskApiKey, buildEventPayload, createDraftAutomationEvent } from "./aiAutomation";
 
 // Helper to get userId from authenticated request
 // For staff members, returns the ownerId (the owner whose data they should access)
@@ -15369,7 +15372,22 @@ export async function registerRoutes(
         createdBy: user?.id || null,
       });
 
-      res.json({ insight: updatedInsight, taskId: createdTaskId });
+      // Phase 5: Prepare a draft automation event (no live external send).
+      let automationEventId: string | null = null;
+      try {
+        const draft = await createDraftAutomationEvent({
+          schoolId: ownerUserId,
+          insight: updatedInsight,
+          suggestion: suggestion || null,
+          eventType: insight.insightType,
+          createdBy: user?.id || null,
+        });
+        automationEventId = draft.id;
+      } catch (err: any) {
+        console.error("Failed to prepare automation event:", err?.message);
+      }
+
+      res.json({ insight: updatedInsight, taskId: createdTaskId, automationEventId });
     } catch (e: any) {
       console.error("AI approve failed:", e);
       res.status(500).json({ message: e?.message || "Failed to approve insight" });
@@ -15599,6 +15617,13 @@ export async function registerRoutes(
       const upgradeOpportunities = all.filter((i) => i.insightType === "upgrade_opportunity").length;
       const celebrationMoments = all.filter((i) => i.insightType === "celebration_moment").length;
       const gradingReady = all.filter((i) => i.insightType === "grading_ready").length;
+      // Phase 5: automation queue counts
+      const automationRows = await db.select({
+        status: aiAutomationEvents.status,
+      }).from(aiAutomationEvents).where(eq(aiAutomationEvents.schoolId, ownerUserId));
+      const draftAutomationCount = automationRows.filter((r) => r.status === "draft").length;
+      const failedTestEventCount = automationRows.filter((r) => r.status === "failed").length;
+
       res.json({
         mode: settings.mode,
         lastScanAt: settings.lastScanAt,
@@ -15608,9 +15633,238 @@ export async function registerRoutes(
         upgradeOpportunities,
         celebrationMoments,
         gradingReady,
+        draftAutomationCount,
+        failedTestEventCount,
       });
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load dashboard" });
+    }
+  });
+
+  // ===== Phase 5: External Automation Connections =====
+  function serializeConnection(c: any) {
+    return {
+      id: c.id,
+      providerName: c.providerName,
+      connectionName: c.connectionName,
+      webhookUrl: c.webhookUrl,
+      apiKeyMasked: maskApiKey(c.apiKeyEncrypted),
+      hasApiKey: !!c.apiKeyEncrypted,
+      isEnabled: c.isEnabled === 1,
+      testMode: c.testMode === 1,
+      lastTestedAt: c.lastTestedAt,
+      lastTestStatus: c.lastTestStatus,
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt,
+    };
+  }
+
+  app.get("/api/ai-pulse/connections", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const rows = await db.select().from(aiExternalConnections)
+        .where(eq(aiExternalConnections.schoolId, ownerUserId))
+        .orderBy(descOrder(aiExternalConnections.createdAt));
+      res.json(rows.map(serializeConnection));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load connections" });
+    }
+  });
+
+  app.post("/api/ai-pulse/connections", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const { providerName, connectionName, webhookUrl, apiKey, isEnabled, testMode } = req.body || {};
+      const allowedProviders = ["budo_pulse", "ghl", "webhook", "zapier", "make"];
+      if (!allowedProviders.includes(providerName)) return res.status(400).json({ message: "Invalid providerName" });
+      if (!connectionName) return res.status(400).json({ message: "connectionName required" });
+      const [created] = await db.insert(aiExternalConnections).values({
+        schoolId: ownerUserId,
+        providerName,
+        connectionName: String(connectionName).slice(0, 200),
+        webhookUrl: webhookUrl || null,
+        apiKeyEncrypted: apiKey ? encryptApiKey(String(apiKey)) : null,
+        isEnabled: isEnabled ? 1 : 0,
+        testMode: testMode === false ? 0 : 1,
+      }).returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        action: "connection_created",
+        details: `External connection "${created.connectionName}" (${providerName}) created.`,
+        createdBy: user?.id || null,
+      });
+      res.json(serializeConnection(created));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to create connection" });
+    }
+  });
+
+  app.patch("/api/ai-pulse/connections/:id", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const [existing] = await db.select().from(aiExternalConnections)
+        .where(and(eq(aiExternalConnections.id, req.params.id), eq(aiExternalConnections.schoolId, ownerUserId)));
+      if (!existing) return res.status(404).json({ message: "Connection not found" });
+      const body = req.body || {};
+      const update: any = { updatedAt: new Date().toISOString() };
+      const changes: string[] = [];
+      if (body.connectionName !== undefined) { update.connectionName = String(body.connectionName).slice(0, 200); changes.push("name"); }
+      if (body.webhookUrl !== undefined) { update.webhookUrl = body.webhookUrl || null; changes.push("webhookUrl"); }
+      if (body.apiKey !== undefined && body.apiKey) { update.apiKeyEncrypted = encryptApiKey(String(body.apiKey)); changes.push("apiKey"); }
+      if (body.isEnabled !== undefined) { update.isEnabled = body.isEnabled ? 1 : 0; changes.push(`isEnabled=${update.isEnabled}`); }
+      if (body.testMode !== undefined) { update.testMode = body.testMode ? 1 : 0; changes.push(`testMode=${update.testMode}`); }
+      const [updated] = await db.update(aiExternalConnections).set(update)
+        .where(and(eq(aiExternalConnections.id, existing.id), eq(aiExternalConnections.schoolId, ownerUserId))).returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        action: "connection_updated",
+        details: `Connection "${updated.connectionName}" updated (${changes.join(", ") || "no changes"}).`,
+        createdBy: user?.id || null,
+      });
+      res.json(serializeConnection(updated));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to update connection" });
+    }
+  });
+
+  app.delete("/api/ai-pulse/connections/:id", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const [existing] = await db.select().from(aiExternalConnections)
+        .where(and(eq(aiExternalConnections.id, req.params.id), eq(aiExternalConnections.schoolId, ownerUserId)));
+      if (!existing) return res.status(404).json({ message: "Connection not found" });
+      await db.delete(aiExternalConnections)
+        .where(and(eq(aiExternalConnections.id, existing.id), eq(aiExternalConnections.schoolId, ownerUserId)));
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        action: "connection_deleted",
+        details: `Connection "${existing.connectionName}" (${existing.providerName}) deleted.`,
+        createdBy: user?.id || null,
+      });
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to delete connection" });
+    }
+  });
+
+  // POST /api/ai-pulse/connections/:id/test — creates a test event with sample payload (NEVER sends live)
+  app.post("/api/ai-pulse/connections/:id/test", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const [conn] = await db.select().from(aiExternalConnections)
+        .where(and(eq(aiExternalConnections.id, req.params.id), eq(aiExternalConnections.schoolId, ownerUserId)));
+      if (!conn) return res.status(404).json({ message: "Connection not found" });
+
+      const payload = await buildEventPayload({ schoolId: ownerUserId, isSampleTest: true });
+      let status: "test_sent" | "failed" = "test_sent";
+      let errorMessage: string | null = null;
+      // Hard safety: never make a real HTTP call in this phase. test_mode is informational only.
+      try {
+        if (!conn.webhookUrl && conn.providerName !== "budo_pulse" && conn.providerName !== "ghl") {
+          throw new Error("No webhook URL configured");
+        }
+      } catch (e: any) {
+        status = "failed";
+        errorMessage = e?.message || "Test failed";
+      }
+
+      const [event] = await db.insert(aiAutomationEvents).values({
+        schoolId: ownerUserId,
+        eventType: "test_event",
+        providerName: conn.providerName,
+        payloadJson: JSON.stringify(payload),
+        status,
+        errorMessage,
+      }).returning();
+
+      await db.update(aiExternalConnections)
+        .set({ lastTestedAt: new Date().toISOString(), lastTestStatus: status, updatedAt: new Date().toISOString() })
+        .where(and(eq(aiExternalConnections.id, conn.id), eq(aiExternalConnections.schoolId, ownerUserId)));
+
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        action: "connection_test",
+        details: `Test event for "${conn.connectionName}" (${conn.providerName}): ${status}${errorMessage ? ` — ${errorMessage}` : ""}. Test mode: ${conn.testMode === 1 ? "ON" : "OFF"}. (No live external call was made.)`,
+        createdBy: user?.id || null,
+      });
+
+      res.json({ event: { ...event, payload }, status });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Test failed" });
+    }
+  });
+
+  // ===== Phase 5: Automation Queue =====
+  app.get("/api/ai-pulse/automation-events", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const { status, providerName } = req.query as Record<string, string>;
+      const conditions: any[] = [eq(aiAutomationEvents.schoolId, ownerUserId)];
+      if (status && ["draft", "queued", "test_sent", "failed", "cancelled"].includes(status)) {
+        conditions.push(eq(aiAutomationEvents.status, status));
+      }
+      if (providerName) conditions.push(eq(aiAutomationEvents.providerName, providerName));
+      const rows = await db.select({
+        event: aiAutomationEvents,
+        studentFirstName: students.firstName,
+        studentLastName: students.lastName,
+        confidenceScore: aiStudentInsights.confidenceScore,
+      }).from(aiAutomationEvents)
+        .leftJoin(students, and(eq(students.id, aiAutomationEvents.studentId), eq(students.userId, ownerUserId)))
+        .leftJoin(aiStudentInsights, and(eq(aiStudentInsights.id, aiAutomationEvents.insightId), eq(aiStudentInsights.userId, ownerUserId)))
+        .where(and(...conditions))
+        .orderBy(descOrder(aiAutomationEvents.createdAt));
+      res.json(rows.map((r) => ({
+        ...r.event,
+        studentName: r.studentFirstName ? `${r.studentFirstName} ${r.studentLastName}` : null,
+        confidenceScore: r.confidenceScore ?? null,
+      })));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load automation events" });
+    }
+  });
+
+  app.get("/api/ai-pulse/automation-events/:id", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const [event] = await db.select().from(aiAutomationEvents)
+        .where(and(eq(aiAutomationEvents.id, req.params.id), eq(aiAutomationEvents.schoolId, ownerUserId)));
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      let payload: any = null;
+      try { payload = JSON.parse(event.payloadJson); } catch { payload = { raw: event.payloadJson }; }
+      res.json({ ...event, payload });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load event" });
+    }
+  });
+
+  app.post("/api/ai-pulse/automation-events/:id/cancel", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const [event] = await db.select().from(aiAutomationEvents)
+        .where(and(eq(aiAutomationEvents.id, req.params.id), eq(aiAutomationEvents.schoolId, ownerUserId)));
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      if (event.status === "cancelled") return res.json({ ...event, status: "cancelled" });
+      const [updated] = await db.update(aiAutomationEvents)
+        .set({ status: "cancelled", updatedAt: new Date().toISOString() })
+        .where(and(eq(aiAutomationEvents.id, event.id), eq(aiAutomationEvents.schoolId, ownerUserId)))
+        .returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: event.studentId,
+        insightId: event.insightId,
+        action: "automation_event_cancelled",
+        details: `Cancelled automation event (${event.eventType} → ${event.providerName}).`,
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to cancel event" });
     }
   });
 

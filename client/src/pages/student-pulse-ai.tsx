@@ -23,7 +23,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Link } from "wouter";
-import { Settings as SettingsIcon } from "lucide-react";
+import { Settings as SettingsIcon, ListChecks, AlertOctagon } from "lucide-react";
 
 interface AiSettings {
   id: string;
@@ -41,6 +41,8 @@ interface DashboardSummary {
   upgradeOpportunities: number;
   celebrationMoments: number;
   gradingReady: number;
+  draftAutomationCount?: number;
+  failedTestEventCount?: number;
 }
 
 interface Insight {
@@ -337,6 +339,58 @@ export default function StudentPulseAI() {
           <StatCard label="Upgrade Opps" value={dashboard?.upgradeOpportunities ?? 0} icon={TrendingUp} testid="stat-upgrade-opps" colorClass="text-emerald-500" />
           <StatCard label="Celebrations" value={dashboard?.celebrationMoments ?? 0} icon={Trophy} testid="stat-celebrations" colorClass="text-yellow-500" />
           <StatCard label="Grading Ready" value={dashboard?.gradingReady ?? 0} icon={GraduationCap} testid="stat-grading-ready" colorClass="text-purple-500" />
+        </div>
+
+        {/* Phase 5: Automation tiles + links */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Link href="/student-pulse-ai/automation-queue" className="block">
+            <div className="border rounded-lg p-4 hover:bg-muted/40 transition-colors cursor-pointer h-full" data-testid="card-draft-automation">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Draft Automation Events</p>
+                  <p className="text-2xl font-bold mt-1" data-testid="stat-draft-automation">{dashboard?.draftAutomationCount ?? 0}</p>
+                </div>
+                <ListChecks className="h-6 w-6 text-blue-500" />
+              </div>
+              <p className="text-xs text-blue-600 mt-2">View Automation Queue →</p>
+            </div>
+          </Link>
+          <Link href="/student-pulse-ai/automation-queue?status=failed" className="block">
+            <div className="border rounded-lg p-4 hover:bg-muted/40 transition-colors cursor-pointer h-full" data-testid="card-failed-test-events">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Failed Test Events</p>
+                  <p className="text-2xl font-bold mt-1" data-testid="stat-failed-test-events">{dashboard?.failedTestEventCount ?? 0}</p>
+                </div>
+                <AlertOctagon className="h-6 w-6 text-red-500" />
+              </div>
+              <p className="text-xs text-red-600 mt-2">Review failures →</p>
+            </div>
+          </Link>
+          <Link href="/student-pulse-ai/settings" className="block">
+            <div className="border rounded-lg p-4 hover:bg-muted/40 transition-colors cursor-pointer h-full" data-testid="card-connections">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">External Connections</p>
+                  <p className="text-sm font-medium mt-1">Configure providers</p>
+                </div>
+                <SettingsIcon className="h-6 w-6 text-purple-500" />
+              </div>
+              <p className="text-xs text-purple-600 mt-2">Open Settings →</p>
+            </div>
+          </Link>
+          <Link href="/student-pulse-ai/automation-queue" className="block">
+            <div className="border rounded-lg p-4 hover:bg-muted/40 transition-colors cursor-pointer h-full" data-testid="card-automation-queue-link">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Automation Queue</p>
+                  <p className="text-sm font-medium mt-1">All prepared events</p>
+                </div>
+                <ListChecks className="h-6 w-6 text-emerald-500" />
+              </div>
+              <p className="text-xs text-emerald-600 mt-2">Open Queue →</p>
+            </div>
+          </Link>
         </div>
 
         {dashboard?.lastScanAt && (

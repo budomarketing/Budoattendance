@@ -1,0 +1,140 @@
+import crypto from "crypto";
+import { db } from "./db";
+import {
+  aiExternalConnections,
+  aiAutomationEvents,
+  aiActivityLog,
+  aiStudentInsights,
+  aiActionSuggestions,
+  students,
+  studentProgrammes,
+  programmes,
+  beltRanks,
+  type AiStudentInsight,
+  type AiActionSuggestion,
+} from "@shared/schema";
+import { and, eq } from "drizzle-orm";
+
+const SECRET = process.env.SESSION_SECRET || process.env.DATABASE_URL || "budo-fallback-secret-key";
+const KEY = crypto.createHash("sha256").update(SECRET).digest();
+
+export function encryptApiKey(plain: string): string {
+  if (!plain) return "";
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", KEY, iv);
+  const enc = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("hex")}:${tag.toString("hex")}:${enc.toString("hex")}`;
+}
+
+export function decryptApiKey(payload: string | null): string | null {
+  if (!payload) return null;
+  try {
+    const [ivH, tagH, dataH] = payload.split(":");
+    if (!ivH || !tagH || !dataH) return null;
+    const decipher = crypto.createDecipheriv("aes-256-gcm", KEY, Buffer.from(ivH, "hex"));
+    decipher.setAuthTag(Buffer.from(tagH, "hex"));
+    const dec = Buffer.concat([decipher.update(Buffer.from(dataH, "hex")), decipher.final()]);
+    return dec.toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+export function maskApiKey(payload: string | null): string | null {
+  const k = decryptApiKey(payload);
+  if (!k) return null;
+  if (k.length <= 4) return "••••";
+  return `••••${k.slice(-4)}`;
+}
+
+/**
+ * Build a complete payload for an automation event from an insight + suggestion.
+ */
+export async function buildEventPayload(opts: {
+  schoolId: string;
+  insight?: AiStudentInsight | null;
+  suggestion?: AiActionSuggestion | null;
+  studentId?: string | null;
+  isSampleTest?: boolean;
+}): Promise<Record<string, any>> {
+  const { schoolId, insight, suggestion, studentId, isSampleTest } = opts;
+
+  let student: any = null;
+  let programmeName: string | null = null;
+  let beltName: string | null = null;
+  const sId = studentId || insight?.studentId || null;
+
+  if (sId) {
+    const [s] = await db.select().from(students).where(and(eq(students.id, sId), eq(students.userId, schoolId)));
+    if (s) {
+      student = s;
+      const enrollments = await db.select().from(studentProgrammes).where(and(eq(studentProgrammes.userId, schoolId), eq(studentProgrammes.studentId, s.id)));
+      if (enrollments[0]) {
+        const [p] = await db.select().from(programmes).where(and(eq(programmes.userId, schoolId), eq(programmes.id, enrollments[0].programmeId)));
+        if (p) programmeName = p.name;
+      }
+      if (s.currentBeltId) {
+        const [b] = await db.select().from(beltRanks).where(and(eq(beltRanks.id, s.currentBeltId), eq(beltRanks.userId, schoolId)));
+        if (b) beltName = b.name;
+      }
+    }
+  }
+
+  return {
+    school_id: schoolId,
+    student_id: sId,
+    student_name: student ? `${student.firstName} ${student.lastName}` : (isSampleTest ? "Sample Student" : null),
+    parent_name: student?.parentName || (isSampleTest ? "Sample Parent" : null),
+    programme: programmeName,
+    belt_rank: beltName,
+    insight_type: insight?.insightType || (isSampleTest ? "celebration_moment" : null),
+    priority: insight?.priority || (isSampleTest ? "low" : null),
+    confidence_score: insight?.confidenceScore ?? (isSampleTest ? 90 : null),
+    explanation: insight?.explanation || (isSampleTest ? "This is a sample test event payload." : null),
+    recommended_action: insight?.recommendedAction || (isSampleTest ? "No action — this is a test." : null),
+    suggested_message: suggestion?.suggestedMessage || (isSampleTest ? "Sample message body." : null),
+    action_type: suggestion?.actionType || (isSampleTest ? "create_task" : null),
+    created_at: new Date().toISOString(),
+  };
+}
+
+/**
+ * Create a draft automation event (no live external send).
+ * If no enabled connection exists, providerName falls back to "not_configured".
+ */
+export async function createDraftAutomationEvent(opts: {
+  schoolId: string;
+  insight?: AiStudentInsight | null;
+  suggestion?: AiActionSuggestion | null;
+  studentId?: string | null;
+  eventType: string;
+  createdBy?: string | null;
+}): Promise<{ id: string; providerName: string }> {
+  const { schoolId, insight, suggestion, eventType, createdBy } = opts;
+  const enabled = await db.select().from(aiExternalConnections)
+    .where(and(eq(aiExternalConnections.schoolId, schoolId), eq(aiExternalConnections.isEnabled, 1)));
+  const providerName = enabled[0]?.providerName || "not_configured";
+  const payload = await buildEventPayload({ schoolId, insight, suggestion, studentId: opts.studentId });
+  const [event] = await db.insert(aiAutomationEvents).values({
+    schoolId,
+    studentId: opts.studentId || insight?.studentId || null,
+    insightId: insight?.id || null,
+    actionSuggestionId: suggestion?.id || null,
+    eventType,
+    providerName,
+    payloadJson: JSON.stringify(payload),
+    status: "draft",
+  }).returning();
+
+  await db.insert(aiActivityLog).values({
+    userId: schoolId,
+    studentId: opts.studentId || insight?.studentId || null,
+    insightId: insight?.id || null,
+    action: "automation_event_prepared",
+    details: `Automation event prepared (${eventType} → ${providerName})`,
+    createdBy: createdBy || null,
+  });
+
+  return { id: event.id, providerName };
+}

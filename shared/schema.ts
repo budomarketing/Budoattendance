@@ -2379,6 +2379,44 @@ export const insertAiSettingsSchema = createInsertSchema(aiSettings).omit({ id: 
 export type InsertAiSettings = z.infer<typeof insertAiSettingsSchema>;
 export type AiSettings = typeof aiSettings.$inferSelect;
 
+// External automation connections (per-school provider configuration)
+export const aiExternalConnections = pgTable("ai_external_connections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(), // owner userId (tenant)
+  providerName: text("provider_name").notNull(), // budo_pulse | ghl | webhook | zapier | make
+  connectionName: text("connection_name").notNull(),
+  webhookUrl: text("webhook_url"),
+  apiKeyEncrypted: text("api_key_encrypted"),
+  isEnabled: integer("is_enabled").notNull().default(0),
+  testMode: integer("test_mode").notNull().default(1),
+  lastTestedAt: text("last_tested_at"),
+  lastTestStatus: text("last_test_status"), // success | failed | null
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertAiExternalConnectionSchema = createInsertSchema(aiExternalConnections).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiExternalConnection = z.infer<typeof insertAiExternalConnectionSchema>;
+export type AiExternalConnection = typeof aiExternalConnections.$inferSelect;
+
+// Automation events queue (drafts + test events; never sends live in this phase)
+export const aiAutomationEvents = pgTable("ai_automation_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(), // owner userId (tenant)
+  studentId: varchar("student_id"),
+  insightId: varchar("insight_id"),
+  actionSuggestionId: varchar("action_suggestion_id"),
+  eventType: text("event_type").notNull(),
+  providerName: text("provider_name").notNull(), // budo_pulse | ghl | webhook | zapier | make | not_configured
+  payloadJson: text("payload_json").notNull(),
+  status: text("status").notNull().default("draft"), // draft | queued | test_sent | failed | cancelled
+  errorMessage: text("error_message"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertAiAutomationEventSchema = createInsertSchema(aiAutomationEvents).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiAutomationEvent = z.infer<typeof insertAiAutomationEventSchema>;
+export type AiAutomationEvent = typeof aiAutomationEvents.$inferSelect;
+
 export const aiStudentInsights = pgTable("ai_student_insights", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(), // Owner (tenant)

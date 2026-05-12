@@ -1,0 +1,163 @@
+Now extend Student Pulse AI by preparing the external automation connection layer.
+
+IMPORTANT:
+Do not send live SMS or email yet.
+Do not trigger live GHL/Budo Pulse workflows yet.
+This phase should create the safe integration foundation only.
+
+Create a new section in Student Pulse AI Settings called:
+
+External Automation Connections
+
+This should allow each school to configure future automation connections.
+
+1. Add connection settings
+
+Create or update a table:
+
+ai_external_connections
+
+Fields:
+- id
+- school_id
+- provider_name: budo_pulse, ghl, webhook, zapier, make
+- connection_name
+- webhook_url
+- api_key_encrypted
+- is_enabled: boolean
+- test_mode: boolean
+- last_tested_at
+- last_test_status
+- created_at
+- updated_at
+
+2. Add automation event types
+
+Create a table:
+
+ai_automation_events
+
+Fields:
+- id
+- school_id
+- student_id
+- insight_id
+- action_suggestion_id
+- event_type
+Examples:
+  - missed_class_warning
+  - attendance_risk
+  - grading_ready
+  - upgrade_opportunity
+  - celebration_moment
+  - payment_risk
+  - parent_engagement_needed
+- provider_name
+- payload_json
+- status: draft, queued, test_sent, failed, cancelled
+- error_message
+- created_at
+- updated_at
+
+3. Test Mode only
+
+Add a “Send Test Event” button.
+
+When clicked:
+
+- create a test ai_automation_events record
+- build a sample payload
+- do not send to live systems unless test_mode is enabled
+- mark the status as test_sent if the test succeeds
+- mark failed if there is an error
+- create an ai_activity_log entry
+
+4. Example payload structure
+
+The payload should include:
+
+- school_id
+- student_id
+- student_name
+- parent_name
+- programme
+- belt_rank
+- insight_type
+- priority
+- confidence_score
+- explanation
+- recommended_action
+- suggested_message
+- action_type
+- created_at
+
+5. Approved action queue
+
+When an owner approves an action in SUGGEST mode:
+
+Do not trigger externally yet.
+
+Instead:
+
+- create an ai_automation_events record
+- status: draft
+- provider_name based on the school connection setting
+- payload_json saved for review
+- create ai_activity_log entry:
+  “Automation event prepared”
+
+6. Add Automation Queue page
+
+Create a page called:
+
+Student Pulse AI Automation Queue
+
+Show:
+
+- Student name
+- Event type
+- Provider
+- Status
+- Created date
+- Confidence score
+- View payload button
+- Cancel button
+
+In this phase:
+
+- Cancel should change status to cancelled
+- View payload should show the JSON in a readable format
+- Do not add Send Live button yet
+
+7. Safety rules
+
+- Only schools in SUGGEST mode can create automation draft events
+- If external connection is disabled, still allow the event to be created as draft but mark provider as “not_configured”
+- Never expose one school’s webhook/API data to another school
+- Encrypt API keys if the app already has encryption utilities
+- Never show full API keys after saving
+- Log all connection tests
+- Log all automation event creation
+- Do not send real SMS, email, or GHL workflows yet
+
+8. Dashboard updates
+
+On the Student Pulse AI dashboard, add:
+
+- Draft automation events count
+- Failed test events count
+- Link to Automation Queue
+- Link to External Automation Connections
+
+9. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What tables were added
+3. How to add a test connection
+4. How to send a test event
+5. How to approve an action and confirm a draft automation event was created
+6. How to view the payload
+7. How to cancel a queued automation event
+8. Any assumptions you made

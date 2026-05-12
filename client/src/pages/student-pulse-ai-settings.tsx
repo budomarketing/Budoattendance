@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sparkles, Eye, Power, Loader2, Save, ArrowLeft, ScanLine, Shield } from "lucide-react";
+import { Sparkles, Eye, Power, Loader2, Save, ArrowLeft, ScanLine, Shield, Plug, Plus, Send, Trash2, Copy, ListChecks } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -342,6 +342,8 @@ export default function StudentPulseAISettings() {
           </CardContent>
         </Card>
 
+        <ExternalConnectionsSection />
+
         <div className="flex justify-end">
           <Button onClick={handleSave} disabled={!isDirty || saveMutation.isPending} data-testid="button-save-settings-bottom">
             {saveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
@@ -350,6 +352,206 @@ export default function StudentPulseAISettings() {
         </div>
       </div>
     </Layout>
+  );
+}
+
+interface Connection {
+  id: string;
+  providerName: string;
+  connectionName: string;
+  webhookUrl: string | null;
+  apiKeyMasked: string | null;
+  hasApiKey: boolean;
+  isEnabled: boolean;
+  testMode: boolean;
+  lastTestedAt: string | null;
+  lastTestStatus: string | null;
+}
+
+const PROVIDERS = [
+  { value: "budo_pulse", label: "Budo Pulse" },
+  { value: "ghl", label: "GoHighLevel (GHL)" },
+  { value: "webhook", label: "Generic Webhook" },
+  { value: "zapier", label: "Zapier" },
+  { value: "make", label: "Make (Integromat)" },
+];
+
+function ExternalConnectionsSection() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [showAdd, setShowAdd] = useState(false);
+  const [draft, setDraft] = useState<{ providerName: string; connectionName: string; webhookUrl: string; apiKey: string; testMode: boolean }>({
+    providerName: "webhook", connectionName: "", webhookUrl: "", apiKey: "", testMode: true,
+  });
+
+  const { data: connections = [], isLoading } = useQuery<Connection[]>({
+    queryKey: ["/api/ai-pulse/connections"],
+    queryFn: async () => (await apiRequest("GET", "/api/ai-pulse/connections")).json(),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (payload: typeof draft) => (await apiRequest("POST", "/api/ai-pulse/connections", payload)).json(),
+    onSuccess: () => {
+      toast({ title: "Connection added" });
+      setShowAdd(false);
+      setDraft({ providerName: "webhook", connectionName: "", webhookUrl: "", apiKey: "", testMode: true });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/connections"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/activity-log"] });
+    },
+    onError: (e: any) => toast({ title: "Failed", description: e?.message, variant: "destructive" }),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: any }) => (await apiRequest("PATCH", `/api/ai-pulse/connections/${id}`, payload)).json(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/connections"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/activity-log"] });
+    },
+    onError: (e: any) => toast({ title: "Failed", description: e?.message, variant: "destructive" }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => (await apiRequest("DELETE", `/api/ai-pulse/connections/${id}`)).json(),
+    onSuccess: () => {
+      toast({ title: "Connection deleted" });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/connections"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/activity-log"] });
+    },
+    onError: (e: any) => toast({ title: "Failed", description: e?.message, variant: "destructive" }),
+  });
+
+  const testMutation = useMutation({
+    mutationFn: async (id: string) => (await apiRequest("POST", `/api/ai-pulse/connections/${id}/test`)).json(),
+    onSuccess: (data) => {
+      toast({
+        title: data.status === "test_sent" ? "Test event sent" : "Test failed",
+        description: data.status === "test_sent" ? "A test event was created. View it in the Automation Queue." : data.event?.errorMessage || "See activity log.",
+        variant: data.status === "failed" ? "destructive" : "default",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/connections"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/automation-events"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-pulse/activity-log"] });
+    },
+    onError: (e: any) => toast({ title: "Test failed", description: e?.message, variant: "destructive" }),
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-2 flex-wrap">
+          <div>
+            <CardTitle className="text-lg flex items-center gap-2"><Plug className="h-5 w-5" /> External Automation Connections</CardTitle>
+            <CardDescription>
+              Connect Budo Pulse, GoHighLevel, or any webhook-based system. In this phase, no live messages are sent — Send Test Event prepares a sample payload only.
+            </CardDescription>
+          </div>
+          <div className="flex gap-2">
+            <Link href="/student-pulse-ai/automation-queue">
+              <Button variant="outline" size="sm" data-testid="link-automation-queue-from-settings">
+                <ListChecks className="h-4 w-4 mr-2" /> View Automation Queue
+              </Button>
+            </Link>
+            <Button size="sm" onClick={() => setShowAdd((v) => !v)} data-testid="button-toggle-add-connection">
+              <Plus className="h-4 w-4 mr-1" /> {showAdd ? "Cancel" : "Add connection"}
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {showAdd && (
+          <div className="border rounded-lg p-4 space-y-3 bg-muted/20" data-testid="add-connection-form">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <Label>Provider</Label>
+                <Select value={draft.providerName} onValueChange={(v) => setDraft({ ...draft, providerName: v })}>
+                  <SelectTrigger data-testid="select-provider"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {PROVIDERS.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Connection name</Label>
+                <Input value={draft.connectionName} onChange={(e) => setDraft({ ...draft, connectionName: e.target.value })} placeholder="e.g. Main GHL workflow" data-testid="input-connection-name" />
+              </div>
+              <div className="md:col-span-2">
+                <Label>Webhook URL (optional for managed providers)</Label>
+                <Input value={draft.webhookUrl} onChange={(e) => setDraft({ ...draft, webhookUrl: e.target.value })} placeholder="https://hook.example.com/..." data-testid="input-webhook-url" />
+              </div>
+              <div>
+                <Label>API key (optional)</Label>
+                <Input type="password" value={draft.apiKey} onChange={(e) => setDraft({ ...draft, apiKey: e.target.value })} placeholder="••••••••" data-testid="input-api-key" />
+                <p className="text-xs text-muted-foreground mt-1">Encrypted before saving. Only the last 4 characters are shown afterwards.</p>
+              </div>
+              <div className="flex items-center gap-2 pt-6">
+                <Switch checked={draft.testMode} onCheckedChange={(v) => setDraft({ ...draft, testMode: v })} data-testid="switch-test-mode" />
+                <Label>Test mode (recommended)</Label>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button
+                size="sm"
+                onClick={() => createMutation.mutate(draft)}
+                disabled={!draft.connectionName || createMutation.isPending}
+                data-testid="button-create-connection"
+              >
+                {createMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+                Save connection
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {isLoading ? (
+          <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin" /></div>
+        ) : connections.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-6" data-testid="text-no-connections">
+            No external connections yet. Add one to prepare automation events for review.
+          </p>
+        ) : (
+          connections.map((c) => (
+            <div key={c.id} className="border rounded-lg p-4 space-y-3" data-testid={`connection-${c.id}`}>
+              <div className="flex items-start justify-between gap-2 flex-wrap">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold" data-testid={`connection-name-${c.id}`}>{c.connectionName}</span>
+                    <Badge variant="secondary">{c.providerName}</Badge>
+                    {c.isEnabled ? <Badge className="bg-emerald-600 text-white">Enabled</Badge> : <Badge variant="outline">Disabled</Badge>}
+                    {c.testMode && <Badge variant="outline">Test mode</Badge>}
+                  </div>
+                  {c.webhookUrl && <p className="text-xs text-muted-foreground mt-1 break-all">{c.webhookUrl}</p>}
+                  {c.hasApiKey && <p className="text-xs text-muted-foreground">API key: {c.apiKeyMasked}</p>}
+                  {c.lastTestedAt && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Last tested: {c.lastTestedAt} · {c.lastTestStatus === "success" || c.lastTestStatus === "test_sent"
+                        ? <span className="text-emerald-600">success</span>
+                        : <span className="text-red-600">{c.lastTestStatus}</span>}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <div className="flex items-center gap-2 px-2">
+                    <Switch
+                      checked={c.isEnabled}
+                      onCheckedChange={(v) => updateMutation.mutate({ id: c.id, payload: { isEnabled: v } })}
+                      data-testid={`switch-enabled-${c.id}`}
+                    />
+                    <Label className="text-xs">Enabled</Label>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => testMutation.mutate(c.id)} disabled={testMutation.isPending} data-testid={`button-test-${c.id}`}>
+                    <Send className="h-3 w-3 mr-1" /> Send Test Event
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => { if (confirm(`Delete "${c.connectionName}"?`)) deleteMutation.mutate(c.id); }} data-testid={`button-delete-${c.id}`}>
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
