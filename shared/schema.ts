@@ -2568,6 +2568,51 @@ export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ i
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
 
+// Phase 11 — AI Outcome Tracking & Learning
+export const aiOutcomeTracking = pgTable("ai_outcome_tracking", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  insightId: varchar("insight_id"),
+  actionSuggestionId: varchar("action_suggestion_id"),
+  automationEventId: varchar("automation_event_id"),
+  outcomeType: text("outcome_type").notNull(), // attendance_recovered | no_change | student_cancelled | upgrade_completed | grading_completed | engagement_improved | parent_replied | payment_recovered
+  outcomeScore: integer("outcome_score").notNull().default(0), // -100..+100
+  outcomeSummary: text("outcome_summary"),
+  // Snapshot of intervention metadata for aggregation later
+  insightType: text("insight_type"),
+  actionType: text("action_type"),
+  messageTone: text("message_tone"),
+  measuredFromDate: text("measured_from_date"),
+  measuredToDate: text("measured_to_date"),
+  measuredBy: text("measured_by").notNull().default("system"), // system | owner | instructor
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+}, (table) => [
+  unique("ai_outcome_unique_per_suggestion").on(table.schoolId, table.actionSuggestionId),
+]);
+export const insertAiOutcomeTrackingSchema = createInsertSchema(aiOutcomeTracking).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiOutcomeTracking = z.infer<typeof insertAiOutcomeTrackingSchema>;
+export type AiOutcomeTracking = typeof aiOutcomeTracking.$inferSelect;
+
+export const aiLearningMetrics = pgTable("ai_learning_metrics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  eventType: text("event_type"), // insight_type
+  actionType: text("action_type"),
+  messageTone: text("message_tone"),
+  totalAttempts: integer("total_attempts").notNull().default(0),
+  successfulOutcomes: integer("successful_outcomes").notNull().default(0),
+  failedOutcomes: integer("failed_outcomes").notNull().default(0),
+  averageOutcomeScore: integer("average_outcome_score").notNull().default(0),
+  lastCalculatedAt: text("last_calculated_at"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertAiLearningMetricSchema = createInsertSchema(aiLearningMetrics).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiLearningMetric = z.infer<typeof insertAiLearningMetricSchema>;
+export type AiLearningMetric = typeof aiLearningMetrics.$inferSelect;
+
 // Phase 10 — Student Retention Timeline
 export const aiStudentTimelineEvents = pgTable("ai_student_timeline_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

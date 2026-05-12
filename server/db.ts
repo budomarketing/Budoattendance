@@ -152,6 +152,52 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     await pool.query(`CREATE INDEX IF NOT EXISTS ai_student_timeline_student_idx ON ai_student_timeline_events(student_id)`);
     await pool.query(`CREATE INDEX IF NOT EXISTS ai_student_timeline_date_idx ON ai_student_timeline_events(event_date)`);
     console.log("AI Pulse phase 10 tables ensured");
+
+    // Phase 11 — AI Outcome Tracking & Learning
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_outcome_tracking (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        student_id VARCHAR NOT NULL,
+        insight_id VARCHAR,
+        action_suggestion_id VARCHAR,
+        automation_event_id VARCHAR,
+        outcome_type TEXT NOT NULL,
+        outcome_score INTEGER NOT NULL DEFAULT 0,
+        outcome_summary TEXT,
+        insight_type TEXT,
+        action_type TEXT,
+        message_tone TEXT,
+        measured_from_date TEXT,
+        measured_to_date TEXT,
+        measured_by TEXT NOT NULL DEFAULT 'system',
+        created_at TEXT DEFAULT now(),
+        updated_at TEXT DEFAULT now(),
+        CONSTRAINT ai_outcome_unique_per_suggestion UNIQUE (school_id, action_suggestion_id)
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_outcome_school_idx ON ai_outcome_tracking(school_id)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_outcome_student_idx ON ai_outcome_tracking(student_id)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_outcome_type_idx ON ai_outcome_tracking(outcome_type)`);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_learning_metrics (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        event_type TEXT,
+        action_type TEXT,
+        message_tone TEXT,
+        total_attempts INTEGER NOT NULL DEFAULT 0,
+        successful_outcomes INTEGER NOT NULL DEFAULT 0,
+        failed_outcomes INTEGER NOT NULL DEFAULT 0,
+        average_outcome_score INTEGER NOT NULL DEFAULT 0,
+        last_calculated_at TEXT,
+        created_at TEXT DEFAULT now(),
+        updated_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_learning_metrics_school_idx ON ai_learning_metrics(school_id)`);
+    console.log("AI Pulse phase 11 tables ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }

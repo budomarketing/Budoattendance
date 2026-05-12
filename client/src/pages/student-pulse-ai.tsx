@@ -450,6 +450,18 @@ export default function StudentPulseAI() {
               <p className="text-xs text-purple-600 mt-2">Generate &amp; view →</p>
             </div>
           </Link>
+          <Link href="/student-pulse-ai/outcomes" className="block">
+            <div className="border rounded-lg p-4 hover:bg-muted/40 transition-colors cursor-pointer h-full" data-testid="card-outcomes">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Outcome Tracking & Learning</p>
+                  <p className="text-sm font-semibold mt-1" data-testid="text-outcomes-status">View intervention results</p>
+                </div>
+                <Sparkles className="h-6 w-6 text-emerald-500" />
+              </div>
+              <p className="text-xs text-emerald-600 mt-2">See what worked →</p>
+            </div>
+          </Link>
           <Link href="/student-pulse-ai/suggested-messages" className="block">
             <div className="border rounded-lg p-4 hover:bg-muted/40 transition-colors cursor-pointer h-full" data-testid="card-messages-awaiting">
               <div className="flex items-center justify-between">

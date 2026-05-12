@@ -75,9 +75,12 @@ import {
   aiDailyBriefings,
   aiStudentTimelineEvents,
   aiStudentScores,
+  aiOutcomeTracking,
+  aiLearningMetrics,
 } from "@shared/schema";
 import { generateDailyBriefing, parseBriefingPriorities, parseBriefingActions } from "./aiDailyBriefingGenerator";
 import { getStudentTimeline, addManualTimelineNote } from "./aiTimeline";
+import { evaluateOutcomesForOwner, recalculateLearningMetrics, generateSchoolInsights, getOutcomeDashboard } from "./aiOutcomes";
 import {
   generateMessageForSuggestion,
   VALID_MESSAGE_TONES,
@@ -16989,6 +16992,120 @@ export async function registerRoutes(
       res.json(serializeBriefing(briefing));
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load briefing" });
+    }
+  });
+
+  // ===================================================================
+  // Phase 11 — AI Outcome Tracking & Learning
+  // ===================================================================
+
+  app.post("/api/ai-pulse/outcomes/evaluate", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      if (settings.mode === "off") {
+        return res.status(400).json({
+          message: "Student Pulse AI is currently turned off. Turn on Watch or Suggest mode to evaluate outcomes.",
+          mode: "off",
+        });
+      }
+      const measuredBy = (user?.role === "instructor" ? "instructor" : (user?.role === "owner" || user?.role === "superadmin" ? "owner" : "system")) as "system" | "owner" | "instructor";
+      const result = await evaluateOutcomesForOwner({ ownerUserId, mode: settings.mode as any, measuredBy });
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        action: "outcomes_evaluated",
+        details: `Evaluated outcomes (mode=${settings.mode}, created=${result.created}).`,
+        createdBy: user?.id || null,
+      });
+      res.json({ ...result, mode: settings.mode });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to evaluate outcomes" });
+    }
+  });
+
+  app.get("/api/ai-pulse/outcomes", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const { outcomeType, insightType, actionType, messageTone, studentId, limit } = req.query as any;
+      const conditions: any[] = [eq(aiOutcomeTracking.schoolId, ownerUserId)];
+      if (outcomeType) conditions.push(eq(aiOutcomeTracking.outcomeType, outcomeType));
+      if (insightType) conditions.push(eq(aiOutcomeTracking.insightType, insightType));
+      if (actionType) conditions.push(eq(aiOutcomeTracking.actionType, actionType));
+      if (messageTone) conditions.push(eq(aiOutcomeTracking.messageTone, messageTone));
+      if (studentId) conditions.push(eq(aiOutcomeTracking.studentId, studentId));
+      const lim = Math.min(parseInt(limit || "200", 10) || 200, 500);
+      const rows = await db.select().from(aiOutcomeTracking)
+        .where(and(...conditions))
+        .orderBy(descOrder(aiOutcomeTracking.createdAt))
+        .limit(lim);
+      res.json(rows);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load outcomes" });
+    }
+  });
+
+  app.get("/api/ai-pulse/outcomes/dashboard", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      const dashboard = await getOutcomeDashboard(ownerUserId);
+      if (settings.mode === "watch") {
+        return res.json({
+          mode: settings.mode,
+          ...dashboard,
+          byMessageTone: [],
+          byActionType: [],
+          mostEffectiveTone: null,
+          mostEffectiveAction: null,
+          highestPerformingWorkflow: null,
+        });
+      }
+      res.json({ mode: settings.mode, ...dashboard });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load outcome dashboard" });
+    }
+  });
+
+  app.get("/api/ai-pulse/outcomes/recommendation-performance", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      if (settings.mode === "watch") {
+        return res.json({ mode: settings.mode, items: [] });
+      }
+      const rows = await db.select().from(aiLearningMetrics).where(eq(aiLearningMetrics.schoolId, ownerUserId));
+      const items = rows.map((r) => ({
+        eventType: r.eventType,
+        actionType: r.actionType,
+        messageTone: r.messageTone,
+        totalAttempts: r.totalAttempts,
+        successfulOutcomes: r.successfulOutcomes,
+        failedOutcomes: r.failedOutcomes,
+        averageOutcomeScore: r.averageOutcomeScore,
+        successRate: r.totalAttempts > 0 ? Math.round((r.successfulOutcomes / r.totalAttempts) * 100) : 0,
+        lastCalculatedAt: r.lastCalculatedAt,
+      })).sort((a, b) => b.successRate - a.successRate);
+      res.json({ mode: settings.mode, items });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load recommendation performance" });
+    }
+  });
+
+  app.get("/api/ai-pulse/outcomes/school-insights", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      if (settings.mode === "off") {
+        return res.json({ mode: "off", observations: ["Student Pulse AI is currently off. Turn on Watch or Suggest mode to start collecting observations."] });
+      }
+      if (settings.mode === "watch") {
+        return res.json({ mode: "watch", observations: ["Watch mode is on — outcomes are being tracked. Switch to Suggest mode to see intervention performance observations."] });
+      }
+      const observations = await generateSchoolInsights(ownerUserId);
+      res.json({ mode: settings.mode, observations });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to generate observations" });
     }
   });
 
