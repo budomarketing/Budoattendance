@@ -43,6 +43,10 @@ interface DashboardSummary {
   gradingReady: number;
   draftAutomationCount?: number;
   failedTestEventCount?: number;
+  activeMappings?: number;
+  disabledMappings?: number;
+  eventsBelowConfidence?: number;
+  eventsNoMapping?: number;
 }
 
 interface Insight {
@@ -389,6 +393,58 @@ export default function StudentPulseAI() {
                 <ListChecks className="h-6 w-6 text-emerald-500" />
               </div>
               <p className="text-xs text-emerald-600 mt-2">Open Queue →</p>
+            </div>
+          </Link>
+        </div>
+
+        {/* Phase 7: Workflow mapping tiles */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Link href="/student-pulse-ai/workflow-mappings" className="block">
+            <div className="border rounded-lg p-4 hover:bg-muted/40 transition-colors cursor-pointer h-full" data-testid="card-active-mappings">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Active Workflow Mappings</p>
+                  <p className="text-2xl font-bold mt-1" data-testid="stat-active-mappings">{dashboard?.activeMappings ?? 0}</p>
+                </div>
+                <ListChecks className="h-6 w-6 text-emerald-500" />
+              </div>
+              <p className="text-xs text-emerald-600 mt-2">Manage mappings →</p>
+            </div>
+          </Link>
+          <Link href="/student-pulse-ai/workflow-mappings" className="block">
+            <div className="border rounded-lg p-4 hover:bg-muted/40 transition-colors cursor-pointer h-full" data-testid="card-disabled-mappings">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Disabled Mappings</p>
+                  <p className="text-2xl font-bold mt-1" data-testid="stat-disabled-mappings">{dashboard?.disabledMappings ?? 0}</p>
+                </div>
+                <Power className="h-6 w-6 text-gray-500" />
+              </div>
+              <p className="text-xs text-gray-600 mt-2">Review disabled →</p>
+            </div>
+          </Link>
+          <Link href="/student-pulse-ai/automation-queue" className="block">
+            <div className="border rounded-lg p-4 hover:bg-muted/40 transition-colors cursor-pointer h-full" data-testid="card-below-confidence">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Events Below Confidence</p>
+                  <p className="text-2xl font-bold mt-1" data-testid="stat-below-confidence">{dashboard?.eventsBelowConfidence ?? 0}</p>
+                </div>
+                <Gauge className="h-6 w-6 text-amber-500" />
+              </div>
+              <p className="text-xs text-amber-600 mt-2">View in Queue →</p>
+            </div>
+          </Link>
+          <Link href="/student-pulse-ai/automation-queue" className="block">
+            <div className="border rounded-lg p-4 hover:bg-muted/40 transition-colors cursor-pointer h-full" data-testid="card-no-mapping">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Events with No Mapping</p>
+                  <p className="text-2xl font-bold mt-1" data-testid="stat-no-mapping">{dashboard?.eventsNoMapping ?? 0}</p>
+                </div>
+                <AlertOctagon className="h-6 w-6 text-orange-500" />
+              </div>
+              <p className="text-xs text-orange-600 mt-2">Configure mappings →</p>
             </div>
           </Link>
         </div>

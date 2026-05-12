@@ -70,6 +70,7 @@ import {
   aiExternalConnections,
   aiAutomationEvents,
   aiWebhookLogs,
+  aiWorkflowMappings,
 } from "@shared/schema";
 import { calculateScoreForStudent, calculateScoresForOwner } from "./aiScoring";
 import type { FranchiseGroup } from "@shared/schema";
@@ -15626,6 +15627,15 @@ export async function registerRoutes(
       const draftAutomationCount = automationRows.filter((r) => r.status === "draft").length;
       const failedTestEventCount = automationRows.filter((r) => r.status === "failed").length;
 
+      // Phase 7 — workflow mapping summary
+      const mappingRows = await db.select().from(aiWorkflowMappings).where(eq(aiWorkflowMappings.schoolId, ownerUserId));
+      const activeMappings = mappingRows.filter((m) => m.isEnabled === 1).length;
+      const disabledMappings = mappingRows.filter((m) => m.isEnabled === 0).length;
+      const automationFullRows = await db.select({ mappingStatus: aiAutomationEvents.mappingStatus, status: aiAutomationEvents.status })
+        .from(aiAutomationEvents).where(eq(aiAutomationEvents.schoolId, ownerUserId));
+      const eventsBelowConfidence = automationFullRows.filter((r) => r.mappingStatus === "below_confidence_threshold").length;
+      const eventsNoMapping = automationFullRows.filter((r) => r.mappingStatus === "not_configured" && r.status !== "cancelled").length;
+
       res.json({
         mode: settings.mode,
         lastScanAt: settings.lastScanAt,
@@ -15637,6 +15647,10 @@ export async function registerRoutes(
         gradingReady,
         draftAutomationCount,
         failedTestEventCount,
+        activeMappings,
+        disabledMappings,
+        eventsBelowConfidence,
+        eventsNoMapping,
       });
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load dashboard" });
@@ -15824,11 +15838,16 @@ export async function registerRoutes(
         .leftJoin(aiStudentInsights, and(eq(aiStudentInsights.id, aiAutomationEvents.insightId), eq(aiStudentInsights.userId, ownerUserId)))
         .where(and(...conditions))
         .orderBy(descOrder(aiAutomationEvents.createdAt));
-      res.json(rows.map((r) => ({
-        ...r.event,
-        studentName: r.studentFirstName ? `${r.studentFirstName} ${r.studentLastName}` : null,
-        confidenceScore: r.confidenceScore ?? null,
-      })));
+      res.json(rows.map((r) => {
+        const { webhookUrlOverride, ...safeEvent } = r.event as any;
+        return {
+          ...safeEvent,
+          webhookUrlOverrideMasked: maskWebhookUrl(webhookUrlOverride),
+          hasWebhookUrlOverride: !!webhookUrlOverride,
+          studentName: r.studentFirstName ? `${r.studentFirstName} ${r.studentLastName}` : null,
+          confidenceScore: r.confidenceScore ?? null,
+        };
+      }));
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load automation events" });
     }
@@ -15842,7 +15861,13 @@ export async function registerRoutes(
       if (!event) return res.status(404).json({ message: "Event not found" });
       let payload: any = null;
       try { payload = JSON.parse(event.payloadJson); } catch { payload = { raw: event.payloadJson }; }
-      res.json({ ...event, payload });
+      const { webhookUrlOverride, ...safeEvent } = event as any;
+      res.json({
+        ...safeEvent,
+        webhookUrlOverrideMasked: maskWebhookUrl(webhookUrlOverride),
+        hasWebhookUrlOverride: !!webhookUrlOverride,
+        payload,
+      });
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load event" });
     }
@@ -15930,7 +15955,19 @@ export async function registerRoutes(
     if (isRetry) {
       if (event.status !== "live_failed") return { status: 400, body: { message: "Retry is only available for live_failed events." } };
     } else {
-      if (event.status !== "ready_to_send") return { status: 400, body: { message: `Cannot send event in status "${event.status}".` } };
+      // ready_to_send (manual approval) OR queued (auto-ready) can both be sent live
+      if (event.status !== "ready_to_send" && event.status !== "queued") {
+        return { status: 400, body: { message: `Cannot send event in status "${event.status}".` } };
+      }
+    }
+
+    // Phase 7 — block if confidence is below mapping minimum
+    if (event.mappingStatus === "below_confidence_threshold") {
+      return { status: 400, body: { message: "This event is below the minimum confidence level for this workflow." } };
+    }
+    // Phase 7 — block if mapping is disabled
+    if (event.mappingStatus === "disabled") {
+      return { status: 400, body: { message: "The workflow mapping for this event type is disabled." } };
     }
 
     // Find live connection
@@ -15939,7 +15976,9 @@ export async function registerRoutes(
     const conn = enabledConns.find((c) => c.providerName === event.providerName && c.testMode === 0)
       || enabledConns.find((c) => c.testMode === 0);
     if (!conn) return { status: 400, body: { message: "No enabled live connection (test_mode OFF) for this event." } };
-    if (!conn.webhookUrl) return { status: 400, body: { message: "Connection has no webhook URL configured." } };
+    // Phase 7 — webhook URL override from mapping takes precedence
+    const targetUrl = event.webhookUrlOverride || conn.webhookUrl;
+    if (!targetUrl) return { status: 400, body: { message: "Connection has no webhook URL configured." } };
 
     // Approval check (strict: must have linked, approved suggestion)
     if (!event.actionSuggestionId) {
@@ -15969,7 +16008,7 @@ export async function registerRoutes(
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
-      const resp = await fetch(conn.webhookUrl, {
+      const resp = await fetch(targetUrl, {
         method: "POST",
         headers,
         body: JSON.stringify(formatted),
@@ -15997,7 +16036,7 @@ export async function registerRoutes(
       schoolId: ownerUserId,
       automationEventId: event.id,
       providerName: conn.providerName,
-      webhookUrlMasked: maskWebhookUrl(conn.webhookUrl),
+      webhookUrlMasked: maskWebhookUrl(targetUrl),
       requestPayload: JSON.stringify(formatted).slice(0, 8000),
       responseStatus: responseStatus ?? undefined,
       responseBody,
@@ -16013,7 +16052,7 @@ export async function registerRoutes(
       insightId: event.insightId,
       action: success ? (isRetry ? "automation_retry_sent" : "automation_sent_live") : (isRetry ? "automation_retry_failed" : "automation_send_failed"),
       details: success
-        ? `Webhook ${isRetry ? "retry " : ""}sent successfully to ${conn.providerName} (${maskWebhookUrl(conn.webhookUrl)})${responseStatus ? ` — HTTP ${responseStatus}` : ""}.`
+        ? `Webhook ${isRetry ? "retry " : ""}sent successfully to ${conn.providerName} (${maskWebhookUrl(targetUrl)})${responseStatus ? ` — HTTP ${responseStatus}` : ""}.`
         : `Webhook ${isRetry ? "retry " : ""}failed for ${conn.providerName}: ${errorMessage}`,
       createdBy: user?.id || null,
     });
@@ -16055,6 +16094,187 @@ export async function registerRoutes(
       res.json(rows);
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load webhook logs" });
+    }
+  });
+
+  // ===== Phase 7: Workflow Mappings =====
+  const VALID_PROVIDERS_PHASE7 = ["budo_pulse", "ghl", "make", "zapier", "webhook"];
+  const VALID_EVENT_TYPES_PHASE7 = [
+    "missed_class_warning", "attendance_risk", "grading_ready", "upgrade_opportunity",
+    "celebration_moment", "payment_risk", "parent_engagement_needed",
+  ];
+
+  app.get("/api/ai-pulse/workflow-mappings", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const rows = await db.select().from(aiWorkflowMappings)
+        .where(eq(aiWorkflowMappings.schoolId, ownerUserId))
+        .orderBy(descOrder(aiWorkflowMappings.createdAt));
+      // Mask webhook URL overrides — full URL never returned in list view
+      res.json(rows.map((r) => {
+        const { webhookUrlOverride, ...safe } = r as any;
+        return {
+          ...safe,
+          webhookUrlOverrideMasked: maskWebhookUrl(webhookUrlOverride),
+          hasWebhookUrlOverride: !!webhookUrlOverride,
+        };
+      }));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load workflow mappings" });
+    }
+  });
+
+  // GET single mapping — returns full webhookUrlOverride (owner-only, used to populate edit form)
+  app.get("/api/ai-pulse/workflow-mappings/:id", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const [row] = await db.select().from(aiWorkflowMappings)
+        .where(and(eq(aiWorkflowMappings.id, req.params.id), eq(aiWorkflowMappings.schoolId, ownerUserId)));
+      if (!row) return res.status(404).json({ message: "Mapping not found" });
+      res.json(row);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load mapping" });
+    }
+  });
+
+  app.post("/api/ai-pulse/workflow-mappings", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const b = req.body || {};
+      if (!VALID_PROVIDERS_PHASE7.includes(b.providerName)) return res.status(400).json({ message: "Invalid providerName" });
+      if (!VALID_EVENT_TYPES_PHASE7.includes(b.eventType)) return res.status(400).json({ message: "Invalid eventType" });
+      if (!b.workflowName || typeof b.workflowName !== "string") return res.status(400).json({ message: "workflowName is required" });
+      let minConf = 70;
+      if (b.minimumConfidenceScore !== undefined && b.minimumConfidenceScore !== null) {
+        const v = Number(b.minimumConfidenceScore);
+        if (!Number.isFinite(v) || v < 0 || v > 100) return res.status(400).json({ message: "minimumConfidenceScore must be 0-100" });
+        minConf = Math.floor(v);
+      }
+      const [row] = await db.insert(aiWorkflowMappings).values({
+        schoolId: ownerUserId,
+        providerName: b.providerName,
+        eventType: b.eventType,
+        workflowName: b.workflowName.trim(),
+        workflowKey: b.workflowKey?.trim() || null,
+        webhookUrlOverride: b.webhookUrlOverride?.trim() || null,
+        isEnabled: b.isEnabled === false || b.isEnabled === 0 ? 0 : 1,
+        requiresManualApproval: b.requiresManualApproval === false || b.requiresManualApproval === 0 ? 0 : 1,
+        minimumConfidenceScore: minConf,
+      }).returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        action: "workflow_mapping_created",
+        details: `Workflow mapping created: ${row.eventType} → ${row.providerName}/${row.workflowName} (manual=${row.requiresManualApproval}, minConf=${row.minimumConfidenceScore})`,
+        createdBy: user?.id || null,
+      });
+      res.json(row);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to create workflow mapping" });
+    }
+  });
+
+  app.patch("/api/ai-pulse/workflow-mappings/:id", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const [existing] = await db.select().from(aiWorkflowMappings)
+        .where(and(eq(aiWorkflowMappings.id, req.params.id), eq(aiWorkflowMappings.schoolId, ownerUserId)));
+      if (!existing) return res.status(404).json({ message: "Mapping not found" });
+      const b = req.body || {};
+      const update: any = { updatedAt: new Date().toISOString() };
+      if (b.providerName !== undefined) {
+        if (!VALID_PROVIDERS_PHASE7.includes(b.providerName)) return res.status(400).json({ message: "Invalid providerName" });
+        update.providerName = b.providerName;
+      }
+      if (b.eventType !== undefined) {
+        if (!VALID_EVENT_TYPES_PHASE7.includes(b.eventType)) return res.status(400).json({ message: "Invalid eventType" });
+        update.eventType = b.eventType;
+      }
+      if (b.workflowName !== undefined) {
+        if (!b.workflowName) return res.status(400).json({ message: "workflowName is required" });
+        update.workflowName = String(b.workflowName).trim();
+      }
+      if (b.workflowKey !== undefined) update.workflowKey = b.workflowKey?.trim() || null;
+      if (b.webhookUrlOverride !== undefined) update.webhookUrlOverride = b.webhookUrlOverride?.trim() || null;
+      if (b.isEnabled !== undefined) update.isEnabled = b.isEnabled ? 1 : 0;
+      if (b.requiresManualApproval !== undefined) update.requiresManualApproval = b.requiresManualApproval ? 1 : 0;
+      if (b.minimumConfidenceScore !== undefined) {
+        const v = Number(b.minimumConfidenceScore);
+        if (!Number.isFinite(v) || v < 0 || v > 100) return res.status(400).json({ message: "minimumConfidenceScore must be 0-100" });
+        update.minimumConfidenceScore = Math.floor(v);
+      }
+      const [row] = await db.update(aiWorkflowMappings).set(update)
+        .where(and(eq(aiWorkflowMappings.id, existing.id), eq(aiWorkflowMappings.schoolId, ownerUserId)))
+        .returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        action: "workflow_mapping_updated",
+        details: `Workflow mapping updated: ${row.eventType} → ${row.providerName}/${row.workflowName} (enabled=${row.isEnabled}, manual=${row.requiresManualApproval}, minConf=${row.minimumConfidenceScore})`,
+        createdBy: user?.id || null,
+      });
+      res.json(row);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to update workflow mapping" });
+    }
+  });
+
+  app.delete("/api/ai-pulse/workflow-mappings/:id", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const [existing] = await db.select().from(aiWorkflowMappings)
+        .where(and(eq(aiWorkflowMappings.id, req.params.id), eq(aiWorkflowMappings.schoolId, ownerUserId)));
+      if (!existing) return res.status(404).json({ message: "Mapping not found" });
+      await db.delete(aiWorkflowMappings)
+        .where(and(eq(aiWorkflowMappings.id, existing.id), eq(aiWorkflowMappings.schoolId, ownerUserId)));
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        action: "workflow_mapping_deleted",
+        details: `Workflow mapping deleted: ${existing.eventType} → ${existing.providerName}/${existing.workflowName}`,
+        createdBy: user?.id || null,
+      });
+      res.json({ success: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to delete workflow mapping" });
+    }
+  });
+
+  // POST /api/ai-pulse/workflow-mappings/:id/test — create a sample test event using this mapping
+  app.post("/api/ai-pulse/workflow-mappings/:id/test", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const [mapping] = await db.select().from(aiWorkflowMappings)
+        .where(and(eq(aiWorkflowMappings.id, req.params.id), eq(aiWorkflowMappings.schoolId, ownerUserId)));
+      if (!mapping) return res.status(404).json({ message: "Mapping not found" });
+
+      const payload = await buildEventPayload({
+        schoolId: ownerUserId,
+        isSampleTest: true,
+        workflow: { name: mapping.workflowName, key: mapping.workflowKey || null, mapping_id: mapping.id },
+      });
+      const [event] = await db.insert(aiAutomationEvents).values({
+        schoolId: ownerUserId,
+        eventType: mapping.eventType,
+        providerName: mapping.providerName,
+        payloadJson: JSON.stringify(payload),
+        status: "test_sent",
+        workflowMappingId: mapping.id,
+        workflowName: mapping.workflowName,
+        workflowKey: mapping.workflowKey || null,
+        webhookUrlOverride: mapping.webhookUrlOverride || null,
+        mappingStatus: "mapped",
+      }).returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        action: "workflow_mapping_tested",
+        details: `Test event created for mapping ${mapping.eventType} → ${mapping.providerName}/${mapping.workflowName}. (No live external call was made.)`,
+        createdBy: user?.id || null,
+      });
+      res.json({ event: { ...event, payload }, mapping });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to test mapping" });
     }
   });
 

@@ -3,6 +3,7 @@ import { db } from "./db";
 import {
   aiExternalConnections,
   aiAutomationEvents,
+  aiWorkflowMappings,
   aiActivityLog,
   aiStudentInsights,
   aiActionSuggestions,
@@ -68,10 +69,11 @@ export function maskWebhookUrl(url: string | null | undefined): string | null {
  * the same canonical structure, but provider-specific shaping happens here.
  */
 export function formatPayloadForProvider(providerName: string, raw: Record<string, any>): Record<string, any> {
-  const canonical = {
+  const canonical: Record<string, any> = {
     event_source: "student_pulse_ai",
     event_type: raw.insight_type || raw.event_type || "unknown",
     school_id: raw.school_id,
+    workflow: raw.workflow || null,
     student: {
       id: raw.student_id,
       name: raw.student_name,
@@ -130,8 +132,9 @@ export async function buildEventPayload(opts: {
   suggestion?: AiActionSuggestion | null;
   studentId?: string | null;
   isSampleTest?: boolean;
+  workflow?: { name: string; key: string | null; mapping_id: string } | null;
 }): Promise<Record<string, any>> {
-  const { schoolId, insight, suggestion, studentId, isSampleTest } = opts;
+  const { schoolId, insight, suggestion, studentId, isSampleTest, workflow } = opts;
 
   let student: any = null;
   let programmeName: string | null = null;
@@ -168,6 +171,7 @@ export async function buildEventPayload(opts: {
     recommended_action: insight?.recommendedAction || (isSampleTest ? "No action — this is a test." : null),
     suggested_message: suggestion?.suggestedMessage || (isSampleTest ? "Sample message body." : null),
     action_type: suggestion?.actionType || (isSampleTest ? "create_task" : null),
+    workflow: workflow ? { name: workflow.name, key: workflow.key, mapping_id: workflow.mapping_id } : null,
     created_at: new Date().toISOString(),
   };
 }
@@ -183,12 +187,56 @@ export async function createDraftAutomationEvent(opts: {
   studentId?: string | null;
   eventType: string;
   createdBy?: string | null;
-}): Promise<{ id: string; providerName: string }> {
+}): Promise<{ id: string; providerName: string; mappingStatus: string; status: string }> {
   const { schoolId, insight, suggestion, eventType, createdBy } = opts;
   const enabled = await db.select().from(aiExternalConnections)
     .where(and(eq(aiExternalConnections.schoolId, schoolId), eq(aiExternalConnections.isEnabled, 1)));
   const providerName = enabled[0]?.providerName || "not_configured";
-  const payload = await buildEventPayload({ schoolId, insight, suggestion, studentId: opts.studentId });
+
+  // Phase 7 — find workflow mapping for this event_type (most recent)
+  const { desc: descOrderAi } = await import("drizzle-orm");
+  const allMappings = await db.select().from(aiWorkflowMappings)
+    .where(and(eq(aiWorkflowMappings.schoolId, schoolId), eq(aiWorkflowMappings.eventType, eventType)))
+    .orderBy(descOrderAi(aiWorkflowMappings.createdAt));
+  const enabledMappings = allMappings.filter((m) => m.isEnabled === 1);
+  const disabledMapping = allMappings.find((m) => m.isEnabled === 0);
+  const mapping = enabledMappings[0] || null;
+
+  const confidenceScore = insight?.confidenceScore ?? 100;
+  let mappingStatus: "mapped" | "not_configured" | "disabled" | "below_confidence_threshold" = "not_configured";
+  let workflowMappingId: string | null = null;
+  let workflowName: string | null = null;
+  let workflowKey: string | null = null;
+  let webhookUrlOverride: string | null = null;
+  let initialStatus: "draft" | "queued" = "draft";
+  let noteSuffix = "";
+
+  if (mapping) {
+    workflowMappingId = mapping.id;
+    workflowName = mapping.workflowName;
+    workflowKey = mapping.workflowKey || null;
+    webhookUrlOverride = mapping.webhookUrlOverride || null;
+    if (confidenceScore < (mapping.minimumConfidenceScore ?? 0)) {
+      mappingStatus = "below_confidence_threshold";
+      initialStatus = "draft";
+      noteSuffix = ` — below mapping minimum confidence (${confidenceScore} < ${mapping.minimumConfidenceScore})`;
+    } else {
+      mappingStatus = "mapped";
+      initialStatus = mapping.requiresManualApproval === 0 ? "queued" : "draft";
+    }
+  } else if (disabledMapping) {
+    mappingStatus = "disabled";
+    noteSuffix = " — workflow mapping is disabled";
+  } else {
+    mappingStatus = "not_configured";
+    noteSuffix = " — no workflow mapping configured";
+  }
+
+  const payload = await buildEventPayload({
+    schoolId, insight, suggestion, studentId: opts.studentId,
+    workflow: mapping ? { name: workflowName!, key: workflowKey, mapping_id: workflowMappingId! } : null,
+  });
+
   const [event] = await db.insert(aiAutomationEvents).values({
     schoolId,
     studentId: opts.studentId || insight?.studentId || null,
@@ -197,7 +245,12 @@ export async function createDraftAutomationEvent(opts: {
     eventType,
     providerName,
     payloadJson: JSON.stringify(payload),
-    status: "draft",
+    status: initialStatus,
+    workflowMappingId,
+    workflowName,
+    workflowKey,
+    webhookUrlOverride,
+    mappingStatus,
   }).returning();
 
   await db.insert(aiActivityLog).values({
@@ -205,9 +258,9 @@ export async function createDraftAutomationEvent(opts: {
     studentId: opts.studentId || insight?.studentId || null,
     insightId: insight?.id || null,
     action: "automation_event_prepared",
-    details: `Automation event prepared (${eventType} → ${providerName})`,
+    details: `Automation event prepared (${eventType} → ${providerName}, status=${initialStatus}, mapping=${mappingStatus})${noteSuffix}`,
     createdBy: createdBy || null,
   });
 
-  return { id: event.id, providerName };
+  return { id: event.id, providerName, mappingStatus, status: initialStatus };
 }

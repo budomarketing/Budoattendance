@@ -29,6 +29,7 @@ import MasterDashboard from "@/pages/master-dashboard";
 import StudentPulseAI from "@/pages/student-pulse-ai";
 import StudentPulseAISettings from "@/pages/student-pulse-ai-settings";
 import StudentPulseAIAutomationQueue from "@/pages/student-pulse-ai-automation-queue";
+import StudentPulseAIWorkflowMappings from "@/pages/student-pulse-ai-workflow-mappings";
 import Parents from "@/pages/parents";
 import Announcements from "@/pages/announcements";
 import ParentPortal from "@/pages/parent-portal";
@@ -144,6 +145,11 @@ function AuthenticatedRouter() {
         <Route path="/student-pulse-ai/automation-queue">
           <ProtectedRoute permission="dashboard.view">
             <StudentPulseAIAutomationQueue />
+          </ProtectedRoute>
+        </Route>
+        <Route path="/student-pulse-ai/workflow-mappings">
+          <ProtectedRoute permission="dashboard.view">
+            <StudentPulseAIWorkflowMappings />
           </ProtectedRoute>
         </Route>
         <Route path="/students">

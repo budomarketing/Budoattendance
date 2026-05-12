@@ -2410,11 +2410,36 @@ export const aiAutomationEvents = pgTable("ai_automation_events", {
   eventType: text("event_type").notNull(),
   providerName: text("provider_name").notNull(), // budo_pulse | ghl | webhook | zapier | make | not_configured
   payloadJson: text("payload_json").notNull(),
-  status: text("status").notNull().default("draft"), // draft | queued | test_sent | failed | cancelled
+  status: text("status").notNull().default("draft"), // draft | queued | ready_to_send | test_sent | sent | failed | live_failed | cancelled
   errorMessage: text("error_message"),
+  // Phase 7 — workflow mapping linkage
+  workflowMappingId: varchar("workflow_mapping_id"),
+  workflowName: text("workflow_name"),
+  workflowKey: text("workflow_key"),
+  webhookUrlOverride: text("webhook_url_override"),
+  mappingStatus: text("mapping_status").default("not_configured"), // mapped | not_configured | disabled | below_confidence_threshold
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
 });
+
+// Phase 7 — Workflow trigger mappings (event_type -> external workflow)
+export const aiWorkflowMappings = pgTable("ai_workflow_mappings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  providerName: text("provider_name").notNull(), // budo_pulse | ghl | make | zapier | webhook
+  eventType: text("event_type").notNull(),
+  workflowName: text("workflow_name").notNull(),
+  workflowKey: text("workflow_key"),
+  webhookUrlOverride: text("webhook_url_override"),
+  isEnabled: integer("is_enabled").notNull().default(1),
+  requiresManualApproval: integer("requires_manual_approval").notNull().default(1),
+  minimumConfidenceScore: integer("minimum_confidence_score").notNull().default(70),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertAiWorkflowMappingSchema = createInsertSchema(aiWorkflowMappings).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiWorkflowMapping = z.infer<typeof insertAiWorkflowMappingSchema>;
+export type AiWorkflowMapping = typeof aiWorkflowMappings.$inferSelect;
 export const insertAiAutomationEventSchema = createInsertSchema(aiAutomationEvents).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertAiAutomationEvent = z.infer<typeof insertAiAutomationEventSchema>;
 export type AiAutomationEvent = typeof aiAutomationEvents.$inferSelect;

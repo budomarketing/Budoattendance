@@ -28,6 +28,10 @@ interface AutomationEvent {
   createdAt: string;
   updatedAt: string;
   payloadJson: string;
+  workflowName?: string | null;
+  workflowKey?: string | null;
+  webhookUrlOverride?: string | null;
+  mappingStatus?: "mapped" | "not_configured" | "disabled" | "below_confidence_threshold" | null;
 }
 
 interface AiSettingsLite {
@@ -265,14 +269,34 @@ export default function StudentPulseAIAutomationQueue() {
                 </TableHeader>
                 <TableBody>
                   {events.map((e) => {
-                    const canMarkReady = e.status === "draft" && settings?.mode === "suggest" && hasLiveConn;
-                    const canSendLive = e.status === "ready_to_send" && liveSendingEnabled && hasLiveConn;
-                    const canRetry = e.status === "live_failed" && liveSendingEnabled && hasLiveConn;
+                    const blockedByMapping = e.mappingStatus === "below_confidence_threshold" || e.mappingStatus === "disabled";
+                    const canMarkReady = e.status === "draft" && settings?.mode === "suggest" && hasLiveConn && !blockedByMapping;
+                    const canSendLive = (e.status === "ready_to_send" || e.status === "queued") && liveSendingEnabled && hasLiveConn && !blockedByMapping;
+                    const canRetry = e.status === "live_failed" && liveSendingEnabled && hasLiveConn && !blockedByMapping;
                     const isSent = e.status === "sent";
                     return (
                       <TableRow key={e.id} data-testid={`row-event-${e.id}`}>
                         <TableCell>{e.studentName || <span className="text-muted-foreground italic">—</span>}</TableCell>
-                        <TableCell>{e.eventType.replace(/_/g, " ")}</TableCell>
+                        <TableCell>
+                          <div>{e.eventType.replace(/_/g, " ")}</div>
+                          {e.workflowName && (
+                            <div className="text-xs text-muted-foreground" data-testid={`text-workflow-${e.id}`}>
+                              → {e.workflowName}{e.workflowKey ? ` (${e.workflowKey})` : ""}
+                            </div>
+                          )}
+                          {e.mappingStatus === "below_confidence_threshold" && (
+                            <div className="text-xs text-amber-700 mt-0.5">Below confidence threshold</div>
+                          )}
+                          {e.mappingStatus === "disabled" && (
+                            <div className="text-xs text-gray-600 mt-0.5">Mapping disabled</div>
+                          )}
+                          {e.mappingStatus === "not_configured" && (
+                            <div className="text-xs text-orange-700 mt-0.5">No workflow mapping configured</div>
+                          )}
+                          {e.status === "queued" && e.mappingStatus === "mapped" && (
+                            <div className="text-xs text-purple-700 mt-0.5">Auto-ready pending global safety settings</div>
+                          )}
+                        </TableCell>
                         <TableCell>
                           <Badge variant={e.providerName === "not_configured" ? "outline" : "secondary"}>{e.providerName}</Badge>
                         </TableCell>
