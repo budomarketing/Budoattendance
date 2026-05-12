@@ -180,6 +180,7 @@ export default function Layout({ children }: LayoutProps) {
     { name: "Network Intelligence", href: "/student-pulse-ai/network", icon: Sparkles, permission: "dashboard.view" },
     { name: "Pulse AI Predictions", href: "/student-pulse-ai/predictions", icon: Sparkles, permission: "dashboard.view" },
     { name: "Autopilot Readiness", href: "/student-pulse-ai/autopilot-readiness", icon: Sparkles, permission: "dashboard.view" },
+    { name: "Limited Autopilot", href: "/student-pulse-ai/autopilot", icon: Sparkles, permission: "dashboard.view" },
     { name: "Reports", href: "/reports", icon: FileText, permission: "reports.view", feature: "eligibility_report" },
     { name: "Finance", href: "/finance", icon: PoundSterling, permission: "finance.view" },
     { name: "Cash Payments", href: "/cash-payments", icon: PoundSterling, permission: "finance.view" },

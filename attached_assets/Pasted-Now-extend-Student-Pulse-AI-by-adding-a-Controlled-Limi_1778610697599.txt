@@ -1,0 +1,245 @@
+Now extend Student Pulse AI by adding a Controlled Limited Autopilot Engine.
+
+IMPORTANT:
+This must be extremely safe and controlled.
+
+The goal is NOT full AI automation.
+The goal is controlled automation for low-risk actions only.
+
+Examples of allowed low-risk autopilot actions:
+- internal instructor task creation
+- celebration messages
+- grading review reminders
+- attendance encouragement messages
+
+Examples of NOT allowed in this phase:
+- payment recovery
+- cancellation recovery
+- upgrade sales conversations
+- parent disengagement interventions
+- anything with low confidence
+
+1. Create Autopilot Settings
+
+Update ai_settings or create a new table if preferred.
+
+Add:
+
+- autopilot_enabled: boolean default false
+- autopilot_mode:
+  - disabled
+  - limited
+- autopilot_minimum_confidence: default 85
+- autopilot_allowed_event_types_json
+- autopilot_require_outcome_tracking: boolean default true
+- autopilot_daily_send_limit
+- autopilot_pause_on_failures: boolean default true
+- autopilot_failure_threshold
+- autopilot_require_manual_review_for_high_priority: boolean default true
+
+2. Allowed autopilot event types
+
+Allow school owner to enable specific event types only.
+
+Examples:
+- celebration_moment
+- grading_ready
+- missed_class_warning_low_risk
+- instructor_follow_up_task
+
+Disallowed:
+- payment_risk
+- attendance_risk_high
+- likely_dropout
+- upgrade_opportunity
+- parent_disengaged
+
+3. Autopilot eligibility rules
+
+Before ANY event can be auto-sent:
+
+ALL conditions must be true:
+
+- school AI mode is SUGGEST
+- autopilot_enabled is true
+- autopilot_mode is limited
+- event type is allowed
+- confidence score >= autopilot_minimum_confidence
+- no payment risk involved
+- no red risk student involved
+- no unresolved negative outcome exists
+- no webhook failures above threshold
+- autopilot readiness level is:
+  ready_for_limited_autopilot
+- event has not already been sent
+- event passes safety checks
+
+4. Create autopilot evaluation engine
+
+Create a service/function:
+
+evaluateAutopilotEligibility()
+
+This should:
+- inspect event
+- inspect school settings
+- inspect safety state
+- return:
+  eligible
+  blocked
+  requires_manual_review
+
+Include explanation.
+
+Examples:
+“Blocked because confidence score below threshold.”
+“Blocked because student has active payment risk.”
+“Eligible for limited autopilot.”
+“Requires manual review because priority is high.”
+
+5. Create autopilot logs
+
+Create:
+
+ai_autopilot_logs
+
+Fields:
+- id
+- school_id
+- automation_event_id
+- event_type
+- autopilot_decision:
+  - approved
+  - blocked
+  - manual_review_required
+- reason
+- confidence_score
+- readiness_level
+- webhook_sent: boolean
+- created_at
+
+6. Autopilot queue section
+
+Add section:
+
+Autopilot Queue
+
+Show:
+- eligible events
+- blocked events
+- manual review required
+- recent autopilot sends
+- autopilot success rate
+- autopilot failures
+
+7. Manual review override
+
+For blocked or manual review events:
+owner/admin can still:
+- manually approve
+- manually send
+
+But system should explain:
+“Student Pulse AI recommends manual review.”
+
+8. Safety pause system
+
+If:
+- webhook failures exceed threshold
+OR
+- autopilot negative outcomes spike
+OR
+- repeated delivery failures happen
+
+Automatically:
+- pause autopilot
+- create urgent alert
+- create ai_activity_log entry
+
+Show:
+“Autopilot paused for safety reasons.”
+
+9. Daily autopilot limits
+
+Respect:
+autopilot_daily_send_limit
+
+Examples:
+- max 5/day
+- max 10/day
+
+If limit reached:
+- move events back to manual review queue
+
+10. Autopilot dashboard card
+
+Add:
+Limited Autopilot Status
+
+Show:
+- enabled/disabled
+- today’s sends
+- blocked events
+- paused state
+- safety warnings
+- success rate
+
+11. Autopilot recommendations
+
+Generate owner-facing recommendations like:
+
+- “Your celebration workflows are performing safely in autopilot.”
+- “Attendance recovery workflows still need manual review.”
+- “Webhook failures suggest automation should remain limited.”
+
+12. Permissions
+
+Owner/admin only.
+
+Instructors cannot:
+- enable autopilot
+- view autopilot logs
+- override blocked events
+- change autopilot settings
+
+13. AI mode behaviour
+
+OFF mode:
+- autopilot disabled
+
+WATCH mode:
+- autopilot disabled
+
+SUGGEST mode:
+- limited autopilot allowed if readiness and safety rules pass
+
+14. Important safety requirements
+
+NEVER allow:
+- payment risk messages
+- high-risk dropout interventions
+- emotionally sensitive messages
+- upgrade sales conversations
+- low-confidence predictions
+to run on autopilot in this phase.
+
+EVERY autopilot decision must:
+- be explainable
+- be logged
+- be reversible
+- be school_id scoped
+
+15. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database fields/tables were added
+3. How autopilot eligibility is evaluated
+4. How blocked events work
+5. How manual review override works
+6. How safety pause works
+7. How daily send limits work
+8. How autopilot logs work
+9. How owner-only permissions are enforced
+10. How autopilot differs from normal Suggest mode

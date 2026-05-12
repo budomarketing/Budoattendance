@@ -353,6 +353,38 @@ export async function ensureSchoolProfileTable(): Promise<void> {
       )
     `);
     console.log("AI Pulse phase 17 tables ensured");
+
+    // Phase 18 — Controlled Limited Autopilot
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS autopilot_enabled INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS autopilot_mode TEXT NOT NULL DEFAULT 'disabled'`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS autopilot_minimum_confidence INTEGER NOT NULL DEFAULT 85`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS autopilot_allowed_event_types_json TEXT`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS autopilot_require_outcome_tracking INTEGER NOT NULL DEFAULT 1`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS autopilot_daily_send_limit INTEGER NOT NULL DEFAULT 5`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS autopilot_pause_on_failures INTEGER NOT NULL DEFAULT 1`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS autopilot_failure_threshold INTEGER NOT NULL DEFAULT 3`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS autopilot_require_manual_review_for_high_priority INTEGER NOT NULL DEFAULT 1`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS autopilot_paused INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS autopilot_paused_reason TEXT`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS autopilot_paused_at TEXT`);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_autopilot_logs (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        automation_event_id VARCHAR,
+        student_id VARCHAR,
+        event_type TEXT NOT NULL,
+        autopilot_decision TEXT NOT NULL,
+        reason TEXT,
+        confidence_score INTEGER NOT NULL DEFAULT 0,
+        readiness_level TEXT,
+        webhook_sent INTEGER NOT NULL DEFAULT 0,
+        decided_by TEXT NOT NULL DEFAULT 'autopilot',
+        created_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_autopilot_logs_school_idx ON ai_autopilot_logs(school_id, created_at)`);
+    console.log("AI Pulse phase 18 tables ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }

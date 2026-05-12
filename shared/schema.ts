@@ -2379,6 +2379,19 @@ export const aiSettings = pgTable("ai_settings", {
   enablePredictiveEngine: integer("enable_predictive_engine").notNull().default(1),
   predictionSensitivity: text("prediction_sensitivity").notNull().default("balanced"), // conservative | balanced | proactive
   minimumPredictionProbability: integer("minimum_prediction_probability").notNull().default(65),
+  // Phase 18 — Controlled Limited Autopilot
+  autopilotEnabled: integer("autopilot_enabled").notNull().default(0),
+  autopilotMode: text("autopilot_mode").notNull().default("disabled"), // disabled | limited
+  autopilotMinimumConfidence: integer("autopilot_minimum_confidence").notNull().default(85),
+  autopilotAllowedEventTypesJson: text("autopilot_allowed_event_types_json"),
+  autopilotRequireOutcomeTracking: integer("autopilot_require_outcome_tracking").notNull().default(1),
+  autopilotDailySendLimit: integer("autopilot_daily_send_limit").notNull().default(5),
+  autopilotPauseOnFailures: integer("autopilot_pause_on_failures").notNull().default(1),
+  autopilotFailureThreshold: integer("autopilot_failure_threshold").notNull().default(3),
+  autopilotRequireManualReviewForHighPriority: integer("autopilot_require_manual_review_for_high_priority").notNull().default(1),
+  autopilotPaused: integer("autopilot_paused").notNull().default(0),
+  autopilotPausedReason: text("autopilot_paused_reason"),
+  autopilotPausedAt: text("autopilot_paused_at"),
   lastScanAt: text("last_scan_at"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
@@ -2571,6 +2584,25 @@ export const studentTasks = pgTable("student_tasks", {
 export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
+
+// Phase 18 — Controlled Limited Autopilot Logs
+export const aiAutopilotLogs = pgTable("ai_autopilot_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  automationEventId: varchar("automation_event_id"),
+  studentId: varchar("student_id"),
+  eventType: text("event_type").notNull(),
+  autopilotDecision: text("autopilot_decision").notNull(), // approved | blocked | manual_review_required
+  reason: text("reason"),
+  confidenceScore: integer("confidence_score").notNull().default(0),
+  readinessLevel: text("readiness_level"),
+  webhookSent: integer("webhook_sent").notNull().default(0),
+  decidedBy: text("decided_by").notNull().default("autopilot"), // autopilot | manual_override
+  createdAt: text("created_at").default(sql`now()`),
+});
+export const insertAiAutopilotLogSchema = createInsertSchema(aiAutopilotLogs).omit({ id: true, createdAt: true });
+export type InsertAiAutopilotLog = z.infer<typeof insertAiAutopilotLogSchema>;
+export type AiAutopilotLog = typeof aiAutopilotLogs.$inferSelect;
 
 // Phase 17 — Autopilot Readiness System
 export const aiAutopilotReadiness = pgTable("ai_autopilot_readiness", {

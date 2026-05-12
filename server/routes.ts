@@ -90,6 +90,8 @@ import { resolveNetworkAccess, buildNetworkDashboard, buildSchoolDrilldown, buil
 import { generatePredictionsForOwner, expirePredictionsForOwner, getPredictionDashboard, predictionToInsightType, INSTRUCTOR_SAFE_PREDICTIONS, type PredictionType } from "./aiPredictions";
 import { aiStudentPredictions } from "@shared/schema";
 import { calculateReadinessForOwner, getReadinessForOwner, LOW_RISK_AUTOMATION_CATEGORIES, HIGHER_RISK_AUTOMATION_CATEGORIES } from "./aiAutopilotReadiness";
+import { evaluateAutopilotEligibility, evaluateAndLogQueue, getAutopilotQueue, manualOverride as autopilotManualOverride, resumeAutopilot, checkAndApplySafetyPause, DEFAULT_ALLOWED_AUTOPILOT_EVENT_TYPES, PERMANENTLY_DISALLOWED_EVENT_TYPES } from "./aiAutopilot";
+import { aiAutopilotLogs, aiSettings as aiSettingsTable } from "@shared/schema";
 import { aiSchoolHealthScores, aiNetworkAlerts } from "@shared/schema";
 import {
   generateMessageForSuggestion,
@@ -17727,6 +17729,126 @@ export async function registerRoutes(
         lowRiskCategories: LOW_RISK_AUTOMATION_CATEGORIES,
         higherRiskCategories: HIGHER_RISK_AUTOMATION_CATEGORIES,
       });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  // ===================================================================
+  // Phase 18 — Controlled Limited Autopilot Engine (owner/admin only)
+  // ===================================================================
+  app.get("/api/ai-pulse/autopilot/settings", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const [s] = await db.select().from(aiSettingsTable).where(eq(aiSettingsTable.userId, ownerUserId));
+      const allowedTypes = (() => { try { return s?.autopilotAllowedEventTypesJson ? JSON.parse(s.autopilotAllowedEventTypesJson) : DEFAULT_ALLOWED_AUTOPILOT_EVENT_TYPES; } catch { return DEFAULT_ALLOWED_AUTOPILOT_EVENT_TYPES; } })();
+      res.json({
+        enabled: !!s?.autopilotEnabled,
+        mode: s?.autopilotMode || "disabled",
+        minimumConfidence: s?.autopilotMinimumConfidence ?? 85,
+        allowedEventTypes: allowedTypes,
+        availableEventTypes: DEFAULT_ALLOWED_AUTOPILOT_EVENT_TYPES,
+        permanentlyDisallowedEventTypes: PERMANENTLY_DISALLOWED_EVENT_TYPES,
+        requireOutcomeTracking: !!(s?.autopilotRequireOutcomeTracking ?? 1),
+        dailySendLimit: s?.autopilotDailySendLimit ?? 5,
+        pauseOnFailures: !!(s?.autopilotPauseOnFailures ?? 1),
+        failureThreshold: s?.autopilotFailureThreshold ?? 3,
+        requireManualReviewForHighPriority: !!(s?.autopilotRequireManualReviewForHighPriority ?? 1),
+        paused: !!s?.autopilotPaused,
+        pausedReason: s?.autopilotPausedReason || null,
+        pausedAt: s?.autopilotPausedAt || null,
+      });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.patch("/api/ai-pulse/autopilot/settings", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const body = req.body || {};
+      const update: any = {};
+      if (typeof body.enabled === "boolean") update.autopilotEnabled = body.enabled ? 1 : 0;
+      if (body.mode === "limited" || body.mode === "disabled") update.autopilotMode = body.mode;
+      if (typeof body.minimumConfidence === "number") update.autopilotMinimumConfidence = Math.max(50, Math.min(100, body.minimumConfidence));
+      if (Array.isArray(body.allowedEventTypes)) {
+        const safe = body.allowedEventTypes.filter((t: string) => typeof t === "string" && !PERMANENTLY_DISALLOWED_EVENT_TYPES.includes(t));
+        update.autopilotAllowedEventTypesJson = JSON.stringify(safe);
+      }
+      if (typeof body.requireOutcomeTracking === "boolean") update.autopilotRequireOutcomeTracking = body.requireOutcomeTracking ? 1 : 0;
+      if (typeof body.dailySendLimit === "number") update.autopilotDailySendLimit = Math.max(1, Math.min(50, body.dailySendLimit));
+      if (typeof body.pauseOnFailures === "boolean") update.autopilotPauseOnFailures = body.pauseOnFailures ? 1 : 0;
+      if (typeof body.failureThreshold === "number") update.autopilotFailureThreshold = Math.max(1, Math.min(50, body.failureThreshold));
+      if (typeof body.requireManualReviewForHighPriority === "boolean") update.autopilotRequireManualReviewForHighPriority = body.requireManualReviewForHighPriority ? 1 : 0;
+      update.updatedAt = new Date().toISOString();
+      const existing = await db.select().from(aiSettingsTable).where(eq(aiSettingsTable.userId, ownerUserId));
+      if (existing.length === 0) {
+        await db.insert(aiSettingsTable).values({ userId: ownerUserId, ...update } as any);
+      } else {
+        await db.update(aiSettingsTable).set(update).where(eq(aiSettingsTable.userId, ownerUserId));
+      }
+      try {
+        await db.insert(aiActivityLog).values({ userId: ownerUserId, action: "autopilot_settings_updated", details: JSON.stringify(update), createdBy: (req.user as any)?.id || null } as any);
+      } catch {}
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.get("/api/ai-pulse/autopilot/queue", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const data = await getAutopilotQueue(ownerUserId);
+      res.json(data);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.post("/api/ai-pulse/autopilot/evaluate", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const result = await evaluateAndLogQueue(ownerUserId);
+      res.json(result);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.post("/api/ai-pulse/autopilot/resume", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      await resumeAutopilot(ownerUserId, (req.user as any)?.id || null);
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.post("/api/ai-pulse/autopilot/manual-override/:eventId", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const action = req.body?.action === "send" ? "send" : "approve";
+      const result = await autopilotManualOverride({ schoolId: ownerUserId, eventId: req.params.eventId, userId: (req.user as any)?.id || null, action });
+      res.json(result);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.get("/api/ai-pulse/autopilot/logs", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const logs = await db.select().from(aiAutopilotLogs).where(eq(aiAutopilotLogs.schoolId, ownerUserId)).orderBy(descOrder(aiAutopilotLogs.createdAt)).limit(200);
+      res.json({ logs });
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed" });
     }
