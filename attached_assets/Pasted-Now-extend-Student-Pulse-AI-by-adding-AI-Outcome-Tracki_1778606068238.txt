@@ -1,0 +1,210 @@
+Now extend Student Pulse AI by adding AI Outcome Tracking and Learning.
+
+The goal is to track whether AI recommendations and approved actions actually improved student retention, engagement, attendance, or upgrades.
+
+IMPORTANT:
+Do not allow the AI to fully self-modify logic yet.
+This phase is tracking and learning only.
+
+1. Create AI Outcome Tracking table
+
+Create:
+
+ai_outcome_tracking
+
+Fields:
+- id
+- school_id
+- student_id
+- insight_id
+- action_suggestion_id
+- automation_event_id
+- outcome_type
+Examples:
+  - attendance_recovered
+  - no_change
+  - student_cancelled
+  - upgrade_completed
+  - grading_completed
+  - engagement_improved
+  - parent_replied
+  - payment_recovered
+- outcome_score
+Range:
+-100 to +100
+
+Examples:
+attendance recovered = +60
+upgrade completed = +80
+student cancelled = -100
+
+- outcome_summary
+- measured_from_date
+- measured_to_date
+- measured_by: system, owner, instructor
+- created_at
+- updated_at
+
+2. Create outcome evaluation engine
+
+Add a service/function that checks:
+
+Did the approved action help?
+
+Examples:
+
+Attendance Recovery:
+If a student attends within 7–14 days after a missed_class_warning intervention:
+- create positive outcome
+
+Cancellation Risk:
+If no attendance after 30 days:
+- create negative outcome
+
+Upgrade Success:
+If student upgrades after upgrade_opportunity:
+- create positive outcome
+
+Engagement Recovery:
+If parent/student responds or attendance improves:
+- create positive outcome
+
+3. Add AI Learning Metrics
+
+Create:
+
+ai_learning_metrics
+
+Fields:
+- id
+- school_id
+- event_type
+- action_type
+- message_tone
+- total_attempts
+- successful_outcomes
+- failed_outcomes
+- average_outcome_score
+- last_calculated_at
+- created_at
+- updated_at
+
+4. Learning logic
+
+Track which interventions work best.
+
+Examples:
+
+- Which message tones recover attendance best?
+- Which actions reduce cancellations?
+- Which instructor follow-ups work best?
+- Which upgrade conversations convert most?
+
+Examples of future insights:
+“Friendly supportive messages recover Junior students 23% better.”
+“Instructor phone call tasks outperform SMS-only follow-ups for high-risk students.”
+
+5. Add Outcome Tracking dashboard
+
+Create page:
+
+Student Pulse AI Outcomes
+
+Show:
+
+- Recovery rate
+- Attendance recovery %
+- Upgrade conversion %
+- Engagement improvement %
+- Most effective message tone
+- Most effective intervention type
+- Highest-performing workflow
+- Students successfully recovered
+- Failed interventions
+
+6. Add outcome timeline integration
+
+Whenever an outcome is detected:
+
+- create ai_activity_log entry
+- create ai_student_timeline_event
+
+Examples:
+“Attendance recovered after missed class intervention.”
+“Upgrade completed after recommendation.”
+“Student cancellation detected despite intervention.”
+
+7. Add “AI Recommendation Performance” section
+
+Show performance by:
+
+- insight type
+- action type
+- message tone
+- instructor
+- programme
+- age group
+
+Example table:
+
+| Intervention | Success Rate |
+|---|---|
+| Friendly attendance SMS | 72% |
+| Instructor follow-up call | 84% |
+| Celebration messages | 63% |
+| Upgrade invitation | 41% |
+
+8. AI mode behaviour
+
+OFF mode:
+- do not create new learning records
+- still show historical analytics
+
+WATCH mode:
+- track outcomes passively
+- no intervention analytics
+
+SUGGEST mode:
+- fully track intervention outcomes
+
+9. Safety rules
+
+IMPORTANT:
+Do NOT allow the AI to automatically rewrite scoring logic yet.
+Do NOT allow the AI to automatically change thresholds yet.
+Do NOT allow the AI to automatically trigger automations based on learning yet.
+
+This phase is:
+- observation
+- measurement
+- analytics
+- recommendation tracking only
+
+10. Add “AI Insights About Your School” section
+
+Generate simple owner-facing observations.
+
+Examples:
+- “Students aged 7–9 respond well to celebration messages.”
+- “Attendance drops most commonly happen after 14+ day gaps.”
+- “Instructor tasks outperform SMS-only interventions in your school.”
+
+If OpenAI exists:
+- generate natural language insights.
+
+If no OpenAI key exists:
+- generate template-based insights safely.
+
+11. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables were added
+3. How attendance recovery is detected
+4. How outcome scores are calculated
+5. How intervention success rates are tracked
+6. How to test positive outcomes
+7. How to test failed outcomes
+8. How the learning metrics are updated
+9. What happens in OFF, WATCH, and SUGGEST modes

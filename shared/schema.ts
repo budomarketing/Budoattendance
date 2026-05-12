@@ -2568,6 +2568,30 @@ export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ i
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
 
+// Phase 10 — Student Retention Timeline
+export const aiStudentTimelineEvents = pgTable("ai_student_timeline_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  eventType: text("event_type").notNull(),
+  eventTitle: text("event_title").notNull(),
+  eventDescription: text("event_description"),
+  relatedInsightId: varchar("related_insight_id"),
+  relatedActionSuggestionId: varchar("related_action_suggestion_id"),
+  relatedAutomationEventId: varchar("related_automation_event_id"),
+  relatedTaskId: varchar("related_task_id"),
+  relatedScoreId: varchar("related_score_id"),
+  priority: text("priority").notNull().default("medium"), // low | medium | high | urgent
+  visibility: text("visibility").notNull().default("owner"), // owner | instructor | admin
+  source: text("source").notNull().default("auto"), // auto | manual
+  createdBy: varchar("created_by"),
+  eventDate: text("event_date").notNull().default(sql`now()`),
+  createdAt: text("created_at").default(sql`now()`),
+});
+export const insertAiStudentTimelineEventSchema = createInsertSchema(aiStudentTimelineEvents).omit({ id: true, createdAt: true });
+export type InsertAiStudentTimelineEvent = z.infer<typeof insertAiStudentTimelineEventSchema>;
+export type AiStudentTimelineEvent = typeof aiStudentTimelineEvents.$inferSelect;
+
 // Phase 9 — AI Daily Briefing for school owners
 export const aiDailyBriefings = pgTable("ai_daily_briefings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

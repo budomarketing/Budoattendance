@@ -6,6 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MOCK_BELTS } from "@/lib/mock-data";
 import { useRoute, Link, useLocation } from "wouter";
+import { useAuth } from "@/hooks/use-auth";
+import { StudentPulseSummary } from "@/components/student-pulse-summary";
+import { StudentPulseTimeline } from "@/components/student-pulse-timeline";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Mail, MapPin, PlusCircle, Edit, Camera, Pencil, Star, CreditCard, Trash2, Loader2, ExternalLink, Shield, Award, GraduationCap, Download, FileText, File, ClipboardCheck, UserMinus, HeartPulse, Smartphone, Send } from "lucide-react";
 import { studentAwardsApi, programmesApi, studentProgrammesApi, paymentLinksApi, starLevelsApi, beltHistoryApi, workshopRecordsApi, beltRequirementsApi, beltRanksApi, eligibilityApi, stylesApi, beltSystemsApi, leadershipApi, staffApi, trainingItemsApi, trainingAssignmentsApi, leadershipLevelsApi, studentStylesApi, studentInstructorsApi, locationsApi, leadershipDocumentsApi, type Programme, type StudentProgramme, type PaymentLink, type StarLevel, type BeltHistory, type WorkshopRecord, type BeltRequirement, type Style, type BeltSystem, type LeadershipMember, type StaffMember, type TrainingItem, type TrainingAssignment, type LeadershipLevel, type StudentStyle, type StudentInstructor, type Location, type LeadershipDocument } from "@/lib/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -78,6 +81,7 @@ type StudentFormValues = z.infer<typeof studentSchema>;
 export default function StudentDetails() {
   const [match, params] = useRoute("/students/:id");
   const [, setLocation] = useLocation();
+  const { user: currentUser } = useAuth();
   const studentId = params?.id;
   const { students, attendance, classes, updateStudent, enrollStudent, refreshClasses, beltRanks, locations } = useStore();
   
@@ -4510,6 +4514,13 @@ export default function StudentDetails() {
               )}
             </CardContent>
           </Card>
+
+          {studentId && (
+            <>
+              <StudentPulseSummary studentId={studentId} />
+              <StudentPulseTimeline studentId={studentId} viewerRole={(currentUser as any)?.role} />
+            </>
+          )}
         </div>
       </div>
     </Layout>

@@ -125,6 +125,33 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     await pool.query(`CREATE INDEX IF NOT EXISTS ai_daily_briefings_school_idx ON ai_daily_briefings(school_id)`);
     await pool.query(`CREATE INDEX IF NOT EXISTS ai_daily_briefings_date_idx ON ai_daily_briefings(briefing_date)`);
     console.log("AI Pulse phase 8/9 tables ensured");
+
+    // Phase 10 — AI Student Timeline Events
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_student_timeline_events (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        student_id VARCHAR NOT NULL,
+        event_type TEXT NOT NULL,
+        event_title TEXT NOT NULL,
+        event_description TEXT,
+        related_insight_id VARCHAR,
+        related_action_suggestion_id VARCHAR,
+        related_automation_event_id VARCHAR,
+        related_task_id VARCHAR,
+        related_score_id VARCHAR,
+        priority TEXT NOT NULL DEFAULT 'medium',
+        visibility TEXT NOT NULL DEFAULT 'owner',
+        source TEXT NOT NULL DEFAULT 'auto',
+        created_by VARCHAR,
+        event_date TEXT NOT NULL DEFAULT now(),
+        created_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_student_timeline_school_idx ON ai_student_timeline_events(school_id)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_student_timeline_student_idx ON ai_student_timeline_events(student_id)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_student_timeline_date_idx ON ai_student_timeline_events(event_date)`);
+    console.log("AI Pulse phase 10 tables ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }

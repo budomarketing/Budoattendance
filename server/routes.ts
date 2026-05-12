@@ -73,8 +73,11 @@ import {
   aiWorkflowMappings,
   aiMessageVersions,
   aiDailyBriefings,
+  aiStudentTimelineEvents,
+  aiStudentScores,
 } from "@shared/schema";
 import { generateDailyBriefing, parseBriefingPriorities, parseBriefingActions } from "./aiDailyBriefingGenerator";
+import { getStudentTimeline, addManualTimelineNote } from "./aiTimeline";
 import {
   generateMessageForSuggestion,
   VALID_MESSAGE_TONES,
@@ -15512,18 +15515,26 @@ export async function registerRoutes(
     }
   });
 
-  // GET /api/ai-pulse/students/:studentId/timeline
+  // GET /api/ai-pulse/students/:studentId/timeline — Phase 10 unified timeline
   app.get("/api/ai-pulse/students/:studentId/timeline", protectedRoute, async (req, res) => {
     try {
       const ownerUserId = getUserId(req);
-      // Confirm student belongs to tenant
-      const [stu] = await db.select().from(students).where(and(eq(students.id, req.params.studentId), eq(students.userId, ownerUserId)));
+      const user = req.user as any;
+      // Tenant scoping for staff: resolve owner via owner_id when current user isn't the owner
+      const effectiveOwnerId = user?.ownerId || ownerUserId;
+      const [stu] = await db.select().from(students).where(and(eq(students.id, req.params.studentId), eq(students.userId, effectiveOwnerId)));
       if (!stu) return res.status(404).json({ message: "Student not found" });
-      const rows = await db.select().from(aiActivityLog)
-        .where(and(eq(aiActivityLog.userId, ownerUserId), eq(aiActivityLog.studentId, req.params.studentId)))
-        .orderBy(descOrder(aiActivityLog.createdAt))
-        .limit(200);
-      res.json(rows);
+      const settings = await getOrCreateAiSettings(effectiveOwnerId);
+      const { eventType, priority, fromDate, toDate, visibility } = req.query as Record<string, string>;
+      const items = await getStudentTimeline({
+        ownerUserId: effectiveOwnerId,
+        studentId: req.params.studentId,
+        role: user?.role,
+        mode: (settings.mode as any) || "off",
+        filters: { eventType, priority, fromDate, toDate, visibility: visibility as any },
+        limit: 300,
+      });
+      res.json({ items, mode: settings.mode, role: user?.role });
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load timeline" });
     }
@@ -16790,6 +16801,107 @@ export async function registerRoutes(
       res.json(versions.map((v) => ({ ...v, messageExplanation: isOwner ? v.messageExplanation : null })));
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load versions" });
+    }
+  });
+
+  // POST /api/ai-pulse/students/:studentId/timeline/notes — manual note
+  app.post("/api/ai-pulse/students/:studentId/timeline/notes", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const effectiveOwnerId = user?.ownerId || ownerUserId;
+      const [stu] = await db.select().from(students).where(and(eq(students.id, req.params.studentId), eq(students.userId, effectiveOwnerId)));
+      if (!stu) return res.status(404).json({ message: "Student not found" });
+      const { title, body, visibility, priority } = req.body || {};
+      if (!title || typeof title !== "string" || !title.trim()) {
+        return res.status(400).json({ message: "Title is required" });
+      }
+      const validVis = ["owner", "instructor", "admin"];
+      const vis = validVis.includes(visibility) ? visibility : "admin";
+      const validPri = ["low", "medium", "high", "urgent"];
+      const pri = validPri.includes(priority) ? priority : "medium";
+      // Instructors cannot create owner-only notes
+      const role = String(user?.role || "").toLowerCase();
+      if (role !== "owner" && role !== "superadmin" && role !== "admin" && role !== "manager" && vis === "owner") {
+        return res.status(403).json({ message: "Instructors cannot create owner-only notes." });
+      }
+      const row = await addManualTimelineNote({
+        ownerUserId: effectiveOwnerId,
+        studentId: req.params.studentId,
+        title: title.trim(),
+        body: body?.trim() || null,
+        visibility: vis as any,
+        priority: pri as any,
+        createdBy: user?.id || null,
+      });
+      res.json(row);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to add note" });
+    }
+  });
+
+  // GET /api/ai-pulse/students/:studentId/pulse-summary — summary card data
+  app.get("/api/ai-pulse/students/:studentId/pulse-summary", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const effectiveOwnerId = user?.ownerId || ownerUserId;
+      const [stu] = await db.select().from(students).where(and(eq(students.id, req.params.studentId), eq(students.userId, effectiveOwnerId)));
+      if (!stu) return res.status(404).json({ message: "Student not found" });
+      const settings = await getOrCreateAiSettings(effectiveOwnerId);
+
+      const [score] = await db.select().from(aiStudentScores)
+        .where(and(eq(aiStudentScores.userId, effectiveOwnerId), eq(aiStudentScores.studentId, req.params.studentId)));
+
+      const [lastInsight] = await db.select().from(aiStudentInsights)
+        .where(and(eq(aiStudentInsights.userId, effectiveOwnerId), eq(aiStudentInsights.studentId, req.params.studentId)))
+        .orderBy(descOrder(aiStudentInsights.createdAt))
+        .limit(1);
+
+      let lastAction: any = null;
+      if (lastInsight) {
+        const [sugg] = await db.select().from(aiActionSuggestions)
+          .where(and(eq(aiActionSuggestions.userId, effectiveOwnerId), eq(aiActionSuggestions.insightId, lastInsight.id)))
+          .orderBy(descOrder(aiActionSuggestions.createdAt))
+          .limit(1);
+        if (sugg) lastAction = { id: sugg.id, actionType: sugg.actionType, status: sugg.approvalStatus, message: sugg.suggestedMessage };
+      }
+
+      const [lastAttendance] = await db.select({ date: attendanceRecords.date, status: attendanceRecords.status })
+        .from(attendanceRecords)
+        .where(and(eq(attendanceRecords.userId, effectiveOwnerId), eq(attendanceRecords.studentId, req.params.studentId), eq(attendanceRecords.status, "present")))
+        .orderBy(descOrder(attendanceRecords.date))
+        .limit(1);
+
+      const role = String(user?.role || "").toLowerCase();
+      const isOwnerLike = role === "owner" || role === "superadmin" || role === "admin" || role === "manager";
+
+      res.json({
+        mode: settings.mode,
+        role: user?.role,
+        score: score ? {
+          retentionRiskScore: score.retentionRiskScore,
+          riskLevel: score.riskLevel,
+          momentumScore: score.momentumScore,
+          // Hide upgrade opportunity from instructors
+          upgradeOpportunityScore: isOwnerLike ? score.upgradeOpportunityScore : null,
+          engagementScore: score.engagementScore,
+          summary: score.summary,
+          calculatedAt: score.calculatedAt,
+        } : null,
+        lastInsight: lastInsight ? {
+          id: lastInsight.id,
+          title: lastInsight.title,
+          insightType: lastInsight.insightType,
+          priority: lastInsight.priority,
+          createdAt: lastInsight.createdAt,
+        } : null,
+        lastRecommendedAction: isOwnerLike ? lastAction : null,
+        lastAttendanceDate: lastAttendance?.date || null,
+        currentAiStatus: settings.mode,
+      });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load summary" });
     }
   });
 
