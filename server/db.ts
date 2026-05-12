@@ -448,6 +448,12 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     `);
     await pool.query(`CREATE INDEX IF NOT EXISTS ai_msg_training_school_idx ON ai_message_training_examples(school_id, created_at)`);
     console.log("AI Pulse phase 20 tables ensured");
+
+    // Phase 21 — AI Setup Wizard
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS setup_completed INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS setup_completed_at TEXT`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS setup_completed_by VARCHAR`);
+    console.log("AI Pulse phase 21 columns ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }

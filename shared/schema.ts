@@ -2392,6 +2392,10 @@ export const aiSettings = pgTable("ai_settings", {
   autopilotPaused: integer("autopilot_paused").notNull().default(0),
   autopilotPausedReason: text("autopilot_paused_reason"),
   autopilotPausedAt: text("autopilot_paused_at"),
+  // Phase 21 — AI Setup Wizard onboarding flags
+  setupCompleted: integer("setup_completed").notNull().default(0),
+  setupCompletedAt: text("setup_completed_at"),
+  setupCompletedBy: varchar("setup_completed_by"),
   lastScanAt: text("last_scan_at"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),

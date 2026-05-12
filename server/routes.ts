@@ -94,6 +94,7 @@ import { evaluateAutopilotEligibility, evaluateAndLogQueue, getAutopilotQueue, m
 import { aiAutopilotLogs, aiSettings as aiSettingsTable, aiQualityReviews } from "@shared/schema";
 import { createQualityReview, getQualityDashboard, getSafetyStatusBadge, listQualityReviews, REVIEW_TYPES, RATINGS, ISSUE_CATEGORIES } from "./aiQualityControl";
 import { getPreferences, upsertPreferences, saveTrainingExample, getTrainingObservations, listTrainingExamples, regenerateStyleSummary, FOLLOW_UP_STYLES, PARENT_LANGUAGE_STYLES, STUDENT_LANGUAGE_STYLES, CALL_TO_ACTION_STYLES, SENSITIVITY_LEVELS } from "./aiTraining";
+import { getSetupStatus, generateDryRunPreview, completeSetup, RECOMMENDED_DEFAULTS } from "./aiSetupWizard";
 import { aiSchoolHealthScores, aiNetworkAlerts } from "@shared/schema";
 import {
   generateMessageForSuggestion,
@@ -17961,6 +17962,64 @@ export async function registerRoutes(
       const ownerUserId = getUserId(req);
       const limit = Math.min(500, Number(req.query.limit) || 100);
       res.json({ examples: await listTrainingExamples(ownerUserId, limit) });
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  // ===================================================================
+  // Phase 21 — AI Setup Wizard (owner/admin only)
+  // ===================================================================
+  app.get("/api/ai-pulse/setup/status", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      res.json(await getSetupStatus(getUserId(req)));
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.post("/api/ai-pulse/setup/dry-run", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const choices = { ...RECOMMENDED_DEFAULTS, ...(req.body || {}) };
+      const data = await generateDryRunPreview(getUserId(req), choices as any);
+      res.json(data);
+    } catch (e: any) { res.status(400).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.post("/api/ai-pulse/setup/complete", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const choices = { ...RECOMMENDED_DEFAULTS, ...(req.body || {}) };
+      const result = await completeSetup({ ownerUserId: getUserId(req), userId: (req.user as any)?.id || null, choices: choices as any });
+      res.json(result);
+    } catch (e: any) { res.status(400).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.post("/api/ai-pulse/setup/first-briefing", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const result = await generateDailyBriefing({ ownerUserId, generatedBy: user?.id || null });
+      try {
+        const { db: _db } = await import("./db");
+        const { aiActivityLog } = await import("@shared/schema");
+        await _db.insert(aiActivityLog).values({ userId: ownerUserId, action: "ai_setup_first_briefing", details: JSON.stringify({ briefingId: (result as any)?.id || null }), createdBy: user?.id || null } as any);
+      } catch {}
+      res.json({ success: true, briefing: result });
+    } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
+  });
+
+  app.post("/api/ai-pulse/setup/first-scores", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const summary = await calculateScoresForOwner(ownerUserId);
+      try {
+        const { db: _db } = await import("./db");
+        const { aiActivityLog } = await import("@shared/schema");
+        await _db.insert(aiActivityLog).values({ userId: ownerUserId, action: "ai_setup_first_scores", details: JSON.stringify(summary), createdBy: user?.id || null } as any);
+      } catch {}
+      res.json({ success: true, summary });
     } catch (e: any) { res.status(500).json({ message: e?.message || "Failed" }); }
   });
 
