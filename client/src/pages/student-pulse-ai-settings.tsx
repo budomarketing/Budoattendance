@@ -36,7 +36,16 @@ interface AiSettings {
   celebrationThreshold: number;
   parentEngagementThreshold: number;
   allowLiveWebhookSending: number;
+  messageTone: string;
 }
+
+const MESSAGE_TONES = [
+  { value: "friendly_supportive", label: "Friendly & supportive" },
+  { value: "professional_direct", label: "Professional & direct" },
+  { value: "motivational", label: "Motivational" },
+  { value: "parent_focused", label: "Parent-focused" },
+  { value: "student_focused", label: "Student-focused" },
+];
 
 interface DryRunResult {
   scanned: number;
@@ -130,6 +139,7 @@ export default function StudentPulseAISettings() {
       safetyLevel: draft.safetyLevel,
       dryRunEnabled: draft.dryRunEnabled,
       allowLiveWebhookSending: draft.allowLiveWebhookSending,
+      messageTone: draft.messageTone,
     };
     PERMISSION_TOGGLES.forEach((t) => { payload[t.key] = (draft as any)[t.key]; });
     THRESHOLDS.forEach((t) => { payload[t.key] = (draft as any)[t.key]; });
@@ -363,6 +373,27 @@ export default function StudentPulseAISettings() {
                 onCheckedChange={(v) => setField("allowLiveWebhookSending", (v ? 1 : 0) as any)}
                 data-testid="switch-allow-live-webhook"
               />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2"><Sparkles className="h-5 w-5" /> AI Message Tone</CardTitle>
+            <CardDescription>Choose how Student Pulse AI writes suggested messages for your school.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div>
+              <Label>Default tone for generated messages</Label>
+              <Select value={draft.messageTone || "friendly_supportive"} onValueChange={(v) => setField("messageTone", v as any)}>
+                <SelectTrigger data-testid="select-message-tone"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {MESSAGE_TONES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-2">
+                You can override the tone for any individual message when reviewing it.
+              </p>
             </div>
           </CardContent>
         </Card>

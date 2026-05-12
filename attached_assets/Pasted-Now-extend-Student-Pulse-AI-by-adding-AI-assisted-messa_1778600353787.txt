@@ -1,0 +1,201 @@
+Now extend Student Pulse AI by adding AI-assisted message personalisation.
+
+The goal is to help school owners generate better parent/student messages based on the student’s context.
+
+IMPORTANT:
+Do not auto-send messages.
+Do not send SMS or email directly from the app.
+All messages must remain draft/suggested until approved by the school owner.
+
+1. Add AI Message Generator
+
+Create a function/service that generates suggested message drafts for each insight type.
+
+The message should use available student context:
+
+- student name
+- parent name
+- age group
+- programme
+- belt/rank
+- attendance pattern
+- recent achievement
+- instructor notes
+- insight type
+- risk level
+- confidence score
+- recommended action
+
+If some data is missing, generate a safe generic message.
+
+2. Add message tone options
+
+In Student Pulse AI Settings, add:
+
+ai_message_tone
+
+Options:
+- friendly_supportive
+- professional_direct
+- motivational
+- parent_focused
+- student_focused
+
+Default:
+friendly_supportive
+
+Add helper text:
+“Choose how Student Pulse AI writes suggested messages for your school.”
+
+3. Add message channel type
+
+For each suggested message, allow channel type:
+
+- sms
+- email
+- internal_note
+- instructor_task
+
+SMS should be short.
+Email can be longer.
+Internal notes should be practical and instructor-focused.
+Instructor tasks should be action-based.
+
+4. Update ai_action_suggestions
+
+Add fields if needed:
+
+- message_tone
+- message_channel
+- ai_generated_message
+- edited_message
+- final_message
+- message_status: draft, edited, approved, rejected
+
+5. Message generation by insight type
+
+Generate different messages for:
+
+missed_class_warning:
+Supportive check-in.
+
+attendance_risk:
+Warm reactivation message.
+
+celebration_moment:
+Positive progress update.
+
+grading_ready:
+Progress and grading review message.
+
+upgrade_opportunity:
+Next-step conversation message.
+
+payment_risk:
+Careful support message, not harsh or embarrassing.
+
+parent_engagement_needed:
+Encourage connection and feedback.
+
+6. Add “Regenerate Message” button
+
+In the suggested action detail view, add:
+
+- Regenerate Message
+- Change Tone
+- Edit Message
+- Save Draft
+- Approve Message
+
+Regenerate should create a new version and save the previous version in a message history table.
+
+7. Add message history table
+
+Create:
+
+ai_message_versions
+
+Fields:
+- id
+- school_id
+- student_id
+- action_suggestion_id
+- insight_id
+- message_channel
+- message_tone
+- message_body
+- version_number
+- generated_by: ai, owner, system
+- created_by
+- created_at
+
+8. Add message quality safety rules
+
+Generated messages must:
+
+- be friendly and human
+- avoid making medical, psychological, or guaranteed claims
+- avoid shaming parents/students
+- avoid aggressive sales language
+- avoid saying “AI detected”
+- avoid mentioning risk scores to parents
+- avoid mentioning internal confidence scores to parents
+- avoid pressure tactics
+- be suitable for a martial arts school
+
+9. Add internal AI explanation
+
+For the school owner only, show:
+
+“Why this message was suggested”
+
+Example:
+“This message focuses on encouragement because the student has missed 2 classes but previously showed good attendance.”
+
+Do not include this explanation in the parent/student message.
+
+10. Optional OpenAI integration
+
+If the project already has an OpenAI API pattern, use it.
+
+If not, create the service structure with a placeholder/mock generator first.
+
+Important:
+Do not break the app if no OpenAI key exists.
+If no AI key is configured, use template-based message generation.
+
+11. Dashboard update
+
+Add a card:
+
+Suggested Messages Awaiting Approval
+
+Add filters:
+
+- Message channel
+- Message tone
+- Message status
+- Insight type
+
+12. Audit logging
+
+Create ai_activity_log entries for:
+
+- message generated
+- message regenerated
+- message edited
+- message approved
+- message rejected
+
+13. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database fields/tables were added
+3. How to generate a message
+4. How to regenerate a message
+5. How to change tone
+6. How to edit and approve a message
+7. How to confirm message history works
+8. What happens if no OpenAI key exists

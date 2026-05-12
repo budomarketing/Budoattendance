@@ -1,0 +1,173 @@
+Now extend Student Pulse AI by adding an AI Daily Briefing for school owners.
+
+The goal is to give the school owner a simple daily summary of what is happening across their students.
+
+IMPORTANT:
+Do not auto-send this briefing externally yet.
+Display it inside the app only.
+
+1. Create Daily Briefing table
+
+Create:
+
+ai_daily_briefings
+
+Fields:
+- id
+- school_id
+- briefing_date
+- total_students_checked
+- red_risk_count
+- amber_risk_count
+- green_count
+- missed_class_warnings
+- attendance_risk_alerts
+- upgrade_opportunities
+- grading_ready_students
+- celebration_moments
+- payment_risk_alerts
+- parent_engagement_alerts
+- summary_text
+- top_priorities_json
+- recommended_actions_json
+- created_at
+- updated_at
+
+2. Create briefing generator
+
+Add a function/service that generates a daily briefing from:
+
+- ai_student_scores
+- ai_student_insights
+- ai_action_suggestions
+- ai_automation_events
+- student attendance data
+
+It should summarise:
+
+- highest-risk students
+- biggest opportunities
+- students needing instructor attention
+- students worth celebrating
+- upgrade opportunities
+- grading readiness
+- automation events waiting for approval
+- failed webhook/test events
+
+3. Daily Briefing page
+
+Create a page:
+
+Student Pulse AI Daily Briefing
+
+Show:
+
+- Today’s summary
+- Red risk students
+- Amber risk students
+- Upgrade opportunities
+- Grading ready students
+- Celebration moments
+- Suggested actions awaiting approval
+- Automation events waiting in queue
+- Failed events needing attention
+
+4. Top priorities section
+
+Show up to 5 top priorities.
+
+Each priority should include:
+
+- student name
+- issue/opportunity
+- priority level
+- confidence score
+- recommended next action
+- button: View Student
+- button: View Insight
+
+5. Briefing tone
+
+Keep the briefing practical, clear, and school-owner friendly.
+
+Example summary:
+
+“Today, Student Pulse AI checked 86 students. 3 students need attention, 5 students show strong momentum, and 2 students may be ready for a programme conversation. Your highest priority is Jake Smith, who has not attended for 21 days.”
+
+6. Generate Briefing button
+
+Add a button:
+
+Generate Today’s Briefing
+
+When clicked:
+
+- calculate latest scores if AI mode is not OFF
+- gather active insights
+- create/update today’s ai_daily_briefings record
+- create ai_activity_log entry
+
+7. AI mode rules
+
+OFF mode:
+- do not generate briefing
+- show message:
+“Student Pulse AI is currently turned off. Turn on Watch or Suggest mode to generate a briefing.”
+
+WATCH mode:
+- generate briefing with insights and scores only
+- no approval/action buttons
+
+SUGGEST mode:
+- generate briefing with insights, scores, suggested actions, and approval links
+
+8. Briefing history
+
+Add a history section:
+
+- date
+- summary
+- red risk count
+- upgrade opportunities
+- actions awaiting approval
+- View button
+
+9. Optional AI summary
+
+If OpenAI is configured:
+- use it to write the summary_text in natural language.
+
+If OpenAI is not configured:
+- use a safe template-based summary.
+
+Do not break if no OpenAI key exists.
+
+10. Dashboard update
+
+On Student Pulse AI dashboard, add:
+
+- Today’s briefing summary card
+- Last briefing generated date
+- Generate Briefing button
+- Link to Daily Briefing page
+
+11. Safety and privacy
+
+- Every briefing must be school_id scoped.
+- One school cannot view another school’s briefing.
+- Do not expose internal risk scores to parents/students.
+- Do not send briefing by email yet.
+- Do not send briefing by SMS yet.
+- Keep all output internal to the school owner dashboard.
+
+12. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables were added
+3. How to generate today’s briefing
+4. How to view briefing history
+5. How OFF, WATCH, and SUGGEST modes affect the briefing
+6. How to confirm school_id safety
+7. What happens if no OpenAI key exists

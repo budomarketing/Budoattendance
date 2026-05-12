@@ -47,6 +47,8 @@ interface DashboardSummary {
   disabledMappings?: number;
   eventsBelowConfidence?: number;
   eventsNoMapping?: number;
+  messagesAwaitingApproval?: number;
+  messagesApproved?: number;
 }
 
 interface Insight {
@@ -433,6 +435,18 @@ export default function StudentPulseAI() {
                 <Gauge className="h-6 w-6 text-amber-500" />
               </div>
               <p className="text-xs text-amber-600 mt-2">View in Queue →</p>
+            </div>
+          </Link>
+          <Link href="/student-pulse-ai/suggested-messages" className="block">
+            <div className="border rounded-lg p-4 hover:bg-muted/40 transition-colors cursor-pointer h-full" data-testid="card-messages-awaiting">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Suggested Messages Awaiting Approval</p>
+                  <p className="text-2xl font-bold mt-1" data-testid="stat-messages-awaiting">{dashboard?.messagesAwaitingApproval ?? 0}</p>
+                </div>
+                <Sparkles className="h-6 w-6 text-purple-500" />
+              </div>
+              <p className="text-xs text-purple-600 mt-2">Review messages →</p>
             </div>
           </Link>
           <Link href="/student-pulse-ai/automation-queue" className="block">

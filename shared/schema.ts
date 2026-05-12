@@ -2373,6 +2373,8 @@ export const aiSettings = pgTable("ai_settings", {
   dryRunEnabled: integer("dry_run_enabled").notNull().default(0),
   // Phase 6 — global safety switch for live webhook sending
   allowLiveWebhookSending: integer("allow_live_webhook_sending").notNull().default(0),
+  // Phase 8 — AI-assisted message personalisation
+  messageTone: text("message_tone").notNull().default("friendly_supportive"), // friendly_supportive | professional_direct | motivational | parent_focused | student_focused
   lastScanAt: text("last_scan_at"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
@@ -2496,12 +2498,42 @@ export const aiActionSuggestions = pgTable("ai_action_suggestions", {
   approvalStatus: text("approval_status").notNull().default("pending"), // pending | approved | edited | rejected
   approvedBy: varchar("approved_by"),
   approvedAt: text("approved_at"),
+  // Phase 8 — AI-assisted message personalisation
+  messageTone: text("message_tone"),
+  messageChannel: text("message_channel"), // sms | email | internal_note | instructor_task
+  aiGeneratedMessage: text("ai_generated_message"),
+  editedMessage: text("edited_message"),
+  finalMessage: text("final_message"),
+  messageStatus: text("message_status").notNull().default("draft"), // draft | edited | approved | rejected
+  messageExplanation: text("message_explanation"), // owner-only, never sent to parent/student
+  messageGenerator: text("message_generator"), // template | openai
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
 });
 export const insertAiActionSuggestionSchema = createInsertSchema(aiActionSuggestions).omit({ id: true, createdAt: true, updatedAt: true, approvedAt: true });
 export type InsertAiActionSuggestion = z.infer<typeof insertAiActionSuggestionSchema>;
 export type AiActionSuggestion = typeof aiActionSuggestions.$inferSelect;
+
+// Phase 8 — message version history (regenerate keeps prior versions)
+export const aiMessageVersions = pgTable("ai_message_versions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  studentId: varchar("student_id"),
+  actionSuggestionId: varchar("action_suggestion_id").notNull(),
+  insightId: varchar("insight_id"),
+  messageChannel: text("message_channel"),
+  messageTone: text("message_tone"),
+  messageBody: text("message_body").notNull(),
+  messageExplanation: text("message_explanation"),
+  versionNumber: integer("version_number").notNull().default(1),
+  generatedBy: text("generated_by").notNull().default("ai"), // ai | owner | system
+  generator: text("generator"), // template | openai
+  createdBy: varchar("created_by"),
+  createdAt: text("created_at").default(sql`now()`),
+});
+export const insertAiMessageVersionSchema = createInsertSchema(aiMessageVersions).omit({ id: true, createdAt: true });
+export type InsertAiMessageVersion = z.infer<typeof insertAiMessageVersionSchema>;
+export type AiMessageVersion = typeof aiMessageVersions.$inferSelect;
 
 export const aiActivityLog = pgTable("ai_activity_log", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

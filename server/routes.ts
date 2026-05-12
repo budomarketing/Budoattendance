@@ -71,7 +71,15 @@ import {
   aiAutomationEvents,
   aiWebhookLogs,
   aiWorkflowMappings,
+  aiMessageVersions,
 } from "@shared/schema";
+import {
+  generateMessageForSuggestion,
+  VALID_MESSAGE_TONES,
+  VALID_MESSAGE_CHANNELS,
+  type MessageTone,
+  type MessageChannel,
+} from "./aiMessageGenerator";
 import { calculateScoreForStudent, calculateScoresForOwner } from "./aiScoring";
 import type { FranchiseGroup } from "@shared/schema";
 import { z } from "zod";
@@ -15088,6 +15096,11 @@ export async function registerRoutes(
         if (body.safetyLevel !== (before as any).safetyLevel) changes.push(`Safety level changed from ${(before as any).safetyLevel} to ${body.safetyLevel}`);
         update.safetyLevel = body.safetyLevel;
       }
+      if (body.messageTone !== undefined) {
+        if (!VALID_MESSAGE_TONES.includes(body.messageTone)) return res.status(400).json({ message: "Invalid messageTone" });
+        if (body.messageTone !== (before as any).messageTone) changes.push(`Message tone changed from ${(before as any).messageTone || "—"} to ${body.messageTone}`);
+        update.messageTone = body.messageTone;
+      }
 
       const boolKeys = [
         "allowSmsActions", "allowEmailActions", "allowTaskActions", "allowPipelineActions",
@@ -15636,6 +15649,12 @@ export async function registerRoutes(
       const eventsBelowConfidence = automationFullRows.filter((r) => r.mappingStatus === "below_confidence_threshold").length;
       const eventsNoMapping = automationFullRows.filter((r) => r.mappingStatus === "not_configured" && r.status !== "cancelled").length;
 
+      // Phase 8 — message workflow summary
+      const suggestionRows = await db.select({ messageStatus: aiActionSuggestions.messageStatus })
+        .from(aiActionSuggestions).where(eq(aiActionSuggestions.userId, ownerUserId));
+      const messagesAwaitingApproval = suggestionRows.filter((r) => r.messageStatus === "draft" || r.messageStatus === "edited").length;
+      const messagesApproved = suggestionRows.filter((r) => r.messageStatus === "approved").length;
+
       res.json({
         mode: settings.mode,
         lastScanAt: settings.lastScanAt,
@@ -15651,6 +15670,8 @@ export async function registerRoutes(
         disabledMappings,
         eventsBelowConfidence,
         eventsNoMapping,
+        messagesAwaitingApproval,
+        messagesApproved,
       });
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load dashboard" });
@@ -16460,10 +16481,313 @@ export async function registerRoutes(
   app.get("/api/ai-pulse/suggestions", protectedRoute, async (req, res) => {
     try {
       const ownerUserId = getUserId(req);
-      const rows = await db.select().from(aiActionSuggestions).where(eq(aiActionSuggestions.userId, ownerUserId)).orderBy(descOrder(aiActionSuggestions.createdAt));
-      res.json(rows);
+      const { messageStatus, messageChannel, messageTone, insightType } = req.query as Record<string, string | undefined>;
+      const conditions = [eq(aiActionSuggestions.userId, ownerUserId)];
+      if (messageStatus) conditions.push(eq(aiActionSuggestions.messageStatus, messageStatus));
+      if (messageChannel) conditions.push(eq(aiActionSuggestions.messageChannel, messageChannel));
+      if (messageTone) conditions.push(eq(aiActionSuggestions.messageTone, messageTone));
+      let rows = await db.select({
+        sugg: aiActionSuggestions,
+        studentFirstName: students.firstName,
+        studentLastName: students.lastName,
+        insightType: aiStudentInsights.insightType,
+      })
+        .from(aiActionSuggestions)
+        .leftJoin(students, and(eq(students.id, aiActionSuggestions.studentId), eq(students.userId, ownerUserId)))
+        .leftJoin(aiStudentInsights, and(eq(aiStudentInsights.id, aiActionSuggestions.insightId), eq(aiStudentInsights.userId, ownerUserId)))
+        .where(and(...conditions))
+        .orderBy(descOrder(aiActionSuggestions.createdAt));
+      if (insightType) rows = rows.filter((r) => r.insightType === insightType);
+      // Owner-only fields (e.g. messageExplanation) are stripped for non-owner roles
+      const isOwner = (req.user as any)?.role === "owner";
+      res.json(rows.map((r) => ({
+        ...r.sugg,
+        messageExplanation: isOwner ? r.sugg.messageExplanation : null,
+        studentName: r.studentFirstName ? `${r.studentFirstName} ${r.studentLastName}` : null,
+        insightType: r.insightType,
+      })));
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load suggestions" });
+    }
+  });
+
+  // ===== Phase 8: AI Message Generation =====
+  async function loadSuggestionWithInsight(ownerUserId: string, suggestionId: string) {
+    const [sugg] = await db.select().from(aiActionSuggestions)
+      .where(and(eq(aiActionSuggestions.id, suggestionId), eq(aiActionSuggestions.userId, ownerUserId)));
+    if (!sugg) return null;
+    const [insight] = await db.select().from(aiStudentInsights)
+      .where(and(eq(aiStudentInsights.id, sugg.insightId), eq(aiStudentInsights.userId, ownerUserId)));
+    return { sugg, insight: insight || null };
+  }
+
+  async function nextVersionNumber(ownerUserId: string, suggestionId: string): Promise<number> {
+    const existing = await db.select().from(aiMessageVersions)
+      .where(and(eq(aiMessageVersions.schoolId, ownerUserId), eq(aiMessageVersions.actionSuggestionId, suggestionId)));
+    return (existing.length ? Math.max(...existing.map((v) => v.versionNumber)) : 0) + 1;
+  }
+
+  // POST /api/ai-pulse/suggestions/:id/generate-message — first generation
+  app.post("/api/ai-pulse/suggestions/:id/generate-message", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const found = await loadSuggestionWithInsight(ownerUserId, req.params.id);
+      if (!found || !found.insight) return res.status(404).json({ message: "Suggestion or insight not found" });
+      const { channel, tone } = req.body || {};
+      if (channel && !VALID_MESSAGE_CHANNELS.includes(channel)) return res.status(400).json({ message: "Invalid channel" });
+      if (tone && !VALID_MESSAGE_TONES.includes(tone)) return res.status(400).json({ message: "Invalid tone" });
+
+      const result = await generateMessageForSuggestion({
+        ownerUserId,
+        insight: found.insight,
+        channel: channel as MessageChannel | undefined,
+        toneOverride: tone as MessageTone | undefined,
+      });
+
+      const versionNumber = await nextVersionNumber(ownerUserId, found.sugg.id);
+      const [updated] = await db.update(aiActionSuggestions).set({
+        aiGeneratedMessage: result.body,
+        finalMessage: result.body,
+        editedMessage: null,
+        messageChannel: result.channel,
+        messageTone: result.tone,
+        messageStatus: "draft",
+        messageExplanation: result.explanation,
+        messageGenerator: result.generator,
+        updatedAt: new Date().toISOString(),
+      }).where(and(eq(aiActionSuggestions.id, found.sugg.id), eq(aiActionSuggestions.userId, ownerUserId))).returning();
+
+      await db.insert(aiMessageVersions).values({
+        schoolId: ownerUserId,
+        studentId: found.sugg.studentId,
+        actionSuggestionId: found.sugg.id,
+        insightId: found.sugg.insightId,
+        messageChannel: result.channel,
+        messageTone: result.tone,
+        messageBody: result.body,
+        messageExplanation: result.explanation,
+        versionNumber,
+        generatedBy: "ai",
+        generator: result.generator,
+        createdBy: user?.id || null,
+      });
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: found.sugg.studentId,
+        insightId: found.sugg.insightId,
+        action: "message_generated",
+        details: `Message generated (${result.channel}/${result.tone}, generator=${result.generator}) v${versionNumber}`,
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to generate message" });
+    }
+  });
+
+  // POST /api/ai-pulse/suggestions/:id/regenerate-message — keeps prior version
+  app.post("/api/ai-pulse/suggestions/:id/regenerate-message", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const found = await loadSuggestionWithInsight(ownerUserId, req.params.id);
+      if (!found || !found.insight) return res.status(404).json({ message: "Suggestion or insight not found" });
+      const { channel, tone } = req.body || {};
+      if (channel && !VALID_MESSAGE_CHANNELS.includes(channel)) return res.status(400).json({ message: "Invalid channel" });
+      if (tone && !VALID_MESSAGE_TONES.includes(tone)) return res.status(400).json({ message: "Invalid tone" });
+
+      // Snapshot the current effective body before overwrite, so no edit is lost.
+      // Only snapshot if there is a current body AND no version row already records it.
+      const existingVersions = await db.select().from(aiMessageVersions)
+        .where(and(eq(aiMessageVersions.schoolId, ownerUserId), eq(aiMessageVersions.actionSuggestionId, found.sugg.id)));
+      const currentBody = (found.sugg.finalMessage || found.sugg.editedMessage || found.sugg.aiGeneratedMessage || "").trim();
+      const alreadySnapshotted = existingVersions.some((v) => (v.messageBody || "").trim() === currentBody);
+      let snapshotVersion = existingVersions.length;
+      if (currentBody && !alreadySnapshotted) {
+        snapshotVersion = (existingVersions.length ? Math.max(...existingVersions.map((v) => v.versionNumber)) : 0) + 1;
+        await db.insert(aiMessageVersions).values({
+          schoolId: ownerUserId,
+          studentId: found.sugg.studentId,
+          actionSuggestionId: found.sugg.id,
+          insightId: found.sugg.insightId,
+          messageChannel: found.sugg.messageChannel,
+          messageTone: found.sugg.messageTone,
+          messageBody: currentBody,
+          messageExplanation: found.sugg.messageExplanation,
+          versionNumber: snapshotVersion,
+          generatedBy: found.sugg.messageStatus === "edited" ? "owner" : "ai",
+          generator: found.sugg.messageGenerator || null,
+          createdBy: user?.id || null,
+        });
+      }
+
+      const result = await generateMessageForSuggestion({
+        ownerUserId,
+        insight: found.insight,
+        channel: (channel as MessageChannel | undefined) || (found.sugg.messageChannel as MessageChannel | undefined),
+        toneOverride: (tone as MessageTone | undefined) || (found.sugg.messageTone as MessageTone | undefined),
+      });
+
+      const versionNumber = await nextVersionNumber(ownerUserId, found.sugg.id);
+      const [updated] = await db.update(aiActionSuggestions).set({
+        aiGeneratedMessage: result.body,
+        finalMessage: result.body,
+        editedMessage: null,
+        messageChannel: result.channel,
+        messageTone: result.tone,
+        messageStatus: "draft",
+        messageExplanation: result.explanation,
+        messageGenerator: result.generator,
+        updatedAt: new Date().toISOString(),
+      }).where(and(eq(aiActionSuggestions.id, found.sugg.id), eq(aiActionSuggestions.userId, ownerUserId))).returning();
+
+      await db.insert(aiMessageVersions).values({
+        schoolId: ownerUserId,
+        studentId: found.sugg.studentId,
+        actionSuggestionId: found.sugg.id,
+        insightId: found.sugg.insightId,
+        messageChannel: result.channel,
+        messageTone: result.tone,
+        messageBody: result.body,
+        messageExplanation: result.explanation,
+        versionNumber,
+        generatedBy: "ai",
+        generator: result.generator,
+        createdBy: user?.id || null,
+      });
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: found.sugg.studentId,
+        insightId: found.sugg.insightId,
+        action: "message_regenerated",
+        details: `Message regenerated (${result.channel}/${result.tone}, generator=${result.generator}) v${versionNumber}`,
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to regenerate message" });
+    }
+  });
+
+  // POST /api/ai-pulse/suggestions/:id/edit-message — owner-edited message body
+  app.post("/api/ai-pulse/suggestions/:id/edit-message", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const found = await loadSuggestionWithInsight(ownerUserId, req.params.id);
+      if (!found) return res.status(404).json({ message: "Suggestion not found" });
+      const { editedMessage } = req.body || {};
+      if (typeof editedMessage !== "string" || !editedMessage.trim()) {
+        return res.status(400).json({ message: "editedMessage is required" });
+      }
+      const versionNumber = await nextVersionNumber(ownerUserId, found.sugg.id);
+      const [updated] = await db.update(aiActionSuggestions).set({
+        editedMessage,
+        finalMessage: editedMessage,
+        messageStatus: "edited",
+        updatedAt: new Date().toISOString(),
+      }).where(and(eq(aiActionSuggestions.id, found.sugg.id), eq(aiActionSuggestions.userId, ownerUserId))).returning();
+
+      await db.insert(aiMessageVersions).values({
+        schoolId: ownerUserId,
+        studentId: found.sugg.studentId,
+        actionSuggestionId: found.sugg.id,
+        insightId: found.sugg.insightId,
+        messageChannel: found.sugg.messageChannel,
+        messageTone: found.sugg.messageTone,
+        messageBody: editedMessage,
+        messageExplanation: found.sugg.messageExplanation,
+        versionNumber,
+        generatedBy: "owner",
+        generator: null,
+        createdBy: user?.id || null,
+      });
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: found.sugg.studentId,
+        insightId: found.sugg.insightId,
+        action: "message_edited",
+        details: `Message edited by owner v${versionNumber}`,
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to edit message" });
+    }
+  });
+
+  // POST /api/ai-pulse/suggestions/:id/approve-message
+  app.post("/api/ai-pulse/suggestions/:id/approve-message", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const found = await loadSuggestionWithInsight(ownerUserId, req.params.id);
+      if (!found) return res.status(404).json({ message: "Suggestion not found" });
+      if (!found.sugg.finalMessage || !found.sugg.finalMessage.trim()) {
+        return res.status(400).json({ message: "Cannot approve — no message to approve. Generate one first." });
+      }
+      const [updated] = await db.update(aiActionSuggestions).set({
+        messageStatus: "approved",
+        approvalStatus: "approved",
+        approvedBy: user?.id,
+        approvedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }).where(and(eq(aiActionSuggestions.id, found.sugg.id), eq(aiActionSuggestions.userId, ownerUserId))).returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: found.sugg.studentId,
+        insightId: found.sugg.insightId,
+        action: "message_approved",
+        details: `Message approved (${found.sugg.messageChannel || "n/a"}). Not auto-sent — owner must dispatch externally.`,
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to approve message" });
+    }
+  });
+
+  // POST /api/ai-pulse/suggestions/:id/reject-message
+  app.post("/api/ai-pulse/suggestions/:id/reject-message", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const found = await loadSuggestionWithInsight(ownerUserId, req.params.id);
+      if (!found) return res.status(404).json({ message: "Suggestion not found" });
+      const [updated] = await db.update(aiActionSuggestions).set({
+        messageStatus: "rejected",
+        approvalStatus: "rejected",
+        updatedAt: new Date().toISOString(),
+      }).where(and(eq(aiActionSuggestions.id, found.sugg.id), eq(aiActionSuggestions.userId, ownerUserId))).returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: found.sugg.studentId,
+        insightId: found.sugg.insightId,
+        action: "message_rejected",
+        details: `Message rejected by owner.`,
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to reject message" });
+    }
+  });
+
+  // GET /api/ai-pulse/suggestions/:id/message-versions — full version history
+  app.get("/api/ai-pulse/suggestions/:id/message-versions", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const found = await loadSuggestionWithInsight(ownerUserId, req.params.id);
+      if (!found) return res.status(404).json({ message: "Suggestion not found" });
+      const versions = await db.select().from(aiMessageVersions)
+        .where(and(eq(aiMessageVersions.schoolId, ownerUserId), eq(aiMessageVersions.actionSuggestionId, req.params.id)))
+        .orderBy(descOrder(aiMessageVersions.versionNumber));
+      // Owner-only fields stripped for non-owners
+      const isOwner = (req.user as any)?.role === "owner";
+      res.json(versions.map((v) => ({ ...v, messageExplanation: isOwner ? v.messageExplanation : null })));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load versions" });
     }
   });
 
