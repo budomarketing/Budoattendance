@@ -87,6 +87,8 @@ import { buildCommandCentre } from "./aiInstructorCenter";
 import { calculateParentEngagement, getParentEngagementDashboard } from "./aiParentEngagement";
 import { getDashboard as getAnalyticsDashboard, buildCsv as buildAnalyticsCsv } from "./aiAnalytics";
 import { resolveNetworkAccess, buildNetworkDashboard, buildSchoolDrilldown, buildNetworkCsv } from "./aiNetworkIntelligence";
+import { generatePredictionsForOwner, expirePredictionsForOwner, getPredictionDashboard, predictionToInsightType, INSTRUCTOR_SAFE_PREDICTIONS, type PredictionType } from "./aiPredictions";
+import { aiStudentPredictions } from "@shared/schema";
 import { aiSchoolHealthScores, aiNetworkAlerts } from "@shared/schema";
 import {
   generateMessageForSuggestion,
@@ -17513,6 +17515,184 @@ export async function registerRoutes(
     try {
       const { access } = await resolveNetworkForRequest(req);
       res.json(access);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  // ===================================================================
+  // Phase 16 — Predictive Intelligence Engine
+  // ===================================================================
+  function isInstructorRole(req: any) {
+    const role = String((req.user as any)?.role || "").toLowerCase();
+    return role === "instructor";
+  }
+  function isOwnerOrAdmin(req: any) {
+    const role = String((req.user as any)?.role || "").toLowerCase();
+    return ["owner", "admin", "superadmin"].includes(role);
+  }
+  async function loadPredictionForRequest(req: any) {
+    const ownerUserId = getUserId(req);
+    const [pred] = await db.select().from(aiStudentPredictions).where(and(eq(aiStudentPredictions.id, req.params.id), eq(aiStudentPredictions.schoolId, ownerUserId)));
+    return { ownerUserId, pred };
+  }
+  function instructorMayMutate(req: any, predictionType: string): boolean {
+    if (!isInstructorRole(req)) return true;
+    return INSTRUCTOR_SAFE_PREDICTIONS.includes(predictionType as PredictionType);
+  }
+
+  app.get("/api/ai-pulse/predictions/dashboard", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const instructorMode = isInstructorRole(req);
+      // expire stale first
+      await expirePredictionsForOwner(ownerUserId);
+      const data = await getPredictionDashboard(ownerUserId, instructorMode);
+      res.json(data);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.get("/api/ai-pulse/predictions", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const instructorMode = isInstructorRole(req);
+      const status = String(req.query.status || "active");
+      const type = req.query.type ? String(req.query.type) : null;
+      const conds = [eq(aiStudentPredictions.schoolId, ownerUserId), eq(aiStudentPredictions.status, status)];
+      if (type) conds.push(eq(aiStudentPredictions.predictionType, type));
+      let rows = await db.select().from(aiStudentPredictions).where(and(...conds)).orderBy(desc(aiStudentPredictions.probabilityScore));
+      if (instructorMode) {
+        rows = rows.filter((r) => INSTRUCTOR_SAFE_PREDICTIONS.includes(r.predictionType as PredictionType));
+      }
+      res.json(rows);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.post("/api/ai-pulse/predictions/generate", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      await expirePredictionsForOwner(ownerUserId);
+      const result = await generatePredictionsForOwner({ schoolId: ownerUserId });
+      res.json(result);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.post("/api/ai-pulse/predictions/expire", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const expired = await expirePredictionsForOwner(ownerUserId);
+      res.json({ expired });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.post("/api/ai-pulse/predictions/:id/create-insight", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const [pred] = await db.select().from(aiStudentPredictions).where(and(eq(aiStudentPredictions.id, req.params.id), eq(aiStudentPredictions.schoolId, ownerUserId)));
+      if (!pred) return res.status(404).json({ message: "Prediction not found" });
+      if (isInstructorRole(req) && !INSTRUCTOR_SAFE_PREDICTIONS.includes(pred.predictionType as PredictionType)) {
+        return res.status(403).json({ message: "Not allowed for instructor role" });
+      }
+      const insightType = predictionToInsightType(pred.predictionType as PredictionType);
+      if (!insightType) return res.status(400).json({ message: "Cannot map prediction to insight" });
+      const priority = pred.probabilityScore >= 80 ? "high" : pred.probabilityScore >= 65 ? "medium" : "low";
+      // Dedup against existing open insight of same type for same student
+      const [existing] = await db.select().from(aiStudentInsights).where(and(eq(aiStudentInsights.userId, ownerUserId), eq(aiStudentInsights.studentId, pred.studentId), eq(aiStudentInsights.insightType, insightType), inArray(aiStudentInsights.status, ["new", "approved"])));
+      let insight = existing;
+      if (!existing) {
+        const [created] = await db.insert(aiStudentInsights).values({
+          userId: ownerUserId,
+          studentId: pred.studentId,
+          insightType,
+          priority,
+          confidenceScore: pred.probabilityScore,
+          title: `Prediction: ${pred.predictionType.replace(/_/g, " ")}`,
+          explanation: pred.predictionSummary,
+          recommendedAction: pred.recommendedNextAction || "Review and act on this prediction.",
+          status: "new",
+        }).returning();
+        insight = created;
+      }
+      await db.update(aiStudentPredictions).set({ createdInsightId: insight.id, updatedAt: new Date().toISOString() }).where(eq(aiStudentPredictions.id, pred.id));
+      try {
+        await db.insert(aiActivityLog).values({
+          userId: ownerUserId,
+          studentId: pred.studentId,
+          action: "prediction_to_insight",
+          details: JSON.stringify({ predictionId: pred.id, insightId: insight.id, insightType }),
+          createdBy: user?.id || null,
+        } as any);
+      } catch {}
+      res.json({ prediction: pred.id, insight });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.post("/api/ai-pulse/predictions/:id/confirm", protectedRoute, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const { ownerUserId, pred } = await loadPredictionForRequest(req);
+      if (!pred) return res.status(404).json({ message: "Prediction not found" });
+      if (!instructorMayMutate(req, pred.predictionType)) return res.status(403).json({ message: "Not allowed for instructor role" });
+      await db.update(aiStudentPredictions).set({ status: "confirmed", updatedAt: new Date().toISOString() }).where(eq(aiStudentPredictions.id, pred.id));
+      try {
+        await db.insert(aiActivityLog).values({
+          userId: ownerUserId,
+          studentId: pred.studentId,
+          action: "prediction_confirmed",
+          details: JSON.stringify({ predictionId: pred.id, type: pred.predictionType, score: pred.probabilityScore }),
+          createdBy: user?.id || null,
+        } as any);
+      } catch {}
+      try {
+        const isOwnerSensitive = ["likely_dropout", "likely_upgrade", "referral_opportunity"].includes(pred.predictionType);
+        await db.insert(aiStudentTimelineEvents).values({
+          schoolId: ownerUserId,
+          studentId: pred.studentId,
+          eventType: "prediction_confirmed",
+          eventTitle: `Prediction confirmed: ${pred.predictionType.replace(/_/g, " ")}`,
+          eventDescription: pred.predictionSummary,
+          priority: pred.probabilityScore >= 80 ? "high" : "medium",
+          visibility: isOwnerSensitive ? "owner" : "instructor",
+          source: "manual",
+          createdBy: user?.id || null,
+        } as any);
+      } catch {}
+      res.json({ id: pred.id, status: "confirmed" });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.post("/api/ai-pulse/predictions/:id/dismiss", protectedRoute, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const { ownerUserId, pred } = await loadPredictionForRequest(req);
+      if (!pred) return res.status(404).json({ message: "Prediction not found" });
+      if (!instructorMayMutate(req, pred.predictionType)) return res.status(403).json({ message: "Not allowed for instructor role" });
+      await db.update(aiStudentPredictions).set({ status: "dismissed", updatedAt: new Date().toISOString() }).where(eq(aiStudentPredictions.id, pred.id));
+      try {
+        await db.insert(aiActivityLog).values({
+          userId: ownerUserId,
+          studentId: pred.studentId,
+          action: "prediction_dismissed",
+          details: JSON.stringify({ predictionId: pred.id, type: pred.predictionType }),
+          createdBy: user?.id || null,
+        } as any);
+      } catch {}
+      res.json({ id: pred.id, status: "dismissed" });
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed" });
     }

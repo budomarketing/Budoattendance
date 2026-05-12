@@ -297,6 +297,34 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     // Race-safe dedup: at most one open alert per (network, school, type)
     await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ai_network_alerts_open_unique ON ai_network_alerts(network_id, school_id, alert_type) WHERE status <> 'resolved'`);
     console.log("AI Pulse phase 15 tables ensured");
+
+    // Phase 16 — Predictive Intelligence
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS enable_predictive_engine INTEGER NOT NULL DEFAULT 1`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS prediction_sensitivity TEXT NOT NULL DEFAULT 'balanced'`);
+    await pool.query(`ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS minimum_prediction_probability INTEGER NOT NULL DEFAULT 65`);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_student_predictions (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        student_id VARCHAR NOT NULL,
+        prediction_type TEXT NOT NULL,
+        probability_score INTEGER NOT NULL DEFAULT 0,
+        confidence_level TEXT NOT NULL DEFAULT 'low',
+        prediction_summary TEXT NOT NULL,
+        key_factors_json TEXT,
+        recommended_next_action TEXT,
+        prediction_window_days INTEGER NOT NULL DEFAULT 30,
+        status TEXT NOT NULL DEFAULT 'active',
+        expires_at TEXT,
+        created_insight_id VARCHAR,
+        generated_by TEXT NOT NULL DEFAULT 'template',
+        created_at TEXT DEFAULT now(),
+        updated_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ai_predictions_unique_open ON ai_student_predictions(school_id, student_id, prediction_type, status)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_predictions_status_idx ON ai_student_predictions(school_id, status, prediction_type)`);
+    console.log("AI Pulse phase 16 tables ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }

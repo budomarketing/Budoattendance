@@ -2375,6 +2375,10 @@ export const aiSettings = pgTable("ai_settings", {
   allowLiveWebhookSending: integer("allow_live_webhook_sending").notNull().default(0),
   // Phase 8 — AI-assisted message personalisation
   messageTone: text("message_tone").notNull().default("friendly_supportive"), // friendly_supportive | professional_direct | motivational | parent_focused | student_focused
+  // Phase 16 — Predictive Intelligence
+  enablePredictiveEngine: integer("enable_predictive_engine").notNull().default(1),
+  predictionSensitivity: text("prediction_sensitivity").notNull().default("balanced"), // conservative | balanced | proactive
+  minimumPredictionProbability: integer("minimum_prediction_probability").notNull().default(65),
   lastScanAt: text("last_scan_at"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
@@ -2567,6 +2571,31 @@ export const studentTasks = pgTable("student_tasks", {
 export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
+
+// Phase 16 — Predictive Intelligence Engine
+export const aiStudentPredictions = pgTable("ai_student_predictions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  predictionType: text("prediction_type").notNull(), // likely_dropout | attendance_decline | likely_recovery | likely_upgrade | grading_delay_risk | engagement_drop | referral_opportunity
+  probabilityScore: integer("probability_score").notNull().default(0), // 0-100
+  confidenceLevel: text("confidence_level").notNull().default("low"), // low | medium | high
+  predictionSummary: text("prediction_summary").notNull(),
+  keyFactorsJson: text("key_factors_json"),
+  recommendedNextAction: text("recommended_next_action"),
+  predictionWindowDays: integer("prediction_window_days").notNull().default(30),
+  status: text("status").notNull().default("active"), // active | dismissed | confirmed | expired
+  expiresAt: text("expires_at"),
+  createdInsightId: varchar("created_insight_id"),
+  generatedBy: text("generated_by").notNull().default("template"), // template | openai
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+}, (table) => [
+  unique("ai_predictions_unique_open").on(table.schoolId, table.studentId, table.predictionType, table.status),
+]);
+export const insertAiStudentPredictionSchema = createInsertSchema(aiStudentPredictions).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiStudentPrediction = z.infer<typeof insertAiStudentPredictionSchema>;
+export type AiStudentPrediction = typeof aiStudentPredictions.$inferSelect;
 
 // Phase 15 — Network Intelligence (reuses franchise_groups + franchise_members as the network structure)
 export const aiSchoolHealthScores = pgTable("ai_school_health_scores", {

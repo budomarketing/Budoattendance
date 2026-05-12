@@ -1,0 +1,208 @@
+Now extend Student Pulse AI by adding an Autopilot Readiness System.
+
+The goal is to help school owners safely understand when their AI system is ready to move from manual approval into controlled automation.
+
+IMPORTANT:
+Do not turn on full autopilot yet.
+This phase only measures readiness, safety, trust, and performance.
+
+1. Create table:
+
+ai_autopilot_readiness
+
+Fields:
+- id
+- school_id
+- readiness_score: 0–100
+- readiness_level:
+  - not_ready
+  - testing
+  - nearly_ready
+  - ready_for_limited_autopilot
+- approved_actions_count
+- edited_actions_count
+- rejected_actions_count
+- successful_outcomes_count
+- failed_outcomes_count
+- average_confidence_score
+- automation_error_count
+- webhook_success_rate
+- owner_trust_score
+- recommended_next_step
+- summary
+- calculated_at
+- created_at
+- updated_at
+
+2. Readiness scoring logic
+
+Calculate readiness from:
+
+Positive:
+- many approved actions
+- strong successful outcomes
+- high webhook success rate
+- low rejected actions
+- low manual edits
+- consistent owner usage
+- high confidence insights
+- positive recovery outcomes
+
+Negative:
+- many rejected suggestions
+- many edited messages
+- failed webhooks
+- low confidence insights
+- poor outcome tracking
+- low owner usage
+- unresolved failed events
+
+Example scoring:
+- +20 if webhook success rate is above 95%
+- +20 if successful outcomes are higher than failed outcomes
+- +15 if owner approval rate is above 70%
+- +15 if average confidence score is above 80
+- +10 if action rejection rate is below 15%
+- -20 if webhook failure rate is high
+- -20 if rejected suggestions are above 30%
+- -15 if not enough data exists
+
+3. Minimum data rule
+
+If there are fewer than 20 approved or rejected actions combined, readiness level should be:
+
+testing
+
+and summary should say:
+“More usage data is needed before autopilot can be recommended.”
+
+4. Readiness levels
+
+not_ready:
+- readiness score below 40
+
+testing:
+- readiness score 40–59 or not enough data
+
+nearly_ready:
+- readiness score 60–79
+
+ready_for_limited_autopilot:
+- readiness score 80+
+
+5. Add Autopilot Readiness page
+
+Create page:
+
+Student Pulse AI Autopilot Readiness
+
+Show:
+
+- readiness score
+- readiness level
+- progress indicators
+- what is working well
+- what needs improvement
+- recommended next step
+- safety warnings
+- webhook reliability
+- owner approval/rejection patterns
+- intervention outcome success
+
+6. Recommended next steps
+
+Examples:
+
+not_ready:
+“Keep using Suggest Mode. Review rejected actions and adjust thresholds.”
+
+testing:
+“Continue approving or rejecting suggestions so Student Pulse AI can learn your school’s preferences.”
+
+nearly_ready:
+“Consider allowing limited automation for low-risk actions such as celebration messages or internal task creation.”
+
+ready_for_limited_autopilot:
+“Your school may be ready to test limited autopilot for safe workflows.”
+
+7. Limited autopilot categories preview
+
+Show which categories may be safest for future automation:
+
+Low-risk:
+- celebration messages
+- internal instructor tasks
+- grading review reminders
+- attendance encouragement messages
+
+Higher-risk:
+- payment messages
+- dropout recovery
+- upgrade conversations
+- parent disengagement messages
+
+8. Add readiness calculation button
+
+Button:
+Calculate Autopilot Readiness
+
+When clicked:
+- calculate readiness
+- save/update record
+- create ai_activity_log entry
+- create owner-facing summary
+
+9. Dashboard update
+
+Add card:
+
+Autopilot Readiness
+
+Show:
+- score
+- level
+- recommended next step
+- link to readiness page
+
+10. Safety rules
+
+- Do not enable autopilot automatically.
+- Do not send external messages automatically.
+- Do not change school settings automatically.
+- Do not reduce thresholds automatically.
+- Do not allow live sending based only on readiness.
+- This is advisory only.
+
+11. Permissions
+
+Owner/admin only.
+
+Instructors should not see:
+- autopilot readiness
+- webhook reliability
+- owner trust score
+- automation safety recommendations
+
+12. Optional AI summary
+
+If OpenAI exists:
+- use it to generate a plain-English readiness summary.
+
+If no OpenAI key exists:
+- use template-based summaries.
+
+Do not break if no OpenAI key exists.
+
+13. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables were added
+3. How readiness score is calculated
+4. How minimum data rule works
+5. How readiness levels are assigned
+6. How recommendations are generated
+7. How dashboard card works
+8. How owner-only permissions are enforced
+9. What happens if no OpenAI key exists
