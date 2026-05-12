@@ -255,6 +255,48 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     `);
     await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ai_analytics_snapshot_unique ON ai_analytics_snapshots(school_id, snapshot_key)`);
     console.log("AI Pulse phase 14 tables ensured");
+
+    // Phase 15 — Network Intelligence
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_school_health_scores (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL,
+        network_id VARCHAR NOT NULL,
+        health_score INTEGER NOT NULL DEFAULT 100,
+        health_status TEXT NOT NULL DEFAULT 'healthy',
+        red_risk_count INTEGER NOT NULL DEFAULT 0,
+        amber_risk_count INTEGER NOT NULL DEFAULT 0,
+        retention_rate INTEGER NOT NULL DEFAULT 0,
+        recovery_rate INTEGER NOT NULL DEFAULT 0,
+        upgrade_conversion_rate INTEGER NOT NULL DEFAULT 0,
+        open_recommendations_count INTEGER NOT NULL DEFAULT 0,
+        summary TEXT,
+        calculated_at TEXT DEFAULT now(),
+        created_at TEXT DEFAULT now(),
+        updated_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ai_school_health_unique ON ai_school_health_scores(network_id, school_id)`);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_network_alerts (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        network_id VARCHAR NOT NULL,
+        school_id VARCHAR NOT NULL,
+        alert_type TEXT NOT NULL,
+        priority TEXT NOT NULL DEFAULT 'medium',
+        title TEXT NOT NULL,
+        description TEXT,
+        recommended_action TEXT,
+        status TEXT NOT NULL DEFAULT 'new',
+        created_at TEXT DEFAULT now(),
+        updated_at TEXT DEFAULT now()
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS ai_network_alerts_network_idx ON ai_network_alerts(network_id, status)`);
+    // Race-safe dedup: at most one open alert per (network, school, type)
+    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ai_network_alerts_open_unique ON ai_network_alerts(network_id, school_id, alert_type) WHERE status <> 'resolved'`);
+    console.log("AI Pulse phase 15 tables ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }

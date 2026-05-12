@@ -86,6 +86,8 @@ import { evaluateOutcomesForOwner, recalculateLearningMetrics, generateSchoolIns
 import { buildCommandCentre } from "./aiInstructorCenter";
 import { calculateParentEngagement, getParentEngagementDashboard } from "./aiParentEngagement";
 import { getDashboard as getAnalyticsDashboard, buildCsv as buildAnalyticsCsv } from "./aiAnalytics";
+import { resolveNetworkAccess, buildNetworkDashboard, buildSchoolDrilldown, buildNetworkCsv } from "./aiNetworkIntelligence";
+import { aiSchoolHealthScores, aiNetworkAlerts } from "@shared/schema";
 import {
   generateMessageForSuggestion,
   VALID_MESSAGE_TONES,
@@ -17369,6 +17371,150 @@ export async function registerRoutes(
       res.send(csv);
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to export" });
+    }
+  });
+
+  // ===================================================================
+  // Phase 15 — Network Intelligence
+  // ===================================================================
+
+  async function resolveNetworkForRequest(req: any) {
+    const user = req.user as any;
+    // Use the actual authenticated user's id (NOT the staff->owner mapping) so
+    // that an instructor under a network owner cannot inherit network access.
+    const authUserId = user?.claims?.sub;
+    const role = String(user?.role || "").toLowerCase();
+    const access = await resolveNetworkAccess({ userId: authUserId, role });
+    return { userId: authUserId, role, access };
+  }
+
+  app.get("/api/ai-pulse/network/dashboard", protectedRoute, async (req, res) => {
+    try {
+      const { access } = await resolveNetworkForRequest(req);
+      let networkId: string | undefined;
+      if (access.kind === "network_owner") networkId = access.networkId;
+      else if (access.kind === "super_admin") networkId = (req.query.networkId as string) || access.networks[0]?.networkId;
+      if (!networkId) return res.status(403).json({ message: "No network access. This dashboard is for network owners only." });
+      // Super admin must specify a network they control or any network
+      if (access.kind === "network_owner" && req.query.networkId && req.query.networkId !== access.networkId) {
+        return res.status(403).json({ message: "You can only view your own network." });
+      }
+      const dashboard = await buildNetworkDashboard({ networkId, persist: true });
+      res.json(dashboard);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load network dashboard" });
+    }
+  });
+
+  app.post("/api/ai-pulse/network/recalculate", protectedRoute, async (req, res) => {
+    try {
+      const { access } = await resolveNetworkForRequest(req);
+      let networkId: string | undefined;
+      if (access.kind === "network_owner") networkId = access.networkId;
+      else if (access.kind === "super_admin") networkId = (req.body?.networkId as string) || access.networks[0]?.networkId;
+      if (!networkId) return res.status(403).json({ message: "No network access." });
+      const dashboard = await buildNetworkDashboard({ networkId, persist: true });
+      res.json(dashboard);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to recalculate" });
+    }
+  });
+
+  app.get("/api/ai-pulse/network/schools/:schoolId/drilldown", protectedRoute, async (req, res) => {
+    try {
+      const { access } = await resolveNetworkForRequest(req);
+      const schoolId = req.params.schoolId;
+      let networkId: string | undefined;
+      if (access.kind === "network_owner") {
+        if (!access.schoolIds.includes(schoolId)) return res.status(403).json({ message: "School not in your network." });
+        networkId = access.networkId;
+      } else if (access.kind === "super_admin") {
+        const found = access.networks.find((n) => n.schoolIds.includes(schoolId));
+        if (!found) return res.status(404).json({ message: "School not assigned to any network." });
+        networkId = found.networkId;
+      } else {
+        return res.status(403).json({ message: "Network access required." });
+      }
+      const data = await buildSchoolDrilldown(networkId!, schoolId);
+      res.json(data);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Drill-down failed" });
+    }
+  });
+
+  app.get("/api/ai-pulse/network/alerts", protectedRoute, async (req, res) => {
+    try {
+      const { access } = await resolveNetworkForRequest(req);
+      let networkIds: string[] = [];
+      if (access.kind === "network_owner") networkIds = [access.networkId];
+      else if (access.kind === "super_admin") networkIds = access.networks.map((n) => n.networkId);
+      else return res.status(403).json({ message: "Network access required." });
+      if (!networkIds.length) return res.json([]);
+      const status = (req.query.status as string) || undefined;
+      const rows = await db
+        .select()
+        .from(aiNetworkAlerts)
+        .where(and(
+          inArray(aiNetworkAlerts.networkId, networkIds),
+          status ? eq(aiNetworkAlerts.status, status) : sql`1=1`,
+        ))
+        .orderBy(sql`${aiNetworkAlerts.createdAt} desc`)
+        .limit(200);
+      res.json(rows);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load alerts" });
+    }
+  });
+
+  app.patch("/api/ai-pulse/network/alerts/:id", protectedRoute, async (req, res) => {
+    try {
+      const { access } = await resolveNetworkForRequest(req);
+      const status = String(req.body?.status || "").toLowerCase();
+      if (!["new", "acknowledged", "resolved"].includes(status)) return res.status(400).json({ message: "Invalid status" });
+      const [alert] = await db.select().from(aiNetworkAlerts).where(eq(aiNetworkAlerts.id, req.params.id));
+      if (!alert) return res.status(404).json({ message: "Alert not found" });
+      // Authorise
+      let allowed = false;
+      if (access.kind === "network_owner" && access.networkId === alert.networkId) allowed = true;
+      else if (access.kind === "super_admin") allowed = true;
+      if (!allowed) return res.status(403).json({ message: "Not allowed." });
+      await db.update(aiNetworkAlerts).set({ status, updatedAt: new Date().toISOString() }).where(eq(aiNetworkAlerts.id, alert.id));
+      try {
+        await db.insert(aiActivityLog).values({ userId: alert.schoolId, action: "network_alert_acknowledged", details: JSON.stringify({ alertId: alert.id, status }), createdBy: null } as any);
+      } catch {}
+      res.json({ success: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to update alert" });
+    }
+  });
+
+  app.get("/api/ai-pulse/network/export", protectedRoute, async (req, res) => {
+    try {
+      const { access } = await resolveNetworkForRequest(req);
+      let networkId: string | undefined;
+      if (access.kind === "network_owner") networkId = access.networkId;
+      else if (access.kind === "super_admin") networkId = (req.query.networkId as string) || access.networks[0]?.networkId;
+      if (!networkId) return res.status(403).json({ message: "No network access." });
+      const type = String(req.query.type || "school-comparison");
+      const dashboard = await buildNetworkDashboard({ networkId, persist: false });
+      const { filename, csv } = buildNetworkCsv(type, dashboard);
+      try {
+        await db.insert(aiActivityLog).values({ userId: networkId, action: "network_report_exported", details: JSON.stringify({ type }), createdBy: null } as any);
+      } catch {}
+      res.setHeader("Content-Type", "text/csv");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.send(csv);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Export failed" });
+    }
+  });
+
+  app.get("/api/ai-pulse/network/access", protectedRoute, async (req, res) => {
+    try {
+      const { access } = await resolveNetworkForRequest(req);
+      res.json(access);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
     }
   });
 

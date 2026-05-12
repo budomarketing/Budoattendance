@@ -2568,6 +2568,47 @@ export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ i
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
 
+// Phase 15 — Network Intelligence (reuses franchise_groups + franchise_members as the network structure)
+export const aiSchoolHealthScores = pgTable("ai_school_health_scores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(), // school_user_id
+  networkId: varchar("network_id").notNull(), // franchise_group_id
+  healthScore: integer("health_score").notNull().default(100),
+  healthStatus: text("health_status").notNull().default("healthy"), // healthy | watch | needs_support | urgent
+  redRiskCount: integer("red_risk_count").notNull().default(0),
+  amberRiskCount: integer("amber_risk_count").notNull().default(0),
+  retentionRate: integer("retention_rate").notNull().default(0), // pct *10
+  recoveryRate: integer("recovery_rate").notNull().default(0),
+  upgradeConversionRate: integer("upgrade_conversion_rate").notNull().default(0),
+  openRecommendationsCount: integer("open_recommendations_count").notNull().default(0),
+  summary: text("summary"),
+  calculatedAt: text("calculated_at").default(sql`now()`),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+}, (table) => [
+  unique("ai_school_health_unique").on(table.networkId, table.schoolId),
+]);
+export const insertAiSchoolHealthScoreSchema = createInsertSchema(aiSchoolHealthScores).omit({ id: true, createdAt: true, updatedAt: true, calculatedAt: true });
+export type InsertAiSchoolHealthScore = z.infer<typeof insertAiSchoolHealthScoreSchema>;
+export type AiSchoolHealthScore = typeof aiSchoolHealthScores.$inferSelect;
+
+export const aiNetworkAlerts = pgTable("ai_network_alerts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  networkId: varchar("network_id").notNull(),
+  schoolId: varchar("school_id").notNull(),
+  alertType: text("alert_type").notNull(),
+  priority: text("priority").notNull().default("medium"), // low | medium | high | urgent
+  title: text("title").notNull(),
+  description: text("description"),
+  recommendedAction: text("recommended_action"),
+  status: text("status").notNull().default("new"), // new | acknowledged | resolved
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertAiNetworkAlertSchema = createInsertSchema(aiNetworkAlerts).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiNetworkAlert = z.infer<typeof insertAiNetworkAlertSchema>;
+export type AiNetworkAlert = typeof aiNetworkAlerts.$inferSelect;
+
 // Phase 14 — Retention Analytics & BI cache
 export const aiAnalyticsSnapshots = pgTable("ai_analytics_snapshots", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

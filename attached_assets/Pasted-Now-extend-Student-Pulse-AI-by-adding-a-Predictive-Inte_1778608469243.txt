@@ -1,0 +1,269 @@
+Now extend Student Pulse AI by adding a Predictive Intelligence Engine.
+
+The goal is to move beyond fixed rules and scoring into pattern-based predictions using historical student behaviour.
+
+IMPORTANT:
+This phase should generate predictions and recommendations only.
+Do not allow the AI to automatically change scoring rules.
+Do not allow the AI to automatically trigger automations.
+Do not auto-send messages.
+
+1. Create prediction table
+
+Create:
+
+ai_student_predictions
+
+Fields:
+- id
+- school_id
+- student_id
+- prediction_type:
+  - likely_dropout
+  - attendance_decline
+  - likely_recovery
+  - likely_upgrade
+  - grading_delay_risk
+  - engagement_drop
+  - referral_opportunity
+- probability_score: 0–100
+- confidence_level: low, medium, high
+- prediction_summary
+- key_factors_json
+- recommended_next_action
+- prediction_window_days
+- status: active, dismissed, confirmed, expired
+- created_at
+- updated_at
+
+2. Prediction input data
+
+Use available data:
+
+- attendance history
+- missed class patterns
+- streaks
+- belt/rank progress
+- programme type
+- age group
+- parent engagement
+- instructor notes
+- previous AI insights
+- previous outcomes
+- upgrade history
+- grading history
+- payment health if available
+
+If data is missing, still run prediction but record missing data in key_factors_json.
+
+3. Prediction logic MVP
+
+Start with transparent weighted prediction rules.
+
+Examples:
+
+Likely Dropout:
+Higher probability if:
+- no attendance in 21+ days
+- 2+ missed classes in 14 days
+- low engagement score
+- unresolved attendance risk insight
+- failed previous intervention
+- payment issue if available
+
+Likely Recovery:
+Higher probability if:
+- student previously attended consistently
+- parent recently responded
+- instructor task completed
+- student returned after previous absence
+- positive outcome history
+
+Likely Upgrade:
+Higher probability if:
+- strong attendance streak
+- high momentum score
+- high engagement score
+- grading ready
+- near end of Discovery/starter programme
+- previous positive parent engagement
+
+Grading Delay Risk:
+Higher probability if:
+- attendance requirement almost met but skill reviews incomplete
+- repeated missed grading checks
+- low momentum score
+- inconsistent attendance
+
+4. Prediction explanation
+
+Every prediction must include:
+
+- what was predicted
+- probability score
+- why it was predicted
+- key factors
+- recommended next action
+- prediction window
+
+Example:
+“Jake has a 78% dropout risk in the next 30 days because he has not attended for 21 days, has one unresolved follow-up task, and has not responded to recent contact.”
+
+5. Prediction dashboard
+
+Create page:
+
+Student Pulse AI Predictions
+
+Show:
+
+- likely dropout students
+- likely attendance decline
+- likely recovery students
+- likely upgrade students
+- grading delay risks
+- referral opportunities
+
+6. Prediction cards
+
+Each prediction card should show:
+
+- student name
+- prediction type
+- probability score
+- confidence level
+- key reason
+- recommended next action
+- status
+- buttons:
+  - View Student
+  - Create Insight
+  - Dismiss
+  - Confirm
+
+7. Create insight from prediction
+
+Allow owner to create an ai_student_insights record from a prediction.
+
+Example:
+Prediction:
+likely_dropout
+
+Creates insight:
+attendance_risk
+
+Prediction:
+likely_upgrade
+
+Creates insight:
+upgrade_opportunity
+
+Prediction:
+grading_delay_risk
+
+Creates insight:
+grading_ready or parent_engagement_needed depending on context.
+
+8. Prediction outcome confirmation
+
+Allow owner to mark prediction as:
+
+- confirmed
+- dismissed
+
+If confirmed:
+- create ai_activity_log entry
+- create ai_student_timeline_event
+- update future learning metrics if appropriate
+
+9. Prediction expiry
+
+Predictions should expire after the prediction window if not confirmed.
+
+Default prediction windows:
+
+- dropout risk: 30 days
+- attendance decline: 14 days
+- likely recovery: 14 days
+- likely upgrade: 30 days
+- grading delay risk: 30 days
+- engagement drop: 21 days
+- referral opportunity: 30 days
+
+10. Prediction settings
+
+Add to Student Pulse AI Settings:
+
+- enable_predictive_engine: boolean
+- prediction_sensitivity:
+  - conservative
+  - balanced
+  - proactive
+- minimum_prediction_probability: default 65
+
+Sensitivity rules:
+- conservative: raise threshold by +10
+- balanced: use saved threshold
+- proactive: lower threshold by -10, never below 50
+
+11. Dashboard updates
+
+On main Student Pulse AI dashboard, add cards:
+
+- Active Predictions
+- High Dropout Predictions
+- Upgrade Predictions
+- Referral Predictions
+- Predictions Awaiting Review
+
+12. AI natural language layer
+
+If OpenAI exists:
+- use it to improve prediction_summary and recommended_next_action.
+
+If no OpenAI key exists:
+- use transparent template-based summaries.
+
+Do not break if no OpenAI key exists.
+
+13. Permissions
+
+Owner/admin:
+- full prediction access
+
+Instructor:
+- only instructor-safe predictions:
+  - attendance_decline
+  - likely_recovery
+  - grading_delay_risk
+  - celebration/positive momentum if created later
+
+Instructor cannot see:
+- payment factors
+- upgrade sales logic
+- parent engagement scoring details
+- business conversion predictions
+
+14. Safety rules
+
+- Do not expose predictions to parents/students.
+- Do not call students “likely to quit” in parent-facing messages.
+- Do not send prediction data externally unless manually approved in a later workflow.
+- Every prediction must be explainable.
+- Every query must be school_id scoped.
+- Do not let AI change thresholds automatically.
+
+15. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables were added
+3. How predictions are generated
+4. How probability score is calculated
+5. How prediction settings affect results
+6. How to create an insight from a prediction
+7. How to confirm or dismiss a prediction
+8. How prediction expiry works
+9. How instructor-safe permissions work
+10. What happens if no OpenAI key exists
