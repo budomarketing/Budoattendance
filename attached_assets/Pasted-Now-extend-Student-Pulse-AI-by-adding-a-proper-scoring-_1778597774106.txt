@@ -1,0 +1,134 @@
+Now extend Student Pulse AI by adding a proper scoring system.
+
+The goal is to move from simple alerts to intelligent student scoring.
+
+IMPORTANT:
+Still do not send real SMS, email, GHL/Budo Pulse webhooks, or external automations yet.
+
+Please add four student scores:
+
+1. Retention Risk Score
+Measures how likely a student is to drop out.
+
+2. Momentum Score
+Measures positive engagement and progress.
+
+3. Upgrade Opportunity Score
+Measures whether a student may be ready for a higher programme.
+
+4. Parent/Student Engagement Score
+Measures how engaged the family/student appears to be.
+
+Create a new table:
+
+ai_student_scores
+
+Fields:
+- id
+- school_id
+- student_id
+- retention_risk_score: 0 to 100
+- momentum_score: 0 to 100
+- upgrade_opportunity_score: 0 to 100
+- engagement_score: 0 to 100
+- risk_level: green, amber, red
+- summary
+- calculated_at
+- created_at
+- updated_at
+
+Scoring logic:
+
+Retention Risk Score:
+- +10 if missed 1 class in last 14 days
+- +25 if missed 2 classes in last 14 days
+- +45 if no attendance in 21 days
+- +20 if payment issue exists, if payment data is available
+- -15 if attended in last 7 days
+- -10 if attendance streak of 3 or more
+
+Momentum Score:
+- +25 if attended in last 7 days
+- +20 if attendance streak of 3 or more
+- +15 if recent belt/progress update exists
+- +10 if instructor note is positive, if notes exist
+- -20 if no attendance in 14 days
+
+Upgrade Opportunity Score:
+- +25 if attendance streak of 4 or more
+- +20 if student is near the end of Discovery/starter programme
+- +15 if grading ready
+- +10 if parent/student engagement is high
+- -30 if retention risk is high
+
+Engagement Score:
+- +20 if parent/student has responded recently, if communication data exists
+- +20 if attended consistently for last 30 days
+- +15 if booked into upcoming class/workshop
+- -20 if no recent communication or attendance
+- -30 if no attendance in 21 days
+
+Risk level:
+- green = retention risk score 0–39
+- amber = retention risk score 40–69
+- red = retention risk score 70–100
+
+Important:
+If some data is not available yet, skip that part of the score and add a note to the summary explaining which data was unavailable.
+
+Please create a score calculation service/function that can:
+
+- calculate score for one student
+- calculate score for all students in a school
+- run safely without duplicating scores
+- update the existing score record if one exists
+- create an ai_activity_log entry when scores are calculated
+
+Dashboard changes:
+
+On the Student Pulse AI dashboard, add:
+
+1. Score summary cards:
+- Red risk students
+- Amber risk students
+- Green students
+- Top upgrade opportunities
+- Strongest momentum students
+
+2. Student scoring table:
+Columns:
+- Student name
+- Retention Risk Score
+- Risk Level
+- Momentum Score
+- Upgrade Score
+- Engagement Score
+- Last Calculated
+- View Details button
+
+3. Student Score Detail View:
+Show:
+- all four scores
+- risk level
+- score explanation
+- recent attendance summary
+- recommended next action
+- related AI insights
+
+Add a “Recalculate Scores” button for school owners.
+
+Rules:
+- In OFF mode, do not calculate new scores.
+- In WATCH mode, calculate and display scores only.
+- In SUGGEST mode, calculate scores and allow suggested actions.
+- Every query must be school_id scoped.
+- Do not send external messages.
+- Do not connect to Budo Pulse/GHL yet.
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables were added
+3. How to test the scoring engine
+4. How to confirm one student’s score is correct
+5. Any assumptions made about existing attendance, payment, notes, or programme data

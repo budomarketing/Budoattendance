@@ -7,10 +7,12 @@ import {
   beltRanks,
   beltRequirements,
   aiStudentInsights,
+  aiActionSuggestions,
   aiActivityLog,
   type AiStudentInsight,
 } from "@shared/schema";
 import { and, eq, gte, sql, desc } from "drizzle-orm";
+import { getTemplate } from "./aiTemplates";
 
 type RuleHit = {
   studentId: string;
@@ -246,12 +248,36 @@ export async function runScanForOwner(ownerUserId: string): Promise<{
 
     createdIds.push(inserted.id);
 
+    // Generate templated suggestion alongside the insight
+    const student = tenantStudents.find((s) => s.id === hit.studentId);
+    const studentName = student ? `${student.firstName} ${student.lastName}` : "the student";
+    const parentName = (student as any)?.parentName || "there";
+    const tpl = getTemplate(hit.insightType, { studentName, parentName });
+
+    await db.insert(aiActionSuggestions).values({
+      userId: ownerUserId,
+      studentId: hit.studentId,
+      insightId: inserted.id,
+      actionType: tpl.actionType,
+      suggestedMessage: tpl.suggestedMessage,
+      internalNote: tpl.internalNote,
+      approvalStatus: "pending",
+    });
+
     await db.insert(aiActivityLog).values({
       userId: ownerUserId,
       studentId: hit.studentId,
       insightId: inserted.id,
       action: "insight_created",
       details: `${hit.insightType} (${hit.priority}, ${hit.confidenceScore}%)`,
+      createdBy: null,
+    });
+    await db.insert(aiActivityLog).values({
+      userId: ownerUserId,
+      studentId: hit.studentId,
+      insightId: inserted.id,
+      action: "suggestion_generated",
+      details: `Suggested action: ${tpl.actionType}`,
       createdBy: null,
     });
   }

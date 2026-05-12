@@ -2370,6 +2370,7 @@ export const aiStudentInsights = pgTable("ai_student_insights", {
   explanation: text("explanation").notNull(),
   recommendedAction: text("recommended_action").notNull(),
   status: text("status").notNull().default("new"), // new | approved | ignored | completed
+  ignoreReason: text("ignore_reason"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
 }, (table) => [
@@ -2410,3 +2411,22 @@ export const aiActivityLog = pgTable("ai_activity_log", {
 export const insertAiActivityLogSchema = createInsertSchema(aiActivityLog).omit({ id: true, createdAt: true });
 export type InsertAiActivityLog = z.infer<typeof insertAiActivityLogSchema>;
 export type AiActivityLog = typeof aiActivityLog.$inferSelect;
+
+export const studentTasks = pgTable("student_tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Owner (tenant) — equivalent to school_id
+  studentId: varchar("student_id").notNull(),
+  insightId: varchar("insight_id"),
+  title: text("title").notNull(),
+  description: text("description"),
+  assignedTo: varchar("assigned_to"),
+  priority: text("priority").notNull().default("medium"), // low | medium | high | urgent
+  status: text("status").notNull().default("open"), // open | in_progress | completed
+  dueDate: text("due_date"),
+  createdBy: varchar("created_by"), // null = system/AI
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
+export type StudentTask = typeof studentTasks.$inferSelect;

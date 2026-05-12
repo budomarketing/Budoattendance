@@ -62,6 +62,10 @@ import {
   aiStudentInsights,
   aiActionSuggestions,
   aiActivityLog,
+  studentTasks,
+  programmes,
+  studentProgrammes,
+  beltRanks,
 } from "@shared/schema";
 import type { FranchiseGroup } from "@shared/schema";
 import { z } from "zod";
@@ -75,6 +79,7 @@ import { requirePlanFeature } from "./middleware/planGating";
 import { requireActiveAccess } from "./middleware/accessControl";
 import { sendStaffCredentialsEmail, sendAppInviteEmail, sendAppLinkEmail, sendCustomEmail } from "./email";
 import { runScanForOwner } from "./aiPulse";
+import { getTemplate as getAiTemplate } from "./aiTemplates";
 
 // Helper to get userId from authenticated request
 // For staff members, returns the ownerId (the owner whose data they should access)
@@ -15111,12 +15116,22 @@ export async function registerRoutes(
   app.get("/api/ai-pulse/insights", protectedRoute, async (req, res) => {
     try {
       const ownerUserId = getUserId(req);
-      const status = (req.query.status as string) || undefined;
+      const { status, insightType, priority, minConfidence, maxConfidence, programmeId, sinceDate } = req.query as Record<string, string>;
       const conditions: any[] = [eq(aiStudentInsights.userId, ownerUserId)];
       if (status && ["new", "approved", "ignored", "completed"].includes(status)) {
         conditions.push(eq(aiStudentInsights.status, status));
       }
-      const rows = await db
+      if (insightType) conditions.push(eq(aiStudentInsights.insightType, insightType));
+      if (priority && ["low", "medium", "high", "urgent"].includes(priority)) {
+        conditions.push(eq(aiStudentInsights.priority, priority));
+      }
+      const minC = parseInt(minConfidence || "", 10);
+      const maxC = parseInt(maxConfidence || "", 10);
+      if (!isNaN(minC)) conditions.push(sql`${aiStudentInsights.confidenceScore} >= ${minC}`);
+      if (!isNaN(maxC)) conditions.push(sql`${aiStudentInsights.confidenceScore} <= ${maxC}`);
+      if (sinceDate) conditions.push(sql`${aiStudentInsights.createdAt} >= ${sinceDate}`);
+
+      let rows = await db
         .select({
           insight: aiStudentInsights,
           studentFirstName: students.firstName,
@@ -15126,12 +15141,361 @@ export async function registerRoutes(
         .leftJoin(students, eq(students.id, aiStudentInsights.studentId))
         .where(and(...conditions))
         .orderBy(descOrder(aiStudentInsights.createdAt));
+
+      // Programme filter (post-query, requires join)
+      if (programmeId) {
+        const studentIdsInProgramme = await db
+          .select({ studentId: studentProgrammes.studentId })
+          .from(studentProgrammes)
+          .where(and(eq(studentProgrammes.userId, ownerUserId), eq(studentProgrammes.programmeId, programmeId)));
+        const idSet = new Set(studentIdsInProgramme.map((s) => s.studentId));
+        rows = rows.filter((r) => idSet.has(r.insight.studentId));
+      }
+
       res.json(rows.map((r) => ({
         ...r.insight,
         studentName: `${r.studentFirstName || ""} ${r.studentLastName || ""}`.trim() || "Unknown student",
       })));
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to load insights" });
+    }
+  });
+
+  // GET /api/ai-pulse/insights/:id/detail — full detail view
+  app.get("/api/ai-pulse/insights/:id/detail", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const [insight] = await db
+        .select()
+        .from(aiStudentInsights)
+        .where(and(eq(aiStudentInsights.id, req.params.id), eq(aiStudentInsights.userId, ownerUserId)));
+      if (!insight) return res.status(404).json({ message: "Insight not found" });
+
+      const [student] = await db.select().from(students).where(and(eq(students.id, insight.studentId), eq(students.userId, ownerUserId)));
+      if (!student) return res.status(404).json({ message: "Student not found" });
+
+      const [belt] = student.currentBeltId
+        ? await db.select().from(beltRanks).where(and(eq(beltRanks.id, student.currentBeltId), eq(beltRanks.userId, ownerUserId)))
+        : [null as any];
+
+      const enrolledProgrammes = await db
+        .select({
+          id: programmes.id,
+          name: programmes.name,
+        })
+        .from(studentProgrammes)
+        .innerJoin(programmes, eq(programmes.id, studentProgrammes.programmeId))
+        .where(and(eq(studentProgrammes.userId, ownerUserId), eq(studentProgrammes.studentId, insight.studentId)));
+
+      const recentAttendance = await db
+        .select()
+        .from(attendanceRecords)
+        .where(and(eq(attendanceRecords.userId, ownerUserId), eq(attendanceRecords.studentId, insight.studentId)))
+        .orderBy(descOrder(attendanceRecords.date))
+        .limit(20);
+      const lastPresent = recentAttendance.find((r) => r.status === "present");
+      const presentCount30d = recentAttendance.filter((r) => {
+        if (r.status !== "present") return false;
+        const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 30);
+        return new Date(r.date) >= cutoff;
+      }).length;
+
+      const [suggestion] = await db
+        .select()
+        .from(aiActionSuggestions)
+        .where(and(eq(aiActionSuggestions.insightId, insight.id), eq(aiActionSuggestions.userId, ownerUserId)))
+        .orderBy(descOrder(aiActionSuggestions.createdAt))
+        .limit(1);
+
+      const tasks = await db
+        .select()
+        .from(studentTasks)
+        .where(and(eq(studentTasks.userId, ownerUserId), eq(studentTasks.insightId, insight.id)))
+        .orderBy(descOrder(studentTasks.createdAt));
+
+      res.json({
+        insight,
+        student: {
+          id: student.id,
+          firstName: student.firstName,
+          lastName: student.lastName,
+          status: student.status,
+          attendanceRate: student.attendanceRate,
+          lastPromotedAt: student.lastPromotedAt,
+        },
+        belt: belt ? { id: belt.id, name: belt.name, color: (belt as any).color } : null,
+        programmes: enrolledProgrammes,
+        lastAttendanceDate: lastPresent?.date || null,
+        attendanceLast30Days: presentCount30d,
+        recentAttendance: recentAttendance.slice(0, 10),
+        suggestion: suggestion || null,
+        tasks,
+      });
+    } catch (e: any) {
+      console.error("AI insight detail failed:", e);
+      res.status(500).json({ message: e?.message || "Failed to load insight detail" });
+    }
+  });
+
+  // POST /api/ai-pulse/insights/:id/approve — only allowed in SUGGEST mode
+  app.post("/api/ai-pulse/insights/:id/approve", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      if (settings.mode !== "suggest") {
+        return res.status(403).json({ message: "Approve actions are only allowed in SUGGEST mode." });
+      }
+      const [insight] = await db.select().from(aiStudentInsights)
+        .where(and(eq(aiStudentInsights.id, req.params.id), eq(aiStudentInsights.userId, ownerUserId)));
+      if (!insight) return res.status(404).json({ message: "Insight not found" });
+
+      // Update insight status to approved
+      const [updatedInsight] = await db.update(aiStudentInsights)
+        .set({ status: "approved", updatedAt: new Date().toISOString() })
+        .where(and(eq(aiStudentInsights.id, insight.id), eq(aiStudentInsights.userId, ownerUserId)))
+        .returning();
+
+      // Update suggestion approval_status
+      const [suggestion] = await db.select().from(aiActionSuggestions)
+        .where(and(eq(aiActionSuggestions.insightId, insight.id), eq(aiActionSuggestions.userId, ownerUserId)));
+      if (suggestion) {
+        await db.update(aiActionSuggestions)
+          .set({
+            approvalStatus: "approved",
+            approvedBy: user?.id,
+            approvedAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          })
+          .where(and(eq(aiActionSuggestions.id, suggestion.id), eq(aiActionSuggestions.userId, ownerUserId)));
+      }
+
+      // If action_type is create_task or notify_instructor, create an internal task
+      let createdTaskId: string | null = null;
+      if (suggestion && (suggestion.actionType === "create_task" || suggestion.actionType === "notify_instructor")) {
+        const [stu] = await db.select().from(students).where(and(eq(students.id, insight.studentId), eq(students.userId, ownerUserId)));
+        const tpl = getAiTemplate(insight.insightType, {
+          studentName: stu ? `${stu.firstName} ${stu.lastName}` : "the student",
+          parentName: "there",
+        });
+        const [task] = await db.insert(studentTasks).values({
+          userId: ownerUserId,
+          studentId: insight.studentId,
+          insightId: insight.id,
+          title: tpl.taskTitle || `Follow up: ${insight.title}`,
+          description: tpl.taskDescription || insight.recommendedAction,
+          priority: tpl.taskPriority || insight.priority,
+          status: "open",
+          createdBy: user?.id || null,
+        }).returning();
+        createdTaskId = task.id;
+        await db.insert(aiActivityLog).values({
+          userId: ownerUserId,
+          studentId: insight.studentId,
+          insightId: insight.id,
+          action: "task_created",
+          details: `Task "${task.title}" created (${task.priority})`,
+          createdBy: user?.id || null,
+        });
+      }
+
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: insight.studentId,
+        insightId: insight.id,
+        action: "insight_approved",
+        details: suggestion ? `Approved suggestion (${suggestion.actionType})` : "Insight approved",
+        createdBy: user?.id || null,
+      });
+
+      res.json({ insight: updatedInsight, taskId: createdTaskId });
+    } catch (e: any) {
+      console.error("AI approve failed:", e);
+      res.status(500).json({ message: e?.message || "Failed to approve insight" });
+    }
+  });
+
+  // POST /api/ai-pulse/insights/:id/edit — edit suggested message / note / action_type
+  app.post("/api/ai-pulse/insights/:id/edit", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      if (settings.mode === "off") {
+        return res.status(403).json({ message: "Edit actions are not available when AI is OFF." });
+      }
+      const { suggestedMessage, internalNote, actionType } = req.body || {};
+      const validActionTypes = ["create_task", "send_sms", "send_email", "apply_tag", "move_pipeline", "notify_instructor"];
+      if (actionType && !validActionTypes.includes(actionType)) {
+        return res.status(400).json({ message: "Invalid actionType" });
+      }
+      const [insight] = await db.select().from(aiStudentInsights)
+        .where(and(eq(aiStudentInsights.id, req.params.id), eq(aiStudentInsights.userId, ownerUserId)));
+      if (!insight) return res.status(404).json({ message: "Insight not found" });
+      const [suggestion] = await db.select().from(aiActionSuggestions)
+        .where(and(eq(aiActionSuggestions.insightId, insight.id), eq(aiActionSuggestions.userId, ownerUserId)));
+      if (!suggestion) return res.status(404).json({ message: "No suggestion exists for this insight" });
+      const update: any = { approvalStatus: "edited", updatedAt: new Date().toISOString() };
+      if (suggestedMessage !== undefined) update.suggestedMessage = suggestedMessage;
+      if (internalNote !== undefined) update.internalNote = internalNote;
+      if (actionType !== undefined) update.actionType = actionType;
+      const [updated] = await db.update(aiActionSuggestions).set(update)
+        .where(and(eq(aiActionSuggestions.id, suggestion.id), eq(aiActionSuggestions.userId, ownerUserId)))
+        .returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: insight.studentId,
+        insightId: insight.id,
+        action: "suggestion_edited",
+        details: `Suggestion edited (action_type: ${updated.actionType})`,
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to edit suggestion" });
+    }
+  });
+
+  // POST /api/ai-pulse/insights/:id/ignore — with optional reason
+  app.post("/api/ai-pulse/insights/:id/ignore", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const { reason } = req.body || {};
+      const [insight] = await db.select().from(aiStudentInsights)
+        .where(and(eq(aiStudentInsights.id, req.params.id), eq(aiStudentInsights.userId, ownerUserId)));
+      if (!insight) return res.status(404).json({ message: "Insight not found" });
+
+      const [updated] = await db.update(aiStudentInsights)
+        .set({ status: "ignored", ignoreReason: reason || null, updatedAt: new Date().toISOString() })
+        .where(and(eq(aiStudentInsights.id, insight.id), eq(aiStudentInsights.userId, ownerUserId)))
+        .returning();
+      // Update suggestion if any
+      await db.update(aiActionSuggestions)
+        .set({ approvalStatus: "rejected", updatedAt: new Date().toISOString() })
+        .where(and(eq(aiActionSuggestions.insightId, insight.id), eq(aiActionSuggestions.userId, ownerUserId)));
+
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: insight.studentId,
+        insightId: insight.id,
+        action: "insight_ignored",
+        details: reason ? `Ignored — reason: ${reason}` : "Ignored",
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to ignore insight" });
+    }
+  });
+
+  // POST /api/ai-pulse/insights/:id/complete
+  app.post("/api/ai-pulse/insights/:id/complete", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const [insight] = await db.select().from(aiStudentInsights)
+        .where(and(eq(aiStudentInsights.id, req.params.id), eq(aiStudentInsights.userId, ownerUserId)));
+      if (!insight) return res.status(404).json({ message: "Insight not found" });
+      const [updated] = await db.update(aiStudentInsights)
+        .set({ status: "completed", updatedAt: new Date().toISOString() })
+        .where(and(eq(aiStudentInsights.id, insight.id), eq(aiStudentInsights.userId, ownerUserId)))
+        .returning();
+      await db.insert(aiActivityLog).values({
+        userId: ownerUserId,
+        studentId: insight.studentId,
+        insightId: insight.id,
+        action: "insight_completed",
+        details: "Marked complete",
+        createdBy: user?.id || null,
+      });
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to complete insight" });
+    }
+  });
+
+  // GET /api/ai-pulse/students/:studentId/timeline
+  app.get("/api/ai-pulse/students/:studentId/timeline", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      // Confirm student belongs to tenant
+      const [stu] = await db.select().from(students).where(and(eq(students.id, req.params.studentId), eq(students.userId, ownerUserId)));
+      if (!stu) return res.status(404).json({ message: "Student not found" });
+      const rows = await db.select().from(aiActivityLog)
+        .where(and(eq(aiActivityLog.userId, ownerUserId), eq(aiActivityLog.studentId, req.params.studentId)))
+        .orderBy(descOrder(aiActivityLog.createdAt))
+        .limit(200);
+      res.json(rows);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load timeline" });
+    }
+  });
+
+  // GET /api/student-tasks
+  app.get("/api/student-tasks", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const { status, studentId } = req.query as Record<string, string>;
+      const conditions: any[] = [eq(studentTasks.userId, ownerUserId)];
+      if (status && ["open", "in_progress", "completed"].includes(status)) {
+        conditions.push(eq(studentTasks.status, status));
+      }
+      if (studentId) conditions.push(eq(studentTasks.studentId, studentId));
+      const rows = await db
+        .select({
+          task: studentTasks,
+          studentFirstName: students.firstName,
+          studentLastName: students.lastName,
+        })
+        .from(studentTasks)
+        .leftJoin(students, eq(students.id, studentTasks.studentId))
+        .where(and(...conditions))
+        .orderBy(descOrder(studentTasks.createdAt));
+      res.json(rows.map((r) => ({
+        ...r.task,
+        studentName: `${r.studentFirstName || ""} ${r.studentLastName || ""}`.trim() || "Unknown student",
+      })));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load tasks" });
+    }
+  });
+
+  // PATCH /api/student-tasks/:id
+  app.patch("/api/student-tasks/:id", protectedRoute, async (req, res) => {
+    try {
+      const ownerUserId = getUserId(req);
+      const user = req.user as any;
+      const { status, title, description, assignedTo, priority, dueDate } = req.body || {};
+      if (status && !["open", "in_progress", "completed"].includes(status)) {
+        return res.status(400).json({ message: "Invalid status" });
+      }
+      const [existing] = await db.select().from(studentTasks)
+        .where(and(eq(studentTasks.id, req.params.id), eq(studentTasks.userId, ownerUserId)));
+      if (!existing) return res.status(404).json({ message: "Task not found" });
+      const update: any = { updatedAt: new Date().toISOString() };
+      if (status !== undefined) update.status = status;
+      if (title !== undefined) update.title = title;
+      if (description !== undefined) update.description = description;
+      if (assignedTo !== undefined) update.assignedTo = assignedTo;
+      if (priority !== undefined) update.priority = priority;
+      if (dueDate !== undefined) update.dueDate = dueDate;
+      const [updated] = await db.update(studentTasks).set(update)
+        .where(and(eq(studentTasks.id, existing.id), eq(studentTasks.userId, ownerUserId)))
+        .returning();
+      if (status && status !== existing.status) {
+        await db.insert(aiActivityLog).values({
+          userId: ownerUserId,
+          studentId: existing.studentId,
+          insightId: existing.insightId,
+          action: status === "completed" ? "task_completed" : "task_updated",
+          details: `Task "${existing.title}" → ${status}`,
+          createdBy: user?.id || null,
+        });
+      }
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to update task" });
     }
   });
 

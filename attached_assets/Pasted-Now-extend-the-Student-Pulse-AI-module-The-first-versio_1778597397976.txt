@@ -1,0 +1,187 @@
+Now extend the Student Pulse AI module.
+
+The first version created AI insights and basic dashboard visibility.
+
+Next, I want to add a proper owner approval workflow for suggested actions.
+
+IMPORTANT:
+Still do not send real SMS, emails, GHL/Budo Pulse webhooks, or external automations yet.
+This phase is internal only.
+
+Please add the following:
+
+1. Suggested Action Detail View
+
+When the school owner clicks an AI insight, open a detail view/modal/page showing:
+
+- Student name
+- Programme
+- Belt/rank
+- Last attendance date
+- Attendance trend
+- Insight type
+- Priority
+- Confidence score
+- Why this was flagged
+- Recommended action
+- Suggested message, if applicable
+- Internal instructor note
+- Current status
+
+2. Approve / Edit / Ignore Flow
+
+For each suggested action, allow the owner to:
+
+APPROVE:
+- Change approval_status to approved
+- Change insight status to approved
+- Create an ai_activity_log entry
+- Show a success message
+
+EDIT:
+- Allow owner to edit:
+  - suggested_message
+  - internal_note
+  - action_type
+- Save changes
+- Set approval_status to edited
+- Create an ai_activity_log entry
+
+IGNORE:
+- Change approval_status to rejected
+- Change insight status to ignored
+- Create an ai_activity_log entry
+- Require an optional ignore reason field
+
+MARK COMPLETE:
+- Change insight status to completed
+- Create an ai_activity_log entry
+
+3. Internal Task Creation
+
+Add an internal-only task creation feature.
+
+When an approved action_type is create_task or notify_instructor:
+
+Create a task record inside the app.
+
+Suggested table if one does not already exist:
+
+student_tasks
+Fields:
+- id
+- school_id
+- student_id
+- insight_id
+- title
+- description
+- assigned_to
+- priority
+- status: open, in_progress, completed
+- due_date
+- created_by
+- created_at
+- updated_at
+
+Task examples:
+
+For attendance_risk:
+Title:
+Urgent student follow-up needed
+
+Description:
+This student has not attended for 21 days. Please contact the parent/student and update the notes.
+
+For missed_class_warning:
+Title:
+Friendly attendance check-in
+
+Description:
+This student has missed 2 classes in the last 14 days. Please check in and encourage them back to class.
+
+4. Suggested Message Templates
+
+Generate internal suggested message text for each insight type.
+
+Use friendly, martial arts school-appropriate language.
+
+Examples:
+
+missed_class_warning:
+“Hi {{parent_name}}, we missed seeing {{student_name}} in class recently. They’ve been making great progress, and we’d love to help keep their momentum going. Is everything okay for this week?”
+
+attendance_risk:
+“Hi {{parent_name}}, we noticed {{student_name}} hasn’t been in for a little while. We don’t want them to lose the confidence and progress they’ve been building. Would you like us to help you choose a good class to restart?”
+
+celebration_moment:
+“Hi {{parent_name}}, quick positive update — {{student_name}} has been showing great consistency recently. We’re really pleased with their effort and attitude in class.”
+
+grading_ready:
+“Hi {{parent_name}}, {{student_name}} is showing good progress and may be ready for their next grading review soon. The instructor will check their skills and let you know the next step.”
+
+upgrade_opportunity:
+“Hi {{parent_name}}, {{student_name}} has been doing really well. Their consistency and attitude suggest they may be ready for the next level of training. We’d love to chat with you about the best next step.”
+
+5. Activity Timeline
+
+Add an AI Activity Timeline for each student.
+
+This should show:
+
+- AI insight created
+- Suggested action generated
+- Owner approved action
+- Owner edited action
+- Owner ignored action
+- Task created
+- Task completed
+
+Every entry should include:
+- date/time
+- action
+- details
+- created_by
+
+6. Dashboard Improvements
+
+On the Student Pulse AI dashboard, add filters:
+
+- Priority
+- Insight type
+- Status
+- Confidence score range
+- Programme
+- Date created
+
+Add quick tabs:
+
+- At Risk
+- Missed Classes
+- Grading Ready
+- Upgrade Opportunities
+- Celebration Moments
+- Completed
+
+7. Safety Rules
+
+Please enforce:
+
+- No action can be approved unless the school is in SUGGEST mode.
+- In WATCH mode, buttons should be disabled and clearly marked as preview only.
+- In OFF mode, no new insights should be generated.
+- Every action must be school_id scoped.
+- Every approval/edit/ignore must be logged.
+- Do not send external messages yet.
+- Do not connect to GHL/Budo Pulse yet.
+
+8. Testing
+
+After implementing, tell me:
+
+- What files were changed
+- What tables were added or updated
+- How to test Watch Mode
+- How to test Suggest Mode
+- How to approve an action
+- How to edit a suggested message
+- How to confirm the audit log is working
