@@ -1,0 +1,222 @@
+Now extend Student Pulse AI by adding a Retention Analytics and Business Intelligence Dashboard.
+
+The goal is to give school owners clear visibility into retention trends, student behaviour patterns, instructor impact, and programme performance.
+
+IMPORTANT:
+This is internal business intelligence only.
+Do not expose analytics publicly or to parents.
+Instructor access should be limited to instructor-safe sections only.
+
+1. Create Retention Analytics page
+
+Create:
+
+Student Pulse AI Analytics
+
+Sections:
+
+- Retention Overview
+- Attendance Trends
+- Programme Retention
+- Instructor Impact
+- Upgrade Conversion
+- Grading Progression
+- Risk Trends
+- Engagement Trends
+- AI Intervention Performance
+
+2. Retention metrics
+
+Show:
+
+- Active students
+- At-risk students
+- Students recovered
+- Students lost/cancelled
+- Retention percentage
+- Attendance recovery rate
+- Average attendance frequency
+- Average engagement score
+- Average momentum score
+
+3. Attendance analytics
+
+Create charts/tables for:
+
+- attendance trends by week/month
+- attendance drops
+- return-after-absence rate
+- average classes attended per programme
+- most missed days/times
+- attendance streaks
+
+4. Programme analytics
+
+Show:
+
+- Discovery retention
+- Accelerator retention
+- Blackbelt Programme retention
+- Leadership Programme retention
+- Upgrade conversion rates
+- Average time before dropout
+- Most successful programmes
+
+5. Instructor analytics
+
+Track:
+
+- students recovered after instructor intervention
+- attendance recovery rate by instructor
+- grading completion rate
+- student engagement improvement
+- celebration/encouragement effectiveness
+
+Examples:
+“Instructor Sarah recovers 82% of attendance-risk students.”
+
+IMPORTANT:
+This should be supportive analytics, not public shaming.
+
+6. AI Intervention analytics
+
+Show:
+
+- intervention success rate
+- most effective message tone
+- most effective workflow
+- best-performing intervention type
+- highest recovery percentage
+- failed intervention percentage
+
+Examples:
+- Friendly supportive messages outperform direct messages for Juniors.
+- Instructor tasks recover more students than SMS-only outreach.
+
+7. Risk trend analytics
+
+Show:
+
+- risk levels over time
+- most common dropout stage
+- programme stages with highest risk
+- seasonal attendance trends
+- early warning behaviour patterns
+
+8. Engagement analytics
+
+Show:
+
+- parent engagement trends
+- response rates
+- progress update effectiveness
+- referral opportunity conversion
+- workshop/event engagement
+
+9. Analytics tables
+
+Add sortable/filterable tables:
+
+Filters:
+- date range
+- programme
+- instructor
+- age group
+- belt/rank
+- risk level
+- intervention type
+
+10. Export functionality
+
+Allow school owners to export:
+
+- retention reports
+- intervention reports
+- attendance recovery reports
+- instructor summaries
+- programme analytics
+
+Formats:
+- CSV
+- PDF if PDF utilities already exist
+
+11. Dashboard cards
+
+Add high-level cards:
+
+- Retention Rate
+- Recovery Rate
+- Upgrade Conversion Rate
+- Engagement Score Average
+- Students at Risk
+- Students Recovered This Month
+- Open AI Recommendations
+- Intervention Success Rate
+
+12. AI-generated business insights
+
+Generate owner-facing observations like:
+
+- “Most attendance drop-offs occur after 14-day gaps.”
+- “Celebration messages improve return rates for children aged 7–9.”
+- “Discovery students who attend twice weekly convert better into Accelerator.”
+- “Instructor follow-up tasks outperform SMS-only recovery attempts.”
+
+If OpenAI exists:
+- use natural-language generation.
+
+If no OpenAI key exists:
+- use template-based insights.
+
+13. Permissions
+
+Instructor-safe access:
+- their own students
+- their own recovery performance
+- grading readiness trends
+- attendance concerns
+
+Owner/admin only:
+- full analytics
+- business performance
+- upgrade conversion
+- payment-related analytics
+- cross-instructor comparisons
+- school-wide retention intelligence
+
+14. AI mode behaviour
+
+OFF mode:
+- show historical analytics only
+- no new AI analysis
+
+WATCH mode:
+- update analytics passively
+
+SUGGEST mode:
+- full analytics + intervention tracking
+
+15. Performance considerations
+
+IMPORTANT:
+Analytics queries may become heavy.
+
+Please:
+- optimise queries
+- use aggregation where possible
+- avoid recalculating everything on every page load
+- cache summary metrics if appropriate
+
+16. Testing
+
+After implementing, show me:
+
+1. What files changed
+2. What database tables/aggregations were added
+3. How retention rates are calculated
+4. How intervention success is tracked
+5. How instructor analytics work
+6. How exports work
+7. How permissions are enforced
+8. How analytics differ in OFF, WATCH, and SUGGEST modes
+9. Any performance optimisations added

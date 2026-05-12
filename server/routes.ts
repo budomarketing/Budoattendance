@@ -78,11 +78,13 @@ import {
   aiOutcomeTracking,
   aiLearningMetrics,
   aiInstructorNotes,
+  aiParentEngagementProfiles,
 } from "@shared/schema";
 import { generateDailyBriefing, parseBriefingPriorities, parseBriefingActions } from "./aiDailyBriefingGenerator";
 import { getStudentTimeline, addManualTimelineNote } from "./aiTimeline";
 import { evaluateOutcomesForOwner, recalculateLearningMetrics, generateSchoolInsights, getOutcomeDashboard } from "./aiOutcomes";
 import { buildCommandCentre } from "./aiInstructorCenter";
+import { calculateParentEngagement, getParentEngagementDashboard } from "./aiParentEngagement";
 import {
   generateMessageForSuggestion,
   VALID_MESSAGE_TONES,
@@ -17251,6 +17253,62 @@ export async function registerRoutes(
       res.json(updated);
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed to complete task" });
+    }
+  });
+
+  // ===================================================================
+  // Phase 13 — Parent Engagement Intelligence
+  // ===================================================================
+
+  app.post("/api/ai-pulse/parent-engagement/recalculate", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const role = String(user?.role || "").toLowerCase();
+      if (!(role === "owner" || role === "superadmin" || role === "admin" || role === "manager")) {
+        return res.status(403).json({ message: "Only owners and admins can recalculate parent engagement." });
+      }
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      if (settings.mode === "off") {
+        return res.status(400).json({ message: "Student Pulse AI is off. Switch to Watch or Suggest mode to recalculate parent engagement.", mode: "off" });
+      }
+      const result = await calculateParentEngagement({ ownerUserId, mode: settings.mode as any });
+      res.json(result);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to recalculate parent engagement" });
+    }
+  });
+
+  app.get("/api/ai-pulse/parent-engagement/dashboard", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const role = String(user?.role || "").toLowerCase();
+      const settings = await getOrCreateAiSettings(ownerUserId);
+      const data = await getParentEngagementDashboard(ownerUserId, role);
+      res.json({ mode: settings.mode, ...data });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load parent engagement dashboard" });
+    }
+  });
+
+  app.get("/api/ai-pulse/parent-engagement/profiles", protectedRoute, async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = req.user as any;
+      const ownerUserId = user?.ownerId || userId;
+      const conds: any[] = [eq(aiParentEngagementProfiles.schoolId, ownerUserId)];
+      if (req.query.parentId) conds.push(eq(aiParentEngagementProfiles.parentId, req.query.parentId as string));
+      if (req.query.engagementLevel) conds.push(eq(aiParentEngagementProfiles.engagementLevel, req.query.engagementLevel as string));
+      const rows = await db.select().from(aiParentEngagementProfiles)
+        .where(and(...conds))
+        .orderBy(descOrder(aiParentEngagementProfiles.engagementScore))
+        .limit(500);
+      res.json(rows);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed to load profiles" });
     }
   });
 

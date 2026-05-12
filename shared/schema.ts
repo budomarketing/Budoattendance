@@ -2568,6 +2568,29 @@ export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ i
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
 
+// Phase 13 — Parent Engagement Intelligence
+export const aiParentEngagementProfiles = pgTable("ai_parent_engagement_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull(),
+  parentId: varchar("parent_id").notNull(),
+  primaryStudentId: varchar("primary_student_id"),
+  engagementScore: integer("engagement_score").notNull().default(0),
+  communicationScore: integer("communication_score").notNull().default(0),
+  attendanceSupportScore: integer("attendance_support_score").notNull().default(0),
+  positivityScore: integer("positivity_score").notNull().default(0),
+  responsivenessScore: integer("responsiveness_score").notNull().default(0),
+  engagementLevel: text("engagement_level").notNull().default("medium"), // low | medium | high
+  summary: text("summary"),
+  lastInteractionDate: text("last_interaction_date"),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+}, (table) => [
+  unique("ai_parent_engagement_unique").on(table.schoolId, table.parentId),
+]);
+export const insertAiParentEngagementProfileSchema = createInsertSchema(aiParentEngagementProfiles).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiParentEngagementProfile = z.infer<typeof insertAiParentEngagementProfileSchema>;
+export type AiParentEngagementProfile = typeof aiParentEngagementProfiles.$inferSelect;
+
 // Phase 12 — Instructor Command Centre notes
 export const aiInstructorNotes = pgTable("ai_instructor_notes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
