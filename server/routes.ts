@@ -89,6 +89,7 @@ import { getDashboard as getAnalyticsDashboard, buildCsv as buildAnalyticsCsv } 
 import { resolveNetworkAccess, buildNetworkDashboard, buildSchoolDrilldown, buildNetworkCsv } from "./aiNetworkIntelligence";
 import { generatePredictionsForOwner, expirePredictionsForOwner, getPredictionDashboard, predictionToInsightType, INSTRUCTOR_SAFE_PREDICTIONS, type PredictionType } from "./aiPredictions";
 import { aiStudentPredictions } from "@shared/schema";
+import { calculateReadinessForOwner, getReadinessForOwner, LOW_RISK_AUTOMATION_CATEGORIES, HIGHER_RISK_AUTOMATION_CATEGORIES } from "./aiAutopilotReadiness";
 import { aiSchoolHealthScores, aiNetworkAlerts } from "@shared/schema";
 import {
   generateMessageForSuggestion,
@@ -17693,6 +17694,39 @@ export async function registerRoutes(
         } as any);
       } catch {}
       res.json({ id: pred.id, status: "dismissed" });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  // ===================================================================
+  // Phase 17 — Autopilot Readiness System (owner/admin only)
+  // ===================================================================
+  app.get("/api/ai-pulse/autopilot/readiness", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const data = await getReadinessForOwner(ownerUserId);
+      res.json({
+        readiness: data,
+        lowRiskCategories: LOW_RISK_AUTOMATION_CATEGORIES,
+        higherRiskCategories: HIGHER_RISK_AUTOMATION_CATEGORIES,
+      });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message || "Failed" });
+    }
+  });
+
+  app.post("/api/ai-pulse/autopilot/calculate", protectedRoute, async (req, res) => {
+    try {
+      if (!isOwnerOrAdmin(req)) return res.status(403).json({ message: "Owners and admins only" });
+      const ownerUserId = getUserId(req);
+      const result = await calculateReadinessForOwner(ownerUserId);
+      res.json({
+        readiness: result,
+        lowRiskCategories: LOW_RISK_AUTOMATION_CATEGORIES,
+        higherRiskCategories: HIGHER_RISK_AUTOMATION_CATEGORIES,
+      });
     } catch (e: any) {
       res.status(500).json({ message: e?.message || "Failed" });
     }

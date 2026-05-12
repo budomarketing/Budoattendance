@@ -325,6 +325,34 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ai_predictions_unique_open ON ai_student_predictions(school_id, student_id, prediction_type, status)`);
     await pool.query(`CREATE INDEX IF NOT EXISTS ai_predictions_status_idx ON ai_student_predictions(school_id, status, prediction_type)`);
     console.log("AI Pulse phase 16 tables ensured");
+
+    // Phase 17 — Autopilot Readiness
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_autopilot_readiness (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id VARCHAR NOT NULL UNIQUE,
+        readiness_score INTEGER NOT NULL DEFAULT 0,
+        readiness_level TEXT NOT NULL DEFAULT 'testing',
+        approved_actions_count INTEGER NOT NULL DEFAULT 0,
+        edited_actions_count INTEGER NOT NULL DEFAULT 0,
+        rejected_actions_count INTEGER NOT NULL DEFAULT 0,
+        successful_outcomes_count INTEGER NOT NULL DEFAULT 0,
+        failed_outcomes_count INTEGER NOT NULL DEFAULT 0,
+        average_confidence_score INTEGER NOT NULL DEFAULT 0,
+        automation_error_count INTEGER NOT NULL DEFAULT 0,
+        webhook_success_rate INTEGER NOT NULL DEFAULT 0,
+        owner_trust_score INTEGER NOT NULL DEFAULT 0,
+        recommended_next_step TEXT,
+        summary TEXT,
+        what_working_json TEXT,
+        what_needs_improvement_json TEXT,
+        generated_by TEXT NOT NULL DEFAULT 'template',
+        calculated_at TEXT DEFAULT now(),
+        created_at TEXT DEFAULT now(),
+        updated_at TEXT DEFAULT now()
+      )
+    `);
+    console.log("AI Pulse phase 17 tables ensured");
   } catch (error) {
     console.error("Error ensuring school_profile table:", error);
   }

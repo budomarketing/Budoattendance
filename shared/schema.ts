@@ -2572,6 +2572,34 @@ export const insertStudentTaskSchema = createInsertSchema(studentTasks).omit({ i
 export type InsertStudentTask = z.infer<typeof insertStudentTaskSchema>;
 export type StudentTask = typeof studentTasks.$inferSelect;
 
+// Phase 17 — Autopilot Readiness System
+export const aiAutopilotReadiness = pgTable("ai_autopilot_readiness", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id").notNull().unique(),
+  readinessScore: integer("readiness_score").notNull().default(0),
+  readinessLevel: text("readiness_level").notNull().default("testing"), // not_ready | testing | nearly_ready | ready_for_limited_autopilot
+  approvedActionsCount: integer("approved_actions_count").notNull().default(0),
+  editedActionsCount: integer("edited_actions_count").notNull().default(0),
+  rejectedActionsCount: integer("rejected_actions_count").notNull().default(0),
+  successfulOutcomesCount: integer("successful_outcomes_count").notNull().default(0),
+  failedOutcomesCount: integer("failed_outcomes_count").notNull().default(0),
+  averageConfidenceScore: integer("average_confidence_score").notNull().default(0),
+  automationErrorCount: integer("automation_error_count").notNull().default(0),
+  webhookSuccessRate: integer("webhook_success_rate").notNull().default(0), // 0-100
+  ownerTrustScore: integer("owner_trust_score").notNull().default(0), // 0-100
+  recommendedNextStep: text("recommended_next_step"),
+  summary: text("summary"),
+  whatWorkingJson: text("what_working_json"), // string[]
+  whatNeedsImprovementJson: text("what_needs_improvement_json"), // string[]
+  generatedBy: text("generated_by").notNull().default("template"), // template | openai
+  calculatedAt: text("calculated_at").default(sql`now()`),
+  createdAt: text("created_at").default(sql`now()`),
+  updatedAt: text("updated_at").default(sql`now()`),
+});
+export const insertAiAutopilotReadinessSchema = createInsertSchema(aiAutopilotReadiness).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiAutopilotReadiness = z.infer<typeof insertAiAutopilotReadinessSchema>;
+export type AiAutopilotReadiness = typeof aiAutopilotReadiness.$inferSelect;
+
 // Phase 16 — Predictive Intelligence Engine
 export const aiStudentPredictions = pgTable("ai_student_predictions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
