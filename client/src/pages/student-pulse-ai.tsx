@@ -636,7 +636,7 @@ export default function StudentPulseAI() {
                   <div className="space-y-2">
                     {activityLog.map((log) => (
                       <div key={log.id} className="flex items-start gap-3 border-b pb-2 last:border-0" data-testid={`row-activity-${log.id}`}>
-                        <Badge variant="outline" className="shrink-0">{log.action.replace(/_/g, " ")}</Badge>
+                        <Badge variant="outline" className="shrink-0">{(log.action || "").replace(/_/g, " ")}</Badge>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm">{log.details || "—"}</p>
                           <p className="text-xs text-muted-foreground">
@@ -916,7 +916,7 @@ function ScoreDetailDialog({ studentId, onClose }: { studentId: string; onClose:
                         <li key={i.id} className="flex items-center justify-between border-b pb-1 last:border-0" data-testid={`related-insight-${i.id}`}>
                           <span>{i.title}</span>
                           <span className="flex gap-2">
-                            <Badge variant="outline">{i.insightType.replace(/_/g, " ")}</Badge>
+                            <Badge variant="outline">{(i.insightType || "").replace(/_/g, " ")}</Badge>
                             <Badge className={PRIORITY_STYLES[i.priority] || "bg-gray-500"}>{i.priority}</Badge>
                           </span>
                         </li>
@@ -983,7 +983,7 @@ function TasksPanel({ tasks, onChanged }: { tasks: StudentTask[]; onChanged: () 
                     {t.description && <p className="text-xs text-muted-foreground mt-0.5">{t.description}</p>}
                   </TableCell>
                   <TableCell><Badge className={PRIORITY_STYLES[t.priority] || "bg-gray-500"}>{t.priority}</Badge></TableCell>
-                  <TableCell><Badge variant="outline">{t.status.replace(/_/g, " ")}</Badge></TableCell>
+                  <TableCell><Badge variant="outline">{(t.status || "").replace(/_/g, " ")}</Badge></TableCell>
                   <TableCell className="text-xs">{format(new Date(t.createdAt), "PP")}</TableCell>
                   <TableCell className="text-right">
                     {t.status !== "completed" && (
@@ -1242,7 +1242,7 @@ function InsightDetailDialog({
                           <span>{t.title}</span>
                           <span className="flex items-center gap-2">
                             <Badge className={PRIORITY_STYLES[t.priority] || "bg-gray-500"}>{t.priority}</Badge>
-                            <Badge variant="outline">{t.status.replace(/_/g, " ")}</Badge>
+                            <Badge variant="outline">{(t.status || "").replace(/_/g, " ")}</Badge>
                           </span>
                         </li>
                       ))}
@@ -1280,7 +1280,7 @@ function InsightDetailDialog({
                     <div className="space-y-2 max-h-60 overflow-y-auto">
                       {timeline.map((log) => (
                         <div key={log.id} className="flex items-start gap-2 text-sm border-b pb-1 last:border-0" data-testid={`timeline-${log.id}`}>
-                          <Badge variant="outline" className="shrink-0 text-[10px]">{log.action.replace(/_/g, " ")}</Badge>
+                          <Badge variant="outline" className="shrink-0 text-[10px]">{(log.action || "").replace(/_/g, " ")}</Badge>
                           <div className="flex-1 min-w-0">
                             <p>{log.details || "—"}</p>
                             <p className="text-[11px] text-muted-foreground">

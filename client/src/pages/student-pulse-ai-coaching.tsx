@@ -106,7 +106,7 @@ export default function StudentPulseAICoaching() {
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 mb-1">
                   {priorityBadge(g.coachingPriority)}
-                  <span className="text-sm font-semibold">{g.interventionType.replace(/_/g, " ")}</span>
+                  <span className="text-sm font-semibold">{(g.interventionType || "").replace(/_/g, " ")}</span>
                 </div>
                 <p className="text-sm">{g.recommendedApproach}</p>
                 {g.recommendedNextStep && <p className="text-xs text-muted-foreground mt-1">Next step: {g.recommendedNextStep}</p>}
@@ -148,7 +148,7 @@ function GuidanceCard({ g, onOutcome }: { g: any; onOutcome: (o: string) => void
         <div className="flex items-center justify-between">
           <CardTitle className="text-base flex items-center gap-2">
             {priorityBadge(g.coachingPriority)}
-            <span>{g.interventionType.replace(/_/g, " ")}</span>
+            <span>{(g.interventionType || "").replace(/_/g, " ")}</span>
             {g.ageGroup && <Badge variant="outline" className="text-xs">{g.ageGroup}</Badge>}
           </CardTitle>
           <span className="text-xs text-muted-foreground">Confidence {g.confidenceScore}%</span>
