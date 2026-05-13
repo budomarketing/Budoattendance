@@ -60,7 +60,7 @@ export default function StudentPulseAICoaching() {
   });
 
   const dash = dashQ.data || { total: 0, byPriority: {}, cards: {}, items: [] };
-  const items: any[] = dash.items || [];
+  const items: any[] = Array.isArray(dash.items) ? dash.items : [];
 
   return (
     <div className="container mx-auto p-6 space-y-6">
@@ -131,7 +131,17 @@ function StatCard({ icon, label, value, testId }: { icon: any; label: string; va
   );
 }
 
+function toList(v: any): string[] {
+  if (Array.isArray(v)) return v.filter((x) => typeof x === "string");
+  if (typeof v === "string" && v.trim()) {
+    try { const p = JSON.parse(v); return Array.isArray(p) ? p.filter((x) => typeof x === "string") : []; } catch { return []; }
+  }
+  return [];
+}
+
 function GuidanceCard({ g, onOutcome }: { g: any; onOutcome: (o: string) => void }) {
+  const suggested = toList(g.suggestedLanguage);
+  const avoid = toList(g.avoidLanguage);
   return (
     <Card data-testid={`card-guidance-${g.id}`}>
       <CardHeader className="pb-2">
@@ -150,16 +160,16 @@ function GuidanceCard({ g, onOutcome }: { g: any; onOutcome: (o: string) => void
           <p>{g.recommendedApproach}</p>
         </div>
         {g.inClassStrategy && (<div><div className="font-semibold">In class</div><p>{g.inClassStrategy}</p></div>)}
-        {!!(g.suggestedLanguage || []).length && (
+        {suggested.length > 0 && (
           <div>
             <div className="font-semibold text-green-700">Suggested language</div>
-            <ul className="list-disc pl-5">{g.suggestedLanguage.map((l: string, i: number) => <li key={i}>"{l}"</li>)}</ul>
+            <ul className="list-disc pl-5">{suggested.map((l, i) => <li key={i}>"{l}"</li>)}</ul>
           </div>
         )}
-        {!!(g.avoidLanguage || []).length && (
+        {avoid.length > 0 && (
           <div>
             <div className="font-semibold text-red-700">Avoid</div>
-            <ul className="list-disc pl-5">{g.avoidLanguage.map((l: string, i: number) => <li key={i}>{l}</li>)}</ul>
+            <ul className="list-disc pl-5">{avoid.map((l, i) => <li key={i}>{l}</li>)}</ul>
           </div>
         )}
         {g.instructorFocus && (<div><div className="font-semibold">Instructor focus</div><p>{g.instructorFocus}</p></div>)}
