@@ -1030,11 +1030,16 @@ function InsightDetailDialog({
     queryFn: async () => (await apiRequest("GET", `/api/ai-pulse/insights/${insightId}/detail`)).json(),
   });
 
-  const { data: timeline = [] } = useQuery<ActivityLog[]>({
+  const { data: timelineResp } = useQuery<any>({
     queryKey: ["/api/ai-pulse/students", detail?.student?.id, "timeline"],
     queryFn: async () => (await apiRequest("GET", `/api/ai-pulse/students/${detail!.student.id}/timeline`)).json(),
     enabled: !!detail?.student?.id,
   });
+  const timeline: ActivityLog[] = Array.isArray(timelineResp)
+    ? timelineResp
+    : Array.isArray(timelineResp?.items)
+      ? timelineResp.items
+      : [];
 
   const isSuggest = mode === "suggest";
   const isOff = mode === "off";
