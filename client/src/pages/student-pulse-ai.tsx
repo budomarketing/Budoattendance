@@ -893,7 +893,7 @@ function ScoreDetailDialog({ studentId, onClose }: { studentId: string; onClose:
                 <CardHeader className="pb-2"><CardTitle className="text-sm">Recent Attendance (last 30 days)</CardTitle></CardHeader>
                 <CardContent>
                   <p className="text-sm mb-2" data-testid="text-attendance-30d">{detail.attendanceLast30Days} class(es) attended.</p>
-                  {detail.recentAttendance.length === 0 ? (
+                  {!Array.isArray(detail.recentAttendance) || detail.recentAttendance.length === 0 ? (
                     <p className="text-xs text-muted-foreground">No attendance records.</p>
                   ) : (
                     <div className="flex flex-wrap gap-1">
@@ -907,7 +907,7 @@ function ScoreDetailDialog({ studentId, onClose }: { studentId: string; onClose:
                 </CardContent>
               </Card>
 
-              {detail.relatedInsights.length > 0 && (
+              {Array.isArray(detail.relatedInsights) && detail.relatedInsights.length > 0 && (
                 <Card>
                   <CardHeader className="pb-2"><CardTitle className="text-sm">Related AI Insights</CardTitle></CardHeader>
                   <CardContent>
@@ -1130,7 +1130,7 @@ function InsightDetailDialog({
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Programme(s)</p>
-                      <p className="font-medium" data-testid="text-detail-programmes">{detail.programmes.map((p) => p.name).join(", ") || "—"}</p>
+                      <p className="font-medium" data-testid="text-detail-programmes">{(Array.isArray(detail.programmes) ? detail.programmes : []).map((p) => p.name).join(", ") || "—"}</p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Belt / Rank</p>
@@ -1232,7 +1232,7 @@ function InsightDetailDialog({
               )}
 
               {/* Tasks linked to this insight */}
-              {detail.tasks.length > 0 && (
+              {Array.isArray(detail.tasks) && detail.tasks.length > 0 && (
                 <Card>
                   <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><ClipboardList className="h-4 w-4" /> Linked Tasks</CardTitle></CardHeader>
                   <CardContent>
