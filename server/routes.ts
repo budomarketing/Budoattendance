@@ -917,6 +917,57 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/classes/:classId/bulk-enroll", protectedRoute, requirePermission("classes.manage"), async (req, res) => {
+    try {
+      const userId = getUserId(req);
+      const classId = req.params.classId;
+      const { studentIds } = req.body as { studentIds?: string[] };
+      if (!Array.isArray(studentIds) || studentIds.length === 0) {
+        return res.status(400).json({ message: "studentIds must be a non-empty array" });
+      }
+      const deduped = Array.from(new Set(studentIds));
+      const truncated = deduped.length > 200;
+      const uniqueIds = deduped.slice(0, 200);
+      const cls = await storage.getClass(userId, classId);
+      if (!cls) return res.status(404).json({ message: "Class not found" });
+      // Tenant-scope: only enroll students that belong to this owner.
+      const tenantStudents = await storage.getStudents(userId);
+      const tenantStudentIds = new Set(tenantStudents.map(s => s.id));
+      const skippedNotInTenant: string[] = [];
+      const validIds: string[] = [];
+      for (const sid of uniqueIds) {
+        if (tenantStudentIds.has(sid)) validIds.push(sid);
+        else skippedNotInTenant.push(sid);
+      }
+      let enrolled = 0;
+      let alreadyEnrolled = 0;
+      const failed: { studentId: string; reason: string }[] = [];
+      for (const sid of validIds) {
+        if (cls.studentIds.includes(sid)) {
+          alreadyEnrolled++;
+          continue;
+        }
+        try {
+          await storage.enrollStudent(userId, classId, sid);
+          enrolled++;
+        } catch (e: any) {
+          failed.push({ studentId: sid, reason: e?.message || "unknown" });
+        }
+      }
+      res.json({
+        enrolled,
+        alreadyEnrolled,
+        failed,
+        skippedNotInTenant: skippedNotInTenant.length,
+        totalConsidered: validIds.length,
+        truncated,
+        ignoredCount: truncated ? deduped.length - uniqueIds.length : 0,
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: error?.message || "Failed to bulk enrol students" });
+    }
+  });
+
   app.post("/api/students/:id/enroll-all-classes", protectedRoute, requirePermission("classes.manage"), async (req, res) => {
     try {
       const userId = getUserId(req);

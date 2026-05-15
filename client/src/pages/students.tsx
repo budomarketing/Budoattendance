@@ -45,6 +45,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { studentAwardsApi, leadershipApi, staffApi, apiRequest, leadershipDocumentsApi, studentsApi, classesApi, type LeadershipSummary, type LeadershipDocument, type Student as ApiStudent, type StaffMember as ApiStaffMember, type ClassSession } from "@/lib/api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { usePermissions } from "@/hooks/use-permissions";
 import { useState, useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -660,6 +661,8 @@ type StudentFormValues = z.infer<typeof studentSchema>;
 export default function Students() {
   const { students, addStudent, deleteStudent, refreshStudents, beltRanks, locations } = useStore();
   const queryClient = useQueryClient();
+  const { can } = usePermissions();
+  const canManageClasses = can("classes.manage" as any);
   const searchString = useSearch();
   const urlParams = new URLSearchParams(searchString);
   const initialTab = urlParams.get("tab") === "leadership" ? "leadership" : "students";
@@ -705,6 +708,10 @@ export default function Students() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
+  const [isAssignClassOpen, setIsAssignClassOpen] = useState(false);
+  const [assignClassIds, setAssignClassIds] = useState<Set<string>>(new Set());
+  const [assignClassSearch, setAssignClassSearch] = useState("");
+  const [bulkAssigning, setBulkAssigning] = useState(false);
 
   const toggleSelect = (id: string) => {
     setSelectedIds(prev => {
@@ -745,6 +752,52 @@ export default function Students() {
     }
     setBulkDeleting(false);
     setBulkDeleteConfirm(false);
+  };
+
+  const handleBulkAssignClasses = async () => {
+    if (selectedIds.size === 0 || assignClassIds.size === 0) return;
+    setBulkAssigning(true);
+    const studentIds = Array.from(selectedIds);
+    let totalEnrolled = 0;
+    let totalAlready = 0;
+    let totalFailed = 0;
+    let totalSkippedTenant = 0;
+    for (const classId of Array.from(assignClassIds)) {
+      try {
+        const res = await fetch(`/api/classes/${classId}/bulk-enroll`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ studentIds }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          totalEnrolled += data.enrolled || 0;
+          totalAlready += data.alreadyEnrolled || 0;
+          totalSkippedTenant += data.skippedNotInTenant || 0;
+          totalFailed += Array.isArray(data.failed) ? data.failed.length : 0;
+        } else {
+          totalFailed += studentIds.length;
+        }
+      } catch {
+        totalFailed += studentIds.length;
+      }
+    }
+    setBulkAssigning(false);
+    setIsAssignClassOpen(false);
+    setAssignClassIds(new Set());
+    setAssignClassSearch("");
+    queryClient.invalidateQueries({ queryKey: ["classes"] });
+    const parts: string[] = [];
+    if (totalEnrolled) parts.push(`${totalEnrolled} enrolled`);
+    if (totalAlready) parts.push(`${totalAlready} already in class`);
+    if (totalSkippedTenant) parts.push(`${totalSkippedTenant} skipped (not in school)`);
+    if (totalFailed) parts.push(`${totalFailed} failed`);
+    toast({
+      title: "Bulk assign complete",
+      description: parts.length ? parts.join(" · ") : "No changes.",
+      variant: totalFailed > 0 && totalEnrolled === 0 ? "destructive" : "default",
+    });
   };
 
   const handleDeleteStudent = async () => {
@@ -2042,6 +2095,17 @@ export default function Students() {
                   Merge Selected
                 </Button>
               )}
+              {canManageClasses && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsAssignClassOpen(true)}
+                  data-testid="button-bulk-assign-class"
+                >
+                  <Swords className="w-4 h-4 mr-1" />
+                  Assign to Class
+                </Button>
+              )}
               <Button variant="destructive" size="sm" onClick={() => setBulkDeleteConfirm(true)} data-testid="button-bulk-delete">
                 <Trash2 className="w-4 h-4 mr-1" />
                 Delete Selected
@@ -2209,6 +2273,94 @@ export default function Students() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteConfirm(null)}>Cancel</Button>
             <Button variant="destructive" onClick={handleDeleteStudent} data-testid="button-confirm-delete">Delete</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isAssignClassOpen} onOpenChange={(o) => { setIsAssignClassOpen(o); if (!o) { setAssignClassIds(new Set()); setAssignClassSearch(""); } }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Assign {selectedIds.size} Student{selectedIds.size !== 1 ? 's' : ''} to Classes</DialogTitle>
+            <DialogDescription>
+              Pick one or more classes (e.g. Kickboxing, Karate, Jiu Jitsu). Students already enrolled in a class will be skipped.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Input
+              placeholder="Search classes…"
+              value={assignClassSearch}
+              onChange={(e) => setAssignClassSearch(e.target.value)}
+              data-testid="input-assign-class-search"
+            />
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>{assignClassIds.size} class{assignClassIds.size !== 1 ? 'es' : ''} selected</span>
+              {assignClassIds.size > 0 && (
+                <button
+                  type="button"
+                  className="hover:underline"
+                  onClick={() => setAssignClassIds(new Set())}
+                  data-testid="button-clear-class-selection"
+                >
+                  Clear class selection
+                </button>
+              )}
+            </div>
+            <div className="max-h-72 overflow-y-auto border rounded-md divide-y">
+              {(() => {
+                const q = assignClassSearch.trim().toLowerCase();
+                const filtered = classesList.filter((c: any) => {
+                  if (!q) return true;
+                  return [c.name, c.location, c.instructor, c.day, c.level]
+                    .filter(Boolean)
+                    .some((v: string) => String(v).toLowerCase().includes(q));
+                });
+                if (filtered.length === 0) {
+                  return <p className="text-sm text-muted-foreground p-4 text-center">No classes match.</p>;
+                }
+                return filtered.map((c: any) => {
+                  const checked = assignClassIds.has(c.id);
+                  return (
+                    <label
+                      key={c.id}
+                      className="flex items-start gap-3 p-3 cursor-pointer hover:bg-muted/40"
+                      data-testid={`row-assign-class-${c.id}`}
+                    >
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={() => {
+                          setAssignClassIds(prev => {
+                            const next = new Set(prev);
+                            if (next.has(c.id)) next.delete(c.id); else next.add(c.id);
+                            return next;
+                          });
+                        }}
+                        data-testid={`checkbox-assign-class-${c.id}`}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{c.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {[c.day, c.time, c.location, c.instructor].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      <Badge variant="outline" className="shrink-0 text-xs">
+                        {c.enrolled ?? 0}/{c.capacity ?? "∞"}
+                      </Badge>
+                    </label>
+                  );
+                });
+              })()}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsAssignClassOpen(false)}>Cancel</Button>
+            <Button
+              onClick={handleBulkAssignClasses}
+              disabled={bulkAssigning || assignClassIds.size === 0 || selectedIds.size === 0}
+              data-testid="button-confirm-bulk-assign"
+            >
+              {bulkAssigning ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <UserPlus className="w-4 h-4 mr-2" />}
+              Assign to {assignClassIds.size} Class{assignClassIds.size !== 1 ? 'es' : ''}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
