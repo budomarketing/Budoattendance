@@ -1140,15 +1140,23 @@ export class DatabaseStorage implements IStorage {
     );
 
     if (!existing) {
-      if (cls.enrolled >= cls.capacity) {
+      // Capacity check is based on the ACTUAL number of enrollment rows,
+      // not the stored `enrolled` counter (which can drift above capacity
+      // and falsely report a class as full).
+      const currentEnrollments = await db.select().from(classEnrollments).where(
+        eq(classEnrollments.classId, classId)
+      );
+      const actualEnrolled = currentEnrollments.length;
+      if (actualEnrolled >= cls.capacity) {
         throw new Error("Class is full — capacity of " + cls.capacity + " has been reached");
       }
 
-      await db.update(classes).set({
-        enrolled: cls.enrolled + 1,
-      }).where(and(eq(classes.id, classId), eq(classes.userId, userId)));
-
       await db.insert(classEnrollments).values({ classId, studentId, userId: cls.userId });
+
+      // Keep the stored counter in sync with the real count.
+      await db.update(classes).set({
+        enrolled: actualEnrolled + 1,
+      }).where(and(eq(classes.id, classId), eq(classes.userId, userId)));
     }
   }
 
@@ -1166,16 +1174,20 @@ export class DatabaseStorage implements IStorage {
     );
 
     if (existing) {
-      await db.update(classes).set({
-        enrolled: Math.max(0, cls.enrolled - 1),
-      }).where(and(eq(classes.id, classId), eq(classes.userId, userId)));
-
       await db.delete(classEnrollments).where(
         and(
           eq(classEnrollments.classId, classId),
           eq(classEnrollments.studentId, studentId)
         )
       );
+
+      // Resync stored counter to the actual remaining count.
+      const remaining = await db.select().from(classEnrollments).where(
+        eq(classEnrollments.classId, classId)
+      );
+      await db.update(classes).set({
+        enrolled: remaining.length,
+      }).where(and(eq(classes.id, classId), eq(classes.userId, userId)));
     }
   }
 
