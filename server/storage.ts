@@ -1364,27 +1364,70 @@ export class DatabaseStorage implements IStorage {
 
   async createAttendanceBatch(userId: string, records: Omit<InsertAttendance, 'userId'>[]): Promise<AttendanceRecord[]> {
     if (records.length === 0) return [];
-    
+
     const sanitizedRecords = records.map(r => {
       const sanitized = sanitizeData(r as any);
       return { ...sanitized, userId };
     });
-    
-    const created = await db.insert(attendanceRecords).values(sanitizedRecords).returning();
-    
-    const updatedStudentIds = new Set<string>();
-    for (const record of sanitizedRecords) {
-      await db.update(students).set({
-        lastAttendance: record.date,
-      }).where(and(eq(students.id, record.studentId), eq(students.userId, userId)));
-      updatedStudentIds.add(record.studentId);
-    }
 
-    for (const studentId of updatedStudentIds) {
-      await this.recalcStudentAttendanceRate(userId, studentId);
-    }
+    // The delete (cleanup of existing records for this class+date) and the
+    // re-insert are wrapped in a single transaction so a mid-way failure
+    // (e.g. a dropped DB connection) can never leave the class with its
+    // attendance deleted but not re-saved.
+    const cleanupClassId = sanitizedRecords[0].classId;
+    const cleanupDate = sanitizedRecords[0].date;
 
-    return created;
+    const studentIds = Array.from(new Set(sanitizedRecords.map(r => r.studentId)));
+
+    return await db.transaction(async (tx) => {
+      if (cleanupClassId && cleanupDate) {
+        await tx.delete(attendanceRecords).where(
+          and(
+            eq(attendanceRecords.classId, cleanupClassId),
+            eq(attendanceRecords.date, cleanupDate),
+            eq(attendanceRecords.userId, userId),
+          )
+        );
+      }
+
+      const created = await tx.insert(attendanceRecords).values(sanitizedRecords).returning();
+
+      // Update lastAttendance in one query per distinct date (usually just one),
+      // instead of one query per record.
+      const idsByDate = new Map<string, Set<string>>();
+      for (const record of sanitizedRecords) {
+        if (!idsByDate.has(record.date)) idsByDate.set(record.date, new Set());
+        idsByDate.get(record.date)!.add(record.studentId);
+      }
+      for (const [date, ids] of Array.from(idsByDate.entries())) {
+        await tx.update(students).set({ lastAttendance: date }).where(
+          and(inArray(students.id, Array.from(ids)), eq(students.userId, userId))
+        );
+      }
+
+      // Recalculate attendance rates with a single SELECT for all affected
+      // students, instead of one SELECT-of-all-records per student.
+      const allRecords = await tx.select().from(attendanceRecords).where(
+        and(inArray(attendanceRecords.studentId, studentIds), eq(attendanceRecords.userId, userId))
+      );
+      const counts = new Map<string, { total: number; present: number }>();
+      for (const sid of studentIds) counts.set(sid, { total: 0, present: 0 });
+      for (const rec of allRecords) {
+        const c = counts.get(rec.studentId);
+        if (!c) continue;
+        c.total++;
+        if (rec.status?.toLowerCase() === 'present') c.present++;
+      }
+      for (const sid of studentIds) {
+        const c = counts.get(sid)!;
+        const rate = c.total > 0 ? Math.round((c.present / c.total) * 100) : 0;
+        await tx.update(students).set({ attendanceRate: rate }).where(
+          and(eq(students.id, sid), eq(students.userId, userId))
+        );
+      }
+
+      return created;
+    });
   }
 
   // Staff Members

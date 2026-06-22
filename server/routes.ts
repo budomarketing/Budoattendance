@@ -1126,15 +1126,20 @@ export async function registerRoutes(
         const sanitized = sanitizeBody(r as any);
         return insertAttendanceSchema.omit({ userId: true }).parse(sanitized);
       });
-      // Delete ALL existing records for this class + date to prevent duplicates
-      // This cleans up both session-based records AND QR-created records (which have no sessionId)
+      // A batch represents one class register for one date. The transactional
+      // save below deletes existing records for the first record's class+date
+      // and re-inserts, so a mixed payload would silently leave stale rows for
+      // the other class/date combinations. Reject non-homogeneous batches.
       if (parsedRecords.length > 0) {
-        const classId = parsedRecords[0].classId;
-        const date = parsedRecords[0].date;
-        if (classId && date) {
-          await storage.deleteAttendanceByClassAndDate(userId, classId, date);
+        const { classId, date } = parsedRecords[0];
+        const mixed = parsedRecords.some(r => r.classId !== classId || r.date !== date);
+        if (mixed) {
+          return res.status(400).json({ message: "All attendance records in a batch must share the same class and date" });
         }
       }
+      // createAttendanceBatch deletes existing records for this class + date
+      // and re-inserts atomically in a single transaction (preventing both
+      // duplicates and the risk of wiping attendance on a failed save).
       const created = await storage.createAttendanceBatch(userId, parsedRecords);
 
       for (const record of parsedRecords) {
