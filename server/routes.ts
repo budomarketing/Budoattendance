@@ -13837,6 +13837,56 @@ export async function registerRoutes(
     }
   });
 
+  // ─── GHL New Student Webhook (Inbound, tag-based) ───
+
+  app.post("/api/integrations/ghl/new-student", async (req, res) => {
+    try {
+      const { validateWebhookSecret, resolveSchoolByLocationId, processNewStudentEvent, logWebhookEvent, parseContactTags, parseConfiguredTags } = await import("./ghlAppointmentWebhook");
+
+      const secret = req.headers["x-ap-secret"] as string;
+      const payload = req.body;
+
+      if (!payload || !payload.location_id || !payload.contact_id) {
+        return res.status(400).json({ message: "Missing required fields: location_id, contact_id" });
+      }
+
+      const validation = await validateWebhookSecret(payload.location_id, secret || "");
+      if (!validation.valid || !validation.userId) {
+        await logWebhookEvent(null, "new_student", payload.contact_id, payload, "ERROR", validation.reason || "Validation failed");
+        return res.status(401).json({ message: validation.reason || "Unauthorized" });
+      }
+
+      // Tag gate: only create students for contacts carrying one of the
+      // configured student tags. If no tags are configured, reject so the
+      // school explicitly opts in via Settings > Integrations.
+      const integration = await resolveSchoolByLocationId(payload.location_id);
+      const configuredTags = parseConfiguredTags((integration as any)?.studentSyncTags);
+      if (configuredTags.length === 0) {
+        await logWebhookEvent(validation.userId, "new_student", payload.contact_id, payload, "ERROR", "No student tags configured — set them in Settings > Integrations");
+        return res.status(400).json({ message: "No student tags configured. Add at least one tag in Settings > Integrations > GoHighLevel." });
+      }
+
+      const contactTags = parseContactTags(payload.tags).map((t) => t.toLowerCase());
+      const matchedTag = configuredTags.find((t) => contactTags.includes(t.toLowerCase()));
+      if (!matchedTag) {
+        await logWebhookEvent(validation.userId, "new_student", payload.contact_id, payload, "OK", undefined);
+        return res.json({ success: true, action: "skipped_no_tag", message: `Contact tags [${contactTags.join(", ")}] do not include any configured student tag [${configuredTags.join(", ")}]` });
+      }
+
+      const result = await processNewStudentEvent(validation.userId, payload);
+      await logWebhookEvent(validation.userId, "new_student", payload.contact_id, payload, "OK");
+
+      res.json({ success: true, matchedTag, ...result });
+    } catch (error: any) {
+      console.error("[ghl-webhook] Error processing new student event:", error);
+      try {
+        const { logWebhookEvent } = await import("./ghlAppointmentWebhook");
+        await logWebhookEvent(null, "new_student", req.body?.contact_id, req.body, "ERROR", error.message);
+      } catch (_) {}
+      res.status(500).json({ message: "Internal error processing webhook" });
+    }
+  });
+
   // GHL Integration Settings (CRUD)
   app.get("/api/integrations/ghl", protectedRoute, requirePermission("prospects.view"), async (req: any, res) => {
     try {
@@ -13854,7 +13904,13 @@ export async function registerRoutes(
   app.put("/api/integrations/ghl", protectedRoute, requirePermission("prospects.manage"), async (req: any, res) => {
     try {
       const userId = req.user.id;
-      const { ghlLocationId, inboundWebhookSecret, isEnabled } = req.body;
+      const { ghlLocationId, inboundWebhookSecret, isEnabled, studentSyncTags } = req.body;
+      // Only touch studentSyncTags when the field is explicitly provided,
+      // so older clients that omit it don't wipe the configured tags
+      const tagsProvided = studentSyncTags !== undefined;
+      const cleanedStudentTags = typeof studentSyncTags === "string"
+        ? studentSyncTags.split(",").map((t: string) => t.trim()).filter(Boolean).join(", ") || null
+        : null;
 
       const [existing] = await db
         .select()
@@ -13865,14 +13921,14 @@ export async function registerRoutes(
       if (existing) {
         const [updated] = await db
           .update(ghlIntegrations)
-          .set({ ghlLocationId, inboundWebhookSecret, isEnabled: isEnabled ? 1 : 0, updatedAt: new Date().toISOString() })
+          .set({ ghlLocationId, inboundWebhookSecret, isEnabled: isEnabled ? 1 : 0, ...(tagsProvided ? { studentSyncTags: cleanedStudentTags } : {}), updatedAt: new Date().toISOString() })
           .where(eq(ghlIntegrations.id, existing.id))
           .returning();
         res.json(updated);
       } else {
         const [created] = await db
           .insert(ghlIntegrations)
-          .values({ userId, ghlLocationId, inboundWebhookSecret, isEnabled: isEnabled ? 1 : 0 })
+          .values({ userId, ghlLocationId, inboundWebhookSecret, isEnabled: isEnabled ? 1 : 0, ...(tagsProvided ? { studentSyncTags: cleanedStudentTags } : {}) })
           .returning();
         res.json(created);
       }

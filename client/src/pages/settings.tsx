@@ -410,7 +410,7 @@ function GhlAppointmentSyncCard() {
   const [ghlSettings, setGhlSettings] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ ghlLocationId: "", inboundWebhookSecret: "", isEnabled: true });
+  const [form, setForm] = useState({ ghlLocationId: "", inboundWebhookSecret: "", isEnabled: true, studentSyncTags: "" });
   const [calendarMappings, setCalendarMappings] = useState<any[]>([]);
   const [newMapping, setNewMapping] = useState({ ghlCalendarId: "", ghlCalendarName: "", programmeName: "" });
   const [webhookLogs, setWebhookLogs] = useState<any[]>([]);
@@ -423,7 +423,7 @@ function GhlAppointmentSyncCard() {
       .then(data => {
         if (data) {
           setGhlSettings(data);
-          setForm({ ghlLocationId: data.ghlLocationId || "", inboundWebhookSecret: data.inboundWebhookSecret || "", isEnabled: !!data.isEnabled });
+          setForm({ ghlLocationId: data.ghlLocationId || "", inboundWebhookSecret: data.inboundWebhookSecret || "", isEnabled: !!data.isEnabled, studentSyncTags: data.studentSyncTags || "" });
         }
         setLoading(false);
       })
@@ -500,6 +500,7 @@ function GhlAppointmentSyncCard() {
   if (loading) return null;
 
   const webhookUrl = `${window.location.origin}/api/integrations/ghl/appointment-event`;
+  const newStudentWebhookUrl = `${window.location.origin}/api/integrations/ghl/new-student`;
 
   return (
     <>
@@ -548,6 +549,18 @@ function GhlAppointmentSyncCard() {
               </div>
               <p className="text-xs text-muted-foreground mt-1">Use this secret as the X-AP-SECRET header in your GHL workflows</p>
             </div>
+            <div>
+              <Label>Student Auto-Create Tags</Label>
+              <Input
+                value={form.studentSyncTags}
+                onChange={e => setForm(f => ({ ...f, studentSyncTags: e.target.value }))}
+                placeholder="e.g. student, member (comma-separated)"
+                data-testid="input-ghl-student-sync-tags"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                When a GHL contact with one of these tags is created (or tagged), they're instantly added as a student — duplicates are automatically skipped. Leave empty to disable auto-create.
+              </p>
+            </div>
           </div>
 
           {form.ghlLocationId && form.inboundWebhookSecret && (
@@ -586,7 +599,24 @@ function GhlAppointmentSyncCard() {
                   </Button>
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground">Paste the URL and header into each GHL workflow action (Appointment Booked, Cancelled, No Show).</p>
+              {form.studentSyncTags.trim() && (
+                <div>
+                  <Label className="text-xs text-muted-foreground">New Student Webhook URL (for tag-based auto-create)</Label>
+                  <div className="flex gap-2 mt-1">
+                    <Input readOnly value={newStudentWebhookUrl} className="font-mono text-xs bg-background" data-testid="input-ghl-new-student-webhook-url" />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-shrink-0"
+                      onClick={() => { navigator.clipboard.writeText(newStudentWebhookUrl); toast({ title: "Copied!", description: "New student webhook URL copied to clipboard" }); }}
+                      data-testid="button-copy-new-student-webhook-url"
+                    >
+                      <Copy className="w-3.5 h-3.5 mr-1" /> Copy
+                    </Button>
+                  </div>
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">Paste the URL and header into each GHL workflow action (Appointment Booked, Cancelled, No Show{form.studentSyncTags.trim() ? ", and Tag Added for student auto-create" : ""}).</p>
             </div>
           )}
 
@@ -667,6 +697,22 @@ function GhlAppointmentSyncCard() {
                   <strong>3. Appointment No Show</strong>
                   <p>Trigger: Calendar → Appointment No Show</p>
                   <p>Action: Webhook (POST) → same URL</p>
+                </div>
+                <div className="p-2 rounded border bg-background">
+                  <strong>4. New Student (tag-based auto-create)</strong>
+                  <p>Trigger: Contact → Tag Added (or Contact Created)</p>
+                  <p>Action: Webhook (POST) → <code className="bg-muted px-1 rounded break-all">{newStudentWebhookUrl}</code></p>
+                  <p className="mt-1">Only contacts whose tags match your "Student Auto-Create Tags" above will be added as students. Duplicates (matched by email, phone, or name) are skipped automatically.</p>
+                  <p className="mt-1">JSON Body fields:</p>
+                  <pre className="mt-1 whitespace-pre-wrap text-[11px]">{`{
+  "location_id": "{{location.id}}",
+  "contact_id": "{{contact.id}}",
+  "first_name": "{{contact.first_name}}",
+  "last_name": "{{contact.last_name}}",
+  "email": "{{contact.email}}",
+  "phone": "{{contact.phone}}",
+  "tags": "{{contact.tags}}"
+}`}</pre>
                 </div>
               </div>
               <div className="p-2 rounded border bg-background text-xs">

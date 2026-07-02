@@ -172,6 +172,97 @@ export async function processAppointmentEvent(userId: string, payload: Appointme
   return { action: "created", prospectId: created.id, matched: "none" };
 }
 
+interface NewStudentPayload {
+  location_id: string;
+  contact_id: string;
+  first_name?: string;
+  last_name?: string;
+  full_name?: string;
+  email?: string;
+  phone?: string;
+  tags?: string[] | string;
+}
+
+export function parseContactTags(tags: string[] | string | undefined): string[] {
+  if (!tags) return [];
+  if (Array.isArray(tags)) return tags.map((t) => String(t).trim()).filter(Boolean);
+  return String(tags).split(",").map((t) => t.trim()).filter(Boolean);
+}
+
+export function parseConfiguredTags(studentSyncTags: string | null | undefined): string[] {
+  if (!studentSyncTags) return [];
+  return studentSyncTags.split(",").map((t) => t.trim()).filter(Boolean);
+}
+
+export async function processNewStudentEvent(userId: string, payload: NewStudentPayload) {
+  const { storage } = await import("./storage");
+
+  const firstName = (payload.first_name || payload.full_name?.split(" ")[0] || "").trim();
+  const lastName = (payload.last_name || payload.full_name?.split(" ").slice(1).join(" ") || "").trim();
+  const email = (payload.email || "").trim();
+  const phone = (payload.phone || "").trim();
+
+  if (!firstName && !email && !phone) {
+    return { action: "skipped", reason: "No usable contact details (name, email, or phone) in payload" };
+  }
+
+  // Dedupe against existing students — first by stable GHL contact ID,
+  // then by email, phone, or full name (same rules as the manual GHL import)
+  const existingStudents = await storage.getStudents(userId);
+  const emailKey = email.toLowerCase();
+  const phoneKey = phone.replace(/\D/g, "");
+  const nameKey = `${firstName.toLowerCase()}|${lastName.toLowerCase()}`;
+
+  for (const s of existingStudents) {
+    if ((s as any).ghlContactId && (s as any).ghlContactId === payload.contact_id) {
+      return { action: "skipped_existing", studentId: s.id, matched: "ghl_contact_id" };
+    }
+    if (emailKey && s.email && s.email.toLowerCase() === emailKey) {
+      return { action: "skipped_existing", studentId: s.id, matched: "email" };
+    }
+    if (phoneKey && s.phone && s.phone.replace(/\D/g, "") === phoneKey) {
+      return { action: "skipped_existing", studentId: s.id, matched: "phone" };
+    }
+    if (nameKey !== "|" && `${(s.firstName || "").trim().toLowerCase()}|${(s.lastName || "").trim().toLowerCase()}` === nameKey) {
+      return { action: "skipped_existing", studentId: s.id, matched: "name" };
+    }
+  }
+
+  const profile = await storage.getSchoolProfile(userId);
+  const beltRanksList = await storage.getBeltRanks(userId).catch(() => [] as any[]);
+  const defaultBelt = beltRanksList[0] || { name: "White Belt", color: "white" };
+  const today = new Date().toISOString().split("T")[0];
+
+  try {
+    const created = await storage.createStudent(userId, {
+      firstName: firstName || "Unknown",
+      lastName: lastName || "(GHL)",
+      enrollmentNumber: `GHL-${Date.now()}`,
+      email: email || "",
+      phone: phone || null,
+      role: "Student",
+      rank: defaultBelt.name,
+      beltColor: defaultBelt.color,
+      status: "active",
+      joinDate: today,
+      country: (profile as any)?.country || "United Kingdom",
+      school: (profile as any)?.schoolName || "Main",
+      attendanceRate: 0,
+      lastAttendance: "Never",
+      ghlContactId: payload.contact_id,
+    } as any);
+
+    return { action: "created", studentId: created.id, matched: "none" };
+  } catch (err: any) {
+    // Unique index (user_id, ghl_contact_id) guards against duplicate
+    // webhook deliveries racing past the in-memory dedupe check
+    if (err?.code === "23505") {
+      return { action: "skipped_existing", matched: "ghl_contact_id_unique" };
+    }
+    throw err;
+  }
+}
+
 export async function cleanupOldWebhookLogs(daysToKeep = 30) {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - daysToKeep);

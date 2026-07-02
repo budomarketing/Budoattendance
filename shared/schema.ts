@@ -28,6 +28,7 @@ export const students = pgTable("students", {
   school: text("school").notNull(),
   attendanceRate: integer("attendance_rate").notNull().default(0),
   lastAttendance: text("last_attendance").default("Never"),
+  ghlContactId: text("ghl_contact_id"),
   photoUrl: text("photo_url"),
   address: text("address"),
   city: text("city"),
@@ -2143,6 +2144,7 @@ export const ghlIntegrations = pgTable("ghl_integrations", {
   ghlLocationId: text("ghl_location_id"),
   inboundWebhookSecret: text("inbound_webhook_secret"),
   isEnabled: integer("is_enabled").notNull().default(1),
+  studentSyncTags: text("student_sync_tags"),
   createdAt: text("created_at").default(sql`now()`),
   updatedAt: text("updated_at").default(sql`now()`),
 });

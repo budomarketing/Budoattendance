@@ -39,6 +39,9 @@ export async function ensureSchoolProfileTable(): Promise<void> {
     await pool.query(`ALTER TABLE class_plans ADD COLUMN IF NOT EXISTS pushed_at TEXT`);
     await pool.query(`ALTER TABLE class_plans ADD COLUMN IF NOT EXISTS pushed_by VARCHAR`);
     await pool.query(`ALTER TABLE class_plans ADD COLUMN IF NOT EXISTS sections TEXT`);
+    await pool.query(`ALTER TABLE ghl_integrations ADD COLUMN IF NOT EXISTS student_sync_tags TEXT`);
+    await pool.query(`ALTER TABLE students ADD COLUMN IF NOT EXISTS ghl_contact_id TEXT`);
+    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS students_user_ghl_contact_uniq ON students (user_id, ghl_contact_id) WHERE ghl_contact_id IS NOT NULL`);
 
     await pool.query(`
       CREATE TABLE IF NOT EXISTS cash_payments (
