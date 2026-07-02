@@ -693,6 +693,7 @@ export default function Students() {
   const [ghlTagsLoading, setGhlTagsLoading] = useState(false);
   const [ghlTagInput, setGhlTagInput] = useState("");
   const [ghlSyncAll, setGhlSyncAll] = useState(false);
+  const [ghlOnlyNew, setGhlOnlyNew] = useState(true);
   const [ghlSyncing, setGhlSyncing] = useState(false);
   const [isMergeDialogOpen, setIsMergeDialogOpen] = useState(false);
   const [mergePrimaryId, setMergePrimaryId] = useState<string>("");
@@ -1117,6 +1118,7 @@ export default function Students() {
               setGhlSelectedTags(new Set());
               setGhlTagInput("");
               setGhlSyncAll(false);
+              setGhlOnlyNew(true);
             }}
             data-testid="button-ghl-import-students"
           >
@@ -1474,7 +1476,7 @@ export default function Students() {
               <DialogHeader>
                 <DialogTitle>Import Students from GoHighLevel</DialogTitle>
                 <DialogDescription>
-                  Pulls contacts from your connected GHL location and creates student records. Existing students (matched by email or phone) are updated rather than duplicated.
+                  Pulls contacts from your connected GHL location and creates student records. Existing students (matched by email, phone, or name) are never duplicated.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-2">
@@ -1564,6 +1566,15 @@ export default function Students() {
                   <Checkbox checked={ghlSyncAll} onCheckedChange={(v) => setGhlSyncAll(!!v)} data-testid="checkbox-ghl-sync-all" />
                   Import all contacts (ignore tag filter)
                 </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <Checkbox className="mt-0.5" checked={ghlOnlyNew} onCheckedChange={(v) => setGhlOnlyNew(!!v)} data-testid="checkbox-ghl-only-new" />
+                  <span>
+                    Only import new contacts
+                    <span className="block text-xs text-muted-foreground font-normal">
+                      Students already in the app (matched by email, phone, or name) are left untouched. Untick to also update existing students with missing details from GHL.
+                    </span>
+                  </span>
+                </label>
                 <p className="text-xs text-muted-foreground">
                   New students get a default belt rank, today's join date, and your school's default location/country. You can edit these after import.
                 </p>
@@ -1582,13 +1593,15 @@ export default function Students() {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         credentials: "include",
-                        body: JSON.stringify({ selectedTags: ghlSyncAll ? [] : Array.from(ghlSelectedTags) }),
+                        body: JSON.stringify({ selectedTags: ghlSyncAll ? [] : Array.from(ghlSelectedTags), onlyNew: ghlOnlyNew }),
                       });
                       const data = await resp.json();
                       if (!resp.ok) throw new Error(data.message || "Sync failed");
                       toast({
                         title: "GHL import complete",
-                        description: `${data.synced} new, ${data.merged} updated, ${data.unchanged} unchanged, ${data.skipped} skipped (of ${data.matchedTags} matched / ${data.totalFetched} total).`,
+                        description: ghlOnlyNew
+                          ? `${data.synced} new student${data.synced === 1 ? "" : "s"} imported, ${data.unchanged} already in the app (skipped), ${data.skipped} skipped (of ${data.matchedTags} matched / ${data.totalFetched} total).`
+                          : `${data.synced} new, ${data.merged} updated, ${data.unchanged} unchanged, ${data.skipped} skipped (of ${data.matchedTags} matched / ${data.totalFetched} total).`,
                       });
                       queryClient.invalidateQueries({ queryKey: ["students"] });
                       setIsGhlDialogOpen(false);

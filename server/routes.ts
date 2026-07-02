@@ -4915,7 +4915,7 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Location ID is required. Please add it in Settings > Integrations." });
       }
 
-      const { selectedTags = [], school: schoolOverride, country: countryOverride } = req.body;
+      const { selectedTags = [], school: schoolOverride, country: countryOverride, onlyNew = true } = req.body;
       const filterByTags = Array.isArray(selectedTags) && selectedTags.length > 0;
 
       let allContacts: any[] = [];
@@ -4980,13 +4980,20 @@ export async function registerRoutes(
         });
       }
 
-      // Existing students for dedupe
+      // Existing students for dedupe — matched by email, phone, or full name
+      // (name matching catches students who were added without an email/phone
+      // on file, which would otherwise be re-created as duplicates)
       const existingStudents = await storage.getStudents(userId);
       const emailMap = new Map<string, typeof existingStudents[0]>();
       const phoneMap = new Map<string, typeof existingStudents[0]>();
+      const nameMap = new Map<string, typeof existingStudents[0]>();
+      const normName = (first: string, last: string) =>
+        `${(first || "").trim().toLowerCase()}|${(last || "").trim().toLowerCase()}`;
       for (const s of existingStudents) {
         if (s.email) emailMap.set(s.email.toLowerCase(), s);
         if (s.phone) phoneMap.set(s.phone.replace(/\D/g, ''), s);
+        const key = normName(s.firstName, s.lastName);
+        if (key !== "|") nameMap.set(key, s);
       }
 
       // Defaults
@@ -5009,7 +5016,17 @@ export async function registerRoutes(
         const ghlPhone = contact.phone || "";
         const ghlTags: string[] = contact.tags || [];
 
-        const existing = (email && emailMap.get(email)) || (phone && phoneMap.get(phone));
+        const nameKey = normName(ghlFirstName, ghlLastName);
+        const existing =
+          (email && emailMap.get(email)) ||
+          (phone && phoneMap.get(phone)) ||
+          (nameKey !== "|" && nameMap.get(nameKey));
+
+        if (existing && onlyNew) {
+          // Only-new mode: leave existing students completely untouched
+          unchanged++;
+          continue;
+        }
 
         if (existing) {
           const updates: Record<string, any> = {};
@@ -5062,6 +5079,7 @@ export async function registerRoutes(
           synced++;
           if (email) emailMap.set(email, created);
           if (phone) phoneMap.set(phone, created);
+          if (nameKey !== "|") nameMap.set(nameKey, created);
         } catch (err) {
           console.error("[GHL students sync] create error:", err);
           skipped++;
